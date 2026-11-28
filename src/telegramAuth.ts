@@ -1,7 +1,7 @@
 import {t as trUi} from './i18n.mjs';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {api} from './catalog';
-type WebApp={initData?:string;platform?:string;ready?:()=>void;expand?:()=>void;openTelegramLink?:(url:string)=>void};
+type WebApp={initData?:string;platform?:string;ready?:()=>void;expand?:()=>void;isFullscreen?:boolean;safeAreaInset?:{top?:number};contentSafeAreaInset?:{top?:number};onEvent?:(name:string,callback:()=>void)=>void;offEvent?:(name:string,callback:()=>void)=>void;openTelegramLink?:(url:string)=>void};
 type TelegramWindow=Window & {Telegram?:{WebApp?:WebApp}};
 type Session={token:string;expires:number;name:string};
 const webApp=()=> (window as TelegramWindow).Telegram?.WebApp;
@@ -91,13 +91,22 @@ export function useTelegramAuth(){
   }
   if(callbackHandled.current)return;
   let cancelled=false;
+  let detachViewport=()=>{};
+  const root=document.documentElement;
+  const syncViewport=()=>{
+   const app=webApp(),full=miniLaunch()&&app?.isFullscreen===true;
+   root.toggleAttribute('data-telegram-fullscreen',full);
+   const px=(v:unknown,fallback:number)=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=200?v:fallback;
+   if(full){root.style.setProperty('--am-tg-safe-top',px(app?.safeAreaInset?.top,0)+'px');root.style.setProperty('--am-tg-content-top',Math.max(44,px(app?.contentSafeAreaInset?.top,44))+'px')}
+   else{root.style.removeProperty('--am-tg-safe-top');root.style.removeProperty('--am-tg-content-top')}
+  };
   const resolveMode=()=>{if(cancelled)return;
    const app=webApp(),data=miniInitData();
-   if(data||miniLaunch()){setMode('mini');forgetBrowserSession();app?.ready?.();expandMiniApp();window.dispatchEvent(new Event('languagechange'));if(data)void authenticate(data);else setError(trUi('Telegram не подтвердил вход. Откройте мини-приложение заново.'));return}
+   if(data||miniLaunch()){setMode('mini');forgetBrowserSession();app?.ready?.();expandMiniApp();syncViewport();const events=['fullscreenChanged','safeAreaChanged','contentSafeAreaChanged','viewportChanged'];for(const event of events)app?.onEvent?.(event,syncViewport);detachViewport=()=>{for(const event of events)app?.offEvent?.(event,syncViewport);root.removeAttribute('data-telegram-fullscreen');root.style.removeProperty('--am-tg-safe-top');root.style.removeProperty('--am-tg-content-top')};window.dispatchEvent(new Event('languagechange'));if(data)void authenticate(data);else setError(trUi('Telegram не подтвердил вход. Откройте мини-приложение заново.'));return}
    setMode('browser');const saved=restoreBrowserSession();if(saved){ref.current=saved;setSession(saved)}
   };
   void loadSdk().then(resolveMode,resolveMode);
-  return()=>{cancelled=true};
+  return()=>{cancelled=true;detachViewport()};
  },[authenticate]);
  useEffect(()=>{if(!session)return;const t=window.setTimeout(()=>{if(ref.current===session){ref.current=null;forgetBrowserSession();setSession(null);setError(trUi(mode==='mini'?'Telegram не подтвердил вход. Откройте мини-приложение заново.':'Сессия истекла. Войдите через Telegram снова.'))}},Math.max(0,session.expires-Date.now()));return()=>clearTimeout(t)},[session,mode]);
  async function login(trackId?:string){

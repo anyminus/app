@@ -352,3 +352,9 @@ html.karaoke-edge-active body::before{opacity:.9}
 /* Longer deployment identity stays inside narrow home headers. */
 .logo .app-version{font-size:10px;margin-left:1px}
 @media(max-width:350px){.brand-header .logo{gap:3px;font-size:20px}.brand-header .logo>svg{width:20px;height:20px}.logo .app-version{font-size:9px}}
+
+
+/* Telegram full-screen only: reserve the native top controls strip, keep the song header in normal flow, and place recording in the center of that strip. */
+html[data-telegram-fullscreen] .karaoke-screen{--am-player-safe-top:max(env(safe-area-inset-top,0px),var(--am-tg-safe-top,0px));--am-player-control-top:var(--am-tg-content-top,44px);padding-top:calc(var(--am-player-safe-top) + var(--am-player-control-top));}
+html[data-telegram-fullscreen] .karaoke-header .karaoke-video-trigger-host:not(:empty){position:absolute;z-index:2;top:calc(var(--am-player-safe-top) + (var(--am-player-control-top) - 40px)/2);left:50%;transform:translateX(-50%);max-width:100px;height:40px;}
+html[data-telegram-fullscreen] .karaoke-header .karaoke-video-trigger-host .video-karaoke-trigger{max-width:100%;min-height:40px;}

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.9 — 2026-11-29
+- Telegram fullscreen player: detect actual SDK fullscreen state and safe-area changes; move the unchanged song header below native controls and center the recording trigger in the native control strip. Restore ordinary layout on fullscreen exit; add viewport regression.
+
 ## 0.6.8 — 2026-11-29
 - Update creation regressions for required Telegram authorization; fixture rejects demo-only creation, guests/rejected/logged-out users cannot submit; authorized creation tests use verified session fixture.
 
