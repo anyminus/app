@@ -15,3 +15,5 @@ Preview layout revision: top-right camera, left-side recording controls, full-wi
 Preview microphone routing: centered vocal in both recording channels; instrumental stereo retained (`b8e92d78bead7ca5b35b3df972ebd58a25a3bae3`).
 
 Preview layout revision: compact two-column controls and proportional camera enlarged 20% (`0e0eb53c93611691497b0e175d46febe51362aef`).
+
+Preview HQ recording: independent unity accompaniment level, final peak protection and 256 kbps audio request (`b977da2e43481a9c9600b8f2ab57c8b0d0849330`).
