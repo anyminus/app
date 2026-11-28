@@ -259,3 +259,21 @@ test('Mini App native chrome follows app theme',async({page})=>{
  await page.getByRole('button',{name:'Сменить тему'}).click();
  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__chromeColors') as string[])).toContain('header:#f8f7fc');
 });
+
+
+test('Telegram menu launch requests fullscreen and clears native top controls; normal browser stays unchanged',async({page})=>{
+ await mockApi(page);
+ await page.addInitScript(()=>{
+  if(!location.search.includes('miniTest=1'))return;
+  const app={initData:'test-only',platform:'ios',isFullscreen:false,safeAreaInset:{top:48},contentSafeAreaInset:{top:44},ready:()=>{},expand:()=>Reflect.set(window,'__expanded',true),isVersionAtLeast:()=>true,requestFullscreen:()=>{app.isFullscreen=true;Reflect.set(window,'__fullscreenRequested',true)}};
+  Object.defineProperty(window,'Telegram',{value:{WebApp:app},configurable:true});
+ });
+ await page.goto('/?miniTest=1#/home');
+ await expect(page.locator('html')).toHaveAttribute('data-telegram-fullscreen','');
+ expect(await page.evaluate(()=>Reflect.get(window,'__expanded'))).toBe(true);
+ expect(await page.evaluate(()=>Reflect.get(window,'__fullscreenRequested'))).toBe(true);
+ await expect(page.locator('.app>.content')).toHaveCSS('padding-top','110px');
+ await page.goto('/#/home');
+ await expect(page.locator('html')).not.toHaveAttribute('data-telegram-fullscreen','');
+ await expect(page.locator('.app>.content')).toHaveCSS('padding-top','18px');
+});

@@ -358,3 +358,7 @@ html.karaoke-edge-active body::before{opacity:.9}
 html[data-telegram-fullscreen] .karaoke-screen{--am-player-safe-top:max(env(safe-area-inset-top,0px),var(--am-tg-safe-top,0px));--am-player-control-top:var(--am-tg-content-top,44px);padding-top:calc(var(--am-player-safe-top) + var(--am-player-control-top));}
 html[data-telegram-fullscreen] .karaoke-header .karaoke-video-trigger-host:not(:empty){position:absolute;z-index:2;top:calc((0px - var(--am-player-control-top) - 40px)/2);left:50%;transform:translateX(-50%);max-width:100px;height:40px;}
 html[data-telegram-fullscreen] .karaoke-header .karaoke-video-trigger-host .video-karaoke-trigger{max-width:100%;min-height:40px;}
+
+/* Only Telegram fullscreen: clear the native top controls on ordinary screens.
+   Karaoke has separate fixed-player safe-area padding. Browsers stay unchanged. */
+html[data-telegram-fullscreen] body:not(.karaoke-open) .app>.content{padding-top:calc(18px + max(env(safe-area-inset-top,0px),var(--am-tg-safe-top,0px)) + var(--am-tg-content-top,44px));}

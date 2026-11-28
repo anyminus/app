@@ -1,14 +1,19 @@
 import {t as trUi} from './i18n.mjs';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {api} from './catalog';
-type WebApp={initData?:string;platform?:string;ready?:()=>void;expand?:()=>void;isFullscreen?:boolean;safeAreaInset?:{top?:number};contentSafeAreaInset?:{top?:number};onEvent?:(name:string,callback:()=>void)=>void;offEvent?:(name:string,callback:()=>void)=>void;openTelegramLink?:(url:string)=>void};
+type WebApp={initData?:string;platform?:string;ready?:()=>void;expand?:()=>void;requestFullscreen?:()=>void;isVersionAtLeast?:(version:string)=>boolean;isFullscreen?:boolean;safeAreaInset?:{top?:number};contentSafeAreaInset?:{top?:number};onEvent?:(name:string,callback:()=>void)=>void;offEvent?:(name:string,callback:()=>void)=>void;openTelegramLink?:(url:string)=>void};
 type TelegramWindow=Window & {Telegram?:{WebApp?:WebApp}};
 type Session={token:string;expires:number;name:string};
 const webApp=()=> (window as TelegramWindow).Telegram?.WebApp;
 // Capture Telegram's signed launch payload before SPA navigation changes the hash. Server verification remains mandatory.
 const launchInitData=new URLSearchParams(location.hash.slice(1)).get('tgWebAppData')??new URLSearchParams(location.search).get('tgWebAppData')??'';
 const miniInitData=()=>webApp()?.initData||launchInitData;
-function expandMiniApp(){try{webApp()?.expand?.()}catch{/* unsupported clients retain their native viewport */}}
+// Normalize the bot profile and menu-button launch modes.
+function expandMiniApp(){
+ const app=webApp();if(!app)return;
+ try{app.expand?.()}catch{/* native client may already be expanded */}
+ try{if(!app.isFullscreen&&app.requestFullscreen&&app.isVersionAtLeast?.('8.0')!==false)app.requestFullscreen()}catch{/* older clients retain their maximum expanded sheet */}
+}
  type Mode='checking'|'mini'|'browser';
  // The launch context only controls presentation. Permissions always require server verification.
  function miniLaunch(){const app=webApp();if(miniInitData())return true;const params=new URLSearchParams(location.hash.slice(1));const query=new URLSearchParams(location.search);return params.has('tgWebAppData')||query.has('tgWebAppData')||Boolean(app?.platform&&app.platform!=='unknown')}
@@ -102,7 +107,7 @@ export function useTelegramAuth(){
   };
   const resolveMode=()=>{if(cancelled)return;
    const app=webApp(),data=miniInitData();
-   if(data||miniLaunch()){setMode('mini');forgetBrowserSession();app?.ready?.();expandMiniApp();syncViewport();const events=['fullscreenChanged','safeAreaChanged','contentSafeAreaChanged','viewportChanged'];for(const event of events)app?.onEvent?.(event,syncViewport);detachViewport=()=>{for(const event of events)app?.offEvent?.(event,syncViewport);root.removeAttribute('data-telegram-fullscreen');root.style.removeProperty('--am-tg-safe-top');root.style.removeProperty('--am-tg-content-top')};window.dispatchEvent(new Event('languagechange'));if(data)void authenticate(data);else setError(trUi('Telegram не подтвердил вход. Откройте мини-приложение заново.'));return}
+   if(data||miniLaunch()){setMode('mini');forgetBrowserSession();app?.ready?.();const events=['fullscreenChanged','fullscreenFailed','safeAreaChanged','contentSafeAreaChanged','viewportChanged'];for(const event of events)app?.onEvent?.(event,syncViewport);expandMiniApp();syncViewport();detachViewport=()=>{for(const event of events)app?.offEvent?.(event,syncViewport);root.removeAttribute('data-telegram-fullscreen');root.style.removeProperty('--am-tg-safe-top');root.style.removeProperty('--am-tg-content-top')};window.dispatchEvent(new Event('languagechange'));if(data)void authenticate(data);else setError(trUi('Telegram не подтвердил вход. Откройте мини-приложение заново.'));return}
    setMode('browser');const saved=restoreBrowserSession();if(saved){ref.current=saved;setSession(saved)}
   };
   void loadSdk().then(resolveMode,resolveMode);

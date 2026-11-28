@@ -555,3 +555,5 @@
 - Storybook and automated checks; GitHub Pages workflow.
 
 - 0.5.93: offer an explicit lyrics check instead of the ambiguous unconfirmed label in discovery rows; resolve on open through verified metadata and retain confirmed result in the local track cache. Temporary provider failures offer retry rather than falsely reporting absence.
+
+- Fix inconsistent Telegram launch height: expand and request native fullscreen when supported; apply safe-area top padding to all non-player Mini App screens only. No browser layout changes or version bump.

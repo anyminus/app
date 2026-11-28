@@ -67,3 +67,6 @@ Authenticated search requests transmit the current Telegram bearer. Playback eve
 
 ### Mini App native chrome
 On Mini App only, synchronize Telegram `setHeaderColor` and `setBackgroundColor` with the current application theme and the existing sampled artwork tint. Fullscreen headers are transparent; the header color is also used to determine native control contrast. Restore base tint when leaving the player or disabling artwork. Older Telegram clients fall back to supported color keys. No attempt is made to hide native close/menu controls.
+
+### Telegram launch consistency
+Both profile and bot-menu launches request maximum expansion and native fullscreen (Bot API 8.0+). Unsupported clients retain expanded sheet mode. Subscribe before requesting fullscreen, and apply native safe-area padding to all fullscreen non-player routes only; the browser layout is unchanged.
