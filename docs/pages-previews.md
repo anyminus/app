@@ -13,3 +13,5 @@ The production application source, backend, and audio pipeline are unchanged by 
 Preview layout revision: top-right camera, left-side recording controls, full-width audio settings. Preview commit `bd1d7bcd277380568ad8990c3a42f1c61837db95`.
 
 Preview microphone routing: centered vocal in both recording channels; instrumental stereo retained (`b8e92d78bead7ca5b35b3df972ebd58a25a3bae3`).
+
+Preview layout revision: compact two-column controls and proportional camera enlarged 20% (`0e0eb53c93611691497b0e175d46febe51362aef`).
