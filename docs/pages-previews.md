@@ -19,3 +19,5 @@ Preview layout revision: compact two-column controls and proportional camera enl
 Preview HQ recording: independent unity accompaniment level, final peak protection and 256 kbps audio request (`b977da2e43481a9c9600b8f2ab57c8b0d0849330`).
 
 Preview Hi-Fi Audio Capture: five monitoring profiles, independent recording mix and explicit fallback (`ae7d28a9a47dff6eeb2b2bd47d0b67bb05b51924`).
+
+Preview vocal monitoring: opt-in headphone playback of processed vocals with independent volume and route-change shutdown (`615cde14cc05c4c2bb7083f548eaa354f73eb658`).
