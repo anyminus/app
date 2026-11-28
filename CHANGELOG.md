@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.12 — 2026-11-29
+- Update the stalled Web Audio recovery regression to create karaoke using a verified Telegram fixture. Keep all audio recovery and no-duplicate-download assertions intact.
+
 ## 0.6.11 — 2026-11-29
 - Fix TS2345 in authenticated search by declaring the optional bearer type. Position the fullscreen record trigger relative to the song header, not the screen. Recalculate onboarding geometry when Telegram fullscreen/safe-area changes; keep tips inside lyrics viewport.
 
