@@ -1,3 +1,4 @@
+import {useProfileStorage} from './profileStorage';
 import {t as trUi} from './i18n.mjs';
 import {Fragment,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {usePlayerEdgeBackground} from './playerEdgeBackground';
@@ -27,15 +28,16 @@ const TELEGRAM_CREATION_REQUIRED=true;
 const statusText:Record<string,string>={none:'Караоке ещё не создано',queued:'В очереди',running:'Обработка дорожек',ready:'Караоке в базе',failed:'Обработка не удалась'};
 function validMediaTicket(value:unknown):string|undefined{return typeof value==='string'&&value.length<=8192&&/^v1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]+$/.test(value)?value:undefined;}
 export function LiveCatalog({onOriginal,originalPlaying,originalActive,onKaraokeStart,recordingAccountToken,telegramAuthorized,telegramBusy,telegramMode='browser',telegramError,getTelegramToken,onTelegramLogin,onTelegramLogout,lyricsSubscribed,onToggleLyricsSubscription,onLyricsAvailable,onProviderLyricsResolved,onBack,track:selected,takeLaunch,onReady,onKaraokeRequested,liked,onLike,onShare,onArtist,onSearch,onPlayed,font,autoScroll,brightBackground=true,onToggleBrightBackground,initialPlayback,initialTime,rememberSongPlayback=true}:Props){
+ const profileStorage=useProfileStorage();
  const historyRecorded=useRef(false);
  const analytics=useRef(createPlaybackOccurrence('karaoke',selected.providerTrackId,enqueuePlaybackEvent));
  function recordPlayback(){const a=audio.current;if(a?.playing)analytics.current.resume(a.position);if(!historyRecorded.current){historyRecorded.current=true;onPlayed()}}
- const [startingPlayback]=useState(()=>readSongPlayback(selected.providerTrackId,rememberSongPlayback,initialPlayback));
+ const [startingPlayback]=useState(()=>readSongPlayback(selected.providerTrackId,rememberSongPlayback,initialPlayback,profileStorage));
  const [songSettings,setSongSettings]=useState(startingPlayback);
  const songSettingsRef=useRef(songSettings);
  function updateSongSettings(patch:Partial<PlaybackSettings>,persist=true){
    const next={...songSettingsRef.current,...patch};songSettingsRef.current=next;setSongSettings(next);
-   if(persist)saveSongPlayback(selected.providerTrackId,rememberSongPlayback,next);
+   if(persist)saveSongPlayback(selected.providerTrackId,rememberSongPlayback,next,profileStorage);
  }
  const mixer={music:songSettings.music,vocals:songSettings.vocals,musicMuted:songSettings.musicMuted,vocalsMuted:songSettings.vocalsMuted,onMusic:(music:number)=>updateSongSettings({music}),onVocals:(vocals:number)=>updateSongSettings({vocals}),onToggleMusic:()=>updateSongSettings({musicMuted:!songSettingsRef.current.musicMuted}),onToggleVocals:()=>updateSongSettings({vocalsMuted:!songSettingsRef.current.vocalsMuted})};
  const mediaTicket=useRef<string|undefined>(undefined);
@@ -108,8 +110,8 @@ export function LiveCatalog({onOriginal,originalPlaying,originalActive,onKaraoke
  const interludeRemaining=playerReady&&!songEnded?interludeCountdown(lyrics,active,position,speed):null;
  const inInterlude=interludeRemaining!==null;
 
- const lyricRef=useRef<HTMLDivElement>(null);const [focus,setFocus]=useState(()=>{try{return localStorage.getItem('anyminus:karaoke-mixer-collapsed')==='true'}catch{return false}});
- function toggleMixerFocus(){const next=!focus;setFocus(next);try{localStorage.setItem('anyminus:karaoke-mixer-collapsed',String(next))}catch{/* storage unavailable */}}
+ const lyricRef=useRef<HTMLDivElement>(null);const [focus,setFocus]=useState(()=>{try{return profileStorage.getItem('anyminus:karaoke-mixer-collapsed')==='true'}catch{return false}});
+ function toggleMixerFocus(){const next=!focus;setFocus(next);try{profileStorage.setItem('anyminus:karaoke-mixer-collapsed',String(next))}catch{/* storage unavailable */}}
  const [videoTriggerHost,setVideoTriggerHost]=useState<HTMLDivElement|null>(null);
  const [coverSource,setCoverSource]=useState<string|null>(null);
  const [loadedBackground,setLoadedBackground]=useState<string|null>(null);

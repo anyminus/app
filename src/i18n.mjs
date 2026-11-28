@@ -214,6 +214,15 @@ const dictionary={
  "Повторить создание": ["Retry creation","Erstellung wiederholen","Reintentar creación","Επανάληψη δημιουργίας"],
  "Повторное создание пока недоступно.": ["Creation retry is unavailable for now.","Erneute Erstellung derzeit nicht verfügbar.","No se puede volver a crear por ahora.","Η επανάληψη δημιουργίας δεν είναι ακόμη διαθέσιμη."],
  "Запрос…": ["Requesting…","Anfrage…","Solicitando…","Αποστολή αιτήματος…"],
+ "Загружаем профиль…": ["Loading your profile…","Profil wird geladen…","Cargando perfil…","Φόρτωση προφίλ…"],
+ "Не удалось загрузить профиль. Локальные данные сохранены.": ["Could not load your profile. Local data is safe.","Profil konnte nicht geladen werden. Lokale Daten bleiben erhalten.","No se pudo cargar el perfil. Los datos locales se conservan.","Δεν ήταν δυνατή η φόρτωση του προφίλ. Τα τοπικά δεδομένα διατηρούνται."],
+ "Синхронизация профиля": ["Profile sync","Profilsynchronisierung","Sincronización de perfil","Συγχρονισμός προφίλ"],
+ "Профиль сохранён в облаке": ["Profile saved to cloud","Profil in der Cloud gespeichert","Perfil guardado en la nube","Το προφίλ αποθηκεύτηκε στο cloud"],
+ "Сохраняем профиль…": ["Saving profile…","Profil wird gespeichert…","Guardando perfil…","Αποθήκευση προφίλ…"],
+ "На другом устройстве изменены те же данные. Выберите, какие сохранить.": ["The same data changed on another device. Choose which to keep.","Dieselben Daten wurden auf einem anderen Gerät geändert. Wähle aus, welche du behältst.","Los mismos datos cambiaron en otro dispositivo. Elige cuáles conservar.","Τα ίδια δεδομένα άλλαξαν σε άλλη συσκευή. Επιλέξτε ποια θα διατηρήσετε."],
+ "Профиль не синхронизирован. Изменения сохранены локально.": ["Profile not synced. Changes are kept locally.","Profil nicht synchronisiert. Änderungen bleiben lokal erhalten.","Perfil sin sincronizar. Los cambios se conservan localmente.","Το προφίλ δεν συγχρονίστηκε. Οι αλλαγές διατηρούνται τοπικά."],
+ "Загрузить серверные данные": ["Load server data","Serverdaten laden","Cargar datos del servidor","Φόρτωση δεδομένων διακομιστή"],
+ "Сохранить мои изменения": ["Keep my changes","Meine Änderungen behalten","Conservar mis cambios","Διατήρηση των αλλαγών μου"],
  "Необходима авторизация": ["Sign-in required","Anmeldung erforderlich","Inicio de sesión necesario","Απαιτείται σύνδεση"],
  "Для создания караоке необходимо авторизоваться в профиле.": ["To create karaoke, sign in from your profile.","Melde dich im Profil an, um Karaoke zu erstellen.","Para crear karaoke, inicia sesión desde tu perfil.","Για να δημιουργήσετε καραόκε, συνδεθείτε από το προφίλ σας."],
  "Перейти в профиль": ["Go to profile","Zum Profil","Ir al perfil","Μετάβαση στο προφίλ"],
@@ -556,7 +565,8 @@ const dictionary={
 };
 export function supportedLanguage(value){return languages.some(l=>l.code===value);}
 export function detectLanguage(values){for(const value of values??[]){const code=String(value).toLowerCase().split(/[-_]/)[0];if(supportedLanguage(code))return code;}return 'en';}
-export function readLanguagePreference(){try{const value=localStorage.getItem(languageKey);return typeof value==='string'&&supportedLanguage(value)?value:'auto';}catch{return 'auto';}}
+/** @param {Pick<Storage,'getItem'>} [storage] */
+export function readLanguagePreference(storage=localStorage){try{const value=storage.getItem(languageKey);return typeof value==='string'&&supportedLanguage(value)?value:'auto';}catch{return 'auto';}}
 export function effectiveLanguage(preference,values){return supportedLanguage(preference)?preference:detectLanguage(values);}
 function automaticLanguageValues(){
  if(typeof window==='undefined')return [];
@@ -566,7 +576,8 @@ function automaticLanguageValues(){
  return [telegramLanguage,...(navigator.languages?.length?navigator.languages:[navigator.language])].filter(v=>typeof v==='string'&&v.length>0);
 }
 let current=typeof window==='undefined'?'ru':effectiveLanguage(readLanguagePreference(),automaticLanguageValues());
-export function setLanguagePreference(preference){if(preference!=='auto'&&!supportedLanguage(preference))return;try{if(preference==='auto')localStorage.removeItem(languageKey);else localStorage.setItem(languageKey,preference);}catch{}applyLanguage(preference);}
+/** @param {string} preference @param {Pick<Storage,'setItem'|'removeItem'>} [storage] */
+export function setLanguagePreference(preference,storage=localStorage){if(preference!=='auto'&&!supportedLanguage(preference))return;try{if(preference==='auto')storage.removeItem(languageKey);else storage.setItem(languageKey,preference);}catch{}applyLanguage(preference);}
 export function applyLanguage(preference){current=effectiveLanguage(preference,automaticLanguageValues());if(typeof document!=='undefined')document.documentElement.lang=current;return current;}
 export function getLanguage(){return current;}
 /** @param {string} message @param {string} [language] */

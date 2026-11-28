@@ -298,3 +298,14 @@ test('guest creation dialog retries native Telegram sign-in without submitting k
  await dialog.getByRole('button',{name:'Повторить',exact:true}).click();await expect.poll(()=>attempts).toBeGreaterThan(before);
  await expect(dialog.getByRole('alert')).toBeVisible();expect(mock.enqueued).toBe(0);expect(mock.requests).not.toContain('/demo/karaoke');
 });
+
+
+test('first authenticated profile imports guest once and returning login does not import unrelated local data',async({page})=>{
+ const mock=await mockApi(page,'accepted');
+ await page.addInitScript(()=>{if(!sessionStorage.getItem('profileSeeded')){localStorage.setItem('anyminus:real-favorites','["101"]');localStorage.setItem('anyminus:real-history','["101","101"]');localStorage.setItem('anyminus:search-history-v1','["Test song"]');localStorage.setItem('anyminus:song-playback-v1:101','{"music":0,"vocals":15,"musicMuted":false,"vocalsMuted":false,"pitch":0,"speed":1}');sessionStorage.setItem('profileSeeded','1')}});
+ await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();expect(mock.profileBootstraps).toBe(1);expect(mock.profileValues['anyminus:real-history']).toBe('["101","101"]');expect(mock.profileValues['anyminus:song-playback-v1:101']).toContain('"music":0');
+ await page.evaluate(()=>{localStorage.setItem('anyminus:real-favorites','["103"]');localStorage.setItem('anyminus:search-history-v1','["Unrelated guest"]')});
+ await page.reload();await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();expect(mock.profileBootstraps).toBe(1);expect(mock.profileValues['anyminus:real-favorites']).toBe('["101"]');
+ await page.getByRole('navigation').getByRole('button',{name:'Любимое'}).click();await expect(page.getByText('Песни · 1')).toBeVisible();
+ await page.getByRole('navigation').getByRole('button',{name:'Профиль'}).click();await page.getByRole('button',{name:'Выйти из аккаунта'}).click();expect(await page.evaluate(()=>localStorage.getItem('anyminus:real-favorites'))).toBe('["103"]');
+});

@@ -1,20 +1,11 @@
 import {useEffect,useState} from 'react';
-
+import {useProfileStorage} from './profileStorage';
 const KEY='anyminus:cover-background-coach-v1';
-let seenInSession=false;
-function hasSeen(){try{return seenInSession||localStorage.getItem(KEY)==='true'}catch{return seenInSession}}
-function markSeen(){seenInSession=true;try{localStorage.setItem(KEY,'true')}catch{/* private storage may be unavailable */}}
-
 export function useCoverCoach(eligible:boolean){
- const [dismissed,setDismissed]=useState(hasSeen);
+ const storage=useProfileStorage();
+ const [dismissed,setDismissed]=useState(()=>storage.getItem(KEY)==='true');
  const visible=eligible&&!dismissed;
- function dismiss(){markSeen();setDismissed(true)}
- useEffect(()=>{
-  if(!visible)return;
-  // Record the first actual impression, not opening a loading/broken player.
-  markSeen();
-  const timeout=window.setTimeout(()=>setDismissed(true),10000);
-  return ()=>window.clearTimeout(timeout);
- },[visible]);
+ function dismiss(){storage.setItem(KEY,'true');setDismissed(true)}
+ useEffect(()=>{if(!visible)return;storage.setItem(KEY,'true');const timeout=window.setTimeout(()=>setDismissed(true),10000);return()=>window.clearTimeout(timeout)},[visible,storage]);
  return {visible,dismiss};
 }

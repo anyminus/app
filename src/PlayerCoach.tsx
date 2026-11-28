@@ -1,3 +1,4 @@
+import {useProfileStorage,type ProfileStorage} from './profileStorage';
 import {useEffect,useLayoutEffect,useRef,useState,type CSSProperties} from 'react';
 import {CircleHelp,ChevronLeft,X} from 'lucide-react';
 import {t as trUi} from './i18n.mjs';
@@ -104,25 +105,26 @@ const STEPS=[
 ] as const;
 type StepId=typeof STEPS[number]['id'];
 type Saved={seen:StepId[];skipped:boolean};
-let memory:Saved={seen:[],skipped:false};
-function read():Saved{
- try{const raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&Array.isArray(raw.seen))memory={seen:raw.seen.filter((id:unknown)=>STEPS.some(s=>s.id===id)),skipped:raw.skipped===true};
- if(localStorage.getItem(COVER_KEY)==='true'&&!memory.seen.includes('cover'))memory={...memory,seen:[...memory.seen,'cover']};
+function read(storage:ProfileStorage):Saved{
+ let memory:Saved={seen:[],skipped:false};
+ try{const raw=JSON.parse(storage.getItem(KEY)||'null');if(raw&&Array.isArray(raw.seen))memory={seen:raw.seen.filter((id:unknown)=>STEPS.some(s=>s.id===id)),skipped:raw.skipped===true};
+ if(storage.getItem(COVER_KEY)==='true'&&!memory.seen.includes('cover'))memory={...memory,seen:[...memory.seen,'cover']};
  }catch{/* storage is optional */}
  return memory;
 }
-function persist(value:Saved){memory=value;try{localStorage.setItem(KEY,JSON.stringify(value))}catch{}}
+function persist(value:Saved,storage:ProfileStorage){try{storage.setItem(KEY,JSON.stringify(value))}catch{}}
 type Props={ready:boolean;playing:boolean;recording:boolean;coverCoachVisible:boolean;hasCover:boolean;timed:boolean;plain:boolean;pitchAvailable:boolean;focus:boolean;ended:boolean};
 type Geometry={left:number;top:number;width:number;maxHeight:number;helpTop:number;helpRight:number};
 export function PlayerCoach({ready,playing,recording,coverCoachVisible,hasCover,timed,plain,pitchAvailable,focus,ended}:Props){
+ const storage=useProfileStorage();
  const host=useRef<HTMLDivElement>(null),panel=useRef<HTMLElement>(null);
- const [saved,setSaved]=useState(read),[manual,setManual]=useState(false),[manualIndex,setManualIndex]=useState(0),[closed,setClosed]=useState(false);
+ const [saved,setSaved]=useState(()=>read(storage)),[manual,setManual]=useState(false),[manualIndex,setManualIndex]=useState(0),[closed,setClosed]=useState(false);
  const [geometry,setGeometry]=useState<Geometry|null>(null),[targetAvailable,setTargetAvailable]=useState(false),[videoAvailable,setVideoAvailable]=useState(false);
  const eligible=ready&&!recording&&!ended;
  const steps=STEPS.filter(step=>step.id==='cover'?hasCover:step.id==='lyrics'?timed:step.id==='plain'?plain&&!timed:step.id==='mixer'?!focus:step.id==='pitch'||step.id==='speed'?pitchAvailable&&!focus:step.id.startsWith('video')?videoAvailable:true);
  const active=manual?steps[Math.min(manualIndex,steps.length-1)]:!saved.skipped&&!closed&&!playing&&!coverCoachVisible?steps.find(step=>step.id!=='cover'&&!saved.seen.includes(step.id)):undefined;
  const visible=eligible&&!!active&&!coverCoachVisible;
- function update(value:Saved){persist(value);setSaved(value)}
+ function update(value:Saved){persist(value,storage);setSaved(value)}
  function mark(id:StepId){if(!saved.seen.includes(id))update({...saved,seen:[...saved.seen,id]})}
  function next(){if(!active)return;mark(active.id);if(manual){if(manualIndex>=steps.length-1){setManual(false);setClosed(true)}else setManualIndex(n=>n+1)}}
  function close(){setManual(false);setClosed(true)}

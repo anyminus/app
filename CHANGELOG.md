@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.14 — 2026-11-29
+- Cloud account profile: first-login guest import, authoritative returning login, cross-device library/history/preferences and per-song sound; preserve existing recording audio preferences. Account-scoped pending edits, revision conflicts, retry and foreground sync; no media or credentials uploaded. Database/Worker rollout and device acceptance required.
+
 ## 0.6.13 — 2026-11-29
 - Synchronize native Telegram header/background colors with the app theme and active cover tint; restore the base tint after leaving karaoke. Keep native close/menu controls and existing centered recording trigger. Browser behavior unchanged.
 

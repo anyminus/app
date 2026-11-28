@@ -33,6 +33,8 @@ export function createDemoApi(origin,fetcher=fetch){
  invalidateAuth:()=>{session=null},
  telegram:(initData,signal)=>call('/v1/auth/telegram',{method:'POST',body:{initData},signal}),
  telegramStart:(challenge,signal)=>call('/v1/auth/telegram/start',{method:'POST',body:{challenge},signal}),
+ /** @param {string} token @param {Record<string,unknown>|null} mutation @param {AbortSignal} [signal] */
+ accountProfile:(token,mutation,signal)=>call('/v1/profile/account',{method:mutation===null?'GET':'POST',...(mutation===null?{}:{body:mutation}),token,signal}),
  recordingAudioPreferences:(token,patch,signal)=>call('/v1/profile/recording-audio',{method:patch===null?'GET':'POST',...(patch===null?{}:{body:{patch}}),token,signal}),
  telegramExchange:(code,state,verifier,signal)=>call('/v1/auth/telegram/exchange',{method:'POST',body:{code,state,verifier},signal}),
  metadata:(id,token,signal,verifyLyrics=false)=>call('/demo/track-metadata/'+encodeURIComponent(id)+(verifyLyrics?'?verifyLyrics=1':''),{token,signal}),
