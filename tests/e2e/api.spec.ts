@@ -325,3 +325,28 @@ test('search typed during Mini App sign-in survives account hydration',async({pa
   await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();
  }finally{release()}
 });
+
+
+test('browser OAuth callback can recover a matching pending transaction in a new Safari tab',async({page})=>{
+ await mockApi(page);let exchanged=0;
+ await page.addInitScript(()=>{if(location.search.includes('code=newtab')){sessionStorage.removeItem('anyminus:telegram-oidc-pending');localStorage.setItem('anyminus:telegram-oidc-pending:newtab-state',JSON.stringify({state:'newtab-state',verifier:'v'.repeat(43),returnHash:'#/profile',expires:Date.now()+60000}))}});
+ await page.route(/^https:\/\/[^/]+\/v1\/auth\/telegram\/exchange$/,async r=>{
+  const headers={'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'content-type','Access-Control-Allow-Methods':'POST, OPTIONS'};
+  if(r.request().method()==='OPTIONS'){await r.fulfill({status:204,headers});return}
+  exchanged++;expect(r.request().postDataJSON()).toEqual({code:'newtab',state:'newtab-state',verifier:'v'.repeat(43)});
+  await r.fulfill({json:{accessToken:'test-telegram-only',tokenType:'Bearer',expiresIn:1800,name:'Browser Telegram'},headers});
+ });
+ await page.goto('/?code=newtab&state=newtab-state');
+ await expect(page.getByRole('heading',{name:'Browser Telegram'})).toBeVisible();
+ expect(exchanged).toBe(1);expect(await page.evaluate(()=>localStorage.getItem('anyminus:telegram-oidc-pending:newtab-state'))).toBeNull();
+});
+test('browser OAuth exchange exposes safe server error code without leaking credentials',async({page})=>{
+ await mockApi(page);await page.addInitScript(()=>{if(location.search.includes('code=fixture'))sessionStorage.setItem('anyminus:telegram-oidc-pending',JSON.stringify({state:'fixture-state',verifier:'v'.repeat(43),returnHash:'#/profile',expires:Date.now()+60000}))});
+ await page.route(/^https:\/\/[^/]+\/v1\/auth\/telegram\/exchange$/,async r=>{
+ const headers={'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'content-type','Access-Control-Allow-Methods':'POST, OPTIONS'};
+ if(r.request().method()==='OPTIONS'){await r.fulfill({status:204,headers});return}
+ await r.fulfill({status:401,json:{error:{code:'telegram_code_rejected'}},headers});
+ });
+ await page.goto('/?code=fixture&state=fixture-state');await expect(page.getByText('[telegram_code_rejected]',{exact:false})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Войти через Telegram'})).toBeVisible();
+});

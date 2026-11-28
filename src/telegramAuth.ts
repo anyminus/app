@@ -36,6 +36,26 @@ function loadSdk(){
 const PENDING='anyminus:telegram-oidc-pending';
 const CALLBACK='https://anyminus.github.io/app/';
 type Pending={state:string;verifier:string;returnHash:string;returnPath?:string;expires:number};
+// Safari can open the OAuth return in another tab. Keep a short-lived,
+// same-origin transaction backup, never a persistent access token.
+const BACKUP=PENDING+':';
+function cleanupPending(){try{const now=Date.now();for(const key of Object.keys(localStorage)){if(!key.startsWith(BACKUP))continue;try{const p=JSON.parse(localStorage.getItem(key)||'null');if(!p||!Number.isFinite(p.expires)||p.expires<=now||p.expires>now+600000)localStorage.removeItem(key)}catch{localStorage.removeItem(key)}}}catch{}}
+function persistPending(p:Pending){
+ cleanupPending();
+ let saved=false;try{sessionStorage.setItem(PENDING,JSON.stringify(p));saved=true}catch{}
+ try{localStorage.setItem(BACKUP+p.state,JSON.stringify(p));saved=true}catch{}
+ if(!saved)throw Error('OAuth storage unavailable');
+}
+function takePending(state:string|null):Pending|null{
+ cleanupPending();if(!state||!(/^[A-Za-z0-9_-]{1,2048}$/).test(state))return null;
+ let p:Pending|null=null;
+ try{const candidate=JSON.parse(sessionStorage.getItem(PENDING)||'null');if(candidate?.state===state){p=candidate;sessionStorage.removeItem(PENDING)}}catch{}
+ try{if(!p)p=JSON.parse(localStorage.getItem(BACKUP+state)||'null');localStorage.removeItem(BACKUP+state)}catch{}
+ return p;
+}
+function clearPending(){try{const p=JSON.parse(sessionStorage.getItem(PENDING)||'null');if(typeof p?.state==='string')localStorage.removeItem(BACKUP+p.state)}catch{}try{sessionStorage.removeItem(PENDING)}catch{}cleanupPending()}
+function oauthError(code:string){return trUi('Не удалось подтвердить вход через Telegram. Попробуйте ещё раз.')+' ['+code+']'}
+function exchangeError(e:unknown){if(e&&typeof e==='object'&&'status' in e){const status=Number(e.status);const code='apiCode' in e?e.apiCode:null;return oauthError(typeof code==='string'&&/^[a-z_]{1,64}$/.test(code)?code:'HTTP '+status)}return oauthError('exchange_failed')}
 function b64(bytes:Uint8Array){return btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/g,'')}
 function safeHash(value:unknown){return typeof value==='string'&&/^#\/(?:profile|track\/\d{1,20})$/.test(value)?value:'#/profile'}
 function validSession(response:any):response is {accessToken:string;expiresIn:number;tokenType:'Bearer';name?:string}{
@@ -46,7 +66,7 @@ export function useTelegramAuth(){
  const ref=useRef<Session|null>(null),inflight=useRef<Promise<void>|null>(null),controller=useRef<AbortController|null>(null),generation=useRef(0);
  const callbackHandled=useRef(false);
  const getToken=useCallback(()=>ref.current&&ref.current.expires>Date.now()?ref.current.token:null,[]);
- const logout=useCallback(()=>{try{sessionStorage.removeItem(PENDING)}catch{}forgetBrowserSession();generation.current++;controller.current?.abort();ref.current=null;setSession(null);setBusy(false);setError('')},[]);
+ const logout=useCallback(()=>{clearPending();forgetBrowserSession();generation.current++;controller.current?.abort();ref.current=null;setSession(null);setBusy(false);setError('')},[]);
  const authenticate=useCallback(async(initData:string)=>{
   if(inflight.current)return inflight.current;
   const version=generation.current,c=new AbortController();controller.current=c;setBusy(true);setError('');
@@ -72,13 +92,12 @@ export function useTelegramAuth(){
    if(callbackHandled.current)return;
    callbackHandled.current=true;setMode('browser');forgetBrowserSession();
    const code=params.get('code'),state=params.get('state');
-   let pending:Pending|null=null;
-   try{pending=JSON.parse(sessionStorage.getItem(PENDING)||'null');sessionStorage.removeItem(PENDING)}catch{}
+   const pending=takePending(state);
    const clean=new URL(location.href);
    for(const key of ['code','state','error','error_description','iss','session_state'])clean.searchParams.delete(key);
    history.replaceState(history.state,'',clean.pathname+clean.search+clean.hash);
    if(!pending||!code||!state||state!==pending.state||typeof pending.verifier!=='string'||!Number.isFinite(pending.expires)||pending.expires<=Date.now()){
-    setError(trUi('Не удалось подтвердить вход через Telegram. Попробуйте ещё раз.'));location.hash=safeHash(pending?.returnHash);return;
+    setError(oauthError(!state||!code?'callback_missing':!pending?'state_missing':pending.expires<=Date.now()?'state_expired':'state_invalid'));location.hash=safeHash(pending?.returnHash);return;
    }
    const version=generation.current,c=new AbortController();controller.current=c;setBusy(true);
    const timer=window.setTimeout(()=>c.abort(),18000);
@@ -90,7 +109,7 @@ export function useTelegramAuth(){
     const next={token:response.accessToken,expires:Date.now()+response.expiresIn*1000,name:typeof response.name==='string'?response.name.slice(0,100)||'Telegram':'Telegram'};
     ref.current=next;setSession(next);saveBrowserSession(next);
     if(path===PREVIEW_PATH&&location.pathname!==path){location.replace(path+returnHash);return}
-   }catch{if(version===generation.current)setError(trUi('Не удалось подтвердить вход через Telegram. Попробуйте ещё раз.'))}
+   }catch(e){if(version===generation.current)setError(exchangeError(e))}
    finally{clearTimeout(timer);if(version===generation.current){setBusy(false);if(path!==PREVIEW_PATH||!ref.current||location.pathname===path)location.hash=returnHash}}})();
    return;
   }
@@ -130,7 +149,7 @@ export function useTelegramAuth(){
    const url=new URL(result.url);
    if(url.origin!=='https://oauth.telegram.org'||url.pathname!=='/auth'||url.username||url.password||url.hash||typeof result.state!=='string'||!result.state||url.searchParams.get('state')!==result.state||url.searchParams.get('code_challenge')!==challenge||url.searchParams.get('code_challenge_method')!=='S256'||url.searchParams.get('redirect_uri')!==CALLBACK||!Number.isFinite(result.expiresIn)||result.expiresIn<=0||result.expiresIn>600)throw Error(trUi('Некорректный ответ Telegram'));
    const pending:Pending={state:result.state,verifier,returnHash:trackId&&/^\d{1,20}$/.test(trackId)?'#/track/'+trackId:'#/profile',returnPath:returnPath(location.pathname),expires:Date.now()+result.expiresIn*1000};
-   sessionStorage.setItem(PENDING,JSON.stringify(pending));location.assign(url.href);
+   persistPending(pending);location.assign(url.href);
   }catch(e){if(version===generation.current)setError(e instanceof Error&&'status' in e&&e.status===503?trUi('Вход через Telegram пока не настроен.'):trUi('Не удалось открыть вход через Telegram. Попробуйте ещё раз.'))}
   finally{clearTimeout(timer);if(version===generation.current)setBusy(false)}
  }

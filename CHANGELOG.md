@@ -570,3 +570,5 @@
 - Fix search input disappearing when Mini App sign-in completes during typing: keep the transient query across profile hydration, clear on sign-out/session change, never import unrelated stored history. Regression test added; no version bump.
 
 - CI only: split all E2E tests into two parallel runners; cache npm downloads and run unit tests, Storybook, diagnostics and artifact upload only once. Require both shards before deployment. No application version bump.
+
+- Fix browser Telegram login continuity when Safari returns in a different tab: expiring same-origin PKCE transaction backup, consumed on callback, no persistent bearer. Surface safe exchange error codes to distinguish state, provider and server failures. No version bump.
