@@ -39,7 +39,9 @@ test('shared link recovers from a transient auth gateway error',async({page})=>{
 });
 
 import {readFileSync} from 'node:fs';
-const appVersion=JSON.parse(readFileSync(new URL('../../package.json',import.meta.url),'utf8')).version as string;
+import {buildVersion} from '../../src/build-version.mjs';
+const pkg=JSON.parse(readFileSync(new URL('../../package.json',import.meta.url),'utf8'));
+const appVersion=buildVersion(pkg.version,process.env.GITHUB_RUN_NUMBER,process.env.GITHUB_RUN_ATTEMPT);
 test('home and profile display the package version',async({page})=>{await mockApi(page);await page.goto('/#/home');await expect(page.locator('.brand-header .app-version')).toHaveText('v'+appVersion);await page.getByRole('navigation').getByRole('button',{name:'Профиль',exact:true}).click();await expect(page.getByText('ANYMINUS '+appVersion,{exact:true})).toBeVisible()});
 
 test('published release notice is global, does not reload automatically, and supports later or explicit reload',async({page})=>{
@@ -134,3 +136,5 @@ test('cold shared link downloads both stems without relying on browser cookies',
  await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:20000});
  expect(playback).toBe(1);expect(requested.sort()).toEqual(['instrumental','vocals']);expect(api.media).toBe(2);expect(api.enqueued).toBe(0);
 });
+
+test('production channel has no experimental marker and manifest matches build',async({page,request})=>{await mockApi(page);await page.goto('/#/home');await expect(page.locator('.app')).toHaveAttribute('data-channel','production');await expect(page.locator('.experimental-label')).toHaveCount(0);const manifest=await (await request.get('/version.json')).json();expect(manifest.channel).toBe('production');expect(manifest.version).toBe(appVersion)});

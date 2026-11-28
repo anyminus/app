@@ -27,3 +27,6 @@ Preview vocal balance revision: post-fader stereo RMS feedback, stronger bounded
 Preview Smart Mastering: optional local post-recording loudness normalization, video packet copy and original-file fallback (`27a268600e304dfc962e5f1afa6cfb21e730a60e`).
 
 Production 0.6.1 / experimental 0.6.2: account recording settings and balanced defaults. Experimental revision `8407bb47ac4596a9cb233e7f262741526ad5043b`. Independent numeric channel versions; only main creates a GitHub Release. Deployment status is confirmed by the actual Pages job, not by commit or branch build.
+
+## Automatic build identity (main 0.6.2 / preview 0.6.3)
+Both output bundles embed their source semantic version plus GitHub Actions run number and attempt, for example 0.6.2+125.1 and 0.6.3+125.1. Each fresh main workflow builds both bundles with the same publishing run identity; branch-only CI is not a publication. Failed/skipped workflow runs can leave gaps. A deploy-only rerun of an existing artifact retains its version. GitHub Release tags use only the source version. Preview uses amber EXP labels and stripe; production does not. Update notice compares source and build numbers. Preview source revision `d256395716e37e189708569a2cd34fd8176b59fc`.

@@ -2,14 +2,16 @@ import {defineConfig} from 'vite';
 import react from '@vitejs/plugin-react';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
-import {version} from './package.json';
+import {version,anyminusChannel} from './package.json';
+import {buildVersion} from './src/build-version.mjs';
+const deployedVersion=buildVersion(version,process.env.GITHUB_RUN_NUMBER,process.env.GITHUB_RUN_ATTEMPT);
 import notes from './release-notes.json';
 import {releaseHighlights} from './src/release-version.mjs';
 const require=createRequire(import.meta.url);
 // Both files are part of the exact same Pages deployment artifact as index.html.
-const manifest=()=>JSON.stringify({schemaVersion:1,version,highlights:notes.version===version?releaseHighlights(notes):[]})+'\n';
+const manifest=()=>JSON.stringify({schemaVersion:1,version:deployedVersion,channel:anyminusChannel,highlights:notes.version===version?releaseHighlights(notes):[]})+'\n';
 const worklet=()=>readFileSync(require.resolve('signalsmith-stretch'));
-export default defineConfig({base:'./',plugins:[react(),{
+export default defineConfig({base:'./',define:{__ANYMINUS_VERSION__:JSON.stringify(deployedVersion)},plugins:[react(),{
  name:'anyminus-release-artifacts',
  generateBundle(){
   this.emitFile({type:'asset',fileName:'version.json',source:manifest()});

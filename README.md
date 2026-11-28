@@ -41,3 +41,6 @@ Provider-ranked artist songs use explicit 20-track continuation where available.
 
 ### Версии 0.6.1 / 0.6.2 EXP
 [Основной релиз](docs/releases/v0.6.1.md) · [экспериментальный канал](https://github.com/anyminus/app/blob/prototype/smart-vocal-mix/docs/releases/v0.6.2.md). Версии каналов независимы; GitHub Release создаётся только для main после CI и Pages. Реальная синхронизация аккаунта требует live-проверки.
+
+### Номер деплоя
+Каждая новая сборка Pages показывает версию исходников и номер workflow/попытки, например `0.6.2+125.1`. Экспериментальная сборка имеет янтарный маркер EXP. Подробнее: [Pages и нумерация](docs/pages-previews.md).

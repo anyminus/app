@@ -1,3 +1,5 @@
 # Release discipline
 
 For every user-visible application update, advance the version in package.json for the affected channel, synchronize release-notes.json and CHANGELOG.md, and update docs/releases/v<version>.md plus relevant README, architecture, API and project-state documentation. Production and preview are independent numeric version channels; never publish a preview as a production release. Documentation-only rebuilds need not change the unaffected application's version. Record CI/deployment status as observed, not assumed; a green build does not prove physical-device acceptance. Keep historical notes intact. Follow the owner's existing authorization and repository policies.
+
+Every fresh Pages workflow build must include its automatically increasing GitHub workflow run number and attempt in the displayed version and version.json, including preview artifacts rebuilt from unchanged source. Increment the affected channel's source patch version for functional updates and update changelog/release docs. Retrying deployment of an identical artifact is not a new build. No manual counter commits from CI.

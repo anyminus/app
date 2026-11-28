@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.2 — 2026-11-29
+- Show deployment-specific build identity in home/profile and version.json: `version+workflowRun.attempt`. New workflow builds increment the run number; full rebuild retries increment the attempt. Re-deploying an identical artifact retains its number.
+- Release notices recognize newer builds of the same source version. Production GitHub Release tags remain source semantic versions. Experimental 0.6.3 has amber EXP markers; main retains the standard theme.
+- Update release discipline, tests and Pages documentation. [Release notes](docs/releases/v0.6.2.md).
+
 ## 0.6.1 — 2026-11-29
 - Account-specific recording audio preferences for verified Telegram sessions: shared partial updates with the preview, local per-account cache, pending offline writes, and guest isolation. API and owner RLS require core migrations 0020–0021.
 - New recording defaults: music 70%, voice 100%, voice boost +3 dB, echo/reverb off. Existing persisted choices are retained; main retains its existing DSP.

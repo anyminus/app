@@ -1,5 +1,8 @@
 # Frontend architecture
 
+## Build identity and channel (0.6.2 main / 0.6.3 preview)
+Vite embeds the semantic source version plus validated GitHub workflow run/attempt metadata in the application and version.json. The same main Pages workflow identity flows into its independent preview builds. The comparator orders numeric source and build components. Local builds without CI metadata use source version only. The package channel distinguishes production and experimental UI. See [Pages previews](pages-previews.md).
+
 ## Account recording audio settings (0.6.1)
 Verified Telegram bearer authorizes GET/POST recording preferences. Guest values remain local; per-account cache and pending patches survive offline use. Server merges top-level fields, so main preserves preview-only settings. New defaults: 70% backing, 100% voice, +3 dB boost. Main DSP remains unchanged. See [recording profile](recording-audio-preferences.md).
 
