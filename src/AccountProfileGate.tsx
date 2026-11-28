@@ -4,10 +4,10 @@ import {AccountProfileStore,openAccountProfile,ProfileStorageContext,useProfileS
 export function AccountProfileGate({token,onLogout,children}:{token:string;onLogout:()=>void;children:ReactNode}){
  const [attempt,setAttempt]=useState(0),[store,setStore]=useState<AccountProfileStore|null>(null),[error,setError]=useState(false);
  useEffect(()=>{
-  const c=new AbortController();let opened:AccountProfileStore|null=null;setStore(null);setError(false);
+  const c=new AbortController();let opened:AccountProfileStore|null=null,disposed=false;setStore(null);setError(false);
   const timer=setTimeout(()=>c.abort(),20000);
-  void openAccountProfile(token,c.signal).then(s=>{if(c.signal.aborted){s.dispose();return}opened=s;setStore(s)}).catch(()=>{setError(true)}).finally(()=>clearTimeout(timer));
-  return()=>{c.abort();clearTimeout(timer);opened?.dispose()};
+  void openAccountProfile(token,c.signal).then(s=>{if(c.signal.aborted){s.dispose();return}opened=s;setStore(s)}).catch(()=>{if(!disposed)setError(true)}).finally(()=>clearTimeout(timer));
+  return()=>{disposed=true;c.abort();clearTimeout(timer);opened?.dispose()};
  },[token,attempt]);
  return store?<ProfileStorageContext.Provider value={store}>{children}</ProfileStorageContext.Provider>:<div className="app dark"><main className="content" role={error?'alert':'status'}><h1>{trUi('Профиль')}</h1><p>{trUi(error?'Не удалось загрузить профиль. Локальные данные сохранены.':'Загружаем профиль…')}</p>{error&&<button className="primary" onClick={()=>setAttempt(n=>n+1)}>{trUi('Повторить')}</button>}<button className="secondary" onClick={onLogout}>{trUi('Выйти из аккаунта')}</button></main></div>;
 }

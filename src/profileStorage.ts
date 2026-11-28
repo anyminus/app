@@ -65,7 +65,7 @@ export class AccountProfileStore implements ProfileStorage {
  removeItem(key:string){if(this.stopped)return;if(!isProfileKey(key)){guestProfileStorage.removeItem(key);return}this.edit(key,null)}
  private edit(key:string,value:string|null){
   if(this.getItem(key)===value)return;
-  const before=this.pending[key]?.before??this.base[key]??null;
+  const before=Object.hasOwn(this.pending,key)?this.pending[key].before:this.base[key]??null;
   if(value===(this.base[key]??null)&&!this.running)delete this.pending[key];else this.pending[key]={before,value};
   this.rebase();this.persist();this.emit(key);this.updateStatus();this.schedule(350);
  }

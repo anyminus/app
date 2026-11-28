@@ -29,7 +29,10 @@ import {SortableTrackList} from './SortableTrackList';
 import {PlaylistManager,type Playlist} from './PlaylistManager';
 import {registerProfileTap,toggleFavoritePlaylist,pruneFavoritePlaylists} from './playlists.mjs';
 type Entity={type:'track'|'artist';id:string;authorId?:string;title:string;subtitle:string;color:string;artworkUrl?:string|null;playback?:PlaybackSettings;time?:number};
-function useStored<T>(key:string,initial:T){return useProfileStored(key,initial,key==='real-track-cache'?value=>value&&typeof value==='object'?Object.fromEntries(Object.entries(value).filter(([,item])=>!(item as LiveTrack)?.metadataUnavailable)) as T:value:undefined)}
+function useStored<T>(key:string,initial:T){return useProfileStored(key,initial)}
+// Public metadata cache is not account data; preserve the original in-session
+// metadata-unavailable fallback while dropping stale placeholders on reload.
+function useTrackCache(){const [value,set]=useState<Record<string,LiveTrack>>(()=>{try{const raw=JSON.parse(localStorage.getItem('anyminus:real-track-cache')||'{}');return Object.fromEntries(Object.entries(raw).filter(([,item])=>!(item as LiveTrack)?.metadataUnavailable)) as Record<string,LiveTrack>}catch{return {}}});useEffect(()=>{try{localStorage.setItem('anyminus:real-track-cache',JSON.stringify(value))}catch{}},[value]);return [value,set] as const}
 const toTrack=(t:LiveTrack):Track=>({id:t.providerTrackId,title:t.title,artist:t.artist,artistId:t.artistCredits?.[0]?.author_id??t.artist,artistCredits:t.artistCredits,durationSeconds:(t.durationMs??0)/1000,ready:!!t.pairOperationId,providerLyricsFormat:t.providerLyricsFormat,lyricsFormat:t.lyricsFormat,genre:'',color:'#7961bd',artworkUrl:coverFor(t.providerTrackId,t.coverUrl)});
 export function App(){
  const telegram=useTelegramAuth();
@@ -57,7 +60,7 @@ function AppContent({telegram}:{telegram:ReturnType<typeof useTelegramAuth>}){
  const [storedSearchHistory,setSearchHistory]=useStored<string[]>('search-history-v1',[]);
  const searchHistory=normalizeSearchHistory(storedSearchHistory);
  const recordSearch=useCallback((value:string)=>setSearchHistory(old=>rememberSearch(old,value)),[setSearchHistory]);
- const [favorites,setFavorites]=useStored<string[]>('real-favorites',[]),[history,setHistory]=useStored<string[]>('real-history',[]),[playlists,setPlaylists]=useStored<Playlist[]>('real-playlists',[]),[favoritePlaylists,setFavoritePlaylists]=useStored<string[]>('real-favorite-playlists',[]),[cache,setCache]=useStored<Record<string,LiveTrack>>('real-track-cache',{});
+ const [favorites,setFavorites]=useStored<string[]>('real-favorites',[]),[history,setHistory]=useStored<string[]>('real-history',[]),[playlists,setPlaylists]=useStored<Playlist[]>('real-playlists',[]),[favoritePlaylists,setFavoritePlaylists]=useStored<string[]>('real-favorite-playlists',[]),[cache,setCache]=useTrackCache();
  const [lyricsSubscriptions,setLyricsSubscriptions]=useStored<LyricsSubscriptions>('lyrics-subscriptions',{});
  const [karaokeNotices,setKaraokeNotices]=useStored<KaraokeNotices>('karaoke-notifications',{});
  const queueLocks=useRef(new Set<string>());
