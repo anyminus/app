@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.8 — 2026-11-29
+- Update creation regressions for required Telegram authorization; fixture rejects demo-only creation, guests/rejected/logged-out users cannot submit; authorized creation tests use verified session fixture.
+
 ## 0.6.7 — 2026-11-29
 - Forward verified Telegram bearer on dispatched searches. Bind playback analytics to the session at actual playback start, never to a later account; batch per session. Expired events cannot be attributed to another account. Server audit and database required; offline and expired session events are best effort.
 
