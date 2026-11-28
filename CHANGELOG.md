@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.11 — 2026-11-29
+- Fix TS2345 in authenticated search by declaring the optional bearer type. Position the fullscreen record trigger relative to the song header, not the screen. Recalculate onboarding geometry when Telegram fullscreen/safe-area changes; keep tips inside lyrics viewport.
+
 ## 0.6.10 — 2026-11-29
 - Correct optional Telegram bearer type on search API to resolve TS2345 in production and preview builds.
 

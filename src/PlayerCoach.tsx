@@ -146,11 +146,13 @@ export function PlayerCoach({ready,playing,recording,coverCoachVisible,hasCover,
    const left=Math.max(8,lyrics.left-r.left),right=Math.min(r.width-8,lyrics.right-r.left),available=Math.max(0,right-left);
    const width=Math.min(available,320),height=Math.min(panel.current?.offsetHeight??150,Math.max(0,lyrics.height-8));
    const anchor=b?b.top-r.top:lyrics.top-r.top;
+   // The recording trigger can sit above the song header in Telegram fullscreen. Keep every tip below native chrome, inside the lyrics viewport.
    const top=Math.max(lyrics.top-r.top+4,Math.min(lyrics.bottom-r.top-height-4,anchor-height-10));
    setGeometry({left:left+(available-width)/2,top,width,maxHeight:Math.max(0,lyrics.height-8),helpTop:lyrics.top-r.top+3,helpRight:r.right-lyrics.right+3});
   }
   measure();const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(measure);observer?.observe(root);const lyrics=root.querySelector('.karaoke-lyrics');if(lyrics)observer?.observe(lyrics);if(panel.current)observer?.observe(panel.current);if(target)observer?.observe(target);
-  window.addEventListener('resize',measure);return()=>{observer?.disconnect();window.removeEventListener('resize',measure);target?.removeAttribute('data-player-coach-target')};
+  const viewportObserver=new MutationObserver(measure);viewportObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-telegram-fullscreen','style']});
+  window.addEventListener('resize',measure);return()=>{observer?.disconnect();viewportObserver.disconnect();window.removeEventListener('resize',measure);target?.removeAttribute('data-player-coach-target')};
  },[eligible,visible,active?.id,focus]);
  useEffect(()=>{if(recording||ended)setManual(false)},[recording,ended]);
  const index=active?steps.findIndex(step=>step.id===active.id):-1;
