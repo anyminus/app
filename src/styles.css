@@ -362,3 +362,6 @@ html[data-telegram-fullscreen] .karaoke-header .karaoke-video-trigger-host .vide
 /* Only Telegram fullscreen: clear the native top controls on ordinary screens.
    Karaoke has separate fixed-player safe-area padding. Browsers stay unchanged. */
 html[data-telegram-fullscreen] body:not(.karaoke-open) .app>.content{padding-top:calc(18px + max(env(safe-area-inset-top,0px),var(--am-tg-safe-top,0px)) + var(--am-tg-content-top,44px));}
+
+/* Authenticated Telegram avatar; leave guest icon and profile layout unchanged. */
+.profile-card .avatar{overflow:hidden;flex-shrink:0}.profile-avatar-photo{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}

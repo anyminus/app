@@ -3,7 +3,8 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {api} from './catalog';
 type WebApp={initData?:string;platform?:string;ready?:()=>void;expand?:()=>void;requestFullscreen?:()=>void;isVersionAtLeast?:(version:string)=>boolean;isFullscreen?:boolean;safeAreaInset?:{top?:number};contentSafeAreaInset?:{top?:number};onEvent?:(name:string,callback:()=>void)=>void;offEvent?:(name:string,callback:()=>void)=>void;openTelegramLink?:(url:string)=>void};
 type TelegramWindow=Window & {Telegram?:{WebApp?:WebApp}};
-type Session={token:string;expires:number;name:string};
+type Session={token:string;expires:number;name:string;photoUrl?:string};
+function safeProfilePhoto(value:unknown):string|undefined{if(typeof value!=='string'||value.length>2048)return;try{const u=new URL(value);if(u.protocol==='https:'&&!u.username&&!u.password&&!u.hash)return u.href}catch{}}
 const webApp=()=> (window as TelegramWindow).Telegram?.WebApp;
 // Capture Telegram's signed launch payload before SPA navigation changes the hash. Server verification remains mandatory.
 const launchInitData=new URLSearchParams(location.hash.slice(1)).get('tgWebAppData')??new URLSearchParams(location.search).get('tgWebAppData')??'';
@@ -20,7 +21,7 @@ function expandMiniApp(){
  const SESSION='anyminus:telegram-browser-session-v1';
  function forgetBrowserSession(){try{sessionStorage.removeItem(SESSION)}catch{}}
  function saveBrowserSession(next:Session){try{sessionStorage.setItem(SESSION,JSON.stringify(next))}catch{}}
- function restoreBrowserSession():Session|null{try{const x=JSON.parse(sessionStorage.getItem(SESSION)||'null');if(x&&typeof x.token==='string'&&x.token.length>0&&x.token.length<=8192&&typeof x.name==='string'&&x.name.length<=100&&Number.isFinite(x.expires)&&x.expires>Date.now()&&x.expires<=Date.now()+1800_000)return x}catch{}forgetBrowserSession();return null}
+ function restoreBrowserSession():Session|null{try{const x=JSON.parse(sessionStorage.getItem(SESSION)||'null');if(x&&typeof x.token==='string'&&x.token.length>0&&x.token.length<=8192&&typeof x.name==='string'&&x.name.length<=100&&Number.isFinite(x.expires)&&x.expires>Date.now()&&x.expires<=Date.now()+1800_000)return {...x,photoUrl:safeProfilePhoto(x.photoUrl)}}catch{}forgetBrowserSession();return null}
  const PREVIEW_PATH='/app/prototype/smart-vocal-mix/';
  const ROOT_PATH='/app/';
  function returnPath(value:unknown){return value===PREVIEW_PATH?PREVIEW_PATH:ROOT_PATH}
@@ -58,7 +59,7 @@ function oauthError(code:string){return trUi('Не удалось подтвер
 function exchangeError(e:unknown){if(e&&typeof e==='object'&&'status' in e){const status=Number(e.status);const code='apiCode' in e?e.apiCode:null;return oauthError(typeof code==='string'&&/^[a-z_]{1,64}$/.test(code)?code:'HTTP '+status)}return oauthError('exchange_failed')}
 function b64(bytes:Uint8Array){return btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/g,'')}
 function safeHash(value:unknown){return typeof value==='string'&&/^#\/(?:profile|track\/\d{1,20})$/.test(value)?value:'#/profile'}
-function validSession(response:any):response is {accessToken:string;expiresIn:number;tokenType:'Bearer';name?:string}{
+function validSession(response:any):response is {accessToken:string;expiresIn:number;tokenType:'Bearer';name?:string;photoUrl?:string}{
  return typeof response?.accessToken==='string'&&!!response.accessToken&&Number.isFinite(response.expiresIn)&&response.expiresIn>0&&response.expiresIn<=86400&&response.tokenType==='Bearer';
 }
 export function useTelegramAuth(){
@@ -76,9 +77,9 @@ export function useTelegramAuth(){
    if(c.signal.aborted||generation.current!==version)return;
    if(!validSession(response))throw Error(trUi('Некорректный ответ авторизации'));
    // Display name is read only after the backend accepted the signed initData. It never grants permissions.
-   let name='Telegram';let start='';
-   try{const params=new URLSearchParams(initData),user=JSON.parse(params.get('user')||'{}');name=[user.first_name,user.last_name].filter(v=>typeof v==='string').join(' ').trim().slice(0,100)||'Telegram';start=params.get('start_param')||''}catch{}
-   const next={token:response.accessToken,expires:Date.now()+response.expiresIn*1000,name};
+   let name='Telegram';let start='';let photoUrl:string|undefined;
+   try{const params=new URLSearchParams(initData),user=JSON.parse(params.get('user')||'{}');name=[user.first_name,user.last_name].filter(v=>typeof v==='string').join(' ').trim().slice(0,100)||'Telegram';start=params.get('start_param')||'';photoUrl=safeProfilePhoto(user.photo_url)}catch{}
+   const next={token:response.accessToken,expires:Date.now()+response.expiresIn*1000,name,photoUrl};
    ref.current=next;setSession(next);
    if(!location.hash.startsWith('#/')&&/^track_\d{1,20}$/.test(start))location.hash='#/track/'+start.slice(6);
    else if(!location.hash.startsWith('#/')&&start==='profile')location.hash='#/profile';
@@ -106,7 +107,7 @@ export function useTelegramAuth(){
     const response=await api.telegramExchange(code,state,pending!.verifier,c.signal);
     if(c.signal.aborted||version!==generation.current)return;
     if(!validSession(response))throw Error(trUi('Некорректный ответ авторизации'));
-    const next={token:response.accessToken,expires:Date.now()+response.expiresIn*1000,name:typeof response.name==='string'?response.name.slice(0,100)||'Telegram':'Telegram'};
+    const next={token:response.accessToken,expires:Date.now()+response.expiresIn*1000,name:typeof response.name==='string'?response.name.slice(0,100)||'Telegram':'Telegram',photoUrl:safeProfilePhoto(response.photoUrl)};
     ref.current=next;setSession(next);saveBrowserSession(next);
     if(path===PREVIEW_PATH&&location.pathname!==path){location.replace(path+returnHash);return}
    }catch(e){if(version===generation.current)setError(exchangeError(e))}

@@ -113,14 +113,15 @@ test('verified Telegram session displays profile and logout blocks creation',asy
 });
 test('browser OIDC callback validates stored state and restores profile',async({page})=>{
  const api=await mockApi(page);let exchanged=0;
+ await page.route('https://cdn4.telesco.pe/file/avatar.jpg',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="purple"/></svg>'}));
  await page.addInitScript(()=>{if(location.search.includes('code=fixture'))sessionStorage.setItem('anyminus:telegram-oidc-pending',JSON.stringify({state:'fixture-state',verifier:'v'.repeat(43),returnHash:'#/profile',expires:Date.now()+60000}))});
  await page.route(/^https:\/\/[^/]+\/v1\/auth\/telegram\/exchange$/,async r=>{
   const headers={'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'content-type','Access-Control-Allow-Methods':'POST, OPTIONS'};
   if(r.request().method()==='OPTIONS'){await r.fulfill({status:204,headers});return}
   exchanged++;expect(r.request().postDataJSON()).toEqual({code:'fixture',state:'fixture-state',verifier:'v'.repeat(43)});
-  await r.fulfill({json:{accessToken:'test-telegram-only',tokenType:'Bearer',expiresIn:1800,name:'Browser Telegram'},headers});
+  await r.fulfill({json:{accessToken:'test-telegram-only',tokenType:'Bearer',expiresIn:1800,name:'Browser Telegram',photoUrl:'https://cdn4.telesco.pe/file/avatar.jpg'},headers});
  });
- await page.goto('/?code=fixture&state=fixture-state');await expect(page.getByRole('heading',{name:'Browser Telegram'})).toBeVisible();expect(exchanged).toBe(1);expect(new URL(page.url()).search).toBe('');expect(await page.evaluate(()=>sessionStorage.getItem('anyminus:telegram-oidc-pending'))).toBeNull();expect(api.enqueued).toBe(0);await page.reload();await expect(page.getByRole('heading',{name:'Browser Telegram'})).toBeVisible();expect(exchanged).toBe(1);await page.getByRole('button',{name:'Выйти из аккаунта'}).click();await expect(page.getByRole('button',{name:'Войти через Telegram'})).toBeVisible();await page.reload();await expect(page.getByRole('button',{name:'Войти через Telegram'})).toBeVisible();
+ await page.goto('/?code=fixture&state=fixture-state');await expect(page.getByRole('heading',{name:'Browser Telegram'})).toBeVisible();await expect(page.locator('.profile-avatar-photo')).toHaveAttribute('src','https://cdn4.telesco.pe/file/avatar.jpg');expect(exchanged).toBe(1);expect(new URL(page.url()).search).toBe('');expect(await page.evaluate(()=>sessionStorage.getItem('anyminus:telegram-oidc-pending'))).toBeNull();expect(api.enqueued).toBe(0);await page.reload();await expect(page.getByRole('heading',{name:'Browser Telegram'})).toBeVisible();await expect(page.locator('.profile-avatar-photo')).toBeVisible();expect(exchanged).toBe(1);await page.getByRole('button',{name:'Выйти из аккаунта'}).click();await expect(page.getByRole('button',{name:'Войти через Telegram'})).toBeVisible();await expect(page.locator('.profile-avatar-photo')).toHaveCount(0);await page.reload();await expect(page.getByRole('button',{name:'Войти через Telegram'})).toBeVisible();
 });
 test('browser OIDC callback without matching pending state never exchanges',async({page})=>{
  await mockApi(page);let calls=0;await page.route(/^https:\/\/[^/]+\/v1\/auth\/telegram\/exchange$/,r=>{calls++;return r.abort()});

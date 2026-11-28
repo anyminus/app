@@ -572,3 +572,6 @@
 - CI only: split all E2E tests into two parallel runners; cache npm downloads and run unit tests, Storybook, diagnostics and artifact upload only once. Require both shards before deployment. No application version bump.
 
 - Fix browser Telegram login continuity when Safari returns in a different tab: expiring same-origin PKCE transaction backup, consumed on callback, no persistent bearer. Surface safe exchange error codes to distinguish state, provider and server failures. No version bump.
+
+## 0.6.15 — 2026-11-29
+- Display verified Telegram profile avatar in browser and Mini App sessions. HTTPS photo URLs only; missing or failed images retain the existing user icon. Clear on logout, refresh on re-login. No photo upload to Supabase or public storage.
