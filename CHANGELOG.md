@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.13 — 2026-11-29
+- Synchronize native Telegram header/background colors with the app theme and active cover tint; restore the base tint after leaving karaoke. Keep native close/menu controls and existing centered recording trigger. Browser behavior unchanged.
+
 ## 0.6.12 — 2026-11-29
 - Update the stalled Web Audio recovery regression to create karaoke using a verified Telegram fixture. Keep all audio recovery and no-duplicate-download assertions intact.
 

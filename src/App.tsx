@@ -21,6 +21,7 @@ import {normalizeSearchHistory,rememberSearch} from './searchHistory.mjs';
 import {useLyricsWatch,type LyricsSubscriptions} from './lyricsSubscriptions';
 import {useKaraokeWatch,type KaraokeNotices} from './karaokeNotifications';
 import {useTelegramAuth} from './telegramAuth';
+import {useTelegramChrome} from './telegramChrome';
 import {setAnalyticsTokenProvider} from './analytics';
 import {SortableTrackList} from './SortableTrackList';
 import {PlaylistManager,type Playlist} from './PlaylistManager';
@@ -59,6 +60,7 @@ export function App(){
  const verifiedRows=useRef(new WeakMap<LiveTrack,LiveTrack>());
  const visibleRows=useRef<LiveTrack[]>([]);
  const [theme,setTheme]=useStored<'dark'|'light'>('theme','dark'),[name,setName]=useStored('name','Гость'),[font,setFont]=useStored('font',32),[autoScroll,setAutoScroll]=useStored('autoscroll',true);
+ useTelegramChrome(telegram.mode,theme);
  const [brightPlayerBackground,setBrightPlayerBackground]=useStored('bright-player-background',true);
  const [rememberSongPlayback,setRememberSongPlayback]=useStored('remember-song-playback',true);
  const [editingFavorites,setEditingFavorites]=useState(false),[favoriteTab,setFavoriteTab]=useState<'songs'|'playlists'>('songs'),[playlistMode,setPlaylistMode]=useState(()=>{try{return sessionStorage.getItem('anyminus:playlist-mode')==='1'}catch{return false}});

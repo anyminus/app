@@ -250,3 +250,12 @@ test('unknown lyric capability does not hide the create action or prevent explic
 
 test('Mini App rejected initData shows retry, never browser OAuth button',async({page})=>{await mockApi(page,'rejected');await page.goto('/#/profile');await expect(page.getByRole('alert').filter({hasText:'Telegram не подтвердил вход'})).toBeVisible();await expect(page.getByRole('button',{name:'Войти через Telegram'})).toHaveCount(0);await expect(page.getByRole('button',{name:'Повторить',exact:true})).toBeVisible();expect(await page.evaluate(()=>sessionStorage.getItem('anyminus:telegram-browser-session-v1'))).toBeNull()});
 test('Mini App automatically authenticates again on reload without storing bearer',async({page})=>{await mockApi(page,'accepted');await page.goto('/#/profile');await expect(page.getByRole('heading',{name:'Test Telegram'})).toBeVisible();await expect(page.getByRole('button',{name:'Войти через Telegram'})).toHaveCount(0);await page.reload();await expect(page.getByRole('heading',{name:'Test Telegram'})).toBeVisible();expect(await page.evaluate(()=>sessionStorage.getItem('anyminus:telegram-browser-session-v1'))).toBeNull()});
+
+
+test('Mini App native chrome follows app theme',async({page})=>{
+ await mockApi(page,'accepted');
+ await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();
+ await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__chromeColors') as string[])).toContain('header:#101019');
+ await page.getByRole('button',{name:'Сменить тему'}).click();
+ await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__chromeColors') as string[])).toContain('header:#f8f7fc');
+});

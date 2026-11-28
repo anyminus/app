@@ -63,3 +63,7 @@ Authenticated search requests carry the Telegram bearer. Playback start and 70% 
 
 ### Account activity audit
 Authenticated search requests transmit the current Telegram bearer. Playback events retain the originating session in memory and are batched only with the same session. Server logs validated identity, submitted search, karaoke request, actual playback start and 70% distinct coverage. No credentials or media enter the journal. Offline delivery is bounded and best effort; a new account cannot inherit previous playback events. Privacy notice and retention must be approved before broad rollout.
+
+
+### Mini App native chrome
+On Mini App only, synchronize Telegram `setHeaderColor` and `setBackgroundColor` with the current application theme and the existing sampled artwork tint. Fullscreen headers are transparent; the header color is also used to determine native control contrast. Restore base tint when leaving the player or disabling artwork. Older Telegram clients fall back to supported color keys. No attempt is made to hide native close/menu controls.
