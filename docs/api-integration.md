@@ -59,3 +59,7 @@ The client calls `Telegram.WebApp.expand()` during Mini App initialization, and 
 
 ### Activity journal
 Authenticated search requests carry the Telegram bearer. Playback start and 70% coverage events carry the event-time account session, with separate batches per bearer; never attribute queued guest or old-account events to a new account. The server derives the user identity, never accepts a client-supplied user ID. Audit delivery for offline playback is bounded and best effort; server-side search and creation require a successful audit insert.
+
+
+### Account activity audit
+Authenticated search requests transmit the current Telegram bearer. Playback events retain the originating session in memory and are batched only with the same session. Server logs validated identity, submitted search, karaoke request, actual playback start and 70% distinct coverage. No credentials or media enter the journal. Offline delivery is bounded and best effort; a new account cannot inherit previous playback events. Privacy notice and retention must be approved before broad rollout.

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.7 — 2026-11-29
+- Forward verified Telegram bearer on dispatched searches. Bind playback analytics to the session at actual playback start, never to a later account; batch per session. Expired events cannot be attributed to another account. Server audit and database required; offline and expired session events are best effort.
+
 ## 0.6.6 — 2026-11-29
 - Attach verified Telegram bearer to actual search requests; retain event-time authentication in playback analytics batches so account switches cannot misattribute buffered events. No tokens written to persistent storage by analytics. Server journal requires deployed core migration.
 
