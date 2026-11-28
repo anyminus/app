@@ -21,3 +21,5 @@ Preview HQ recording: independent unity accompaniment level, final peak protecti
 Preview Hi-Fi Audio Capture: five monitoring profiles, independent recording mix and explicit fallback (`ae7d28a9a47dff6eeb2b2bd47d0b67bb05b51924`).
 
 Preview vocal monitoring: opt-in headphone playback of processed vocals with independent volume and route-change shutdown (`615cde14cc05c4c2bb7083f548eaa354f73eb658`).
+
+Preview vocal balance revision: post-fader stereo RMS feedback, stronger bounded correction, actual branch meters (`f9c23a7a20ad73beb0c22322db800384a2c4a886`).
