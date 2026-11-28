@@ -1,6 +1,10 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+ "Настройки сохранены в аккаунте": ["Settings saved to account","Einstellungen im Konto gespeichert","Ajustes guardados en la cuenta","Οι ρυθμίσεις αποθηκεύτηκαν στον λογαριασμό"],
+ "Настройки сохранены на устройстве. Синхронизация недоступна.": ["Settings saved on device. Sync unavailable.","Einstellungen lokal gespeichert. Synchronisierung nicht verfügbar.","Ajustes guardados en el dispositivo. Sincronización no disponible.","Οι ρυθμίσεις αποθηκεύτηκαν στη συσκευή. Ο συγχρονισμός δεν είναι διαθέσιμος."],
+ "Загружаем настройки аккаунта…": ["Loading account settings…","Kontoeinstellungen werden geladen…","Cargando ajustes de la cuenta…","Φόρτωση ρυθμίσεων λογαριασμού…"],
+ "Сохраняем настройки аккаунта…": ["Saving account settings…","Kontoeinstellungen werden gespeichert…","Guardando ajustes de la cuenta…","Αποθήκευση ρυθμίσεων λογαριασμού…"],
  "Видеокараоке: маска, эффекты голоса и настройки записи.": ["Video karaoke: face mask, vocal effects and recording settings.","Video-Karaoke: Gesichtsmaske, Stimmeffekte und Aufnahmeeinstellungen.","Videokaraoke: máscara, efectos de voz y ajustes de grabación.","Βιντεοκαραόκε: μάσκα, φωνητικά εφέ και ρυθμίσεις εγγραφής."],
  "Новый онбординг, улучшенный плеер и запоминание состояния микшера.": ["New onboarding, improved player and remembered mixer visibility.","Neue Einführung, verbesserter Player und gespeicherte Mixer-Sichtbarkeit.","Nueva guía, reproductor mejorado y estado del mezclador guardado.","Νέος οδηγός, βελτιωμένη αναπαραγωγή και αποθήκευση κατάστασης μίκτη."],
  "Управление воспроизведением": ["Playback controls","Wiedergabesteuerung","Controles de reproducción","Έλεγχος αναπαραγωγής"],
