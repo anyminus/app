@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.6 — 2026-11-29
+- Attach verified Telegram bearer to actual search requests; retain event-time authentication in playback analytics batches so account switches cannot misattribute buffered events. No tokens written to persistent storage by analytics. Server journal requires deployed core migration.
+
 ## 0.6.5 — 2026-11-29
 - Automatic interface language prefers Telegram user language in Mini App, then browser languages; manual preference remains authoritative. Re-evaluate when Telegram SDK resolves. Language hint is presentation-only.
 

@@ -55,3 +55,7 @@ Mini App uses server-verified signed initData, without browser OAuth button. Bro
 
 ### Telegram Mini App launch and creation gate
 The client calls `Telegram.WebApp.expand()` during Mini App initialization, and retains the signed launch data in memory before hash routing. Karaoke creation from rows or detail requires a verified Telegram bearer; guest playback remains available. Do not store or log raw initData or bearer tokens.
+
+
+### Activity journal
+Authenticated search requests carry the Telegram bearer. Playback start and 70% coverage events carry the event-time account session, with separate batches per bearer; never attribute queued guest or old-account events to a new account. The server derives the user identity, never accepts a client-supplied user ID. Audit delivery for offline playback is bounded and best effort; server-side search and creation require a successful audit insert.

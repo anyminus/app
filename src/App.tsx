@@ -69,7 +69,7 @@ export function App(){
  function clearLaunch(){pendingLaunch.current?.audio?.dispose();pendingLaunch.current=null}
  useEffect(()=>()=>{pendingLaunch.current?.audio?.dispose();pendingLaunch.current=null},[]);
  const managerPage=route.page==='playlists'||route.page==='playlist',trackPage=['track','player','prepare'].includes(route.page);
- const catalog=useCatalog(route.page==='home'||route.page==='live'?null:route.page==='search'?query:'',route.page==='artist'?route.id:null,route.author_id,recordSearch);
+ const catalog=useCatalog(route.page==='home'||route.page==='live'?null:route.page==='search'?query:'',route.page==='artist'?route.id:null,route.author_id,recordSearch,telegram.getToken);
  const [artistTabs,setArtistTabs]=useStored<Record<string,'ready'|'popular'>>('artist-tabs-v1',{});
  const artistTabKey=JSON.stringify([route.author_id??null,route.id]);
  const artistTab=artistTabs?.[artistTabKey]==='ready'?'ready':'popular';
