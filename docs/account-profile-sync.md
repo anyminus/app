@@ -1,0 +1,39 @@
+# SDD — Telegram account profile synchronization
+
+Status: specified, implementation and device acceptance tracked separately.
+
+## Goal and invariants
+An account follows the verified Telegram user across Safari, Chrome, Telegram Mini App and devices. Supabase is authoritative. Never use Telegram user ID supplied by the client to authorize access. Guests keep local storage until a successful first import. A returning account must load its server state, not upload that device's guest state.
+
+## State and ownership
+- Library: ordered favorite track IDs, favorite playlist IDs, playlists and track order.
+- Search history: normalized existing 20-entry history. Singing history: distinct occurrences; repeated track IDs must not be deduplicated.
+- Personal settings: language, theme, name if editable, lyric font, auto-scroll, cover background, remember-per-track switch, artist tab preferences, notification subscriptions and status, onboarding flags.
+- Sound: per-track music/vocal volumes, mute states, pitch, speed; mixer visibility; audio output compatibility mode; recording levels, microphone boost, echo/reverb, recording latency/CarPlay compensation, monitoring volume/preference, smart vocal mix/offset, latency calibration, HiFi and mastering (where supported). Do not overwrite unsupported experimental fields from main.
+- Track metadata is public cache; rebuild/fetch on demand. Downloaded stems, binary recordings, local hardware permissions, actual device/microphone IDs, browser credentials and tokens are never part of the profile. Audit events remain server-owned, separate from editable profile.
+
+## Protocol
+Authenticated API with existing Telegram bearer. Server verifies the token and derives identity. Profile read returns an explicit exists flag/revision and values. Missing profile is not the same as an empty profile or a failed request.
+1. After authentication, load server profile before enabling account writes.
+2. Only if server explicitly returns missing, submit allowlisted guest snapshot. Atomic insert-if-absent; simultaneous first logins have one winner and the other receives the stored profile. No update on conflict. First import is once per account (not per browser). Local guest data must not be cleared before acknowledged persistence.
+3. If existing, load only server data, including explicit empty lists and false/zero values. Never automatically merge this device's guest data or defaults. Existing users before this feature initialize their new profile once; existing server-backed recording preferences are preserved and take precedence over guest defaults.
+4. Later authenticated edits send only changed keys, with an expected revision. Conditional update; stale revision returns current state and a conflict indication. Retry disjoint changes against latest revision; conflicting values must not be silently overwritten. A no-op/read is never a write. Retry transient failures with backoff; locally preserve pending edits by account namespace, not guest namespace.
+5. Logout/account switch aborts in-flight work and isolates account-specific caches; no stale response may populate another user's profile. Pending edits may only be replayed under their original verified account. Guest profile is separate.
+6. Cross-device login uses the server snapshot. Refresh on foreground/online and after conflict; no refresh should clobber pending edits. Show sync state and retry where necessary. Do not claim cloud persistence before acknowledgement.
+7. First-import snapshot and patch have allowlisted keys, typed/bounded values, total payload limit and no credentials. DB row-level security and least-privilege RPC enforce own-account access. Server assigns timestamps/revisions. Retention/privacy notice and account deletion must cover stored personal history.
+
+## Acceptance
+- New account, populated guest library and audio settings: first login imports all supported fields exactly once, reload preserves values.
+- New account, empty guest: creates explicit empty profile; later login cannot import unrelated local data.
+- Existing account, empty or populated guest on another device: loads server only; no write/import on login.
+- Race: two devices both see missing; exactly one bootstrap wins, loser loads winner.
+- Repeat track occurrences and playlist order preserved; cleared favorites/history remain cleared on other device.
+- Audio changes saved, including 0% and false, and restored after signing in on another device; main cannot erase EXP-only settings.
+- Failed network/import: guest data survives, no empty overwrite; failed patch retains same-account pending data.
+- Two devices editing different keys: no lost disjoint update; same-key conflict is detectable.
+- Logout and account switch: no account data leak or cross-account pending writes.
+- Guest/forged bearer cannot read or change any account; no user ID in request selects account.
+- Both frontends pass unit, E2E and deploy gates; real Mini App and browser cross-device acceptance required.
+
+## Rollout
+Apply database migration and verify permissions first, deploy actual demo-search worker, then frontends. Keep existing recording API compatible during transition. Add integration tests, changelog and release/deployment status; do not create formal main releases without owner command. Version increment only for new functionality, not build fixes.
