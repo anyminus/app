@@ -23,3 +23,5 @@ Preview Hi-Fi Audio Capture: five monitoring profiles, independent recording mix
 Preview vocal monitoring: opt-in headphone playback of processed vocals with independent volume and route-change shutdown (`615cde14cc05c4c2bb7083f548eaa354f73eb658`).
 
 Preview vocal balance revision: post-fader stereo RMS feedback, stronger bounded correction, actual branch meters (`f9c23a7a20ad73beb0c22322db800384a2c4a886`).
+
+Preview Smart Mastering: optional local post-recording loudness normalization, video packet copy and original-file fallback (`27a268600e304dfc962e5f1afa6cfb21e730a60e`).
