@@ -1,6 +1,9 @@
 import {t as trUi} from './i18n.mjs';
 import {readAudioOutputMode,audioSessionAvailable} from './audioOutputMode';
 import {nextAudioProfile} from './adaptiveAudio.mjs';
+import {createStreamMonitor,currentAudioSession,type HiFiMode} from './hiFiCapture';
+import {measureAcousticLatency} from './smartLatency';
+import {attachSmartVocal,defaultSmartVocal,type SmartVocalSettings,type SmartVocalReading} from './smartVocal';
 import type {StretchNode} from 'signalsmith-stretch';
 import {StemDownload,type DownloadProgress} from './stemDownload';
 import {defaultSync,readAudioDiagnostics,resolveDelay,recordingGains,defaultRecordingLevels,monitorBoostGain,defaultVoiceEffects,boundedVoiceEffects,type VoiceEffects,type RecordingLevels,type SyncSettings} from './recordingSync';
@@ -12,7 +15,7 @@ export class RemoteAudio {
  private get latencyHint():AudioContextLatencyCategory{return this.profile==='alternate'?'interactive':'playback'}
  private get sessionType(){return this.outputMode==='carplay'||(this.outputMode==='auto'&&this.profile==='compatibility')?'play-and-record':'playback';}
  restorePlaybackSession(){playbackSession(this.sessionType);}
- private context:AudioContext|null=null;private capturing=false;private playEpoch=0;private buffers:AudioBuffer[]=[];private gains:GainNode[]=[];private output:GainNode|null=null;private sources:AudioBufferSourceNode[]=[];private offset=0;private start=0;private running=false;private levels=[100,15];private duration=0;private starting:Promise<void>|null=null;private needsRecovery=false;private semitones=0;private rate=1;private pitchNode:StretchNode|null=null;private pitchGate:GainNode|null=null;private pitchLatency=0;
+ private context:AudioContext|null=null;private capturing=false;private captureSession='play-and-record';private playEpoch=0;private buffers:AudioBuffer[]=[];private gains:GainNode[]=[];private output:GainNode|null=null;private sources:AudioBufferSourceNode[]=[];private offset=0;private start=0;private running=false;private levels=[100,15];private duration=0;private starting:Promise<void>|null=null;private needsRecovery=false;private semitones=0;private rate=1;private pitchNode:StretchNode|null=null;private pitchGate:GainNode|null=null;private pitchLatency=0;
  get position(){return Math.max(0,Math.min(this.duration,this.running&&this.context?this.offset+Math.max(0,this.context.currentTime-this.start)*this.rate:this.offset));}
  get length(){return this.duration;}
  get pitch(){return this.semitones;}
@@ -108,7 +111,7 @@ export class RemoteAudio {
  markOutputStalled(allowLatencyChange=true,confirmedStall=false){this.pause();this.needsRecovery=true;const previous=this.profile;if(allowLatencyChange&&!this.capturing){this.profile=nextAudioProfile(this.outputMode,this.profile,confirmedStall,audioSessionAvailable()) as typeof this.profile;}return previous!==this.profile;}
  private rebuildOutput(sessionType=this.sessionType){this.pause();this.starting=null;const old=this.context;for(const gain of this.gains)try{gain.disconnect()}catch{}this.gains=[];this.clearPitch();this.output?.disconnect();this.output=null;this.context=null;if(old&&old.state!=='closed')void old.close().catch(()=>{});this.prepare(sessionType);this.connectGains(this.context!);this.needsRecovery=false;}
  private async waitForClock(ctx:AudioContext){const deadline=performance.now()+1800;while(this.context===ctx&&this.running){if(ctx.state==='running'&&ctx.currentTime>this.start+.02)return;if(performance.now()>=deadline)break;await new Promise<void>(resolve=>window.setTimeout(resolve,60))}if(this.context!==ctx||!this.running)return;throw new OutputClockError(trUi('Аудиовыход не запустился. Нажмите воспроизведение ещё раз.'));}
- async play(userInitiated=false,automaticRecovery=false){if(this.starting)return this.starting;if(!this.context||this.buffers.length!==2)throw Error(trUi('Аудио не загружено'));playbackSession(this.capturing?'play-and-record':this.sessionType);
+ async play(userInitiated=false,automaticRecovery=false){if(this.starting)return this.starting;if(!this.context||this.buffers.length!==2)throw Error(trUi('Аудио не загружено'));playbackSession(this.capturing?this.captureSession:this.sessionType);
  if((userInitiated||automaticRecovery)&&(this.needsRecovery||this.interrupted||String(this.context.state)==='interrupted')){if(this.capturing)throw Error(trUi('Аудиовыход прерван. Повторите запись.'));this.rebuildOutput();}
  const ctx=this.context!,epoch=this.playEpoch;
  const start=async()=>{let timeout:number|undefined;try{await Promise.race([ctx.resume(),new Promise<never>((_,reject)=>{timeout=window.setTimeout(()=>reject(Error(trUi('Браузер заблокировал звук. Нажмите воспроизведение ещё раз.'))),4000)})]);}finally{clearTimeout(timeout)}
@@ -124,12 +127,17 @@ export class RemoteAudio {
  pause(){this.playEpoch++;if(!this.running)return;this.offset=this.position;this.running=false;if(this.pitchGate&&this.context){this.pitchGate.gain.cancelScheduledValues(this.context.currentTime);this.pitchGate.gain.setValueAtTime(0,this.context.currentTime)}for(const source of this.sources){try{source.stop()}catch{}source.disconnect()}this.sources=[];}
  async seek(t:number){const resume=this.running;this.pause();this.offset=Math.max(0,Math.min(t,this.duration));if(resume&&this.offset<this.duration)await this.play();}
  recordingDiagnostics(track?:MediaStreamTrack){return readAudioDiagnostics(this.context,track,this.outputMode);}
- async createRecordingMix(microphone:MediaStream,settings:SyncSettings=defaultSync,levels:RecordingLevels=defaultRecordingLevels,boostListening=false,effects:VoiceEffects=defaultVoiceEffects){
+ async createRecordingMix(microphone:MediaStream,settings:SyncSettings=defaultSync,levels:RecordingLevels=defaultRecordingLevels,boostListening=false,effects:VoiceEffects=defaultVoiceEffects,smart:SmartVocalSettings=defaultSmartVocal,onSmartReading:(v:SmartVocalReading)=>void=()=>{},smartLatency=false,hifi:HiFiMode='standard'){
  if(!this.context||this.capturing||this.buffers.length!==2||!microphone.getAudioTracks().some(t=>t.readyState==='live'))throw Error(trUi('Аудиовыход не готов к записи'));
  // The camera permission can interrupt Safari's old playback context. Recover
  // synchronously on the explicit recording gesture, BEFORE attaching the mic.
- playbackSession('play-and-record');
- if(this.needsRecovery||this.context.state!=='running')this.rebuildOutput('play-and-record');
+ let activeHiFi:HiFiMode=hifi;
+ if(hifi==='reset')playbackSession('auto');
+ const session=hifi==='auto'&&currentAudioSession()!==null?'auto':'play-and-record';
+ playbackSession(session);
+ if((hifi==='auto'||hifi==='reset')&&currentAudioSession()!==session)activeHiFi='standard';
+ if(this.needsRecovery||this.context.state!=='running'||hifi==='rebuild'||hifi==='auto'||hifi==='reset')this.rebuildOutput(session);
+ this.captureSession=session;
  const ctx=this.context!;let timeout:number|undefined;
  try{
   await Promise.race([ctx.resume(),new Promise<never>((_,reject)=>{timeout=window.setTimeout(()=>reject(Error(trUi('Safari не запустил звук. Нажмите Начать запись ещё раз.'))),4000)})]);
@@ -137,14 +145,29 @@ export class RemoteAudio {
   if((this.semitones!==0||this.rate!==1)&&!this.pitchNode){const prepared=await this.createPitch(ctx,this.compensatedPitch());if(this.context!==ctx){prepared.node.disconnect();prepared.node.port.close();throw Error(trUi('Аудиовыход изменился'))}this.attachPitch(ctx,prepared.node,prepared.latency)}
   if(!microphone.getAudioTracks().some(t=>t.readyState==='live'))throw Error(trUi('Микрофон отключён'));
  }catch(e){if(this.context===ctx)this.markOutputStalled();throw e}finally{clearTimeout(timeout)}
- const destination=ctx.createMediaStreamDestination(),music=ctx.createGain(),voice=ctx.createGain(),mic=ctx.createMediaStreamSource(microphone);
- // Independent peak protection: singing cannot trigger accompaniment gain reduction.
- // Leave headroom when summing the two branches; never monitor the microphone.
+ const output=this.output!;
+ const streamMonitor=hifi==='stream'?await createStreamMonitor(ctx,output):null;
+ if(hifi==='stream'&&!streamMonitor)activeHiFi='standard';
+ if(this.context!==ctx||ctx.state!=='running'||!microphone.getAudioTracks().some(t=>t.readyState==='live')){streamMonitor?.close();throw Error(trUi('Аудиовыход недоступен. Повторите запись.'))}
+ const monitorTarget:AudioNode=streamMonitor?.sink??ctx.destination;
+ const mic=ctx.createMediaStreamSource(microphone);
+ // Some devices expose a stereo mic track with signal only on one side.
+ // Downmix with speaker rules, then explicitly duplicate mono into L/R.
+ // Keep the accompaniment stereo and all monitoring paths untouched.
+ const micMono=ctx.createGain();micMono.channelCount=1;micMono.channelCountMode='explicit';micMono.channelInterpretation='speakers';
+ const micCentered=ctx.createGain();micCentered.channelCount=2;micCentered.channelCountMode='explicit';micCentered.channelInterpretation='speakers';
+ mic.connect(micMono);micMono.connect(micCentered);
+ // Measure before MediaRecorder starts and before any recording mix is connected.
+ const calibration=smartLatency?await measureAcousticLatency(ctx,mic,microphone,monitorTarget):null;
+ if(this.context!==ctx||ctx.state!=='running'||!microphone.getAudioTracks().some(t=>t.readyState==='live')){streamMonitor?.close();mic.disconnect();micMono.disconnect();micCentered.disconnect();throw Error(trUi('Аудиовыход недоступен. Повторите запись.'))}
+ const destination=ctx.createMediaStreamDestination(),music=ctx.createGain(),voice=ctx.createGain();
+ const masterLimiter=ctx.createDynamicsCompressor();masterLimiter.threshold.value=-1.5;masterLimiter.knee.value=0;masterLimiter.ratio.value=20;masterLimiter.attack.value=.003;masterLimiter.release.value=.06;masterLimiter.connect(destination);
+ // Independent branch gain and peak protection, with a final overload safety stage.
+ // The master may attenuate summed peaks only; optional vocal monitoring is a separate branch.
  const musicLimiter=ctx.createDynamicsCompressor(),voiceLimiter=ctx.createDynamicsCompressor();
  for(const limiter of [musicLimiter,voiceLimiter]){limiter.threshold.value=-1;limiter.knee.value=0;limiter.ratio.value=20;limiter.attack.value=.003;limiter.release.value=.08;}
  const initialGains=recordingGains(levels);music.gain.value=initialGains.music;voice.gain.value=initialGains.voice;
  const setLevels=(value:RecordingLevels)=>{const gains=recordingGains(value);for(const [node,level] of [[music,gains.music],[voice,gains.voice]] as const){node.gain.cancelScheduledValues(ctx.currentTime);node.gain.setTargetAtTime(level,ctx.currentTime,.015)}};
- const output=this.output!;
  // Listening-only gain after the shared mix bus, never in the recorded path.
  let monitor:GainNode|null=null,monitorLimiter:DynamicsCompressorNode|null=null;
  const setMonitorBoost=(enabled:boolean)=>{
@@ -153,18 +176,18 @@ export class RemoteAudio {
    const gain=ctx.createGain(),limiter=ctx.createDynamicsCompressor();
    gain.gain.value=monitorBoostGain;
    limiter.threshold.value=-3;limiter.knee.value=0;limiter.ratio.value=20;limiter.attack.value=.003;limiter.release.value=.08;
-   try{gain.connect(limiter);limiter.connect(ctx.destination);output.connect(gain);output.disconnect(ctx.destination);monitor=gain;monitorLimiter=limiter;}
+   try{gain.connect(limiter);limiter.connect(monitorTarget);output.connect(gain);output.disconnect(monitorTarget);monitor=gain;monitorLimiter=limiter;}
    catch(e){try{output.disconnect(gain)}catch{}gain.disconnect();limiter.disconnect();throw e;}
   }else if(monitor){
    try{output.disconnect(monitor)}catch{}monitor.disconnect();monitorLimiter?.disconnect();monitor=null;monitorLimiter=null;
-   if(this.context===ctx&&this.output===output&&ctx.state!=='closed')output.connect(ctx.destination);
+   if(this.context===ctx&&this.output===output&&ctx.state!=='closed')output.connect(monitorTarget);
   }
  };
- const diagnostics=this.recordingDiagnostics(microphone.getAudioTracks()[0]),delayMs=resolveDelay(settings,diagnostics);
- const delay=delayMs>0?ctx.createDelay(.5):null;
- if(delay){delay.delayTime.value=delayMs/1000;output.connect(delay);delay.connect(musicLimiter);}else output.connect(musicLimiter);musicLimiter.connect(music);music.connect(destination);// Keep the direct mic path intact and add bounded parallel wet paths only to
- // the voice limiter. No feedback loop, speaker monitoring or music processing.
- const preamp=ctx.createGain();mic.connect(preamp);preamp.connect(voiceLimiter);voiceLimiter.connect(voice);voice.connect(destination);
+ const diagnostics=this.recordingDiagnostics(microphone.getAudioTracks()[0]),delayMs=calibration?Math.min(2000,calibration.ms+(smart.enabled&&levels.voice>0?6:0)+(boostListening?6:0)):resolveDelay(settings,diagnostics);
+ const delay=delayMs>0?ctx.createDelay(2):null;
+ if(delay){delay.delayTime.value=delayMs/1000;output.connect(delay);delay.connect(musicLimiter);}else output.connect(musicLimiter);musicLimiter.connect(music);music.connect(masterLimiter);// Keep the direct mic path intact and add bounded parallel wet paths only to
+ // the voice limiter. Monitoring, if explicitly enabled, taps this processed vocal bus.
+ const preamp=ctx.createGain();let currentLevels=levels,currentEffects=effects,smartCurrent=smart;const smartVocal=attachSmartVocal(ctx,micCentered,music,preamp,voice,{...smart,enabled:smart.enabled&&levels.voice>0},()=>({voiceTrim:recordingGains(currentLevels).voice,manualBoostDb:currentEffects.boostDb}),onSmartReading);preamp.connect(voiceLimiter);voiceLimiter.connect(voice);voice.connect(masterLimiter);
  const effectNodes:AudioNode[]=[];let echoSend:GainNode|null=null,reverbSend:GainNode|null=null;
  const ramp=(node:GainNode,value:number,immediate=false)=>{node.gain.cancelScheduledValues(ctx.currentTime);if(immediate)node.gain.value=value;else node.gain.setTargetAtTime(value,ctx.currentTime,.025)};
  const setVoiceEffects=(value:VoiceEffects,immediate=false)=>{
@@ -185,10 +208,38 @@ export class RemoteAudio {
   if(echoSend)ramp(echoSend,v.echo/100*.32,immediate);
   if(reverbSend)ramp(reverbSend,v.reverb/100*.45,immediate);
  };
+ // Headphones-only opt-in. Tap the processed vocal before the recording fader.
+ // A hard disconnect on disable/route change avoids leaving a live mic on speakers.
+ let vocalMonitorGain:GainNode|null=null,vocalMonitorLimiter:DynamicsCompressorNode|null=null;
+ let monitorOnUnsafe:()=>void=()=>{};
+ function stopVocalMonitor(){
+  const gain=vocalMonitorGain,limiter=vocalMonitorLimiter;vocalMonitorGain=null;vocalMonitorLimiter=null;
+  if(gain){gain.gain.cancelScheduledValues(ctx.currentTime);gain.gain.value=0;try{voiceLimiter.disconnect(gain)}catch{}gain.disconnect();limiter?.disconnect()}
+ }
+ function unsafeMonitor(){stopVocalMonitor();monitorOnUnsafe()}
+ const onVisibility=()=>{if(document.hidden)unsafeMonitor()};
+ const onContextState=()=>{if(ctx.state!=='running')unsafeMonitor()};
+ const track=microphone.getAudioTracks()[0];
+ navigator.mediaDevices?.addEventListener?.('devicechange',unsafeMonitor);
+ document.addEventListener('visibilitychange',onVisibility);
+ ctx.addEventListener('statechange',onContextState);
+ track?.addEventListener('ended',unsafeMonitor);track?.addEventListener('mute',unsafeMonitor);
+ function setVocalMonitor(enabled:boolean,volume:number,onUnsafe:()=>void=()=>{}){
+  monitorOnUnsafe=onUnsafe;
+  if(!enabled||document.hidden||ctx.state!=='running'||track?.readyState!=='live'||track.muted){stopVocalMonitor();return false}
+  const target=Math.max(0,Math.min(100,Number.isFinite(volume)?volume:0))/100*.35;
+  if(!vocalMonitorGain){
+   const gain=ctx.createGain(),limiter=ctx.createDynamicsCompressor();gain.gain.value=0;
+   limiter.threshold.value=-18;limiter.knee.value=3;limiter.ratio.value=20;limiter.attack.value=.003;limiter.release.value=.08;
+   try{gain.connect(limiter);limiter.connect(monitorTarget);voiceLimiter.connect(gain);vocalMonitorGain=gain;vocalMonitorLimiter=limiter}
+   catch(e){try{voiceLimiter.disconnect(gain)}catch{}gain.disconnect();limiter.disconnect();throw e}
+  }
+  vocalMonitorGain.gain.cancelScheduledValues(ctx.currentTime);vocalMonitorGain.gain.setTargetAtTime(target,ctx.currentTime,.03);return true
+ }
  this.capturing=true;
- let closed=false;const close=()=>{if(closed)return;closed=true;this.capturing=false;setMonitorBoost(false);try{output.disconnect(delay??musicLimiter)}catch{}delay?.disconnect();musicLimiter.disconnect();music.disconnect();mic.disconnect();preamp.disconnect();for(const node of effectNodes)node.disconnect();voiceLimiter.disconnect();voice.disconnect();destination.stream.getTracks().forEach(t=>t.stop());};
+ let closed=false;const close=()=>{if(closed)return;closed=true;this.capturing=false;stopVocalMonitor();navigator.mediaDevices?.removeEventListener?.('devicechange',unsafeMonitor);document.removeEventListener('visibilitychange',onVisibility);ctx.removeEventListener('statechange',onContextState);track?.removeEventListener('ended',unsafeMonitor);track?.removeEventListener('mute',unsafeMonitor);smartVocal.close();setMonitorBoost(false);streamMonitor?.close();this.captureSession='play-and-record';try{output.disconnect(delay??musicLimiter)}catch{}delay?.disconnect();musicLimiter.disconnect();music.disconnect();mic.disconnect();micMono.disconnect();micCentered.disconnect();preamp.disconnect();for(const node of effectNodes)node.disconnect();voiceLimiter.disconnect();voice.disconnect();masterLimiter.disconnect();destination.stream.getTracks().forEach(t=>t.stop());};
  try{setVoiceEffects(effects,true);setMonitorBoost(boostListening)}catch(e){close();throw e}
- return {stream:destination.stream,delayMs,diagnostics,setLevels,setVoiceEffects:(value:VoiceEffects)=>{if(!closed)setVoiceEffects(value)},setMonitorBoost:(enabled:boolean)=>{if(!closed)setMonitorBoost(enabled)},close};
+ return {stream:destination.stream,delayMs,diagnostics,calibration,hifi:activeHiFi,sessionType:currentAudioSession(),setVocalMonitor:(enabled:boolean,volume:number,onUnsafe?:()=>void)=>!closed&&setVocalMonitor(enabled,volume,onUnsafe),setLevels:(value:RecordingLevels)=>{if(!closed){currentLevels=value;setLevels(value);smartVocal.set({...smartCurrent,enabled:smartCurrent.enabled&&value.voice>0})}},setSmartVocal:(value:SmartVocalSettings)=>{if(!closed){smartCurrent=value;smartVocal.set({...value,enabled:value.enabled&&currentLevels.voice>0})}},setVoiceEffects:(value:VoiceEffects)=>{if(!closed){currentEffects=value;setVoiceEffects(value)}},setMonitorBoost:(enabled:boolean)=>{if(!closed)setMonitorBoost(enabled)},close};
  }
  dispose(){this.pause();const ctx=this.context;this.clearPitch();this.output?.disconnect();this.output=null;this.context=null;this.buffers=[];this.gains=[];this.semitones=0;this.rate=1;this.needsRecovery=false;if(ctx&&ctx.state!=='closed')void ctx.close().catch(()=>{});}
 }

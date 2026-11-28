@@ -578,3 +578,6 @@
 
 ## 0.6.16 — 2026-11-29
 - Mini App sharing: Telegram fullscreen startapp links for tracks and artists, including optional playback settings/time. Both copy and send use the same link; browser shares remain web links. Public navigation can resolve before authentication. Validated bounded payloads, legacy track links preserved; web fallback for unusually long artist payloads.
+
+## 0.6.19 — 2026-11-29
+- Promote recording-only features from tested prototype 0.6.18: Smart Vocal Mix, Smart Latency, Hi-Fi capture, headphone monitoring (off per take), Smart Mastering, improved stereo/peak protection, 256 kbps requested audio, and compact camera/control layout. Preserve production channel, appearance, URL, release metadata and all existing account/catalog/Telegram functionality. No formal release created. Physical device verification remains necessary.

@@ -349,10 +349,35 @@ html.karaoke-edge-active body::before{opacity:.9}
 [data-player-coach-target=true]{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
 @media(max-height:420px){.player-coach-panel{padding:6px 9px}.player-coach-panel p{font-size:12px;margin:3px 0}.player-coach-heading button,.player-coach-actions button{min-height:28px}}
 
-/* Longer deployment identity stays inside narrow home headers. */
-.logo .app-version{font-size:10px;margin-left:1px}
-@media(max-width:350px){.brand-header .logo{gap:3px;font-size:20px}.brand-header .logo>svg{width:20px;height:20px}.logo .app-version{font-size:9px}}
+.smart-vocal-panel{border:1px solid var(--border)!important;border-radius:10px;padding:6px 8px!important;margin:6px 0!important}.smart-vocal-panel legend{color:var(--accent);padding:0 4px}.smart-vocal-offset{display:block}.smart-vocal-offset span,.smart-vocal-meters span{display:flex;justify-content:space-between;gap:6px}.smart-vocal-meters{display:grid;grid-template-columns:1fr 1fr;gap:8px}.smart-vocal-meter{height:6px;background:var(--border);border-radius:4px;overflow:hidden;margin-top:3px}.smart-vocal-meter i{display:block;height:100%;background:var(--accent);border-radius:4px;transition:width .18s linear}.smart-vocal-panel [role=alert]{color:#ff9c9c}
 
+.smart-vocal-panel{padding:10px 10px!important}.smart-vocal-offset span{align-items:center;gap:10px}.smart-vocal-offset strong{flex:none;font-variant-numeric:tabular-nums;color:var(--accent)}.video-sync-settings .smart-vocal-offset input[type=range]{display:block;width:100%;height:28px;margin:5px 0 8px;--track-height:4px}.smart-vocal-meters{margin-top:4px;gap:10px}.smart-vocal-meter{height:5px}.smart-latency-panel .video-monitor-boost{margin:2px 0}.smart-latency-panel p{line-height:1.4}
+
+/* Compact recording controls, with 20% larger proportional camera. */
+@media (orientation:portrait){
+ .karaoke-top:has(.video-capture-panel){position:relative;--capture-preview-width:clamp(98.4px,31.2vw,168px);--capture-preview-height:172.8px}
+ .karaoke-top:has(.video-capture-panel) .karaoke-header{padding-right:calc(var(--capture-preview-width) + 8px);min-height:44px}
+ .karaoke-top:has(.video-capture-panel) .video-capture-panel{display:block;padding-right:calc(min(var(--capture-preview-width),var(--capture-preview-height) * var(--camera-ratio,1.7778)) + 8px);min-height:max(0px,calc(min(var(--capture-preview-height),var(--capture-preview-width) / var(--camera-ratio,1.7778)) - 44px))}
+ .karaoke-top:has(.video-capture-panel) .video-capture-panel .video-karaoke-preview{position:absolute;top:0;right:0;width:min(var(--capture-preview-width),calc(var(--capture-preview-height) * var(--camera-ratio,1.7778)));height:auto;max-height:var(--capture-preview-height);z-index:3}
+ .karaoke-top:has(.video-capture-panel) .video-capture-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 4px}
+ .karaoke-top:has(.video-capture-panel) .video-capture-actions>button{justify-content:center;text-align:center;min-height:32px;padding:4px 3px;font-size:10px;gap:3px}
+ .karaoke-top:has(.video-capture-panel) .video-capture-actions>button>svg{width:13px;height:13px}
+ .karaoke-top:has(.video-capture-panel) .video-capture-options{gap:0}
+ .karaoke-top:has(.video-capture-panel) .video-capture-options .video-overlay-option{font-size:10px;min-height:19px;gap:3px}
+ .karaoke-top:has(.video-capture-panel) .video-capture-options input{width:13px;height:13px}
+ .karaoke-top:has(.video-capture-panel) .video-capture-actions>.video-capture-hint{font-size:10px;line-height:1.15}
+ .karaoke-top:has(.video-capture-panel) .video-capture-recording>button[aria-controls]{grid-column:2;grid-row:1}
+ .karaoke-top:has(.video-capture-panel) .video-sync-settings{width:100%;min-width:0}
+ .karaoke-top:has(.video-capture-panel) .video-karaoke-error[data-mask-state]{font-size:10px;margin:2px 0 0;line-height:1.15}
+}
+@media (orientation:landscape){
+ .video-capture-panel{flex-direction:row-reverse;align-items:flex-start}
+ .video-capture-panel .video-karaoke-preview{width:min(105.6px,calc(67.2px * var(--camera-ratio,1.7778)))}
+}
+
+.hifi-panel label{display:grid;gap:5px;min-width:0}.hifi-panel select{width:100%;min-width:0;background:var(--raised);color:var(--text);border:1px solid var(--border);border-radius:8px;min-height:34px;padding:5px 7px;font:inherit}.hifi-panel select:disabled{opacity:.8}
+
+.smart-mastering-progress{display:grid;gap:6px;padding:8px;border-radius:10px;background:var(--card);color:var(--text)}.smart-mastering-progress progress{width:100%;height:7px;accent-color:var(--accent)}.smart-mastering-progress button{min-height:34px;border-radius:8px;background:var(--raised);color:var(--accent)}
 
 /* Telegram full-screen only: reserve the native top controls strip, keep the song header in normal flow, and place recording in the center of that strip. */
 html[data-telegram-fullscreen] .karaoke-screen{--am-player-safe-top:max(env(safe-area-inset-top,0px),var(--am-tg-safe-top,0px));--am-player-control-top:var(--am-tg-content-top,44px);padding-top:calc(var(--am-player-safe-top) + var(--am-player-control-top));}

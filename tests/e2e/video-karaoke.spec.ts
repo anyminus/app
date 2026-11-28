@@ -13,11 +13,11 @@ test('local video capture stays above lyrics and exports a file',async({page})=>
  await expect(camera).toBeVisible();
  const top=await camera.boundingBox(),lyrics=await page.getByLabel('Текст песни',{exact:true}).boundingBox();
  expect(top).not.toBeNull();expect(lyrics).not.toBeNull();
- expect(top!.height).toBeLessThanOrEqual(100);expect(top!.y+top!.height).toBeLessThanOrEqual(lyrics!.y);
+ expect(top!.height).toBeLessThanOrEqual(174);expect(top!.y+top!.height).toBeLessThanOrEqual(lyrics!.y);
  const panel=page.locator('.video-capture-panel'),start=page.getByRole('button',{name:'Начать запись',exact:true}),settings=page.getByRole('button',{name:'Настройки звука',exact:true}),cancel=page.getByRole('button',{name:'Отмена',exact:true});
  for(const width of [390,320]){
   await page.setViewportSize({width,height:844});const a=(await start.boundingBox())!,b=(await settings.boundingBox())!,p=(await panel.boundingBox())!,d=(await cancel.boundingBox())!;
-  expect(Math.abs(a.y-b.y)).toBeLessThanOrEqual(12);expect(a.x+a.width).toBeLessThanOrEqual(b.x+1);expect(d.x).toBeGreaterThanOrEqual(b.x-1);expect(p.height).toBeLessThanOrEqual(160);expect(p.x+p.width).toBeLessThanOrEqual(width);
+  const cam=(await camera.boundingBox())!,header=(await page.locator('.karaoke-header').boundingBox())!,lyric=(await page.getByLabel('Текст песни',{exact:true}).boundingBox())!;expect(Math.abs(a.y-b.y)).toBeLessThanOrEqual(1);expect(b.x).toBeGreaterThanOrEqual(a.x+a.width-1);expect(d.y).toBeGreaterThanOrEqual(b.y+b.height-1);expect(Math.max(a.x+a.width,b.x+b.width,d.x+d.width)).toBeLessThanOrEqual(cam.x+1);expect(Math.abs(cam.y-header.y)).toBeLessThanOrEqual(2);expect(cam.y+cam.height).toBeLessThanOrEqual(lyric.y+1);expect(p.height).toBeLessThanOrEqual(140);expect(p.x+p.width).toBeLessThanOrEqual(width);
  }
  await page.setViewportSize({width:390,height:844});
  const play=page.getByRole('button',{name:'Воспроизвести',exact:true});await expect(play).toBeEnabled();await play.click();
@@ -243,7 +243,7 @@ test('video pitch and tempo use a continuous recording audio bus',async({page})=
  await page.addInitScript(()=>{
   const connect=AudioNode.prototype.connect,start=MediaRecorder.prototype.start,stop=MediaRecorder.prototype.stop,sourceStart=AudioBufferSourceNode.prototype.start;
   Reflect.set(window,'__pitchVideoStarts',0);Reflect.set(window,'__pitchVideoStops',0);Reflect.set(window,'__pitchVideoRates',[]);
-  AudioNode.prototype.connect=function(this:AudioNode,...args:unknown[]){const result=Reflect.apply(connect,this,args);if(this instanceof GainNode&&args[0] instanceof MediaStreamAudioDestinationNode&&Math.abs(this.gain.value-70/170)<.001){const analyser=this.context.createAnalyser();analyser.fftSize=8192;Reflect.apply(connect,this,[analyser]);Reflect.set(window,'__recordingMusicAnalyser',analyser);}return result} as typeof connect;
+  AudioNode.prototype.connect=function(this:AudioNode,...args:unknown[]){const result=Reflect.apply(connect,this,args);if(this instanceof GainNode&&args[0] instanceof DynamicsCompressorNode&&args[0].threshold.value===-1.5&&Math.abs(this.gain.value-.7)<.001){const analyser=this.context.createAnalyser();analyser.fftSize=8192;Reflect.apply(connect,this,[analyser]);Reflect.set(window,'__recordingMusicAnalyser',analyser);}return result} as typeof connect;
   MediaRecorder.prototype.start=function(...args:Parameters<MediaRecorder['start']>){Reflect.set(window,'__pitchVideoStarts',Number(Reflect.get(window,'__pitchVideoStarts'))+1);Reflect.set(window,'__pitchVideoTrack',this.stream.getAudioTracks()[0]);return start.apply(this,args)};
   MediaRecorder.prototype.stop=function(){Reflect.set(window,'__pitchVideoStops',Number(Reflect.get(window,'__pitchVideoStops'))+1);return stop.call(this)};
   AudioBufferSourceNode.prototype.start=function(...args:Parameters<AudioBufferSourceNode['start']>){(Reflect.get(window,'__pitchVideoRates') as number[]).push(this.playbackRate.value);return sourceStart.apply(this,args)};
@@ -278,8 +278,8 @@ test('karaoke microphone requests music-friendly audio and recording has indepen
  await page.getByRole('button',{name:/Записать видео/}).click();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeVisible();
  const constraints={echoCancellation:false,noiseSuppression:false,autoGainControl:false};expect(await page.evaluate(()=>Reflect.get(window,'__micConstraints'))).toEqual([constraints,constraints]);
  await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();
- const graph=await page.evaluate(()=>{const edges=Reflect.get(window,'__recordingGraph') as [AudioNode,AudioNode][];const inputs=edges.filter(([,to])=>to instanceof MediaStreamAudioDestinationNode);const sources=inputs.map(([from])=>from);const upstream=sources.map(source=>edges.filter(([,to])=>to===source).map(([from])=>from));return {inputs:sources.length,gains:sources.map(s=>s instanceof GainNode?s.gain.value:0).sort(),independent:upstream.length===2&&upstream.every(a=>a.length===1&&a[0] instanceof DynamicsCompressorNode)&&upstream[0][0]!==upstream[1][0]};});
- expect(graph.inputs).toBe(2);expect(graph.gains[0]).toBeCloseTo(70/170,3);expect(graph.gains[1]).toBeCloseTo(100/170,3);expect(graph.independent).toBe(true);
+ const graph=await page.evaluate(()=>{const edges=Reflect.get(window,'__recordingGraph') as [AudioNode,AudioNode][];const master=edges.find(([from,to])=>from instanceof DynamicsCompressorNode&&from.threshold.value===-1.5&&to instanceof MediaStreamAudioDestinationNode)?.[0];const inputs=edges.filter(([,to])=>to===master);const sources=inputs.map(([from])=>from);const upstream=sources.map(source=>edges.filter(([,to])=>to===source).map(([from])=>from));return {inputs:sources.length,gains:sources.map(s=>s instanceof GainNode?s.gain.value:0).sort(),independent:upstream.length===2&&upstream.every(a=>a.length===1&&a[0] instanceof DynamicsCompressorNode)&&upstream[0][0]!==upstream[1][0]};});
+ expect(graph.inputs).toBe(2);expect(graph.gains[0]).toBeCloseTo(.65,3);expect(graph.gains[1]).toBeCloseTo(.7,3);expect(graph.independent).toBe(true);
  await page.waitForTimeout(1100);await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
 });
 
@@ -338,7 +338,7 @@ test('compact preview follows camera aspect ratio instead of fixed landscape fra
  const ratio=()=>frame.evaluate(el=>{const rect=el.getBoundingClientRect();return rect.width/rect.height});
  await setDimensions(720,1280);await expect.poll(async()=>Math.abs(await ratio()-9/16)).toBeLessThan(.02);
  await expect(video).toHaveCSS('object-fit','contain');
- const portrait=await frame.boundingBox();expect(portrait!.height).toBeLessThanOrEqual(100);expect(portrait!.width).toBeLessThan(portrait!.height);
+ const portrait=await frame.boundingBox();expect(portrait!.height).toBeGreaterThanOrEqual(172);expect(portrait!.height).toBeLessThanOrEqual(174);expect(portrait!.width).toBeCloseTo(97.2,0);expect(portrait!.width).toBeLessThan(portrait!.height);
  await setDimensions(1280,720);await expect.poll(async()=>Math.abs(await ratio()-16/9)).toBeLessThan(.02);
  await page.getByRole('button',{name:'Отмена',exact:true}).click();
  await expect(frame).toHaveCount(0);
@@ -409,13 +409,13 @@ test('automatic recording compensation uses reported latency and does not guess 
 });
 
 test('recording levels default to voice 100, can be changed during capture, and preview opens large modal',async({page})=>{
- await page.addInitScript(()=>{const connect=AudioNode.prototype.connect;Reflect.set(window,'__recordGains',[]);AudioNode.prototype.connect=function(this:AudioNode,...args:unknown[]){const value=Reflect.apply(connect,this,args);if(this instanceof GainNode&&args[0] instanceof MediaStreamAudioDestinationNode)(Reflect.get(window,'__recordGains') as GainNode[]).push(this);return value} as typeof connect;});
+ await page.addInitScript(()=>{const connect=AudioNode.prototype.connect;Reflect.set(window,'__recordGains',[]);AudioNode.prototype.connect=function(this:AudioNode,...args:unknown[]){const value=Reflect.apply(connect,this,args);if(this instanceof GainNode&&args[0] instanceof DynamicsCompressorNode&&args[0].threshold.value===-1.5)(Reflect.get(window,'__recordGains') as GainNode[]).push(this);return value} as typeof connect;});
  await mockApi(page);await page.setViewportSize({width:390,height:844});await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
  await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('button',{name:'Настройки звука',exact:true}).click();
  const music=page.getByRole('slider',{name:'Музыка в записи'}),voice=page.getByRole('slider',{name:'Голос в записи'});await expect(music).toHaveValue('70');await expect(voice).toHaveValue('100');await music.fill('20');await voice.fill('80');
  await page.getByRole('button',{name:'Закрыть настройки звука'}).click();await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();
  const gains=()=>page.evaluate(()=>((Reflect.get(window,'__recordGains') as GainNode[]).map(n=>Math.round(n.gain.value*100))));
- await expect.poll(gains).toEqual([20,80]);await page.getByRole('button',{name:'Настройки звука',exact:true}).click();await voice.fill('60');await expect.poll(gains).toEqual([20,60]);await page.getByRole('button',{name:'Закрыть настройки звука'}).click();
+ await expect.poll(gains).toEqual([20,52]);await page.getByRole('button',{name:'Настройки звука',exact:true}).click();await voice.fill('60');await expect.poll(gains).toEqual([20,39]);await page.getByRole('button',{name:'Закрыть настройки звука'}).click();
  await page.waitForTimeout(1100);await page.getByRole('button',{name:'Остановить',exact:true}).click();const save=page.getByRole('link',{name:'Сохранить видео'});await expect(save).toBeVisible();
  await page.getByRole('button',{name:'Просмотреть',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Просмотр записи'});await expect(dialog).toBeVisible();const video=dialog.getByLabel('Видео для просмотра');await expect(video).toBeVisible();expect((await video.boundingBox())!.width).toBeGreaterThan(300);await expect(video).toHaveAttribute('playsinline','');
  await dialog.getByRole('button',{name:'Закрыть просмотр видео'}).click();await expect(dialog).toHaveCount(0);await expect(save).toBeVisible();
@@ -429,7 +429,7 @@ test('compact recording settings keep compensation above collapsed diagnostics o
  const panel=page.getByRole('region',{name:'Настройки звука видеозаписи'}),music=panel.getByRole('slider',{name:'Музыка в записи'}),voice=panel.getByRole('slider',{name:'Голос в записи'}),auto=panel.getByRole('button',{name:'Авто',exact:true});
  await expect(panel).toBeVisible();await expect(auto).toBeInViewport({ratio:1});await expect(panel.locator('details')).not.toHaveAttribute('open','');
  const geometry=await panel.evaluate(el=>{const sliders=el.querySelectorAll('input[type=range]'),first=sliders[0].getBoundingClientRect(),second=sliders[1].getBoundingClientRect(),mode=el.querySelector('.video-sync-modes')!.getBoundingClientRect(),box=el.getBoundingClientRect();return {gap:second.top-first.top,modeBottom:mode.bottom,panelBottom:box.bottom,scroll:el.scrollTop}});
- expect(geometry.gap).toBeLessThan(54);const ml=(await music.boundingBox())!,vl=(await voice.boundingBox())!;expect(ml.x+ml.width).toBeLessThanOrEqual(vl.x+1);expect(Math.abs(ml.y-vl.y)).toBeLessThan(20);expect(geometry.modeBottom).toBeLessThanOrEqual(geometry.panelBottom);expect(geometry.scroll).toBe(0);
+ const full=(await page.locator('.karaoke-top').boundingBox())!,settingsBox=(await panel.boundingBox())!;expect(settingsBox.width).toBeGreaterThanOrEqual(full.width-2);expect(geometry.gap).toBeLessThan(54);const ml=(await music.boundingBox())!,vl=(await voice.boundingBox())!;expect(ml.x+ml.width).toBeLessThanOrEqual(vl.x+1);expect(Math.abs(ml.y-vl.y)).toBeLessThan(20);expect(geometry.modeBottom).toBeLessThanOrEqual(geometry.panelBottom);expect(geometry.scroll).toBe(0);
  await expect(music).toHaveCSS('--progress','70%');await expect(voice).toHaveCSS('--progress','100%');await music.fill('32');await expect(music).toHaveCSS('--progress','32%');
  await panel.getByRole('button',{name:'Вручную',exact:true}).click();await expect(panel.getByRole('slider',{name:'Компенсация задержки в миллисекундах'})).toBeInViewport({ratio:1});
 });
@@ -498,10 +498,10 @@ test('optional listening boost stays outside recording mix and restores normal o
  const edges=Reflect.get(window,'__boostEdges') as [AudioNode,AudioNode][];
  const boost=edges.find(([from,to])=>from instanceof GainNode&&Math.abs(from.gain.value-Math.pow(10,3/20))<.001&&to instanceof DynamicsCompressorNode&&to.threshold.value===-3&&edges.some(([node,target])=>node===to&&target===to.context.destination));
  const bus=boost&&edges.find(([,to])=>to===boost[0])?.[0];
- const inputs=edges.filter(([,to])=>to instanceof MediaStreamAudioDestinationNode).map(([from])=>(from as GainNode).gain.value).sort((a,b)=>a-b);
+ const master=edges.find(([from,to])=>from instanceof DynamicsCompressorNode&&from.threshold.value===-1.5&&to instanceof MediaStreamAudioDestinationNode)?.[0];const inputs=master?edges.filter(([,to])=>to===master).map(([from])=>(from as GainNode).gain.value).sort((a,b)=>a-b):[];
  return {boost:!!boost,protected:!!boost&&edges.some(([from,to])=>from===boost[1]&&to===from.context.destination),direct:bus?edges.some(([from,to])=>from===bus&&to===bus.context.destination):edges.some(([from,to])=>from instanceof GainNode&&from.gain.value===1&&to===from.context.destination),unity:bus instanceof GainNode?bus.gain.value:1,inputs};
  });
- const boosted=await graph();expect(boosted).toMatchObject({boost:true,protected:true,direct:false,unity:1});expect(boosted.inputs[0]).toBeCloseTo(70/170,3);expect(boosted.inputs[1]).toBeCloseTo(100/170,3);
+ const boosted=await graph();expect(boosted).toMatchObject({boost:true,protected:true,direct:false,unity:1});expect(boosted.inputs[0]).toBeCloseTo(.65,3);expect(boosted.inputs[1]).toBeCloseTo(.7,3);
  await page.getByRole('button',{name:'Настройки звука',exact:true}).click();await check.uncheck();expect(await graph()).toMatchObject({boost:false,direct:true,inputs:boosted.inputs});
  await check.check();expect(await graph()).toMatchObject({boost:true,direct:false,inputs:boosted.inputs});
  await page.getByRole('button',{name:'Закрыть настройки звука'}).click();await page.waitForTimeout(1000);await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();expect(await graph()).toMatchObject({boost:false,direct:true,inputs:[]});
@@ -539,9 +539,80 @@ test('voice boost echo and reverb are live recording-only effects and persist lo
  await mockApi(page);await page.goto('/#/track/101');await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled();await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('button',{name:'Настройки звука',exact:true}).click();
  const boost=page.getByRole('slider',{name:'Усиление голоса'}),echo=page.getByRole('slider',{name:'Эхо',exact:true}),reverb=page.getByRole('slider',{name:'Реверберация'});await expect(boost).toHaveValue('3');await expect(echo).toHaveValue('0');await expect(reverb).toHaveValue('0');await boost.fill('6');await echo.fill('30');await reverb.fill('20');
  await page.getByRole('button',{name:'Закрыть настройки звука'}).click();await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();
- const graph=()=>page.evaluate(()=>{const edges=Reflect.get(window,'__voiceEdges') as [AudioNode,AudioNode][];const mic=edges.find(([from])=>from instanceof MediaStreamAudioSourceNode)?.[0];const preamp=edges.find(([from,to])=>from===mic&&to instanceof GainNode)?.[1] as GainNode|undefined;if(!preamp)return null;const children=(node:AudioNode)=>edges.filter(([from])=>from===node).map(([,to])=>to);const seen=new Set<AudioNode>(),queue:AudioNode[]=[preamp];while(queue.length){const node=queue.pop()!;if(seen.has(node))continue;seen.add(node);queue.push(...children(node));}const sends=children(preamp).filter((node):node is GainNode=>node instanceof GainNode);const echo=sends.find(node=>children(node).some(to=>to instanceof DelayNode));const reverb=sends.find(node=>children(node).some(to=>to instanceof ConvolverNode));return {boost:preamp.gain.value,echo:echo?.gain.value,reverb:reverb?.gain.value,recording:[...seen].some(n=>n instanceof MediaStreamAudioDestinationNode),speaker:seen.has(preamp.context.destination)};});
+ const graph=()=>page.evaluate(()=>{const edges=Reflect.get(window,'__voiceEdges') as [AudioNode,AudioNode][];const mic=edges.find(([from])=>from instanceof MediaStreamAudioSourceNode)?.[0];const children=(node:AudioNode)=>edges.filter(([from])=>from===node).map(([,to])=>to);const reachable=new Set<AudioNode>(),pending:AudioNode[]=mic?[mic]:[];while(pending.length){const node=pending.pop()!;if(reachable.has(node))continue;reachable.add(node);pending.push(...children(node));}const preamp=[...reachable].find((node):node is GainNode=>node instanceof GainNode&&children(node).some(c=>c instanceof GainNode&&children(c).some(x=>x instanceof DelayNode))&&children(node).some(c=>c instanceof GainNode&&children(c).some(x=>x instanceof ConvolverNode)));if(!preamp)return null;const seen=new Set<AudioNode>(),queue:AudioNode[]=[preamp];while(queue.length){const node=queue.pop()!;if(seen.has(node))continue;seen.add(node);queue.push(...children(node));}const sends=children(preamp).filter((node):node is GainNode=>node instanceof GainNode);const echo=sends.find(node=>children(node).some(to=>to instanceof DelayNode));const reverb=sends.find(node=>children(node).some(to=>to instanceof ConvolverNode));return {boost:preamp.gain.value,echo:echo?.gain.value,reverb:reverb?.gain.value,recording:[...seen].some(n=>n instanceof MediaStreamAudioDestinationNode),speaker:seen.has(preamp.context.destination)};});
  await expect.poll(async()=>{const g=await graph();return g&&[Math.round(g.boost*100),Math.round((g.echo??0)*1000),Math.round((g.reverb??0)*1000),g.recording,g.speaker]}).toEqual([200,96,90,true,false]);
  await page.getByRole('button',{name:'Настройки звука',exact:true}).click();await boost.fill('9');await echo.fill('50');await reverb.fill('35');await expect.poll(async()=>{const g=await graph();return g?Math.max(Math.abs(g.boost-Math.pow(10,9/20)),Math.abs((g.echo??0)-.16),Math.abs((g.reverb??0)-.1575)):10;}).toBeLessThan(.001);
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus.video.voice-effects.v1')!))).toEqual({boostDb:9,echo:50,reverb:35});await page.getByRole('button',{name:'Сбросить эффекты'}).click();await expect.poll(async()=>{const g=await graph();return g&&[Math.round(g.boost*100),Math.round((g.echo??0)*1000),Math.round((g.reverb??0)*1000)]}).toEqual([100,0,0]);
  await page.getByRole('button',{name:'Закрыть настройки звука'}).click();await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
+});
+
+for(const smart of [true,false])test('left-only microphone is centered in both recording channels, Smart Vocal '+smart,async({page})=>{
+ await page.addInitScript(enabled=>{
+  localStorage.setItem('anyminus:prototype:smart-vocal-v1',JSON.stringify({enabled,offsetDb:2}));
+  localStorage.setItem('anyminus:prototype:smart-latency-v1','false');
+  const real=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+  const create=AudioContext.prototype.createMediaStreamDestination;
+  AudioContext.prototype.createMediaStreamDestination=function(){const destination=create.call(this);Reflect.set(window,'__latestStereoDestination',destination);return destination};
+  Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async(c:MediaStreamConstraints)=>{
+   const video=await real({video:c.video,audio:false});
+   const ctx=new AudioContext();await ctx.resume();
+   const oscillator=ctx.createOscillator(),gain=ctx.createGain(),merge=ctx.createChannelMerger(2),destination=create.call(ctx);
+   oscillator.frequency.value=440;gain.gain.value=.12;oscillator.connect(gain);gain.connect(merge,0,0);merge.connect(destination);oscillator.start();
+   Reflect.set(window,'__syntheticStereoMic',ctx);
+   return new MediaStream([...video.getVideoTracks(),...destination.stream.getAudioTracks()]);
+  }});
+ },smart);
+ await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('button',{name:'Настройки звука',exact:true}).click();
+ const panel=page.getByRole('region',{name:'Настройки звука видеозаписи'});await panel.getByRole('slider',{name:'Музыка в записи'}).fill('0');
+ await panel.getByRole('button',{name:'Закрыть настройки звука'}).click();await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();
+ const measured=await page.evaluate(async()=>{
+  const destination=Reflect.get(window,'__latestStereoDestination') as MediaStreamAudioDestinationNode;
+  const ctx=new AudioContext();await ctx.resume();const source=ctx.createMediaStreamSource(destination.stream),split=ctx.createChannelSplitter(2),left=ctx.createAnalyser(),right=ctx.createAnalyser();source.connect(split);split.connect(left,0);split.connect(right,1);
+  await new Promise(resolve=>setTimeout(resolve,500));const l=new Float32Array(left.fftSize),r=new Float32Array(right.fftSize);left.getFloatTimeDomainData(l);right.getFloatTimeDomainData(r);
+  const rms=(x:Float32Array)=>Math.sqrt(x.reduce((sum,v)=>sum+v*v,0)/x.length);const a=rms(l),b=rms(r),difference=Math.sqrt(l.reduce((sum,v,j)=>sum+(v-r[j])**2,0)/l.length);await ctx.close();return {a,b,difference};
+ });
+ expect(measured.a).toBeGreaterThan(.005);expect(measured.b).toBeGreaterThan(.005);expect(measured.difference).toBeLessThan(Math.max(measured.a,measured.b)*.05);
+ await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
+});
+
+test('HQ recording gains preserve backing at unity independently of vocal level',async()=>{const {recordingGains}=await import('../../src/recordingSync');expect(recordingGains({music:100,voice:100})).toEqual({music:1,voice:.65});expect(recordingGains({music:100,voice:0})).toEqual({music:1,voice:0});expect(recordingGains({music:47,voice:100}).music).toBe(.47);expect(recordingGains({music:0,voice:100}).voice).toBe(.65)});
+
+for(const fallback of [false,true])test('Hi-Fi MediaStream monitor routes music once and restores output, fallback '+fallback,async({page})=>{
+ await page.addInitScript(fail=>{
+  const connect=AudioNode.prototype.connect,disconnect=AudioNode.prototype.disconnect,play=HTMLMediaElement.prototype.play;
+  Reflect.set(window,'__hifiEdges',[]);
+  AudioNode.prototype.connect=function(this:AudioNode,...args:unknown[]){const value=Reflect.apply(connect,this,args);if(args[0] instanceof AudioNode)(Reflect.get(window,'__hifiEdges') as [AudioNode,AudioNode][]).push([this,args[0]]);return value} as typeof connect;
+  AudioNode.prototype.disconnect=function(this:AudioNode,...args:unknown[]){const value=Reflect.apply(disconnect,this,args),edges=Reflect.get(window,'__hifiEdges') as [AudioNode,AudioNode][];for(let j=edges.length-1;j>=0;j--)if(edges[j][0]===this&&(!args.length||edges[j][1]===args[0]))edges.splice(j,1);return value} as typeof disconnect;
+  HTMLMediaElement.prototype.play=function(){if(fail&&this.dataset.hifiMonitor)return Promise.reject(new DOMException('blocked','NotAllowedError'));return play.call(this)};
+  localStorage.setItem('anyminus:prototype:smart-latency-v1','false');
+ },fallback);
+ await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('button',{name:'Настройки звука',exact:true}).click();await page.getByLabel('Режим звука при записи').selectOption('stream');await page.getByRole('button',{name:'Закрыть настройки звука'}).click();await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();
+ const inspect=()=>page.evaluate(()=>{const edges=Reflect.get(window,'__hifiEdges') as [AudioNode,AudioNode][];const el=document.querySelector<HTMLAudioElement>('audio[data-hifi-monitor]');const stream=el?.srcObject;const sink=edges.find(([,to])=>to instanceof MediaStreamAudioDestinationNode&&to.stream===stream)?.[1];const bus=edges.find(([,to])=>to===sink)?.[0];return {element:!!el,connected:!!sink,duplicate:!!bus&&edges.some(([from,to])=>from===bus&&to===bus.context.destination),direct:edges.some(([from,to])=>from instanceof GainNode&&to===from.context.destination)}});
+ if(fallback){await expect(page.getByText('Стандартный · Резервный вывод',{exact:true})).toBeVisible();expect(await inspect()).toMatchObject({element:false,direct:true})}else{expect(await inspect()).toMatchObject({element:true,connected:true,duplicate:false,direct:false})}
+ await page.waitForTimeout(1100);await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();expect(await inspect()).toMatchObject({element:false,direct:true});
+});
+
+test('vocal monitoring is opt-in, follows vocal effects, and disconnects on device change',async({page})=>{
+ await page.addInitScript(()=>{
+  const connect=AudioNode.prototype.connect,disconnect=AudioNode.prototype.disconnect;Reflect.set(window,'__vocalMonitorEdges',[]);
+  AudioNode.prototype.connect=function(this:AudioNode,...args:unknown[]){const result=Reflect.apply(connect,this,args);if(args[0] instanceof AudioNode)(Reflect.get(window,'__vocalMonitorEdges') as [AudioNode,AudioNode][]).push([this,args[0]]);return result} as typeof connect;
+  AudioNode.prototype.disconnect=function(this:AudioNode,...args:unknown[]){const result=Reflect.apply(disconnect,this,args),edges=Reflect.get(window,'__vocalMonitorEdges') as [AudioNode,AudioNode][];for(let j=edges.length-1;j>=0;j--)if(edges[j][0]===this&&(!args.length||edges[j][1]===args[0]))edges.splice(j,1);return result} as typeof disconnect;
+  localStorage.setItem('anyminus:prototype:hifi-output-v1','standard');localStorage.setItem('anyminus:prototype:smart-latency-v1','false');
+ });
+ await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('button',{name:'Настройки звука',exact:true}).click();
+ const check=page.getByRole('checkbox',{name:'Слышать себя в наушниках'});await expect(check).not.toBeChecked();await page.getByRole('slider',{name:'Эхо',exact:true}).fill('30');await page.getByRole('slider',{name:'Реверберация',exact:true}).fill('20');await check.check();
+ await page.getByRole('button',{name:'Закрыть настройки звука'}).click();await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();
+ const graph=()=>page.evaluate(()=>{const edges=Reflect.get(window,'__vocalMonitorEdges') as [AudioNode,AudioNode][];const limiter=edges.find(([from,to])=>from instanceof DynamicsCompressorNode&&from.threshold.value===-18&&from.ratio.value===20&&to===from.context.destination)?.[0];const gain=edges.find(([,to])=>to===limiter)?.[0];const voice=edges.find(([,to])=>to===gain)?.[0];return {enabled:!!limiter,volume:gain instanceof GainNode?gain.gain.value:0,echo:!!voice&&edges.some(([from,to])=>from instanceof DelayNode&&to===voice),reverb:!!voice&&edges.some(([from,to])=>from instanceof ConvolverNode&&to===voice),independent:!!voice&&edges.some(([from,to])=>from===voice&&to!==gain&&to instanceof GainNode)}});
+ await expect.poll(async()=> (await graph()).volume).toBeGreaterThan(.07);expect(await graph()).toMatchObject({enabled:true,echo:true,reverb:true,independent:true});
+ await page.getByRole('button',{name:'Настройки звука',exact:true}).click();await page.getByRole('slider',{name:'Громкость своего голоса'}).fill('50');await expect.poll(async()=> (await graph()).volume).toBeGreaterThan(.16);
+ await page.evaluate(()=>navigator.mediaDevices.dispatchEvent(new Event('devicechange')));await expect(check).not.toBeChecked();expect((await graph()).enabled).toBe(false);
+ await check.check();await expect.poll(async()=> (await graph()).enabled).toBe(true);await page.getByRole('button',{name:'Закрыть настройки звука'}).click();await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();expect((await graph()).enabled).toBe(false);
+});
+
+test('Smart Mastering opt-in preserves original video on unavailable processing',async({page})=>{
+ await page.addInitScript(()=>{const Original=window.Worker;window.Worker=class extends Original{constructor(url:string|URL,options?:WorkerOptions){if(String(url).includes('masteringWorker'))throw Error('worker unavailable');super(url,options)}}});
+ await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('button',{name:'Настройки звука',exact:true}).click();const check=page.getByRole('checkbox',{name:'Автоматический мастеринг видео'});await expect(check).not.toBeChecked();await check.check();await page.getByRole('button',{name:'Закрыть настройки звука'}).click();await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();await page.waitForTimeout(1100);await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();await expect(page.getByText('Мастеринг недоступен. Сохранена исходная запись.',{exact:true})).toBeVisible();expect(await page.evaluate(()=>localStorage.getItem('anyminus:prototype:smart-mastering-v1'))).toBe('true');
 });

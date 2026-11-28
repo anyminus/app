@@ -4,3 +4,6 @@ Main and experimental player share account settings through GET/POST /v1/profile
 
 
 Version coverage: production 0.6.1 / experimental 0.6.2. API migration 0020–0021; database merge and owner isolation verified with rollback test. Live deployment and device acceptance must be recorded separately.
+
+## Production promotion 0.6.19
+Both channels now use the same recording DSP and controls. Prior main/preview gain-law distinction above is historical. Preserve existing account/guest settings, including music level (no reset). The existing keys named prototype are retained for backward compatibility with previously saved data. No automatic microphone monitoring on subsequent takes; actual hardware and mastering support remain device-dependent.

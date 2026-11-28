@@ -124,9 +124,57 @@ test('adaptive audio advances only on confirmed stalls, never manual modes',()=>
 test('audio watchdog ignores normal clock, hidden tabs and scheduling gaps',()=>{const w=createOutputWatchdog();for(let n=0;n<3000;n+=80)assert.equal(w.sample(n/1000,n),false);assert.equal(w.sample(3,8000),false);for(let n=8080;n<12000;n+=80)assert.equal(w.sample(3,n,false),false)});
 test('audio watchdog detects repeated short stalls or a long stall',()=>{const w=createOutputWatchdog();for(let n=0;n<=1600;n+=80)assert.equal(w.sample(n/1000,n),false);for(let n=1680;n<=1920;n+=80)assert.equal(w.sample(1.6,n),false);assert.equal(w.sample(1.68,2000),false);for(let n=2080;n<=2320;n+=80)assert.equal(w.sample(1.68,n),false);assert.equal(w.sample(1.76,2400),true);const x=createOutputWatchdog();let fault=false;for(let n=0;n<4000;n+=80)fault=x.sample(Math.min(n/1000,1.6),n)||fault;assert.equal(fault,true)});
 
-import {buildVersion} from '../src/build-version.mjs';
-test('build version increments across runs and attempts, rejects malformed metadata',()=>{assert.equal(buildVersion('0.6.2','125','1'),'0.6.2+125.1');assert.equal(buildVersion('0.6.2','125','2'),'0.6.2+125.2');assert.equal(buildVersion('0.6.2',undefined,undefined),'0.6.2');assert.equal(buildVersion('0.6.2','bad','1'),'0.6.2');const m=version=>({schemaVersion:1,version});assert.equal(publishedUpgrade('0.6.2+125.1',m('0.6.2+126.1')),'0.6.2+126.1');assert.equal(publishedUpgrade('0.6.2+125.1',m('0.6.2+125.2')),'0.6.2+125.2');assert.equal(publishedUpgrade('0.6.2+126.1',m('0.6.2+125.2')),null);assert.equal(publishedUpgrade('0.6.2+126.1',m('0.6.2')),null);assert.equal(publishedUpgrade('0.6.2+126.1',m('0.6.3')),'0.6.3')});
+import {createVocalRider,measureSignal,combineStereo} from '../src/vocalRider.mjs';
+function riderSimulation(rider,input,frames=120){
+ let applied=0,result;
+ for(let n=0;n<frames;n++){
+  const raw=input.voiceDb,trim=20*Math.log10(input.voiceTrim??.65),boost=input.manualBoostDb??0;
+  // Simplified compressor before gain; represent actual post-fader measurement.
+  const compressed=raw>-20?-20+(raw+20)/2.5:raw;
+  const output=compressed+applied+trim+boost;
+  result=rider.step({...input,outputVoiceDb:output,outputPeakDb:Math.min(-1,output+10),appliedGainDb:applied},50);
+  applied+=(result.gainDb-applied)*.65;
+ }
+ return {...result,applied};
+}
+test('closed-loop rider compensates quiet and very quiet recorded voice, without attenuating backing',()=>{
+ for(const voiceDb of [-35,-43]){
+  const result=riderSimulation(createVocalRider(),{voiceDb,peakDb:voiceDb+10,musicDb:-24,voiceTrim:.65});
+  assert(result.active);assert(result.gainDb>12&&result.gainDb<=24);assert(Math.abs(voiceDb+result.applied+20*Math.log10(.65)-result.targetDb)<3.5);
+ }
+});
+test('closed-loop rider attenuates loud vocal, honors trim, and resets during silence',()=>{
+ const loud=riderSimulation(createVocalRider(),{voiceDb:-8,peakDb:-.1,musicDb:-27,voiceTrim:.65});
+ assert(loud.active&&loud.gainDb<-3&&loud.gainDb>=-18);
+ const trim=riderSimulation(createVocalRider(),{voiceDb:-32,peakDb:-22,musicDb:-24,voiceTrim:.325});assert(trim.targetDb<-27&&trim.targetDb>-29);
+ const rider=createVocalRider();riderSimulation(rider,{voiceDb:-35,peakDb:-25,musicDb:-24,voiceTrim:.65});
+ for(let n=0;n<50;n++){const r=rider.step({voiceDb:-70,peakDb:-60,musicDb:-24,voiceTrim:.65,outputVoiceDb:-70,outputPeakDb:-60},50);if(n===49){assert(!r.active);assert(Math.abs(r.gainDb)<.1)}}
+ assert.equal(rider.step({voiceDb:-35,peakDb:-20,musicDb:-24,voiceTrim:.65,outputVoiceDb:-39,outputPeakDb:-24,enabled:false}).gainDb,0);
+});
+test('rider leaves silence and brief noise alone and detects maximum-gain limit',()=>{
+ const rider=createVocalRider();for(let n=0;n<100;n++){const r=rider.step({voiceDb:-63,peakDb:-55,musicDb:-15,voiceTrim:.65,outputVoiceDb:-67,outputPeakDb:-55},50);assert.equal(r.gainDb,0);assert(!r.active)}
+ const click=rider.step({voiceDb:-12,peakDb:-.1,musicDb:-15,voiceTrim:.65,outputVoiceDb:-12,outputPeakDb:-.1},50);assert(!click.active);assert.equal(click.gainDb,0);
+ const limited=riderSimulation(createVocalRider(),{voiceDb:-48,peakDb:-38,musicDb:-15,voiceTrim:.65});assert.equal(limited.gainDb,24);assert(limited.limited);
+ const a=measureSignal(new Float32Array([.5,-.5,.5,-.5])),b=measureSignal(new Float32Array([-.5,.5,-.5,.5]));assert(Math.abs(combineStereo(a,b).rmsDb+6.0206)<.001);
+});
 
+import {probeSamples,estimateLatency} from '../src/latencyProbe.mjs';
+test('smart latency measures two matched probes and rejects absent or inconsistent returns',()=>{const rate=4000,ref=probeSamples(rate),offsets=[600,9800],buf=new Float32Array(19000);for(const offset of offsets)for(let j=0;j<ref.length;j++)buf[offset+rate*.42+j]=ref[j]*.3;const found=estimateLatency(buf,ref,offsets,rate);assert.equal(found?.ms,420);assert.equal(estimateLatency(new Float32Array(19000),ref,offsets,rate),null);buf.fill(0);for(let k=0;k<2;k++)for(let j=0;j<ref.length;j++)buf[offsets[k]+(k===0?1600:2400)+j]=ref[j];assert.equal(estimateLatency(buf,ref,offsets,rate),null)});
+
+import {createMasterMeter} from '../src/masteringModel.mjs';
+test('mastering meter measures stereo tone, applies fixed gain, respects headroom and silence',()=>{
+ const rate=48000,frames=rate*2,plane=new Float32Array(frames);for(let j=0;j<frames;j++)plane[j]=.05*Math.sin(2*Math.PI*1000*j/rate);
+ const meter=createMasterMeter(rate,2);meter.push([plane,plane]);const quiet=meter.finish();assert(quiet.lufs<-24&&quiet.lufs>-28);assert(quiet.gainDb>10&&quiet.gainDb<=12);assert(Math.abs(quiet.estimatedLufs-(quiet.lufs+quiet.gainDb))<.001);
+ const loud=createMasterMeter(rate,2);plane[0]=1;loud.push([plane,plane]);const guarded=loud.finish();assert(guarded.gainDb<=-2);assert(guarded.limited);
+ const silent=createMasterMeter(rate,2);silent.push([new Float32Array(rate),new Float32Array(rate)]);assert.equal(silent.finish().gainDb,0);assert.equal(silent.finish().lufs,null);
+});
+test('mastering loudness is independent of PCM chunk boundaries and stereo polarity',()=>{
+ const rate=44100,data=new Float32Array(rate*2);for(let j=0;j<data.length;j++)data[j]=.1*Math.sin(2*Math.PI*1000*j/rate);
+ const inverse=data.map(x=>-x),whole=createMasterMeter(rate,2),split=createMasterMeter(rate,2);whole.push([data,inverse]);for(let j=0;j<data.length;j+=1024)split.push([data.subarray(j,j+1024),inverse.subarray(j,j+1024)]);assert.deepEqual(whole.finish(),split.finish());
+});
+
+import {buildVersion} from '../src/build-version.mjs';
+test('build version increments across runs and attempts, rejects malformed metadata',()=>{assert.equal(buildVersion('0.6.3','125','1'),'0.6.3+125.1');assert.equal(buildVersion('0.6.3','125','2'),'0.6.3+125.2');assert.equal(buildVersion('0.6.3',undefined,undefined),'0.6.3');assert.equal(buildVersion('0.6.3','bad','1'),'0.6.3');const m=version=>({schemaVersion:1,version});assert.equal(publishedUpgrade('0.6.3+125.1',m('0.6.3+126.1')),'0.6.3+126.1');assert.equal(publishedUpgrade('0.6.3+125.1',m('0.6.3+125.2')),'0.6.3+125.2');assert.equal(publishedUpgrade('0.6.3+126.1',m('0.6.3+125.2')),null);assert.equal(publishedUpgrade('0.6.3+126.1',m('0.6.3')),null);assert.equal(publishedUpgrade('0.6.3+126.1',m('0.6.4')),'0.6.4')});
 
 import {miniAppShareUrl,miniAppStartPath} from '../src/miniAppLinks.mjs';
 test('Telegram Mini App share links keep public routes and optional playback settings',()=>{

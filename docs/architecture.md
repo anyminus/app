@@ -425,3 +425,6 @@ For discovery rows with no provider capability, the check action opens the track
 
 ## Telegram context and continuity
 Authentication UI distinguishes SDK/launch context from actual authenticated identity. Browser sessionStorage is tab-scoped but readable by same-origin scripts; the 30-minute token is cleared at logout/expiry and not persisted for Mini App. No automatic token renewal. The server remains authoritative. The fixed callback preserves PKCE state and allowlisted return path; no open redirect. Real login must be verified separately.
+
+## Recording promotion (0.6.19)
+Production adopts the tested prototype recording graph, optional local mastering worker, Smart Vocal, Smart Latency, Hi-Fi and headphone monitoring, plus recording-only preview geometry. Non-recording player header, home UI, production channel, release policy, GitHub Pages routing and existing account sync remain unchanged. No new server dependencies. Verify physical iPhone/CarPlay audio routes, exported files and cross-device settings before formal release.
