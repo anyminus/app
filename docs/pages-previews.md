@@ -17,3 +17,5 @@ Preview microphone routing: centered vocal in both recording channels; instrumen
 Preview layout revision: compact two-column controls and proportional camera enlarged 20% (`0e0eb53c93611691497b0e175d46febe51362aef`).
 
 Preview HQ recording: independent unity accompaniment level, final peak protection and 256 kbps audio request (`b977da2e43481a9c9600b8f2ab57c8b0d0849330`).
+
+Preview Hi-Fi Audio Capture: five monitoring profiles, independent recording mix and explicit fallback (`ae7d28a9a47dff6eeb2b2bd47d0b67bb05b51924`).
