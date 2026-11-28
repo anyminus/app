@@ -1,5 +1,8 @@
 # Frontend architecture
 
+## Account recording audio settings (0.6.1)
+Verified Telegram bearer authorizes GET/POST recording preferences. Guest values remain local; per-account cache and pending patches survive offline use. Server merges top-level fields, so main preserves preview-only settings. New defaults: 70% backing, 100% voice, +3 dB boost. Main DSP remains unchanged. See [recording profile](recording-audio-preferences.md).
+
 ## Performance history (0.5.104)
 The local real-history array is an ordered log rather than a unique track set. Each actual playback start in a new player session or replay after reaching the end prepends the track ID; pause/resume does not append. Opening without successful playback does not append. Reload that actually autoplays starts a new session. History rows have occurrence-specific React keys. The profile count reflects history entries, not unique tracks. No backend changes.
 

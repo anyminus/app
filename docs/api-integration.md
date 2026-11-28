@@ -1,5 +1,8 @@
 # API integration — source contract, not live proof
 
+## Account recording preferences (0.6.1)
+`GET /v1/profile/recording-audio` returns `{settings}`; `POST` accepts `{patch}` and returns merged settings. Verified Telegram bearer only; no client-supplied account ID. Guest/demo tokens rejected. Partial top-level patches preserve preview-only fields. Requires core worker and migrations 0020–0021. Live acceptance pending.
+
 Frontend only. The API origin is fixed at build time, with a public default. No tokens or credentials in Git. GitHub Pages origin is https://anyminus.github.io, not its /app/ path.
 
 The real catalog UI uses GET /demo/catalog (limit=100, cursor), GET /demo/search (2–200 chars, no anonymous bearer), POST /demo/auth (memory-only bearer), GET /demo/karaoke/status, POST /demo/karaoke only on explicit create/retry after checking status, and GET /demo/track-metadata when duration missing. Polling stops on leaving selection. No admin or callback routes. Ready playback requests POST /demo/catalog/playback then validates exact returned media URLs and downloads both stems with credentials; no upstream URLs or tickets persisted. LRC from protected stored lyrics. A single audio clock and two gain nodes, bounded audio downloads. Playback is experimental, not mobile-validated.

@@ -1,0 +1,3 @@
+# Release discipline
+
+For every user-visible application update, advance the version in package.json for the affected channel, synchronize release-notes.json and CHANGELOG.md, and update docs/releases/v<version>.md plus relevant README, architecture, API and project-state documentation. Production and preview are independent numeric version channels; never publish a preview as a production release. Documentation-only rebuilds need not change the unaffected application's version. Record CI/deployment status as observed, not assumed; a green build does not prove physical-device acceptance. Keep historical notes intact. Follow the owner's existing authorization and repository policies.

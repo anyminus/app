@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.1 — 2026-11-29
+- Account-specific recording audio preferences for verified Telegram sessions: shared partial updates with the preview, local per-account cache, pending offline writes, and guest isolation. API and owner RLS require core migrations 0020–0021.
+- New recording defaults: music 70%, voice 100%, voice boost +3 dB, echo/reverb off. Existing persisted choices are retained; main retains its existing DSP.
+- Fix the listening-boost routing test to distinguish the +3 dB vocal preamp from the monitoring amplifier.
+- Preview 0.6.2 is independently versioned and retains experimental DSP; no promotion to main.
+- Live account synchronization and physical-device acceptance remain pending. [Release notes](docs/releases/v0.6.1.md).
+
 ## 0.6.0 — 2026-11-28
 - Consolidates the 0.5.x development cycle and the following six previously unversioned improvements. See [bilingual release notes](docs/releases/v0.6.0.md).
 - Release publication follows successful CI and Pages deployment.

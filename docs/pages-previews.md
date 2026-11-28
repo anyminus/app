@@ -25,3 +25,5 @@ Preview vocal monitoring: opt-in headphone playback of processed vocals with ind
 Preview vocal balance revision: post-fader stereo RMS feedback, stronger bounded correction, actual branch meters (`f9c23a7a20ad73beb0c22322db800384a2c4a886`).
 
 Preview Smart Mastering: optional local post-recording loudness normalization, video packet copy and original-file fallback (`27a268600e304dfc962e5f1afa6cfb21e730a60e`).
+
+Production 0.6.1 / experimental 0.6.2: account recording settings and balanced defaults. Experimental revision `8407bb47ac4596a9cb233e7f262741526ad5043b`. Independent numeric channel versions; only main creates a GitHub Release. Deployment status is confirmed by the actual Pages job, not by commit or branch build.
