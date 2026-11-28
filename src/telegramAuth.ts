@@ -93,7 +93,7 @@ export function useTelegramAuth(){
   let cancelled=false;
   const resolveMode=()=>{if(cancelled)return;
    const app=webApp(),data=miniInitData();
-   if(data||miniLaunch()){setMode('mini');forgetBrowserSession();app?.ready?.();expandMiniApp();if(data)void authenticate(data);else setError(trUi('Telegram не подтвердил вход. Откройте мини-приложение заново.'));return}
+   if(data||miniLaunch()){setMode('mini');forgetBrowserSession();app?.ready?.();expandMiniApp();window.dispatchEvent(new Event('languagechange'));if(data)void authenticate(data);else setError(trUi('Telegram не подтвердил вход. Откройте мини-приложение заново.'));return}
    setMode('browser');const saved=restoreBrowserSession();if(saved){ref.current=saved;setSession(saved)}
   };
   void loadSdk().then(resolveMode,resolveMode);

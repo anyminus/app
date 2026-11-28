@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.5 — 2026-11-29
+- Automatic interface language prefers Telegram user language in Mini App, then browser languages; manual preference remains authoritative. Re-evaluate when Telegram SDK resolves. Language hint is presentation-only.
+
 ## 0.6.4 — 2026-11-29
 - Expand Telegram Mini App to the full available viewport on launch; preserve signed launch initData before SPA routing. Server validation remains mandatory.
 - Require verified Telegram session for row and detail karaoke creation; guest playback stays available. Real Telegram device acceptance pending.

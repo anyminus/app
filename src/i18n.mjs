@@ -555,9 +555,16 @@ export function supportedLanguage(value){return languages.some(l=>l.code===value
 export function detectLanguage(values){for(const value of values??[]){const code=String(value).toLowerCase().split(/[-_]/)[0];if(supportedLanguage(code))return code;}return 'en';}
 export function readLanguagePreference(){try{const value=localStorage.getItem(languageKey);return typeof value==='string'&&supportedLanguage(value)?value:'auto';}catch{return 'auto';}}
 export function effectiveLanguage(preference,values){return supportedLanguage(preference)?preference:detectLanguage(values);}
-let current=typeof window==='undefined'?'ru':effectiveLanguage(readLanguagePreference(),navigator.languages?.length?navigator.languages:[navigator.language]);
+function automaticLanguageValues(){
+ if(typeof window==='undefined')return [];
+ const app=window.Telegram?.WebApp;
+ let telegramLanguage=app?.initDataUnsafe?.user?.language_code;
+ try{const raw=app?.initData||new URLSearchParams(location.hash.slice(1)).get('tgWebAppData')||new URLSearchParams(location.search).get('tgWebAppData');if(!telegramLanguage&&raw)telegramLanguage=JSON.parse(new URLSearchParams(raw).get('user')||'{}').language_code}catch{}
+ return [telegramLanguage,...(navigator.languages?.length?navigator.languages:[navigator.language])].filter(v=>typeof v==='string'&&v.length>0);
+}
+let current=typeof window==='undefined'?'ru':effectiveLanguage(readLanguagePreference(),automaticLanguageValues());
 export function setLanguagePreference(preference){if(preference!=='auto'&&!supportedLanguage(preference))return;try{if(preference==='auto')localStorage.removeItem(languageKey);else localStorage.setItem(languageKey,preference);}catch{}applyLanguage(preference);}
-export function applyLanguage(preference){current=effectiveLanguage(preference,typeof navigator==='undefined'?[]:navigator.languages?.length?navigator.languages:[navigator.language]);if(typeof document!=='undefined')document.documentElement.lang=current;return current;}
+export function applyLanguage(preference){current=effectiveLanguage(preference,automaticLanguageValues());if(typeof document!=='undefined')document.documentElement.lang=current;return current;}
 export function getLanguage(){return current;}
 /** @param {string} message @param {string} [language] */
 export function t(message,language=current){if(typeof message!=='string'||language==='ru')return message;const key=message.trim(),index=['en','de','es','el'].indexOf(language),translated=Object.hasOwn(dictionary,key)?dictionary[key][index]:undefined;if(!translated)return message;return message.slice(0,message.length-message.trimStart().length)+translated+message.slice(message.trimEnd().length);}
