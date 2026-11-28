@@ -17,7 +17,12 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
+    name: build / E2E shard ${{ matrix.shard }}/2
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,24 +30,27 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-audit --no-fund
+          cache: npm
+          cache-dependency-path: package.json
+      - run: npm install --prefer-offline --no-audit --no-fund
       - run: npm test
+        if: matrix.shard == 1
       - name: Probe public artwork (non-blocking)
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: matrix.shard == 1 && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         continue-on-error: true
         timeout-minutes: 2
         run: node scripts/check-public-artwork.mjs
         env:
           VITE_DEMO_API_ORIGIN: ${{ vars.DEMO_API_ORIGIN }}
       - name: Diagnose artist catalog (read-only)
-        if: github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, 'Artist')
+        if: matrix.shard == 1 && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, 'Artist')
         continue-on-error: true
         timeout-minutes: 3
         run: node scripts/check-artist-catalog.mjs
         env:
           VITE_DEMO_API_ORIGIN: ${{ vars.DEMO_API_ORIGIN }}
       - name: Diagnose reported track 108591168 (read-only)
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: matrix.shard == 1 && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         continue-on-error: true
         timeout-minutes: 2
         run: node scripts/check-reported-track.mjs
@@ -60,16 +68,18 @@ jobs:
             fi
           done
           npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      - name: Run E2E shard ${{ matrix.shard }}/2
+        run: npm run test:e2e -- --fully-parallel --workers=2 --shard=${{ matrix.shard }}/2
       - run: npm run build-storybook
+        if: matrix.shard == 1
       - uses: actions/upload-artifact@v4
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: matrix.shard == 1 && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
           name: production-build
           path: dist
           include-hidden-files: true
       - uses: actions/upload-artifact@v4
-        if: startsWith(github.ref, 'refs/heads/prototype/') && github.event_name != 'pull_request'
+        if: matrix.shard == 1 && startsWith(github.ref, 'refs/heads/prototype/') && github.event_name != 'pull_request'
         with:
           name: preview-build
           path: dist
