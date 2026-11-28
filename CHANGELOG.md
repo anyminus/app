@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.10 — 2026-11-29
+- Correct optional Telegram bearer type on search API to resolve TS2345 in production and preview builds.
+
 ## 0.6.9 — 2026-11-29
 - Telegram fullscreen player: detect actual SDK fullscreen state and safe-area changes; move the unchanged song header below native controls and center the recording trigger in the native control strip. Restore ordinary layout on fullscreen exit; add viewport regression.
 
