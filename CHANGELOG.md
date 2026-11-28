@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-11-29 (CI policy): main pushes deploy Pages automatically but never create GitHub Releases. Owner-approved manual workflow input `publish_release=true` is required for a formal release. Build numbers and release documentation remain maintained independently.
+
 ## 0.6.2 — 2026-11-29
 - Show deployment-specific build identity in home/profile and version.json: `version+workflowRun.attempt`. New workflow builds increment the run number; full rebuild retries increment the attempt. Re-deploying an identical artifact retains its number.
 - Release notices recognize newer builds of the same source version. Production GitHub Release tags remain source semantic versions. Experimental 0.6.3 has amber EXP markers; main retains the standard theme.

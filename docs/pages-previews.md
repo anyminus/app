@@ -30,3 +30,6 @@ Production 0.6.1 / experimental 0.6.2: account recording settings and balanced d
 
 ## Automatic build identity (main 0.6.2 / preview 0.6.3)
 Both output bundles embed their source semantic version plus GitHub Actions run number and attempt, for example 0.6.2+125.1 and 0.6.3+125.1. Each fresh main workflow builds both bundles with the same publishing run identity; branch-only CI is not a publication. Failed/skipped workflow runs can leave gaps. A deploy-only rerun of an existing artifact retains its version. GitHub Release tags use only the source version. Preview uses amber EXP labels and stripe; production does not. Update notice compares source and build numbers. Preview source revision `d256395716e37e189708569a2cd34fd8176b59fc`.
+
+## Publication policy (owner instruction)
+Automatic main pushes continue to test and deploy Pages, including preview artifacts. GitHub Release creation is disabled on push. To publish a formal release only after explicit owner instruction, run the main workflow manually with `publish_release=true`; default false is deploy-only. Build numbering and changelog maintenance continue on every deployment; GitHub Release uses the source semantic version, not the build suffix. Previously started workflows use their original definition.

@@ -4,6 +4,12 @@ on:
     branches: [main, 'prototype/**']
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Create GitHub Release after successful Pages deployment (owner approval required)'
+        type: boolean
+        default: false
+        required: true
 permissions:
   contents: read
 concurrency:
@@ -129,7 +135,7 @@ jobs:
         uses: actions/deploy-pages@v4
 
   release:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish_release == true
     needs: deploy
     permissions:
       contents: write
