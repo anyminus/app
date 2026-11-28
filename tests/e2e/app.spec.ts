@@ -138,3 +138,20 @@ test('cold shared link downloads both stems without relying on browser cookies',
 });
 
 test('production channel has no experimental marker and manifest matches build',async({page,request})=>{await mockApi(page);await page.goto('/#/home');await expect(page.locator('.app')).toHaveAttribute('data-channel','production');await expect(page.locator('.experimental-label')).toHaveCount(0);const manifest=await (await request.get('/version.json')).json();expect(manifest.channel).toBe('production');expect(manifest.version).toBe(appVersion)});
+
+
+test('Mini App shares Telegram deep links and opens public tracks from startapp',async({page})=>{
+ await mockApi(page,'accepted');
+ await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();
+ await page.goto('/?tgWebAppStartParam=track_101');
+ await expect(page.getByRole('region',{name:'Плеер караоке'})).toBeVisible();
+ await page.getByRole('button',{name:'Поделиться песней',exact:true}).click();
+ const sheet=page.getByRole('dialog',{name:'Поделиться песней'}),link=sheet.getByRole('textbox',{name:'Ссылка для отправки'});
+ await expect(link).toHaveValue('https://t.me/anyminusbot?startapp=track_101&mode=fullscreen');
+ await sheet.getByRole('checkbox',{name:/Передать настройки воспроизведения/}).check();
+ const encoded=new URL(await link.inputValue()).searchParams.get('startapp')!;
+ expect(encoded).toMatch(/^am1_[A-Za-z0-9_-]+$/);
+ await page.goto('/?tgWebAppStartParam='+encoded);
+ await expect(page.getByRole('region',{name:'Плеер караоке'})).toBeVisible();
+ await expect(page).toHaveURL(/#\/track\/101\?music=/);
+});

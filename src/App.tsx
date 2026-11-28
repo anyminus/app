@@ -1,3 +1,4 @@
+import {miniAppShareUrl} from './miniAppLinks.mjs';
 import {useProfileStorage,useProfileStored} from './profileStorage';
 import {AccountProfileGate,AccountSyncStatus} from './AccountProfileGate';
 import {t as trUi,languages,readLanguagePreference,setLanguagePreference,applyLanguage,getLanguage} from './i18n.mjs';
@@ -140,7 +141,7 @@ function AppContent({telegram,query,setQuery}:{telegram:ReturnType<typeof useTel
  function like(id:string){setFavorites(old=>old.includes(id)?old.filter(x=>x!==id):[id,...old])}
  function shareTrack(t:Track,settings?:PlaybackSettings,time?:number){setIncludePlayback(false);setIncludeTime(false);const playback=validateSharedPlayback(settings??readSongPlayback(t.id,rememberSongPlayback,null,storage));setShare({type:'track',id:t.id,title:t.title,subtitle:t.artist,color:t.color,artworkUrl:t.artworkUrl,playback:playback??undefined,time:validateSharedTime(time)??undefined})}
  function shareArtist(artist:string){setIncludePlayback(false);setIncludeTime(false);setShare({type:'artist',id:artist,authorId:route.author_id??artistPopular.artistId??undefined,title:artist,subtitle:trUi('Артист'),color:'#7961bd'})}
- function linkFor(e:Entity){const url=new URL(location.href);url.hash=e.type==='artist'?artistPath(e.id,e.authorId):sharedTrackPath(e.id,includePlayback?e.playback:null,includeTime?e.time:null);return url.toString()}
+ function linkFor(e:Entity){const path=e.type==='artist'?artistPath(e.id,e.authorId):sharedTrackPath(e.id,includePlayback?e.playback:null,includeTime?e.time:null);if(telegram.mode==='mini'){const deep=miniAppShareUrl(path);if(deep)return deep}const url=new URL(location.href);url.search='';url.hash=path;return url.toString()}
  async function copyLink(){if(!share)return;try{await navigator.clipboard.writeText(linkFor(share));setShare(null);notify(trUi('Ссылка скопирована'))}catch{notify(trUi('Не удалось скопировать. Выделите ссылку вручную.'))}}
  async function sendLink(){if(!share)return;if(!navigator.share){await copyLink();return}try{await navigator.share({title:share.title,text:share.subtitle,url:linkFor(share)});setShare(null)}catch(e){if(!(e instanceof DOMException&&e.name==='AbortError'))notify(trUi('Не удалось отправить ссылку'))}}
  function open(t:LiveTrack){remember([t]);navigate('track',t.providerTrackId)}

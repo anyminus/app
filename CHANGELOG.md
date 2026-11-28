@@ -575,3 +575,6 @@
 
 ## 0.6.15 — 2026-11-29
 - Display verified Telegram profile avatar in browser and Mini App sessions. HTTPS photo URLs only; missing or failed images retain the existing user icon. Clear on logout, refresh on re-login. No photo upload to Supabase or public storage.
+
+## 0.6.16 — 2026-11-29
+- Mini App sharing: Telegram fullscreen startapp links for tracks and artists, including optional playback settings/time. Both copy and send use the same link; browser shares remain web links. Public navigation can resolve before authentication. Validated bounded payloads, legacy track links preserved; web fallback for unusually long artist payloads.

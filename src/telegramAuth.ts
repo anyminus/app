@@ -1,3 +1,4 @@
+import {miniAppStartPath} from './miniAppLinks.mjs';
 import {t as trUi} from './i18n.mjs';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {api} from './catalog';
@@ -8,7 +9,14 @@ function safeProfilePhoto(value:unknown):string|undefined{if(typeof value!=='str
 const webApp=()=> (window as TelegramWindow).Telegram?.WebApp;
 // Capture Telegram's signed launch payload before SPA navigation changes the hash. Server verification remains mandatory.
 const launchInitData=new URLSearchParams(location.hash.slice(1)).get('tgWebAppData')??new URLSearchParams(location.search).get('tgWebAppData')??'';
+const launchStartParam=new URLSearchParams(location.hash.slice(1)).get('tgWebAppStartParam')??new URLSearchParams(location.search).get('tgWebAppStartParam')??'';
 const miniInitData=()=>webApp()?.initData||launchInitData;
+function routeMiniLaunch(data:string){
+ // Public track/artist routing does not authorize any account action.
+ if(location.hash.startsWith('#/'))return;
+ const start=new URLSearchParams(data).get('start_param')||launchStartParam;
+ const path=miniAppStartPath(start);if(path)location.hash='#'+path;
+}
 // Normalize the bot profile and menu-button launch modes.
 function expandMiniApp(){
  const app=webApp();if(!app)return;
@@ -77,12 +85,11 @@ export function useTelegramAuth(){
    if(c.signal.aborted||generation.current!==version)return;
    if(!validSession(response))throw Error(trUi('Некорректный ответ авторизации'));
    // Display name is read only after the backend accepted the signed initData. It never grants permissions.
-   let name='Telegram';let start='';let photoUrl:string|undefined;
-   try{const params=new URLSearchParams(initData),user=JSON.parse(params.get('user')||'{}');name=[user.first_name,user.last_name].filter(v=>typeof v==='string').join(' ').trim().slice(0,100)||'Telegram';start=params.get('start_param')||'';photoUrl=safeProfilePhoto(user.photo_url)}catch{}
+   let name='Telegram';let photoUrl:string|undefined;
+   try{const params=new URLSearchParams(initData),user=JSON.parse(params.get('user')||'{}');name=[user.first_name,user.last_name].filter(v=>typeof v==='string').join(' ').trim().slice(0,100)||'Telegram';photoUrl=safeProfilePhoto(user.photo_url)}catch{}
    const next={token:response.accessToken,expires:Date.now()+response.expiresIn*1000,name,photoUrl};
    ref.current=next;setSession(next);
-   if(!location.hash.startsWith('#/')&&/^track_\d{1,20}$/.test(start))location.hash='#/track/'+start.slice(6);
-   else if(!location.hash.startsWith('#/')&&start==='profile')location.hash='#/profile';
+   routeMiniLaunch(initData);
   }catch(e){if(generation.current===version){ref.current=null;setSession(null);setError(e instanceof Error&&'status' in e&&e.status===401?trUi('Telegram не подтвердил вход. Откройте мини-приложение заново.'):trUi('Не удалось войти через Telegram. Попробуйте ещё раз.'))}}
   finally{clearTimeout(timer);if(generation.current===version)setBusy(false)}
   })();inflight.current=task;try{await task}finally{if(inflight.current===task)inflight.current=null}
@@ -127,7 +134,7 @@ export function useTelegramAuth(){
   };
   const resolveMode=()=>{if(cancelled)return;
    const app=webApp(),data=miniInitData();
-   if(data||miniLaunch()){setMode('mini');forgetBrowserSession();app?.ready?.();const events=['fullscreenChanged','fullscreenFailed','safeAreaChanged','contentSafeAreaChanged','viewportChanged'];for(const event of events)app?.onEvent?.(event,syncViewport);expandMiniApp();syncViewport();detachViewport=()=>{for(const event of events)app?.offEvent?.(event,syncViewport);root.removeAttribute('data-telegram-fullscreen');root.style.removeProperty('--am-tg-safe-top');root.style.removeProperty('--am-tg-content-top')};window.dispatchEvent(new Event('languagechange'));if(data)void authenticate(data);else setError(trUi('Telegram не подтвердил вход. Откройте мини-приложение заново.'));return}
+   if(data||miniLaunch()){routeMiniLaunch(data);setMode('mini');forgetBrowserSession();app?.ready?.();const events=['fullscreenChanged','fullscreenFailed','safeAreaChanged','contentSafeAreaChanged','viewportChanged'];for(const event of events)app?.onEvent?.(event,syncViewport);expandMiniApp();syncViewport();detachViewport=()=>{for(const event of events)app?.offEvent?.(event,syncViewport);root.removeAttribute('data-telegram-fullscreen');root.style.removeProperty('--am-tg-safe-top');root.style.removeProperty('--am-tg-content-top')};window.dispatchEvent(new Event('languagechange'));if(data)void authenticate(data);else setError(trUi('Telegram не подтвердил вход. Откройте мини-приложение заново.'));return}
    setMode('browser');const saved=restoreBrowserSession();if(saved){ref.current=saved;setSession(saved)}
   };
   void loadSdk().then(resolveMode,resolveMode);

@@ -126,3 +126,15 @@ test('audio watchdog detects repeated short stalls or a long stall',()=>{const w
 
 import {buildVersion} from '../src/build-version.mjs';
 test('build version increments across runs and attempts, rejects malformed metadata',()=>{assert.equal(buildVersion('0.6.2','125','1'),'0.6.2+125.1');assert.equal(buildVersion('0.6.2','125','2'),'0.6.2+125.2');assert.equal(buildVersion('0.6.2',undefined,undefined),'0.6.2');assert.equal(buildVersion('0.6.2','bad','1'),'0.6.2');const m=version=>({schemaVersion:1,version});assert.equal(publishedUpgrade('0.6.2+125.1',m('0.6.2+126.1')),'0.6.2+126.1');assert.equal(publishedUpgrade('0.6.2+125.1',m('0.6.2+125.2')),'0.6.2+125.2');assert.equal(publishedUpgrade('0.6.2+126.1',m('0.6.2+125.2')),null);assert.equal(publishedUpgrade('0.6.2+126.1',m('0.6.2')),null);assert.equal(publishedUpgrade('0.6.2+126.1',m('0.6.3')),'0.6.3')});
+
+
+import {miniAppShareUrl,miniAppStartPath} from '../src/miniAppLinks.mjs';
+test('Telegram Mini App share links keep public routes and optional playback settings',()=>{
+ const preset={music:80,vocals:25,musicMuted:false,vocalsMuted:true,pitch:-2,speed:1.2};
+ for(const path of [sharedTrackPath('123'),sharedTrackPath('123',preset),sharedTrackPath('123',null,39),sharedTrackPath('123',preset,0),artistPath('Дельфин','42'),artistPath('Океан Ельзи')]){
+  const url=new URL(miniAppShareUrl(path));assert.equal(url.origin,'https://t.me');assert.equal(url.pathname,'/anyminusbot');assert.equal(url.searchParams.get('mode'),'fullscreen');const start=url.searchParams.get('startapp');assert.match(start,/^[A-Za-z0-9_-]{1,512}$/);assert.equal(miniAppStartPath(start),path);
+ }
+ assert.equal(miniAppStartPath('profile'),'/profile');assert.equal(miniAppStartPath('track_123'),'/track/123');
+ for(const start of ['https://evil.test','track_123x','am1_bad','x'.repeat(513),'am1_'+btoa(JSON.stringify(['t','123',null,901])).replace(/=+$/,''),'am1_'+btoa(JSON.stringify(['a','name','bad'])).replace(/=+$/,'')])assert.equal(miniAppStartPath(start),null);
+ assert.equal(miniAppShareUrl('/profile'),null);assert.equal(miniAppShareUrl(artistPath('я'.repeat(500))),null);
+});
