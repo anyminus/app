@@ -309,3 +309,19 @@ test('first authenticated profile imports guest once and returning login does no
  await page.getByRole('navigation').getByRole('button',{name:'Любимое'}).click();await expect(page.getByText('Песни · 1')).toBeVisible();
  await page.getByRole('navigation').getByRole('button',{name:'Профиль'}).click();await page.getByRole('button',{name:'Выйти из аккаунта'}).click();expect(await page.evaluate(()=>localStorage.getItem('anyminus:real-favorites'))).toBe('["103"]');
 });
+
+
+test('search typed during Mini App sign-in survives account hydration',async({page})=>{
+ await mockApi(page,'accepted');
+ let release!:()=>void;const blocked=new Promise<void>(resolve=>{release=resolve});
+ await page.route(/^https:\/\/[^/]+\/v1\/auth\/telegram$/,async route=>{if(route.request().method()==='POST')await blocked;await route.fallback()});
+ try{
+  await page.goto('/#/search');
+  await page.getByRole('textbox',{name:'Поиск песни'}).fill('Test song');
+  release();
+  await expect(page.getByRole('button',{name:'Test song two',exact:true})).toBeVisible();
+  await expect(page.getByRole('textbox',{name:'Поиск песни'})).toHaveValue('Test song');
+  await page.getByRole('button',{name:'Профиль',exact:true}).click();
+  await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();
+ }finally{release()}
+});

@@ -35,10 +35,18 @@ function useStored<T>(key:string,initial:T){return useProfileStored(key,initial)
 function useTrackCache(){const [value,set]=useState<Record<string,LiveTrack>>(()=>{try{const raw=JSON.parse(localStorage.getItem('anyminus:real-track-cache')||'{}');return Object.fromEntries(Object.entries(raw).filter(([,item])=>!(item as LiveTrack)?.metadataUnavailable)) as Record<string,LiveTrack>}catch{return {}}});useEffect(()=>{try{localStorage.setItem('anyminus:real-track-cache',JSON.stringify(value))}catch{}},[value]);return [value,set] as const}
 const toTrack=(t:LiveTrack):Track=>({id:t.providerTrackId,title:t.title,artist:t.artist,artistId:t.artistCredits?.[0]?.author_id??t.artist,artistCredits:t.artistCredits,durationSeconds:(t.durationMs??0)/1000,ready:!!t.pairOperationId,providerLyricsFormat:t.providerLyricsFormat,lyricsFormat:t.lyricsFormat,genre:'',color:'#7961bd',artworkUrl:coverFor(t.providerTrackId,t.coverUrl)});
 export function App(){
- const telegram=useTelegramAuth();
- return telegram.session?<AccountProfileGate key={telegram.session.token} token={telegram.session.token} onLogout={telegram.logout}><AppContent telegram={telegram}/></AccountProfileGate>:<AppContent key="guest" telegram={telegram}/>;
+ const auth=useTelegramAuth();
+ // Current input is ephemeral UI, not stored account history. Preserve it
+ // across the initial guest-to-account hydration so an in-progress search
+ // is not lost; explicitly clear it when the authenticated session ends.
+ const [query,setQuery]=useState('');
+ const priorToken=useRef<string|null>(null);
+ useLayoutEffect(()=>{const token=auth.session?.token??null;if(priorToken.current&&priorToken.current!==token)setQuery('');priorToken.current=token},[auth.session?.token]);
+ const logout=useCallback(()=>{setQuery('');auth.logout()},[auth.logout]);
+ const telegram={...auth,logout};
+ return telegram.session?<AccountProfileGate key={telegram.session.token} token={telegram.session.token} onLogout={logout}><AppContent telegram={telegram} query={query} setQuery={setQuery}/></AccountProfileGate>:<AppContent key="guest" telegram={telegram} query={query} setQuery={setQuery}/>;
 }
-function AppContent({telegram}:{telegram:ReturnType<typeof useTelegramAuth>}){
+function AppContent({telegram,query,setQuery}:{telegram:ReturnType<typeof useTelegramAuth>;query:string;setQuery:React.Dispatch<React.SetStateAction<string>>}){
  const storage=useProfileStorage();
  const [outputMode,setOutputMode]=useState(()=>activateAudioOutputStorage(storage));
  useEffect(()=>storage.subscribe('anyminus:audio-output-mode',()=>setOutputMode(activateAudioOutputStorage(storage))),[storage]);
@@ -54,7 +62,7 @@ function AppContent({telegram}:{telegram:ReturnType<typeof useTelegramAuth>}){
  const [route,setRoute]=useState(()=>parseRoute(location.hash));
  const [stemCacheInfo,setStemCacheInfo]=useState({bytes:0,count:0}),[cacheBusy,setCacheBusy]=useState(false),[cacheError,setCacheError]=useState(false);
  useEffect(()=>{if(route.page!=='profile')return;let live=true;void cacheStats().then(value=>{if(live)setStemCacheInfo(value)});return()=>{live=false}},[route.page]);
- async function emptyCache(){setCacheBusy(true);setCacheError(false);const ok=await clearStemCache();setStemCacheInfo(await cacheStats());setCacheError(!ok);setCacheBusy(false);}const [query,setQuery]=useState('');const searchInput=useRef<HTMLInputElement>(null);
+ async function emptyCache(){setCacheBusy(true);setCacheError(false);const ok=await clearStemCache();setStemCacheInfo(await cacheStats());setCacheError(!ok);setCacheBusy(false);}const searchInput=useRef<HTMLInputElement>(null);
  function focusSearch(){const input=searchInput.current;if(input){input.focus();input.setSelectionRange(input.value.length,input.value.length)}}
  useLayoutEffect(()=>{if(route.page==='search')focusSearch()},[route.page]);
  const [storedSearchHistory,setSearchHistory]=useStored<string[]>('search-history-v1',[]);

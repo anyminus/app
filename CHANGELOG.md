@@ -566,3 +566,5 @@
 - Offer immediate Telegram sign-in from the guest creation dialog: browser OAuth or native Mini App retry. Keep the profile shortcut and show errors in place; never automatically enqueue after login. No version bump.
 
 - Fix account-profile regression: preserve public metadata placeholders during a live session, preserve the exact original conflict baseline (including absent values), and ignore stale gate failures. No version bump.
+
+- Fix search input disappearing when Mini App sign-in completes during typing: keep the transient query across profile hydration, clear on sign-out/session change, never import unrelated stored history. Regression test added; no version bump.
