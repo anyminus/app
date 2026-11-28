@@ -9,3 +9,5 @@ Pages publishes a single combined artifact. Main's normal build and Storybook oc
 Settings: Pages → Build and deployment → Source: GitHub Actions. Environments → github-pages → allowed branch main only. Do not grant prototype branches Pages deployment permission. Manual deployment: Actions → Prototype CI and Pages → Run workflow → main. The same origin shares browser storage and Telegram OAuth callback still points to production; preview is not an isolated backend/account environment. Use guests/test data for experiments.
 
 The production application source, backend, and audio pipeline are unchanged by this workflow change. Acceptance: check root and preview URLs, check root continues to serve main after preview pushes, confirm preview assets and version.json resolve relative to the preview path, verify guest video recording on device.
+
+Preview layout revision: top-right camera, left-side recording controls, full-width audio settings. Preview commit `bd1d7bcd277380568ad8990c3a42f1c61837db95`.
