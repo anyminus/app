@@ -283,6 +283,18 @@ test('guest creation from artist list prompts for profile sign-in without enqueu
  const mock=await mockApi(page);const headers={'Access-Control-Allow-Origin':'*'};
  await page.route(/^https:\/\/[^/]+\/demo\/artists\/popular(?:\?|$)/,r=>r.fulfill({json:{artistId:'42',name:'Test',items:[{providerTrackId:'102',title:'Guest queue song',artist:'Test',durationMs:8000,providerLyricsFormat:'LRC'}],nextCursor:null},headers}));
  await page.goto('/#/artist/Test?author_id=42');await page.locator('.track-row').filter({hasText:'Guest queue song'}).getByRole('button',{name:'Создать караоке',exact:true}).click();
- const dialog=page.getByRole('dialog',{name:'Необходима авторизация'});await expect(dialog).toBeVisible();await expect(dialog.getByText('Для создания караоке необходимо авторизоваться в профиле.')).toBeVisible();expect(mock.enqueued).toBe(0);expect(mock.requests).not.toContain('/demo/karaoke');
+ const dialog=page.getByRole('dialog',{name:'Необходима авторизация'});await expect(dialog).toBeVisible();await expect(dialog.getByText('Для создания караоке войдите через Telegram.')).toBeVisible();await expect(dialog.getByRole('button',{name:'Войти через Telegram'})).toBeVisible();expect(mock.enqueued).toBe(0);expect(mock.requests).not.toContain('/demo/karaoke');
  await dialog.getByRole('button',{name:'Перейти в профиль'}).click();await expect(page).toHaveURL(/#\/profile$/);await expect(dialog).toHaveCount(0);expect(mock.enqueued).toBe(0);
+});
+
+
+test('guest creation dialog retries native Telegram sign-in without submitting karaoke',async({page})=>{
+ const mock=await mockApi(page,'rejected');const headers={'Access-Control-Allow-Origin':'*'};let attempts=0;
+ await page.route(/^https:\/\/[^/]+\/v1\/auth\/telegram$/,r=>{if(r.request().method()==='OPTIONS')return r.fallback();attempts++;return r.fallback()});
+ await page.route(/^https:\/\/[^/]+\/demo\/artists\/popular(?:\?|$)/,r=>r.fulfill({json:{artistId:'42',name:'Test',items:[{providerTrackId:'102',title:'Guest queue song',artist:'Test',durationMs:8000,providerLyricsFormat:'LRC'}],nextCursor:null},headers}));
+ await page.goto('/#/artist/Test?author_id=42');await expect.poll(()=>attempts).toBeGreaterThan(0);
+ await page.locator('.track-row').filter({hasText:'Guest queue song'}).getByRole('button',{name:'Создать караоке',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Необходима авторизация'});await expect(dialog.getByRole('alert')).toBeVisible();const before=attempts;
+ await dialog.getByRole('button',{name:'Повторить',exact:true}).click();await expect.poll(()=>attempts).toBeGreaterThan(before);
+ await expect(dialog.getByRole('alert')).toBeVisible();expect(mock.enqueued).toBe(0);expect(mock.requests).not.toContain('/demo/karaoke');
 });

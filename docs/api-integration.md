@@ -73,3 +73,5 @@ Both profile and bot-menu launches request maximum expansion and native fullscre
 
 ### Guest creation feedback
 List creation checks the verified Telegram token before any creation request. Without it, a localized dialog offers navigation to Profile or cancellation. A server 401 also opens the dialog. No automatic OAuth redirect or enqueue from that list action.
+
+The guest creation dialog additionally offers direct browser OAuth or Mini App retry using the existing authentication flow, with the selected track as the browser return target. On success it closes; the user must explicitly request creation again. The profile shortcut remains available.

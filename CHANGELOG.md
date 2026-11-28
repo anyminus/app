@@ -559,3 +559,5 @@
 - Fix inconsistent Telegram launch height: expand and request native fullscreen when supported; apply safe-area top padding to all non-player Mini App screens only. No browser layout changes or version bump.
 
 - Fix guest row creation feedback: show a sign-in-required dialog with a profile link rather than silently starting authentication. Keep the selected list until the user chooses to navigate; block enqueue without a verified session. No version bump.
+
+- Offer immediate Telegram sign-in from the guest creation dialog: browser OAuth or native Mini App retry. Keep the profile shortcut and show errors in place; never automatically enqueue after login. No version bump.
