@@ -496,7 +496,7 @@ test('optional listening boost stays outside recording mix and restores normal o
  await page.getByRole('button',{name:'Закрыть настройки звука'}).click();await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();
  const graph=()=>page.evaluate(()=>{
  const edges=Reflect.get(window,'__boostEdges') as [AudioNode,AudioNode][];
- const boost=edges.find(([from,to])=>from instanceof GainNode&&Math.abs(from.gain.value-Math.pow(10,3/20))<.001&&to instanceof DynamicsCompressorNode);
+ const boost=edges.find(([from,to])=>from instanceof GainNode&&Math.abs(from.gain.value-Math.pow(10,3/20))<.001&&to instanceof DynamicsCompressorNode&&to.threshold.value===-3&&edges.some(([node,target])=>node===to&&target===to.context.destination));
  const bus=boost&&edges.find(([,to])=>to===boost[0])?.[0];
  const inputs=edges.filter(([,to])=>to instanceof MediaStreamAudioDestinationNode).map(([from])=>(from as GainNode).gain.value).sort((a,b)=>a-b);
  return {boost:!!boost,protected:!!boost&&edges.some(([from,to])=>from===boost[1]&&to===from.context.destination),direct:bus?edges.some(([from,to])=>from===bus&&to===bus.context.destination):edges.some(([from,to])=>from instanceof GainNode&&from.gain.value===1&&to===from.context.destination),unity:bus instanceof GainNode?bus.gain.value:1,inputs};
