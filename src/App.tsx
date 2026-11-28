@@ -54,6 +54,7 @@ export function App(){
  const [karaokeNotices,setKaraokeNotices]=useStored<KaraokeNotices>('karaoke-notifications',{});
  const queueLocks=useRef(new Set<string>());
  const [queueBusy,setQueueBusy]=useState<Record<string,boolean>>({});
+ const [authRequired,setAuthRequired]=useState(false);
  const [queueErrors,setQueueErrors]=useState<Record<string,string>>({});
  // A verified status may update only the current list snapshot, never a later
  // server response that says the pair is no longer ready.
@@ -132,7 +133,7 @@ export function App(){
  async function queueFromRow(t:LiveTrack){
   const id=t.providerTrackId;
   if(!api||!isTrackId(id)||t.pairOperationId||(!!t.providerLyricsFormat&&t.providerLyricsFormat!=='LRC')||queueLocks.current.has(id)||karaokeNotices[id]?.state==='waiting')return;
-  if(!telegram.getToken()){void telegram.login(id);return}
+  if(!telegram.getToken()){setAuthRequired(true);return}
   queueLocks.current.add(id);setQueueBusy(old=>({...old,[id]:true}));setQueueErrors(old=>({...old,[id]:''}));
   const signal=AbortSignal.timeout(25000);
   try{
@@ -148,7 +149,7 @@ export function App(){
    if(next.state==='ready'&&validPairId(next.pairOperationId)){confirmRowReady({...track,pairOperationId:next.pairOperationId,lyricsFormat:next.lyricsFormat,readyObserved:true});return}
    throw Error(trUi('Не удалось добавить в очередь. Попробуйте ещё раз.'));
   }catch(e){
-   if(e instanceof Error&&'status' in e&&e.status===401){api.invalidateAuth();if(telegram.getToken())telegram.logout()}
+   if(e instanceof Error&&'status' in e&&e.status===401){api.invalidateAuth();if(telegram.getToken())telegram.logout();setAuthRequired(true);return}
    setQueueErrors(old=>({...old,[id]:e instanceof Error&&e.message===trUi('Текст отсутствует')?e.message:trUi('Не удалось добавить в очередь. Попробуйте ещё раз.')}));
   }finally{queueLocks.current.delete(id);setQueueBusy(old=>{const next={...old};delete next[id];return next})}
  }
@@ -195,5 +196,6 @@ export function App(){
  {release.version&&<aside className="release-notification" aria-label={trUi("Уведомление об обновлении")}><RefreshCw size={20}/><div className="release-notice-copy"><p role="status">{trUi("Доступна новая версия v")}{release.version}</p>{release.highlights.some(item=>language==='ru'||trUi(item)!==item)?<div className="release-highlights" aria-label={trUi("Что нового")}>{release.highlights.filter(item=>language==='ru'||trUi(item)!==item).map((item,i)=><span key={i}>{trUi(item)}</span>)}</div>:<span>{trUi("Обновите страницу, чтобы получить улучшения.")}</span>}<button type="button" className="release-reload" onClick={release.reload}>{trUi("Обновить страницу")}</button></div><IconButton label={trUi("Позже")} onClick={release.dismiss}><X size={18}/></IconButton></aside>}
  {karaokeReady.length>0&&<aside className="karaoke-ready-notification" aria-label={trUi("Уведомление о готовом караоке")}><Bell size={22}/><div className="karaoke-notice-copy"><p className="karaoke-notice-label" role="status">{trUi("Караоке в базе")}{karaokeReady.length>1?trUi(' · ещё ')+(karaokeReady.length-1):''}</p><button className="karaoke-notice-link" onClick={()=>{const n=karaokeReady[0];dismissKaraoke(n.track.providerTrackId);open(n.track)}}><strong>{karaokeReady[0].track.title}</strong><span>{karaokeReady[0].track.artist}</span><span className="karaoke-notice-action">{trUi("Открыть караоке ")}<ChevronRight size={14}/></span></button></div><IconButton label={trUi("Закрыть уведомление о караоке")} onClick={()=>dismissKaraoke(karaokeReady[0].track.providerTrackId)}><X size={18}/></IconButton></aside>}</div>}
  {!trackPage&&readyNotifications.length>0&&<aside className="lyrics-notification" role="status"><Bell size={20}/><button className="track-title" onClick={()=>{const s=readyNotifications[0];dismissLyricsNotification(s.track.providerTrackId);open(s.track)}}>{trUi("Текст готов: ")}{readyNotifications[0].track.title}{readyNotifications.length>1?trUi(' · ещё ')+(readyNotifications.length-1):''}</button><IconButton label={trUi("Закрыть уведомление")} onClick={()=>dismissLyricsNotification(readyNotifications[0].track.providerTrackId)}><X size={18}/></IconButton></aside>}
+ {authRequired&&<div className="modal-backdrop" onClick={()=>setAuthRequired(false)}><section className="share-sheet" role="dialog" aria-modal="true" aria-label={trUi('Необходима авторизация')} onClick={e=>e.stopPropagation()}><div className="sheet-handle"/><div className="sheet-title"><h2>{trUi('Необходима авторизация')}</h2><IconButton label={trUi('Закрыть')} onClick={()=>setAuthRequired(false)}><X/></IconButton></div><p>{trUi('Для создания караоке необходимо авторизоваться в профиле.')}</p><button type="button" className="primary" onClick={()=>{setAuthRequired(false);navigate('profile')}}>{trUi('Перейти в профиль')}</button><button type="button" className="secondary" onClick={()=>setAuthRequired(false)}>{trUi('Отмена')}</button></section></div>}
  {toast&&<div className="toast" role="status"><Check size={18}/>{trUi(toast)}</div>}</div>
 }

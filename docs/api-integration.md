@@ -70,3 +70,6 @@ On Mini App only, synchronize Telegram `setHeaderColor` and `setBackgroundColor`
 
 ### Telegram launch consistency
 Both profile and bot-menu launches request maximum expansion and native fullscreen (Bot API 8.0+). Unsupported clients retain expanded sheet mode. Subscribe before requesting fullscreen, and apply native safe-area padding to all fullscreen non-player routes only; the browser layout is unchanged.
+
+### Guest creation feedback
+List creation checks the verified Telegram token before any creation request. Without it, a localized dialog offers navigation to Profile or cancellation. A server 401 also opens the dialog. No automatic OAuth redirect or enqueue from that list action.

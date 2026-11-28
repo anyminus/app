@@ -277,3 +277,12 @@ test('Telegram menu launch requests fullscreen and clears native top controls; n
  await expect(page.locator('html')).not.toHaveAttribute('data-telegram-fullscreen','');
  await expect(page.locator('.app>.content')).toHaveCSS('padding-top','18px');
 });
+
+
+test('guest creation from artist list prompts for profile sign-in without enqueue',async({page})=>{
+ const mock=await mockApi(page);const headers={'Access-Control-Allow-Origin':'*'};
+ await page.route(/^https:\/\/[^/]+\/demo\/artists\/popular(?:\?|$)/,r=>r.fulfill({json:{artistId:'42',name:'Test',items:[{providerTrackId:'102',title:'Guest queue song',artist:'Test',durationMs:8000,providerLyricsFormat:'LRC'}],nextCursor:null},headers}));
+ await page.goto('/#/artist/Test?author_id=42');await page.locator('.track-row').filter({hasText:'Guest queue song'}).getByRole('button',{name:'Создать караоке',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Необходима авторизация'});await expect(dialog).toBeVisible();await expect(dialog.getByText('Для создания караоке необходимо авторизоваться в профиле.')).toBeVisible();expect(mock.enqueued).toBe(0);expect(mock.requests).not.toContain('/demo/karaoke');
+ await dialog.getByRole('button',{name:'Перейти в профиль'}).click();await expect(page).toHaveURL(/#\/profile$/);await expect(dialog).toHaveCount(0);expect(mock.enqueued).toBe(0);
+});
