@@ -422,3 +422,6 @@ Promoted from `prototype/face-masks` after owner iPhone verification. Default en
 
 ### On-demand lyrics capability verification (0.5.93)
 For discovery rows with no provider capability, the check action opens the track and requests metadata with `verifyLyrics=1`; the worker verifies the actual lyric if capability flags are absent. The returned LRC/TEXT/NONE is retained in the local track cache. A failed or ambiguous provider response permits explicit retry, not false absence. This is not a bulk verification of all search results or a new server-side lyrics cache.
+
+## Telegram context and continuity
+Authentication UI distinguishes SDK/launch context from actual authenticated identity. Browser sessionStorage is tab-scoped but readable by same-origin scripts; the 30-minute token is cleared at logout/expiry and not persisted for Mini App. No automatic token renewal. The server remains authoritative. The fixed callback preserves PKCE state and allowlisted return path; no open redirect. Real login must be verified separately.

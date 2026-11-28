@@ -1,6 +1,8 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+"Проверяем вход Telegram…": ["Checking Telegram sign-in…","Telegram-Anmeldung wird geprüft…","Comprobando inicio de sesión de Telegram…","Έλεγχος σύνδεσης Telegram…"],
+"Автоматический вход через Telegram": ["Automatic Telegram sign-in","Automatische Telegram-Anmeldung","Inicio de sesión automático de Telegram","Αυτόματη σύνδεση Telegram"],
  "Настройки сохранены в аккаунте": ["Settings saved to account","Einstellungen im Konto gespeichert","Ajustes guardados en la cuenta","Οι ρυθμίσεις αποθηκεύτηκαν στον λογαριασμό"],
  "Настройки сохранены на устройстве. Синхронизация недоступна.": ["Settings saved on device. Sync unavailable.","Einstellungen lokal gespeichert. Synchronisierung nicht verfügbar.","Ajustes guardados en el dispositivo. Sincronización no disponible.","Οι ρυθμίσεις αποθηκεύτηκαν στη συσκευή. Ο συγχρονισμός δεν είναι διαθέσιμος."],
  "Загружаем настройки аккаунта…": ["Loading account settings…","Kontoeinstellungen werden geladen…","Cargando ajustes de la cuenta…","Φόρτωση ρυθμίσεων λογαριασμού…"],

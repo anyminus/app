@@ -48,3 +48,6 @@ POST /demo/notifications/ticket authenticated, body {trackIds:[numeric strings]}
 
 ### Original song audition (0.5.40)
 The existing demo worker serves GET/HEAD /demo/audio/{providerTrackId} for allowed origins, with HTTP Range passthrough and MP3 media type. The client uses a single HTMLAudioElement with anonymous CORS, validates decimal IDs, and never obtains upstream signed URLs. This is separate from prepared karaoke media and does not call POST /demo/karaoke. Original playback may fail if the provider denies the track or the origin/stream is unavailable.
+
+## Telegram client continuity
+Mini App uses server-verified signed initData, without browser OAuth button. Browser OIDC retains one fixed registered callback and a validated local return path (main or smart-vocal-mix preview). Short-lived bearer is retained only in browser sessionStorage for refresh in the same tab; server expiry and verification are unchanged. Mini App bearer is memory-only. Neither URL nor localStorage receives the bearer. Live acceptance pending.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.3 — 2026-11-29
+- Detect Mini App launch context, automatically exchange signed initData, hide browser OAuth action and show retry/status on failure. Guest access stays available. SDK load has a five-second fallback.
+- Restore browser bearer and display name only in sessionStorage until existing server expiry (30 minutes); clear on logout, expiration or Mini App launch. No localStorage token or refresh token. Server verifies each authenticated request.
+- OIDC callback stays at the registered main URL; successful preview login returns only to the allowlisted preview path and safe route. Tests cover browser refresh/logout, Mini App automatic login, and failure. Live Telegram verification pending.
+
 - 2026-11-29 (CI policy): main pushes deploy Pages automatically but never create GitHub Releases. Owner-approved manual workflow input `publish_release=true` is required for a formal release. Build numbers and release documentation remain maintained independently.
 
 ## 0.6.2 — 2026-11-29

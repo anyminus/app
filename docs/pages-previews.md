@@ -33,3 +33,5 @@ Both output bundles embed their source semantic version plus GitHub Actions run 
 
 ## Publication policy (owner instruction)
 Automatic main pushes continue to test and deploy Pages, including preview artifacts. GitHub Release creation is disabled on push. To publish a formal release only after explicit owner instruction, run the main workflow manually with `publish_release=true`; default false is deploy-only. Build numbering and changelog maintenance continue on every deployment; GitHub Release uses the source semantic version, not the build suffix. Previously started workflows use their original definition.
+
+Telegram OIDC successful callback now returns to the allowlisted originating preview path when requested. Main callback registration remains unchanged. Mini App uses signed initData automatically. Preview 0.6.5 contains the same auth change and EXP accessibility fix. Ordinary main deployments remain deploy-only unless the owner explicitly requests GitHub Release.
