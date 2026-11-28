@@ -1,13 +1,17 @@
 import {t as trUi} from './i18n.mjs';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {api} from './catalog';
-type WebApp={initData?:string;platform?:string;ready?:()=>void;openTelegramLink?:(url:string)=>void};
+type WebApp={initData?:string;platform?:string;ready?:()=>void;expand?:()=>void;openTelegramLink?:(url:string)=>void};
 type TelegramWindow=Window & {Telegram?:{WebApp?:WebApp}};
 type Session={token:string;expires:number;name:string};
 const webApp=()=> (window as TelegramWindow).Telegram?.WebApp;
+// Capture Telegram's signed launch payload before SPA navigation changes the hash. Server verification remains mandatory.
+const launchInitData=new URLSearchParams(location.hash.slice(1)).get('tgWebAppData')??new URLSearchParams(location.search).get('tgWebAppData')??'';
+const miniInitData=()=>webApp()?.initData||launchInitData;
+function expandMiniApp(){try{webApp()?.expand?.()}catch{/* unsupported clients retain their native viewport */}}
  type Mode='checking'|'mini'|'browser';
  // The launch context only controls presentation. Permissions always require server verification.
- function miniLaunch(){const app=webApp();if(app?.initData)return true;const params=new URLSearchParams(location.hash.slice(1));const query=new URLSearchParams(location.search);return params.has('tgWebAppData')||query.has('tgWebAppData')||Boolean(app?.platform&&app.platform!=='unknown')}
+ function miniLaunch(){const app=webApp();if(miniInitData())return true;const params=new URLSearchParams(location.hash.slice(1));const query=new URLSearchParams(location.search);return params.has('tgWebAppData')||query.has('tgWebAppData')||Boolean(app?.platform&&app.platform!=='unknown')}
  const SESSION='anyminus:telegram-browser-session-v1';
  function forgetBrowserSession(){try{sessionStorage.removeItem(SESSION)}catch{}}
  function saveBrowserSession(next:Session){try{sessionStorage.setItem(SESSION,JSON.stringify(next))}catch{}}
@@ -88,8 +92,8 @@ export function useTelegramAuth(){
   if(callbackHandled.current)return;
   let cancelled=false;
   const resolveMode=()=>{if(cancelled)return;
-   const app=webApp(),data=app?.initData;
-   if(data||miniLaunch()){setMode('mini');forgetBrowserSession();app?.ready?.();if(data)void authenticate(data);else setError(trUi('Telegram не подтвердил вход. Откройте мини-приложение заново.'));return}
+   const app=webApp(),data=miniInitData();
+   if(data||miniLaunch()){setMode('mini');forgetBrowserSession();app?.ready?.();expandMiniApp();if(data)void authenticate(data);else setError(trUi('Telegram не подтвердил вход. Откройте мини-приложение заново.'));return}
    setMode('browser');const saved=restoreBrowserSession();if(saved){ref.current=saved;setSession(saved)}
   };
   void loadSdk().then(resolveMode,resolveMode);
@@ -99,7 +103,7 @@ export function useTelegramAuth(){
  async function login(trackId?:string){
   if(busy||mode==='checking')return;
   setError('');
-  const data=webApp()?.initData;
+  const data=miniInitData();
   if(data){await authenticate(data);return}
   if(mode==='mini'){setError(trUi('Telegram не подтвердил вход. Откройте мини-приложение заново.'));return}
   setBusy(true);const c=new AbortController();controller.current=c;const version=generation.current;

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.4 — 2026-11-29
+- Expand Telegram Mini App to the full available viewport on launch; preserve signed launch initData before SPA routing. Server validation remains mandatory.
+- Require verified Telegram session for row and detail karaoke creation; guest playback stays available. Real Telegram device acceptance pending.
+
 ## 0.6.3 — 2026-11-29
 - Detect Mini App launch context, automatically exchange signed initData, hide browser OAuth action and show retry/status on failure. Guest access stays available. SDK load has a five-second fallback.
 - Restore browser bearer and display name only in sessionStorage until existing server expiry (30 minutes); clear on logout, expiration or Mini App launch. No localStorage token or refresh token. Server verifies each authenticated request.

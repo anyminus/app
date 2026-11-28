@@ -51,3 +51,7 @@ The existing demo worker serves GET/HEAD /demo/audio/{providerTrackId} for allow
 
 ## Telegram client continuity
 Mini App uses server-verified signed initData, without browser OAuth button. Browser OIDC retains one fixed registered callback and a validated local return path (main or smart-vocal-mix preview). Short-lived bearer is retained only in browser sessionStorage for refresh in the same tab; server expiry and verification are unchanged. Mini App bearer is memory-only. Neither URL nor localStorage receives the bearer. Live acceptance pending.
+
+
+### Telegram Mini App launch and creation gate
+The client calls `Telegram.WebApp.expand()` during Mini App initialization, and retains the signed launch data in memory before hash routing. Karaoke creation from rows or detail requires a verified Telegram bearer; guest playback remains available. Do not store or log raw initData or bearer tokens.
