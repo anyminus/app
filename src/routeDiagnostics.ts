@@ -1,6 +1,6 @@
 import {routeEvidence,createLatencyRouteDetector} from './routeEvidence.mjs';
 import type {AudioOutputMode} from './audioOutputMode';
-export type AudioRouteSample={mode:AudioOutputMode;profile:string;session:string|null;contextState:string|null;sampleRate:number|null;baseMs:number|null;outputMs:number|null;sinkKind:string|null;playing:boolean;native:boolean};
+export type AudioRouteSample={mode:AudioOutputMode;profile:string;session:string|null;contextState:string|null;sampleRate:number|null;baseMs:number|null;outputMs:number|null;sinkKind:string|null;playing:boolean;native:boolean;pitch?:number;requestedSpeed?:number;nativeRate?:number|null;nativePitchFactor?:number|null};
 type Sample=AudioRouteSample&{carPlayLabel:boolean;outputCount:number|null;deviceChanged:boolean;clockRatio:number|null};
 type Entry={at:string;kind:string;sample?:Sample;answer?:boolean;reason?:string};
 const enabledKey='anyminus:route-diagnostics-enabled-v1',logKey='anyminus:route-diagnostics-log-v1';

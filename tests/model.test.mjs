@@ -215,7 +215,7 @@ test('playlist editor tab retains its route independently of the public collecti
 
 test('notification subroutes belong to profile and return to its root',()=>{for(const page of ['karaoke-notifications','lyrics-notifications']){const hash='#/'+page;const nav=createTabHistory(hash);assert.equal(nav.active,'profile');assert.equal(nav.back(),'#/profile');nav.push(hash);assert.equal(nav.select('home'),'#/home');assert.equal(nav.select('profile'),hash);assert.equal(nav.back(),'#/profile')}});
 
-import {nativeMixTiming,wavHeader,mixPCM} from '../src/nativeMixModel.mjs';
+import {nativeMixTiming,nativePlaybackRate,wavHeader,mixPCM} from '../src/nativeMixModel.mjs';
 test('native mix keeps stereo, independent levels and bounded PCM peaks',()=>{
  const l=new Float32Array([1,0,-1]),r=new Float32Array([0,1,-1]),zero=new Float32Array(3);
  const music=new DataView(mixPCM(l,r,zero,zero,100,0));
@@ -223,7 +223,7 @@ test('native mix keeps stereo, independent levels and bounded PCM peaks',()=>{
  const vocal=new DataView(mixPCM(zero,zero,r,l,0,50));assert.equal(vocal.getInt16(2,true),16384);assert.equal(vocal.getInt16(4,true),16384);
  const both=new DataView(mixPCM(l,r,l,r,100,100));assert.equal(both.getInt16(0,true),32767);
  const h=new DataView(wavHeader(3,48000));assert.equal(h.getUint16(22,true),2);assert.equal(h.getUint32(24,true),48000);assert.equal(h.getUint32(40,true),12);
- for(const pitch of [-6,0,6])for(const speed of [.5,1,2]){const t=nativeMixTiming(48000,pitch,speed);assert.ok(Math.abs(t.factor-2**(pitch/12))<.00002);assert.ok(Math.abs(t.playbackRate/t.factor-speed)<1e-9)}
+ for(const rate of [44100,48000])for(let pitch=-6;pitch<=6;pitch++)for(let i=5;i<=20;i++){const speed=i/10,t=nativeMixTiming(rate,pitch,speed);assert.ok(Math.abs(t.factor-2**(pitch/12))<.00002);assert.ok(Math.abs(t.playbackRate*t.factor-speed)<1e-9);assert.equal(t.playbackRate,nativePlaybackRate(speed,t.factor));const duration=120/t.factor;assert.ok(Math.abs(duration/t.playbackRate-120/speed)<1e-9)}
 });
 
 import {routeEvidence} from '../src/routeEvidence.mjs';

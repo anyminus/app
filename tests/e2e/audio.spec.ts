@@ -50,7 +50,9 @@ test('CarPlay Native uses ordinary local PCM audio with a closed Web Audio conte
  await page.getByRole('button',{name:'Пауза',exact:true}).click();
  await page.getByRole('button',{name:'Приглушить: Голос артиста'}).click();await expect.poll(async()=>(await inspect()).src,{timeout:10000}).not.toBe(initial.src);
  await page.getByRole('button',{name:'Повысить тональность',exact:true}).click();await expect.poll(async()=>(await inspect()).rate).toBeGreaterThan(initial.rate);
- await page.getByRole('button',{name:'Увеличить скорость',exact:true}).click();await expect.poll(async()=>(await inspect()).playbackRate).toBeGreaterThan((await inspect()).rate/initial.rate);
+ await expect.poll(async()=>{const v=await inspect();return v.playbackRate*v.rate/initial.rate}).toBeCloseTo(1,4);
+ await page.getByRole('button',{name:'Увеличить скорость',exact:true}).click();await expect.poll(async()=>{const v=await inspect();return v.playbackRate*v.rate/initial.rate}).toBeCloseTo(1.1,4);
+ await page.getByRole('button',{name:'Понизить тональность',exact:true}).click();await expect.poll(async()=>{const v=await inspect();return v.playbackRate*v.rate/initial.rate}).toBeCloseTo(1.1,4);
  expect((await inspect()).preservesPitch).toBe(true);expect(api.media).toBe(2);expect(api.enqueued).toBe(0);
 });
 

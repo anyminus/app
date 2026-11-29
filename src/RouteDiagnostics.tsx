@@ -17,7 +17,7 @@ export function RouteDiagnosticsSettings(){
 export function PlayerRouteDiagnostics({audio,playing,ready,blocked,onAutoRoute}:{audio:RefObject<RemoteAudio|null>;playing:boolean;ready:boolean;blocked:boolean;onAutoRoute:(compatibility:boolean)=>void}){
  const [enabled,setEnabled]=useState(routeDiagnosticsEnabled),[question,setQuestion]=useState<string|null>(null);
  const applyRoute=useRef(onAutoRoute);applyRoute.current=onAutoRoute;const manualRoute=useRef<boolean|null>(null);
- const [marked,setMarked]=useState(false);const lastClock=useRef<{at:number;position:number;speed:number}|null>(null);
+ const [marked,setMarked]=useState(false);const lastClock=useRef<{at:number;position:number;speed:number;pitch:number}|null>(null);
  useEffect(()=>{const changed=()=>setEnabled(routeDiagnosticsEnabled());window.addEventListener('anyminus-route-diagnostics',changed);return()=>window.removeEventListener('anyminus-route-diagnostics',changed)},[]);
  useEffect(()=>{if(blocked)setQuestion(null)},[blocked]);
  useEffect(()=>{
@@ -26,9 +26,9 @@ export function PlayerRouteDiagnostics({audio,playing,ready,blocked,onAutoRoute}
   const sample=async()=>{if(stopped||busy||document.hidden||!audio.current?.playing||audio.current.nativeUpdating)return;
    const a=audio.current;busy=true;try{
     const devices=await outputEvidence();if(stopped||audio.current!==a||!a.playing||document.hidden)return;
-    const now=performance.now(),position=a.position,speed=a.speed,prev=lastClock.current;lastClock.current={at:now,position,speed};
+    const now=performance.now(),position=a.position,speed=a.speed,pitch=a.pitch,prev=lastClock.current;lastClock.current={at:now,position,speed,pitch};
     const elapsed=prev?(now-prev.at)/1000:0,delta=prev?position-prev.position:0;
-    const ratio=prev&&elapsed>.3&&elapsed<5&&prev.speed===speed&&delta>=0&&delta<elapsed*speed*2?Math.round(delta/(elapsed*speed)*100)/100:null;
+    const ratio=prev&&elapsed>.3&&elapsed<5&&prev.speed===speed&&prev.pitch===pitch&&delta>=0&&delta<elapsed*speed*2?Math.round(delta/(elapsed*speed)*100)/100:null;
     const reason=observeRoute(a.routeSample(),devices,ratio);
     if(reason==='auto-low'){setQuestion(old=>old==='high-output-latency'?null:old);if(a.autoRouteCompatibility&&manualRoute.current!==true)applyRoute.current(false);}
     else if(reason==='auto-confirmed'){if(!a.autoRouteCompatibility&&manualRoute.current!==false)applyRoute.current(true);}

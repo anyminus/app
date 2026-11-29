@@ -1,8 +1,11 @@
 // Ordinary stereo PCM WAV. Transpose by interpreting PCM at a changed sample
 // rate, and compensate duration with native pitch-preserving playbackRate.
+// The encoded file is shorter by factor, so song time advances by
+// mediaTime * factor. Compensate with the inverse rate, not factor again.
+export const nativePlaybackRate=(speed,factor)=>speed/factor;
 export function nativeMixTiming(sampleRate,pitch,speed){
  const rate=Math.round(sampleRate*Math.pow(2,pitch/12)),factor=rate/sampleRate;
- return {sampleRate:rate,factor,playbackRate:factor*speed};
+ return {sampleRate:rate,factor,playbackRate:nativePlaybackRate(speed,factor)};
 }
 export function wavHeader(frames,sampleRate){
  const bytes=frames*4;

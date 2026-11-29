@@ -1,5 +1,5 @@
 import {t as trUi} from './i18n.mjs';
-import {nativeMixTiming,wavHeader} from './nativeMixModel.mjs';
+import {nativeMixTiming,nativePlaybackRate,wavHeader} from './nativeMixModel.mjs';
 import {encodeNativeAac} from './nativeAac';
 type Params={music:number;vocals:number;pitch:number;speed:number};
 const key=(p:Params)=>p.music+':'+p.vocals;
@@ -44,7 +44,9 @@ export class NativeMix {
  get playing(){return this.wanted&&!this.failed&&(this.swapping||!this.element.paused);}
  get interrupted(){return this.wanted&&(this.failed||(!this.swapping&&!!this.url&&!this.element.ended&&this.element.paused));}
  get updating(){return this.swapping;}
- private rate(speed=this.desired.speed){this.element.preservesPitch=true;this.element.playbackRate=this.factor*speed;}
+ get playbackRate(){return this.url?this.element.playbackRate:null;}
+ get pitchFactor(){return this.url?this.factor:null;}
+ private rate(speed=this.desired.speed){this.element.preservesPitch=true;this.element.playbackRate=nativePlaybackRate(speed,this.factor);}
  setSpeed(speed:number){if(this.url&&!this.swapping)this.rate(speed);this.desired={...this.desired,speed};}
  schedule(p:Params){this.desired={...p};clearTimeout(this.timer);if(!this.url&&!this.pending)return;this.timer=window.setTimeout(()=>{void this.configure(this.desired).catch(()=>{if(!this.abort.signal.aborted){this.failed=true;this.element.pause()}})},180);}
  async configure(p:Params){
