@@ -1,12 +1,12 @@
 # AnyMinus Design System 2.0
 
-Baseline: `design_v0` at 4480ff42e6219875a0e408e96ff178fa47d18a5d (0.7.6). Implementation starts in main with 0.8.0; no formal GitHub Release until owner approval.
+Baseline: `design_v0` at 4480ff42e6219875a0e408e96ff178fa47d18a5d (0.7.6). Implementation continues in main within 0.7.x, starting with cumulative development version 0.7.7. The premature 0.8.0/0.8.1 build labels are historical only; no formal GitHub Release or transition to 0.8.0 until explicit owner approval.
 
 ## Principles
 
 Keep the lavender brand and dark/light palette. Borrow clear hierarchy and grouped lists from Apple HIG and selected-state indicators and semantic tokens from Material Design 3. Keep visual effects inexpensive during audio and camera use. Preserve native Telegram controls.
 
-## Implemented in 0.8.0
+## Implemented foundation (0.7.7)
 
 - Semantic colors, spacing 4/8/12/16/24/32, shape 8/12/16/24/pill, type and motion tokens in design-tokens.css. Existing feature CSS remains for compatibility.
 - SettingsGroup and NavigationItem with selected state announced via aria-current. Profile groups keep all prior controls directly reachable; history/settings links are not removed. Logout moves below other settings. No saved values or data migrations.
@@ -14,9 +14,9 @@ Keep the lavender brand and dark/light palette. Borrow clear hierarchy and group
 - Common Telegram top/bottom inset variables, reserved top strip on scrolling regular screens, no changes to auth semantics. Artwork scrim strengthens contrast using a fixed dark/light overlay, not luminance sampling.
 - Storybook settings/navigation examples and E2E coverage. Existing zoom lock and portrait-only behavior are deliberately retained from owner requirements.
 
-## 0.8.1 — compact search
+## Compact search (0.7.7)
 
-The 0.8.0 CI run #295 failed on a 77.5px two-artist-line search row (76px maximum). Reduce search-only vertical padding from 4px to 2px; preserve typography and the original E2E constraints. Verification of the new run and physical-device acceptance remain pending.
+The CI run #295 (historical development label 0.8.0) failed on a 77.5px two-artist-line search row (76px maximum). Reduce search-only vertical padding from 4px to 2px; preserve typography and the original E2E constraints. Verification of the new run and physical-device acceptance remain pending.
 
 ## Follow-up
 

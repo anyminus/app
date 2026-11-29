@@ -19,3 +19,6 @@ Start every release with direct, verified Telegram Mini App and web links, plus 
 
 ## Design system discipline
 Use `src/design-tokens.css`, shared `src/design-system.tsx` components and `src/design-system.css` for new visual work. Keep feature logic separate, preserve five languages and both themes, and cover compact layout and focus states in Storybook/E2E. The immutable design reference branch `design_v0` starts at 0.7.6; do not update it during routine work. End implementation responses with observed CI links and status.
+
+## Active version series
+Continue all incremental design-system development and Pages deployments in `main` using 0.7.x patch increments. Design System 2.0 is a design generation, not permission to bump application minor version. Do not switch to 0.8.0 or create a formal release without explicit owner approval. The 0.8.0/0.8.1 development labels in historical CI runs were premature; 0.7.7 supersedes them without rolling back features.

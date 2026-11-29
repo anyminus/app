@@ -1,9 +1,12 @@
 # Changelog
 
-## 0.8.1 — 2026-11-29
+## 0.7.7 — 2026-11-29
+- Continue design work within 0.7.x by owner instruction; supersede the premature 0.8.0/0.8.1 development labels, not formal releases. Preserve all design changes and the compact search fix. Historical builds #295/#296 and original notes remain in Git history. Reserve 0.8.0 for explicit owner approval.
+
+### Compact search
 - Restore compact search rows after the Design System 2.0 typography change: reduce vertical row padding from 4px to 2px only in search. Keep two artist lines, status font size, and the existing 44px action height. Retain the existing E2E layout assertions; CI and device acceptance pending.
 
-## 0.8.0 — 2026-11-29
+### Design System 2.0 foundation
 - Begin Design System 2.0: semantic light/dark tokens, shared navigation/settings components, grouped profile, selected navigation pill, compact floating mini-player, catalog typography and more readable artwork backdrop. Centralize Telegram safe-area values and preserve recording controls, audio logic, routes and stored settings. Preserve 0.7.6 in design_v0; no formal release requested.
 
 
