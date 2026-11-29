@@ -247,3 +247,22 @@ test('CarPlay latency classifier needs three valid samples and confirmation, res
  assert.equal(d.answer(false,s),true);assert.equal(d.sample(s,26000),null);
  assert.equal(d.sample({...s,mode:'standard'},28000),null);
 });
+
+import {createAutoRouteDetector} from '../src/routeEvidence.mjs';
+test('silent CarPlay routing requires sustained evidence and never treats hidden labels as disconnection',()=>{
+ const s={mode:'auto',native:false,contextState:'running',playing:true,outputMs:15,carPlayLabel:false,outputLabelsVisible:false};
+ const d=createAutoRouteDetector();
+ assert.equal(d.sample(s,0),null);
+ assert.equal(d.sample({...s,carPlayLabel:true,outputLabelsVisible:true},2000),null);
+ assert.equal(d.sample({...s,carPlayLabel:true,outputLabelsVisible:true},4000),'carplay-output-name');
+ const native={...s,native:true,contextState:'closed',outputMs:null};
+ for(let t=6000;t<=12000;t+=2000)assert.equal(d.sample(native,t),null);
+ const absent={...native,outputLabelsVisible:true};
+ assert.equal(d.sample(absent,14000),null);assert.equal(d.sample(absent,16000),null);
+ assert.equal(d.sample(absent,18000),'carplay-output-name-lost');
+ const high={...s,outputMs:1614};d.reset();
+ assert.equal(d.sample(high,20000),null);assert.equal(d.sample(high,20100),null);
+ assert.equal(d.sample(high,22000),null);assert.equal(d.sample(high,24000),'high-output-latency');
+ for(let t=26000;t<=32000;t+=2000)assert.equal(d.sample(native,t),null);
+ assert.equal(d.sample({...high,mode:'standard'},34000),null);
+});

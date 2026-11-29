@@ -1,6 +1,9 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+"Автоматически включает музыкальный режим CarPlay по признакам подключения, без вопросов. При неопределённом аудиовыходе сохраняет текущий режим.":["Automatically enables CarPlay music playback based on route clues, without prompts. Keeps the current mode when uncertain.","Aktiviert den CarPlay-Musikmodus automatisch anhand von Hinweisen, ohne Rückfragen. Bei Unsicherheit bleibt der aktuelle Modus.","Activa el modo musical de CarPlay automáticamente según indicios, sin preguntas. Conserva el modo actual en caso de duda.","Ενεργοποιεί αυτόματα τη μουσική λειτουργία CarPlay βάσει ενδείξεων, χωρίς ερωτήσεις. Διατηρεί την τρέχουσα λειτουργία σε περίπτωση αβεβαιότητας."],
+"Режим CarPlay активирован":["CarPlay mode activated","CarPlay-Modus aktiviert","Modo CarPlay activado","Ενεργοποιήθηκε η λειτουργία CarPlay"],
+"Обычный режим воспроизведения восстановлен":["Normal playback restored","Normale Wiedergabe wiederhergestellt","Reproducción normal restaurada","Αποκαταστάθηκε η κανονική αναπαραγωγή"],
 "CarPlay — высокое качество":["CarPlay — high quality","CarPlay — hohe Qualität","CarPlay — alta calidad","CarPlay — υψηλή ποιότητα"],
 "CarPlay — резервный режим":["CarPlay — fallback mode","CarPlay — Ersatzmodus","CarPlay — modo de respaldo","CarPlay — εφεδρική λειτουργία"],
 "Обычный вывод. При подтверждении CarPlay включает музыкальный режим высокого качества.":["Normal output. Confirm CarPlay to enable high-quality music playback.","Normale Ausgabe. CarPlay bestätigen für hochwertige Musikwiedergabe.","Salida normal. Confirma CarPlay para reproducción de alta calidad.","Κανονική έξοδος. Επιβεβαιώστε το CarPlay για μουσική υψηλής ποιότητας."],

@@ -34,3 +34,29 @@ export function createLatencyRouteDetector(){
  function dismiss(){asked=true}
  return {sample,answer,dismiss,reset};
 }
+
+// Only route *clues* are available in WebKit. Debounce them, and retain native
+// playback when the browser hides labels or cannot report a live output latency.
+export function createAutoRouteDetector(){
+ let namedSeen=false,nameCount=0,highCount=0,absentCount=0,lastAt=null;
+ function reset(){namedSeen=false;nameCount=0;highCount=0;absentCount=0;lastAt=null}
+ function sample(s,now){
+  if(s.mode!=='auto'){reset();return null}
+  if(!s.playing||(!s.native&&s.contextState!=='running'))return null;
+  if(lastAt!==null&&now-lastAt<500)return null;
+  if(lastAt!==null&&now-lastAt>6000){nameCount=highCount=absentCount=0}
+  lastAt=now;
+  if(s.carPlayLabel){namedSeen=true;nameCount++;absentCount=0}
+  else {nameCount=0;absentCount=s.outputLabelsVisible?absentCount+1:0}
+  const high=!s.native&&typeof s.outputMs==='number'&&Number.isFinite(s.outputMs)&&s.outputMs>=1000;
+  highCount=high?highCount+1:0;
+  if(!s.native){
+   if(nameCount>=2)return 'carplay-output-name';
+   if(highCount>=3)return 'high-output-latency';
+  }else if(namedSeen&&absentCount>=3){
+   return 'carplay-output-name-lost';
+  }
+  return null;
+ }
+ return {sample,reset};
+}
