@@ -16,7 +16,9 @@ test('audio session is prepared for playback and gain graph emits a nonzero sign
 });
 
 
-test('CarPlay Hi-Fi uses playback session and one mixed MediaStream, then releases it for camera',async({page})=>{
+test.describe('CarPlay Hi-Fi camera transition',()=>{
+ test.use({launchOptions:{args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']},permissions:['camera','microphone']});
+ test('CarPlay Hi-Fi uses playback session and one mixed MediaStream, then releases it for camera',async({page})=>{
  await page.addInitScript(()=>{
   const session={type:'auto'};Object.defineProperty(navigator,'audioSession',{configurable:true,value:session});
   const native=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
@@ -34,8 +36,11 @@ test('CarPlay Hi-Fi uses playback session and one mixed MediaStream, then releas
  expect(await page.evaluate(()=>Reflect.get(window,'__carplayHiFiTest').cameraCalls)).toBe(0);
  await page.getByRole('button',{name:'Пауза',exact:true}).click();await page.getByRole('button',{name:'Воспроизвести',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();await expect(monitor).toHaveCount(1);
  await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();
- await expect(page.getByLabel('Предпросмотр камеры')).toBeVisible();await expect(monitor).toHaveCount(0);
+ await expect.poll(async()=>await page.getByLabel('Предпросмотр камеры').isVisible()?'preview':(await page.locator('.video-karaoke-error,.karaoke-error').allTextContents()).join(' | ')||'preparing',{timeout:10000}).toBe('preview');await expect(monitor).toHaveCount(0);
  expect(await page.evaluate(()=>Reflect.get(window,'__carplayHiFiTest').monitorAtCamera)).toBe(0);expect(api.media).toBe(2);
+ await page.getByRole('button',{name:'Отмена',exact:true}).click();await expect(page.getByLabel('Предпросмотр камеры')).toHaveCount(0);
+ await page.getByRole('button',{name:'Воспроизвести',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();await expect(monitor).toHaveCount(1);expect(await page.evaluate(()=>Reflect.get(window,'__carplayHiFiTest').session.type)).toBe('playback');expect(api.media).toBe(2);
+ });
 });
 
 test('CarPlay Hi-Fi blocked stream falls back to music playback without microphone or additional downloads',async({page})=>{

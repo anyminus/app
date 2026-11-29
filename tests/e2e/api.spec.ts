@@ -200,13 +200,17 @@ test('artist tab order and last selected tab survive track navigation and reload
 });
 
 test('one tap on create in artist list enqueues once and updates to stored karaoke without navigating',async({page})=>{
- const mock=await mockApi(page,'accepted');const headers={'Access-Control-Allow-Origin':'*'};let accepted=false,completed=false;
+ const mock=await mockApi(page,'accepted');const headers={'Access-Control-Allow-Origin':'*'};let completed=false;
  await page.route(/^https:\/\/[^/]+\/demo\/artists\/popular(?:\?|$)/,r=>r.fulfill({json:{artistId:'42',name:'Test',items:[{providerTrackId:'102',title:'Queue song',artist:'Test',durationMs:8000,providerLyricsFormat:'LRC'},{providerTrackId:'106',title:'Missing song',artist:'Test',durationMs:8000,providerLyricsFormat:'NONE'}],nextCursor:null},headers}));
- await page.route(/^https:\/\/[^/]+\/demo\/karaoke\/status(?:\?|$)/,r=>r.fulfill({json:completed?{state:'ready',pairOperationId:'00000000-0000-4000-8000-000000000001',lyricsFormat:'LRC'}:{state:accepted?'queued':'none'},headers}));
- await page.route(/^https:\/\/[^/]+\/demo\/karaoke$/,async r=>{if(r.request().method()==='OPTIONS'){await r.fallback();return}await r.fallback();accepted=true});
- await page.goto('/#/artist/Test?author_id=42');const row=page.locator('.track-row').filter({hasText:'Queue song'});
+ await page.route(/^https:\/\/[^/]+\/demo\/karaoke\/status(?:\?|$)/,r=>r.fulfill({json:completed?{state:'ready',pairOperationId:'00000000-0000-4000-8000-000000000001',lyricsFormat:'LRC'}:{state:mock.enqueued?'queued':'none'},headers}));
+ // Wait for the authenticated profile gate before entering the artist route.
+ // Derive the mocked status from the accepted POST counter, not a second flag
+ // assigned after the response has already been delivered to the browser.
+ await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён',{exact:true})).toBeVisible();
+ await page.evaluate(()=>{location.hash='#/artist/Test?author_id=42'});const row=page.locator('.track-row').filter({hasText:'Queue song'});
  await expect(page.locator('.track-row').filter({hasText:'Missing song'}).getByRole('button',{name:'Создать караоке',exact:true})).toHaveCount(0);
  await row.getByRole('button',{name:'Создать караоке',exact:true}).click();await expect(row.getByText('Добавлено в очередь',{exact:true})).toBeVisible();await expect(row.getByRole('button',{name:'Создать караоке',exact:true})).toHaveCount(0);expect(mock.enqueued).toBe(1);expect(mock.media).toBe(0);await expect(page).toHaveURL(/#\/artist\/Test/);
+ await expect.poll(()=>{try{return JSON.parse(mock.profileValues['anyminus:karaoke-notifications']||'{}')['102']?.state}catch{return null}}).toBe('waiting');
  await page.reload();await expect(row.getByText('Добавлено в очередь',{exact:true})).toBeVisible();expect(mock.enqueued).toBe(1);
  completed=true;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await expect(row.getByText('Караоке в базе',{exact:true})).toBeVisible({timeout:20000});await expect(row.getByText('Текст с таймкодами',{exact:true})).toHaveCount(0);await expect(row.locator('.track-database-status')).toHaveCount(1);await expect(row.getByText('Добавлено в очередь',{exact:true})).toHaveCount(0);expect(mock.enqueued).toBe(1);await expect(page).toHaveURL(/#\/artist\/Test/);
 });
@@ -214,7 +218,7 @@ test('row enqueue failure does not falsely show queue confirmation and allows re
  const mock=await mockApi(page,'accepted');const headers={'Access-Control-Allow-Origin':'*'};
  await page.route(/^https:\/\/[^/]+\/demo\/artists\/popular(?:\?|$)/,r=>r.fulfill({json:{artistId:'42',name:'Test',items:[{providerTrackId:'102',title:'Retry song',artist:'Test',durationMs:8000,providerLyricsFormat:'LRC'}],nextCursor:null},headers}));
  await page.route(/^https:\/\/[^/]+\/demo\/karaoke$/,r=>r.request().method()==='OPTIONS'?r.fallback():r.fulfill({status:503,json:{},headers}));
- await page.goto('/#/artist/Test?author_id=42');const row=page.locator('.track-row').filter({hasText:'Retry song'});await row.getByRole('button',{name:'Создать караоке',exact:true}).click();await expect(row.getByRole('alert')).toContainText('Не удалось добавить в очередь');await expect(row.getByText('Добавлено в очередь')).toHaveCount(0);await expect(row.getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();expect(mock.enqueued).toBe(0);
+ await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён',{exact:true})).toBeVisible();await page.evaluate(()=>{location.hash='#/artist/Test?author_id=42'});const row=page.locator('.track-row').filter({hasText:'Retry song'});await row.getByRole('button',{name:'Создать караоке',exact:true}).click();await expect(row.getByRole('alert')).toContainText('Не удалось добавить в очередь');await expect(row.getByText('Добавлено в очередь')).toHaveCount(0);await expect(row.getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();expect(mock.enqueued).toBe(0);
 });
 
  test('song list clamps long clickable artist credits to two lines at mobile widths',async({page})=>{

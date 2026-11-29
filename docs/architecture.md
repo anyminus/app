@@ -551,3 +551,8 @@ History, favorites and playlists revalidate cached non-ready track IDs on entry/
 ### 0.7.37 — CarPlay Hi-Fi regression selector
 
 0.7.37: CI 46254408854 compiled, passed the second E2E shard and the blocked-stream fallback test; the new Hi-Fi lifecycle test failed before changing the preference because getByLabel matched both the named section and native select. Select the combobox by accessible role and name for all three preference assertions, preserving all subsequent stream, microphone, session, pause/resume and camera transition checks. No production audio or UI changes. New CI/Pages and physical CarPlay acceptance pending.
+
+
+### 0.7.38 — camera and authenticated queue test setup
+
+0.7.38: CI 46254721798 passed shard 2 and the Hi-Fi preference, playback session, stream and pause/resume assertions, but the camera transition timed out in audio.spec.ts, which did not configure the fake media devices/permissions used by video-karaoke.spec.ts. Scope identical fake-device configuration to the camera test and add diagnostic error reporting plus return-to-playback verification. The other failing artist-list enqueue scenario could enter the guest view before authenticated hydration; wait for confirmed account, drive status from the mock's actual accepted enqueue counter, and await persisted waiting state before reload. Apply authenticated setup also to the row error scenario. Keep all queue and audio assertions; no production audio, auth, API or UI changes. New CI/Pages and physical CarPlay acceptance pending.
