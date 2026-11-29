@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.23 — 2026-11-29
+- Retain failed karaoke notifications in foreground status and WebSocket monitoring until verified ready or dismissed/evicted. Restore waiting on queued/running, notify on readiness without client requeue or audio download; preserve existing local notices. CI and device acceptance pending.
+
 ## 0.7.22 — 2026-11-29
 - All five recording sound settings groups start collapsed, independently expandable. Shared native SettingsDisclosure preserves dotted help, values, processing and native dialog geometry. Closing resets disclosure state only. E2E and Storybook updated; CI/device acceptance pending.
 
