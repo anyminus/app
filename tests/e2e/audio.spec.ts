@@ -18,22 +18,15 @@ test('audio session is prepared for playback and gain graph emits a nonzero sign
 });
 
 
-test('replaces obsolete experiments and persists new device-local modes',async({page})=>{
- await page.addInitScript(()=>localStorage.setItem('anyminus:carplay-hifi-device-v1','true'));
+test('migrates old experiments to one high-quality CarPlay route',async({page})=>{
+ await page.addInitScript(()=>{if(!localStorage.getItem('migration-test')){localStorage.setItem('anyminus:carplay-experiment-device-v2','carplay-aac-44');localStorage.setItem('migration-test','1')}});
  await mockApi(page);await page.goto('/#/profile');
  const select=page.getByRole('combobox',{name:'Режим аудиовыхода',exact:true});
- await expect(select.locator('option[value="carplay-hifi"],option[value="carplay-native"]')).toHaveCount(0);
- for(const mode of ['carplay-native-close','carplay-native-44','carplay-session-reset','carplay-web-44','carplay-buffer','carplay-aac-48','carplay-aac-44']){
-  await select.selectOption(mode);await expect(select).toHaveValue(mode);
- }
- await page.reload();await expect(select).toHaveValue('carplay-aac-44');
- await select.selectOption('standard');await expect(select).toHaveValue('standard');
+ await expect(select).toHaveValue('carplay-native-close');
+ await expect(select.locator('option')).toHaveCount(4);
+ await select.selectOption('standard');await page.reload();await expect(select).toHaveValue('standard');
  expect(await page.evaluate(()=>localStorage.getItem('anyminus:carplay-experiment-device-v2'))).toBeNull();
-});
-test('44.1 kHz Web Audio keeps musical session',async({page})=>{
- await page.addInitScript(()=>{localStorage.setItem('anyminus:carplay-experiment-device-v2','carplay-web-44');const session={type:'auto'};Object.defineProperty(navigator,'audioSession',{configurable:true,value:session});const contexts:AudioContext[]=[];const orig=AudioContext.prototype.createGain;AudioContext.prototype.createGain=function(){if(!contexts.includes(this))contexts.push(this);return orig.call(this)};Reflect.set(window,'__test441',{contexts,session});});
- await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
- expect(await page.evaluate(()=>{const x=Reflect.get(window,'__test441');return x.session.type==='playback'&&x.contexts.some((c:AudioContext)=>c.sampleRate===44100&&c.state==='running')})).toBe(true);
+ await select.selectOption('carplay-native-close');await page.reload();await expect(select).toHaveValue('carplay-native-close');
 });
 test('CarPlay Native uses ordinary local PCM audio with a closed Web Audio context',async({page})=>{
  await page.addInitScript(()=>{
@@ -67,7 +60,7 @@ test('opt-in route calibration asks for confirmation and stores only local diagn
  expect(await page.evaluate(()=>localStorage.getItem('anyminus:carplay-native-device-v1'))).toBeNull();
 });
 
-test('auto output asks after sustained high latency and uses compatibility only after confirmation',async({page})=>{
+test('auto output asks after sustained high latency and uses native music only after confirmation',async({page})=>{
  await page.addInitScript(()=>{
   localStorage.setItem('anyminus:audio-output-mode','auto');const session={type:'auto'};Object.defineProperty(navigator,'audioSession',{configurable:true,value:session});Reflect.set(window,'__autoRouteSession',session);
   Object.defineProperty(AudioContext.prototype,'outputLatency',{configurable:true,get:()=>1.614});
@@ -79,7 +72,9 @@ test('auto output asks after sustained high latency and uses compatibility only 
  await expect(question).toHaveCount(0);await expect(question).toBeVisible({timeout:7000});
  expect(await page.evaluate(()=>Reflect.get(window,'__autoRouteSession').type)).toBe('playback');
  await question.getByRole('button',{name:'Да',exact:true}).click();
- await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__autoRouteSession').type)).toBe('play-and-record');
+ await expect(page.locator('audio[data-native-mix]')).toHaveCount(1,{timeout:15000});
+ await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>Reflect.get(window,'__autoRouteSession').type)).toBe('playback');
  await expect(question).toHaveCount(0);expect(api.media).toBe(2);
  expect(await page.evaluate(()=>localStorage.getItem('anyminus:audio-output-mode'))).toBe('auto');
 });

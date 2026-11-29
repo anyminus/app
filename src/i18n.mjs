@@ -1,6 +1,12 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+"CarPlay — высокое качество":["CarPlay — high quality","CarPlay — hohe Qualität","CarPlay — alta calidad","CarPlay — υψηλή ποιότητα"],
+"CarPlay — резервный режим":["CarPlay — fallback mode","CarPlay — Ersatzmodus","CarPlay — modo de respaldo","CarPlay — εφεδρική λειτουργία"],
+"Обычный вывод. При подтверждении CarPlay включает музыкальный режим высокого качества.":["Normal output. Confirm CarPlay to enable high-quality music playback.","Normale Ausgabe. CarPlay bestätigen für hochwertige Musikwiedergabe.","Salida normal. Confirma CarPlay para reproducción de alta calidad.","Κανονική έξοδος. Επιβεβαιώστε το CarPlay για μουσική υψηλής ποιότητας."],
+"Стерео PCM через системный плеер без работающего AudioContext. Настройка только на этом устройстве.":["Stereo PCM through the system player with no running AudioContext. Device-local setting.","Stereo-PCM über den Systemplayer ohne laufenden AudioContext. Nur auf diesem Gerät.","PCM estéreo mediante el reproductor del sistema sin AudioContext activo. Solo en este dispositivo.","Στερεοφωνικό PCM μέσω του συστήματος χωρίς ενεργό AudioContext. Μόνο σε αυτή τη συσκευή."],
+"При подтверждении включится музыкальный режим CarPlay.":["Confirm to enable the CarPlay music mode.","Bestätigen, um den CarPlay-Musikmodus zu aktivieren.","Confirma para activar el modo musical CarPlay.","Επιβεβαιώστε για ενεργοποίηση της μουσικής λειτουργίας CarPlay."],
+"Музыкальная аудиосессия (CarPlay, тест)":["Music audio session (CarPlay test)","Musik-Audiositzung (CarPlay-Test)","Sesión de música (prueba CarPlay)","Συνεδρία μουσικής (δοκιμή CarPlay)"],
 "CarPlay Native 48 кГц — закрытый AudioContext":["CarPlay Native 48 kHz — closed AudioContext","CarPlay Native 48 kHz — geschlossener AudioContext","CarPlay Native 48 kHz — AudioContext cerrado","CarPlay Native 48 kHz — κλειστό AudioContext"],
 "CarPlay Native 44,1 кГц — закрытый AudioContext":["CarPlay Native 44.1 kHz — closed AudioContext","CarPlay Native 44,1 kHz — geschlossener AudioContext","CarPlay Native 44,1 kHz — AudioContext cerrado","CarPlay Native 44,1 kHz — κλειστό AudioContext"],
 "CarPlay — сброс AudioSession":["CarPlay — AudioSession reset","CarPlay — AudioSession zurücksetzen","CarPlay — reiniciar AudioSession","CarPlay — επαναφορά AudioSession"],

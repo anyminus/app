@@ -1,10 +1,13 @@
 // Preview-only monitoring experiments. The recording bus never enters this route.
-export const hifiModes=['standard','rebuild','stream','auto','reset'] as const;
+export const hifiModes=['standard','rebuild','stream','auto','reset','music'] as const;
 export type HiFiMode=typeof hifiModes[number];
 const key='anyminus:prototype:hifi-output-v1';
-export function loadHiFiMode():HiFiMode{try{const value=localStorage.getItem(key);if(hifiModes.includes(value as HiFiMode))return value as HiFiMode}catch{}return 'standard'}
+const musicKey='anyminus:recording-music-session-device-v1';
+export function musicSessionOverride(){try{return localStorage.getItem(musicKey)==='true'}catch{return false}}
+export function setMusicSessionOverride(value:boolean){try{if(value)localStorage.setItem(musicKey,'true');else localStorage.removeItem(musicKey)}catch{}}
+export function loadHiFiMode():HiFiMode{if(musicSessionOverride())return 'music';try{const value=localStorage.getItem(key);if(hifiModes.includes(value as HiFiMode))return value as HiFiMode}catch{}return 'standard'}
 export function saveHiFiMode(mode:HiFiMode){try{localStorage.setItem(key,mode)}catch{}}
-export const hifiLabels:Record<HiFiMode,string>={standard:'Стандартный',rebuild:'Новый аудиодвижок',stream:'MediaStream (Hi-Fi)',auto:'Автоаудиосессия',reset:'Сброс аудиосессии'};
+export const hifiLabels:Record<HiFiMode,string>={standard:'Стандартный',rebuild:'Новый аудиодвижок',stream:'MediaStream (Hi-Fi)',auto:'Автоаудиосессия',reset:'Сброс аудиосессии',music:'Музыкальная аудиосессия (CarPlay, тест)'};
 export function currentAudioSession(){try{return (navigator as Navigator&{audioSession?:{type:string}}).audioSession?.type??null}catch{return null}}
 export async function createStreamMonitor(ctx:AudioContext,output:AudioNode){
  const sink=ctx.createMediaStreamDestination(),element=document.createElement('audio');let timer:number|undefined,connected=false;

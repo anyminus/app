@@ -8,7 +8,7 @@ import {Video,Square,Download,X,Share2,Settings2,Play,Music2,MicVocal} from 'luc
 import {readAccountRecording,useRecordingAccount,readGuestMonitor,saveGuestMonitor,readGuestVideoOptions,saveGuestVideoOptions} from './recordingAccount';
 import {readAudioOutputMode,isCarPlayMode} from './audioOutputMode';
 import {RemoteAudio,playbackSession} from './RemoteAudio';
-import {hifiModes,hifiLabels,loadHiFiMode,saveHiFiMode,type HiFiMode} from './hiFiCapture';
+import {hifiModes,hifiLabels,loadHiFiMode,saveHiFiMode,musicSessionOverride,setMusicSessionOverride,type HiFiMode} from './hiFiCapture';
 import {loadMastering,saveMastering,masterRecording,type MasteringStats} from './smartMastering';
 import {loadSmartLatency,saveSmartLatency} from './smartLatency';
 import {loadSmartVocal,saveSmartVocal,type SmartVocalSettings,type SmartVocalReading} from './smartVocal';
@@ -104,8 +104,8 @@ export function VideoKaraoke(props:Props){
   try{const current=mix.current;if(current&&enabled&&!current.setVocalMonitor(true,volume,()=>setVocalMonitor(false))){setVocalMonitor(false);return}if(current&&!enabled)current.setVocalMonitor(false,volume);setVocalMonitor(enabled);setVocalMonitorVolume(volume)}
   catch{mix.current?.setVocalMonitor(false,0);setVocalMonitor(false);setError(trUi('Не удалось включить мониторинг голоса.'))}
  }
- const [hifi,setHiFi]=useState<HiFiMode>(()=>accountInitial?.hifi??loadHiFiMode()),[activeHiFi,setActiveHiFi]=useState<HiFiMode>('standard'),[sessionType,setSessionType]=useState<string|null>(null);
- function updateHiFi(mode:HiFiMode){setHiFi(mode);if(!account.patch({hifi:mode}))saveHiFiMode(mode)}
+ const [hifi,setHiFi]=useState<HiFiMode>(()=>musicSessionOverride()?'music':accountInitial?.hifi??loadHiFiMode()),[activeHiFi,setActiveHiFi]=useState<HiFiMode>('standard'),[sessionType,setSessionType]=useState<string|null>(null);
+ function updateHiFi(mode:HiFiMode){setHiFi(mode);setMusicSessionOverride(mode==='music');if(mode!=='music'&&!account.patch({hifi:mode}))saveHiFiMode(mode)}
  const [voiceEffects,setVoiceEffects]=useState<VoiceEffects>(()=>accountInitial?.effects??loadVoiceEffects());
  const [smartLatency,setSmartLatency]=useState(()=>accountInitial?.smartLatency??loadSmartLatency()),[latencyState,setLatencyState]=useState<'idle'|'measuring'|'measured'|'fallback'>('idle');
  function updateSmartLatency(value:boolean){setSmartLatency(value);if(!account.patch({smartLatency:value}))saveSmartLatency(value);setLatencyState('idle')}
@@ -142,7 +142,7 @@ export function VideoKaraoke(props:Props){
  const profile=useRef<CaptureProfile>(standardProfile);
  const latest=useRef(props);latest.current=props;
  const mounted=useRef(false),generation=useRef(0),camera=useRef<MediaStream|null>(null),preview=useRef<HTMLVideoElement|null>(null),recorder=useRef<MediaRecorder|null>(null),mix=useRef<Awaited<ReturnType<RemoteAudio['createRecordingMix']>>|null>(null),url=useRef(''),chunks=useRef<Blob[]>([]),bytes=useRef(0),stopReason=useRef(''),starting=useRef(false);
- const account=useRecordingAccount(props.accountToken,value=>{if(phase!=='idle'&&phase!=='permission'&&phase!=='preview')return;setMaskEnabled(value.maskEnabled);setIncludeLyrics(value.includeLyrics);setLevels(value.levels);setVoiceEffects(value.effects);setMonitorBoost(value.monitorBoost);setSyncSettings(value[syncField]);setSmart(value.smart);setSmartLatency(value.smartLatency);setHiFi(value.hifi);setMastering(value.mastering);setVocalMonitorVolume(value.vocalMonitorVolume);setVocalMonitorPreferred(value.vocalMonitorPreferred);});
+ const account=useRecordingAccount(props.accountToken,value=>{if(phase!=='idle'&&phase!=='permission'&&phase!=='preview')return;setMaskEnabled(value.maskEnabled);setIncludeLyrics(value.includeLyrics);setLevels(value.levels);setVoiceEffects(value.effects);setMonitorBoost(value.monitorBoost);setSyncSettings(value[syncField]);setSmart(value.smart);setSmartLatency(value.smartLatency);setHiFi(musicSessionOverride()?'music':value.hifi);setMastering(value.mastering);setVocalMonitorVolume(value.vocalMonitorVolume);setVocalMonitorPreferred(value.vocalMonitorPreferred);});
  function releaseCanvas(){resetVideoMotion(canvas.current);canvasStream.current?.getTracks().forEach(t=>t.stop());canvasStream.current=null;}
  function release(){if(mounted.current)setVocalMonitor(false);clearTimeout(tailTimer.current);tailTimer.current=undefined;clockHistory.current=[];recordDelay.current=0;releaseCanvas();const hadMix=!!mix.current;mix.current?.close();mix.current=null;const stream=camera.current;camera.current=null;videoOnlyPreview.current=null;if(preview.current)preview.current.srcObject=null;stream?.getTracks().forEach(t=>t.stop());const audio=latest.current.audio.current;if(audio)audio.restorePlaybackSession();else playbackSession();if((hadMix||stream)&&appleMobile())audio?.markOutputStalled(false);}
  function closeViewer(){previewResult.current?.pause();setViewOpen(false);}
@@ -189,7 +189,7 @@ export function VideoKaraoke(props:Props){
  async function enable(){
   setError('');setMicProcessingWarning(false);setSyncOpen(false);setDiagnostics(null);setAppliedDelay(0);clearResult();if(!supported){setError(trUi('Ваш телефон или браузер не поддерживает видеокараоке. Откройте AnyMinus в актуальном Chrome или Safari.'));return;}
   const id=++generation.current;setCameraRatio(16/9);setPhase('permission');props.onMode(true);
-  try{await props.onPrepare();if(!mounted.current||generation.current!==id)return;playbackSession(hifi==='auto'||hifi==='reset'?'auto':'play-and-record');
+  try{await props.onPrepare();if(!mounted.current||generation.current!==id)return;playbackSession(hifi==='auto'||hifi==='reset'||hifi==='music'?'auto':'play-and-record');
    let stream:MediaStream;const requested=requestedProfile();
    // Music capture rather than voice-call processing. These are preferences;
    // browsers may ignore unsupported constraints or impose OS audio routing.

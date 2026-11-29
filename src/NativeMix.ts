@@ -1,6 +1,5 @@
 import {t as trUi} from './i18n.mjs';
 import {nativeMixTiming,nativePlaybackRate,wavHeader} from './nativeMixModel.mjs';
-import {encodeNativeAac} from './nativeAac';
 type Params={music:number;vocals:number;pitch:number;speed:number};
 const key=(p:Params)=>p.music+':'+p.vocals;
 const same=(a:Params,b:Params)=>key(a)===key(b)&&a.pitch===b.pitch;
@@ -34,7 +33,7 @@ export class NativeMix {
  private pcm:Blob|null=null;private pcmKey='';private url='';private factor=1;
  private pending:Promise<void>|null=null;private timer=0;private at=0;private swapping=false;private wanted=false;private failed=false;
  private readonly frames:number;private readonly sampleRate:number;
- constructor(private readonly stems:AudioBuffer[],private readonly length:number,position:number,private readonly aac=false){
+ constructor(private readonly stems:AudioBuffer[],private readonly length:number,position:number){
   this.sampleRate=stems[0].sampleRate;
   this.frames=Math.min(...stems.map(s=>s.length),Math.floor(length*this.sampleRate));
   if(stems.length!==2||stems.some(s=>s.sampleRate!==this.sampleRate)||this.frames<1||this.frames*4>200*1024*1024)throw error();
@@ -66,7 +65,7 @@ export class NativeMix {
    }
    if(!same(p,this.desired))continue;
    const timing=nativeMixTiming(this.sampleRate,p.pitch,p.speed);
-   const file=this.aac?await encodeNativeAac(this.pcm,this.sampleRate,timing.factor,this.abort.signal):new Blob([wavHeader(this.frames,timing.sampleRate),this.pcm],{type:'audio/wav'});
+   const file=new Blob([wavHeader(this.frames,timing.sampleRate),this.pcm],{type:'audio/wav'});
    if(this.abort.signal.aborted)throw aborted();if(!same(p,this.desired))continue;
    const url=URL.createObjectURL(file);
    const prior=this.url;this.at=this.position;this.swapping=true;this.element.pause();this.url=url;this.applied=null;

@@ -1,7 +1,7 @@
 import {t as trUi} from './i18n.mjs';
 import {NativeMix} from './NativeMix';
 import type {AudioRouteSample} from './routeDiagnostics';
-import {readAudioOutputMode,audioSessionAvailable,isNativeMode,isAacMode,outputSampleRate} from './audioOutputMode';
+import {readAudioOutputMode,audioSessionAvailable,isNativeMode} from './audioOutputMode';
 import {nextAudioProfile} from './adaptiveAudio.mjs';
 import {createStreamMonitor,currentAudioSession,type HiFiMode} from './hiFiCapture';
 import {measureAcousticLatency} from './smartLatency';
@@ -17,21 +17,22 @@ export class RemoteAudio {
  private routeCompatibility=false;
  get autoRouteCompatibility(){return this.outputMode==='auto'&&this.routeCompatibility;}
  async applyAutoCarPlay(enabled:boolean){
-  if(this.outputMode!=='auto'||this.capturing||this.nativeCapture||!this.context||this.buffers.length!==2||this.routeCompatibility===enabled)return;
-  const resume=this.playing;const next=enabled?'compatibility':'normal';this.routeCompatibility=enabled;
-  if(this.profile===next)return;
-  this.pause();this.profile=next;this.rebuildOutput();if(resume)await this.play(true);
+  if(this.outputMode!=='auto'||this.capturing||this.nativeCapture||this.buffers.length!==2||this.routeCompatibility===enabled)return;
+  const resume=this.playing;this.pause();this.starting=null;this.routeCompatibility=enabled;this.profile='normal';
+  if(!enabled){this.native?.dispose();this.native=null;this.rebuildOutput();}
+  if(resume)await this.play(true);
  }
  private native:NativeMix|null=null;private nativeCapture=false;
- private get nativeActive(){return isNativeMode(this.outputMode)&&!this.nativeCapture&&!this.capturing}
+ private get nativeActive(){return this.usesNativeRoute&&!this.nativeCapture&&!this.capturing}
+ private get usesNativeRoute(){return isNativeMode(this.outputMode)||this.autoRouteCompatibility}
  private nativeParams(){return {music:this.levels[0],vocals:this.levels[1],pitch:this.semitones,speed:this.rate}}
- private nativeEngine(){return this.native??(this.native=new NativeMix(this.buffers,this.duration,this.offset,isAacMode(this.outputMode)))}
- routeSample():AudioRouteSample{const c=this.context,d=this.recordingDiagnostics();const raw=(c as (AudioContext&{sinkId?:unknown})|null)?.sinkId;const sinkKind=typeof raw==='string'?(raw===''||raw==='default'?'default':raw==='communications'?'communications':'non-default'):null;const session=currentAudioSession();return {mode:this.outputMode,profile:this.profile,session:session&&['auto','playback','play-and-record','ambient','transient','transient-solo'].includes(session)?session:null,contextState:c?.state??(this.nativeActive&&this.buffers.length===2?'closed':null),sampleRate:d.sampleRate??(this.nativeActive?this.buffers[0]?.sampleRate??null:null),baseMs:d.baseMs,outputMs:d.outputMs,sinkKind,playing:!!this.playing,native:this.nativeActive,pitch:this.semitones,requestedSpeed:this.rate,nativeRate:this.nativeActive?this.native?.playbackRate??null:null,nativePitchFactor:this.nativeActive?this.native?.pitchFactor??null:null};}
+ private nativeEngine(){return this.native??(this.native=new NativeMix(this.buffers,this.duration,this.offset))}
+ routeSample():AudioRouteSample{const c=this.context,d=this.recordingDiagnostics();const raw=(c as (AudioContext&{sinkId?:unknown})|null)?.sinkId;const sinkKind=typeof raw==='string'?(raw===''||raw==='default'?'default':raw==='communications'?'communications':'non-default'):null;const session=currentAudioSession();return {mode:this.outputMode,profile:this.autoRouteCompatibility?'native':this.profile,session:session&&['auto','playback','play-and-record','ambient','transient','transient-solo'].includes(session)?session:null,contextState:c?.state??(this.nativeActive&&this.buffers.length===2?'closed':null),sampleRate:d.sampleRate??(this.nativeActive?this.buffers[0]?.sampleRate??null:null),baseMs:d.baseMs,outputMs:d.outputMs,sinkKind,playing:!!this.playing,native:this.nativeActive,pitch:this.semitones,requestedSpeed:this.rate,nativeRate:this.nativeActive?this.native?.playbackRate??null:null,nativePitchFactor:this.nativeActive?this.native?.pitchFactor??null:null};}
  get nativeUpdating(){return this.nativeActive&&!!this.native?.updating}
- prepareRecordingOutput(){if(isNativeMode(this.outputMode)&&!this.nativeCapture){this.pause();this.native?.dispose();this.native=null;this.nativeCapture=true;if(!this.context&&this.buffers.length===2){this.prepare('play-and-record');this.connectGains(this.context!);}}}
+ prepareRecordingOutput(){if(this.usesNativeRoute&&!this.nativeCapture){this.pause();this.native?.dispose();this.native=null;this.nativeCapture=true;if(!this.context&&this.buffers.length===2){this.prepare('play-and-record');this.connectGains(this.context!);}}}
 
- private get latencyHint():AudioContextLatencyCategory|number{return this.outputMode==='carplay-buffer'?.5:this.profile==='alternate'?'interactive':'playback'}
- private get sessionType(){return this.outputMode==='carplay'||(this.outputMode==='auto'&&this.profile==='compatibility')?'play-and-record':this.outputMode==='carplay-session-reset'?'auto':'playback';}
+ private get latencyHint():AudioContextLatencyCategory{return this.profile==='alternate'?'interactive':'playback'}
+ private get sessionType(){return this.outputMode==='carplay'||(this.outputMode==='auto'&&this.profile==='compatibility')?'play-and-record':'playback';}
  restorePlaybackSession(){if(this.nativeCapture){this.pause();this.nativeCapture=false;}playbackSession(this.sessionType);}
  private context:AudioContext|null=null;private capturing=false;private captureSession='play-and-record';private playEpoch=0;private buffers:AudioBuffer[]=[];private gains:GainNode[]=[];private output:GainNode|null=null;private sources:AudioBufferSourceNode[]=[];private offset=0;private start=0;private running=false;private levels=[100,15];private duration=0;private starting:Promise<void>|null=null;private needsRecovery=false;private semitones=0;private rate=1;private pitchNode:StretchNode|null=null;private pitchGate:GainNode|null=null;private pitchLatency=0;
  get position(){if(this.nativeActive)return this.native?.position??this.offset;return Math.max(0,Math.min(this.duration,this.running&&this.context?this.offset+Math.max(0,this.context.currentTime-this.start)*this.rate:this.offset));}
@@ -40,10 +41,10 @@ export class RemoteAudio {
  get speed(){return this.rate;}
  // BufferSource speed also changes pitch. Counteract it in the shared live DSP.
  private compensatedPitch(semitones=this.semitones,rate=this.rate){return semitones-12*Math.log2(rate);}
- get pitchSupported(){return (isNativeMode(this.outputMode)&&typeof Worker!=='undefined'&&'preservesPitch' in HTMLMediaElement.prototype)||!!this.context?.audioWorklet&&typeof AudioWorkletNode!=='undefined';}
+ get pitchSupported(){return (this.usesNativeRoute&&typeof Worker!=='undefined'&&'preservesPitch' in HTMLMediaElement.prototype)||!!this.context?.audioWorklet&&typeof AudioWorkletNode!=='undefined';}
  get playing(){if(this.nativeActive)return !!this.native?.playing;return this.running&&this.context?.state==='running';}
  get interrupted(){if(this.nativeActive)return !!this.native?.interrupted;return this.running&&this.context?.state!=='running';}
- prepare(sessionType=this.sessionType){if(this.context)return;if(this.outputMode==='carplay-session-reset'&&sessionType==='auto')playbackSession('playback');playbackSession(sessionType);const sampleRate=sessionType==='play-and-record'?undefined:outputSampleRate(this.outputMode);const ctx=new AudioContext({latencyHint:sessionType==='play-and-record'?'playback':this.latencyHint,...(sampleRate?{sampleRate}:{})});this.context=ctx;if(!this.nativeActive)void ctx.resume().catch(()=>{});}
+ prepare(sessionType=this.sessionType){if(this.context)return;playbackSession(sessionType);const sampleRate=sessionType==='play-and-record'?undefined:this.usesNativeRoute?48000:undefined;const ctx=new AudioContext({latencyHint:sessionType==='play-and-record'?'playback':this.latencyHint,...(sampleRate?{sampleRate}:{})});this.context=ctx;if(!this.nativeActive)void ctx.resume().catch(()=>{});}
  async load(urls:string[],duration:number,signal:AbortSignal,download=new StemDownload(urls),onProgress:(p:DownloadProgress)=>void=()=>{},refresh:()=>Promise<void>=async()=>{}){
   if(!Number.isFinite(duration)||duration<=0||duration>900||urls.length!==2||!download.matches(urls))throw Error(trUi('Неподдерживаемая длительность или дорожки'));
   this.prepare();const ctx=this.context!;
@@ -150,7 +151,7 @@ export class RemoteAudio {
  }
  pause(){this.playEpoch++;if(this.nativeActive){this.offset=this.position;this.native?.pause();return}if(!this.running)return;this.offset=this.position;this.running=false;if(this.pitchGate&&this.context){this.pitchGate.gain.cancelScheduledValues(this.context.currentTime);this.pitchGate.gain.setValueAtTime(0,this.context.currentTime)}for(const source of this.sources){try{source.stop()}catch{}source.disconnect()}this.sources=[];}
  async seek(t:number){if(this.nativeActive){this.offset=Math.max(0,Math.min(t,this.duration));this.native?.seek(this.offset);return}const resume=this.running;this.pause();this.offset=Math.max(0,Math.min(t,this.duration));if(resume&&this.offset<this.duration)await this.play();}
- recordingDiagnostics(track?:MediaStreamTrack){return readAudioDiagnostics(this.context,track,this.outputMode);}
+ recordingDiagnostics(track?:MediaStreamTrack){return readAudioDiagnostics(this.context,track,this.autoRouteCompatibility?'carplay-native-close':this.outputMode);}
  async createRecordingMix(microphone:MediaStream,settings:SyncSettings=defaultSync,levels:RecordingLevels=defaultRecordingLevels,boostListening=false,effects:VoiceEffects=defaultVoiceEffects,smart:SmartVocalSettings=defaultSmartVocal,onSmartReading:(v:SmartVocalReading)=>void=()=>{},smartLatency=false,hifi:HiFiMode='standard'){
  if(this.capturing||this.buffers.length!==2||!microphone.getAudioTracks().some(t=>t.readyState==='live'))throw Error(trUi('Аудиовыход не готов к записи'));
  // The camera permission can interrupt Safari's old playback context. Recover
@@ -159,10 +160,10 @@ export class RemoteAudio {
  if(!this.context)throw Error(trUi('Аудиовыход не готов к записи'));
  let activeHiFi:HiFiMode=hifi;
  if(hifi==='reset')playbackSession('auto');
- const session=hifi==='auto'&&currentAudioSession()!==null?'auto':'play-and-record';
+ const session=hifi==='music'?'playback':hifi==='auto'&&currentAudioSession()!==null?'auto':'play-and-record';
  playbackSession(session);
- if((hifi==='auto'||hifi==='reset')&&currentAudioSession()!==session)activeHiFi='standard';
- if(this.needsRecovery||this.context.state!=='running'||hifi==='rebuild'||hifi==='auto'||hifi==='reset')this.rebuildOutput(session);
+ if((hifi==='auto'||hifi==='reset'||hifi==='music')&&currentAudioSession()!==session)activeHiFi='standard';
+ if(this.needsRecovery||this.context.state!=='running'||hifi==='rebuild'||hifi==='auto'||hifi==='reset'||hifi==='music')this.rebuildOutput(session);
  this.captureSession=session;
  const ctx=this.context!;let timeout:number|undefined;
  try{
@@ -210,6 +211,7 @@ export class RemoteAudio {
    if(this.context===ctx&&this.output===output&&ctx.state!=='closed')output.connect(monitorTarget);
   }
  };
+ if(hifi==='music'&&currentAudioSession()!==session)activeHiFi='standard';
  const diagnostics=this.recordingDiagnostics(microphone.getAudioTracks()[0]),delayMs=calibration?Math.min(2000,calibration.ms+(smart.enabled&&levels.voice>0?6:0)+(boostListening?6:0)):resolveDelay(settings,diagnostics);
  const delay=delayMs>0?ctx.createDelay(2):null;
  if(delay){delay.delayTime.value=delayMs/1000;output.connect(delay);delay.connect(musicLimiter);}else output.connect(musicLimiter);musicLimiter.connect(music);music.connect(masterLimiter);// Keep the direct mic path intact and add bounded parallel wet paths only to

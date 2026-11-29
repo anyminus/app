@@ -16,9 +16,9 @@ export function noteDeviceChange(){lastDeviceChange=Date.now();add({kind:'device
 export async function outputEvidence(){try{const d=await navigator.mediaDevices?.enumerateDevices?.();const outputs=d?.filter(x=>x.kind==='audiooutput');return {outputCount:outputs?.length??null,carPlayLabel:!!outputs?.some(x=>/\bcar\s*play\b/i.test(x.label))}}catch{return {outputCount:null,carPlayLabel:false}}}
 export function observeRoute(sample:AudioRouteSample,devices:{outputCount:number|null;carPlayLabel:boolean},clockRatio:number|null){
  const value:Sample={...sample,...devices,deviceChanged:Date.now()-lastDeviceChange<15000,clockRatio};
- const reason=routeEvidence(last,value,value.deviceChanged);last=value;add({kind:'sample',sample:value});
+ const reason=last?.carPlayLabel&&!value.carPlayLabel&&sample.mode==='auto'&&sample.native?'carplay-output-name-lost':routeEvidence(last,value,value.deviceChanged);last=value;add({kind:'sample',sample:value});
  const decision=latencyRoute.sample(sample,Date.now());
- if(decision==='low')return 'auto-low';
+ if(decision==='low'&&!reason)return 'auto-low';
  if(decision==='confirmed')return 'auto-confirmed';
  if(decision==='ask'){lastPrompt=Date.now();calibrated=true;add({kind:'question',reason:'high-output-latency',sample:value});return 'high-output-latency';}
  // In auto mode a high-latency hypothesis must complete its three samples;
