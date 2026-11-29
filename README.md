@@ -119,3 +119,5 @@ History, favorites and playlists revalidate cached non-ready track IDs on entry/
 ### 0.7.39 — Playwright worker-scope configuration
 
 0.7.39: both E2E shards in CI 46255411764 stopped at test collection with Playwright's explicit worker-scope error: Cannot use({ launchOptions }) in a describe group. Move the exact fake-device launch options and test-context permissions to the top level of audio.spec.ts, matching the existing video-karaoke.spec.ts configuration. No tests removed, skipped or weakened. Previous 0.7.38 authenticated queue setup and all Hi-Fi lifecycle assertions retained. Production audio code unchanged. Compilation and previews passed in 0.7.38; E2E collection and execution, Pages and physical CarPlay acceptance still require verification in the new run.
+
+0.7.40 adds a public [project architecture](https://anyminus.github.io/app/architecture/) link to the profile footer and corrects icon alignment.

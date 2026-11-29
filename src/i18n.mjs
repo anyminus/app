@@ -233,6 +233,7 @@ const dictionary={
  "Спето": ["Sung","Gesungen","Cantadas","Τραγουδήθηκαν"],
  "История": ["History","Verlauf","Historial","Ιστορικό"],
  "Сменить тему": ["Switch theme","Design wechseln","Cambiar tema","Αλλαγή θέματος"],
+ "Архитектура проекта": ["Project architecture","Projektarchitektur","Arquitectura del proyecto","Αρχιτεκτονική έργου"],
  "Уведомления о караоке": ["Karaoke notifications","Karaoke-Benachrichtigungen","Avisos de karaoke","Ειδοποιήσεις καραόκε"],
  "Караоке без таймкодов": ["Karaoke without timing","Karaoke ohne Zeitmarken","Karaoke sin marcas de tiempo","Καραόκε χωρίς χρονισμό"],
  "Караоке без текста": ["Karaoke without lyrics","Karaoke ohne Liedtext","Karaoke sin letra","Καραόκε χωρίς στίχους"],

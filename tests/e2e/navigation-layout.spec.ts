@@ -87,3 +87,11 @@ test('portrait-only mobile guard blocks landscape interaction and restores portr
  await page.evaluate(()=>Reflect.get(window,'__setTestOrientation')('portrait-primary'));
  await expect(guard).toHaveCount(0);await selected.click();await expect(page.getByRole('heading',{name:'Профиль',exact:true})).toBeVisible();
 });
+
+test('profile architecture link is public and settings icons are centered',async({page})=>{
+ await mockApi(page);await page.setViewportSize({width:320,height:664});await page.goto('/#/profile');
+ const profile=page.locator('.ds-profile'),link=profile.getByRole('link',{name:'Архитектура проекта',exact:true});await expect(link).toHaveAttribute('href','https://anyminus.github.io/app/architecture/');await expect(link).toHaveAttribute('target','_blank');await expect(link).toHaveAttribute('rel','noopener noreferrer');
+ await expect(profile.locator('.ds-version')).toBeVisible();await link.scrollIntoViewIfNeeded();const b=(await link.boundingBox())!,v=(await profile.locator('.ds-version').boundingBox())!;expect(b.height).toBeGreaterThanOrEqual(44);expect(b.y+b.height).toBeLessThanOrEqual(v.y);
+ for(const icon of await profile.locator('.ds-settings-icon,.ds-stat-icon').all()){const box=(await icon.boundingBox())!,svg=(await icon.locator('svg').boundingBox())!;expect(Math.abs((box.x+box.width/2)-(svg.x+svg.width/2))).toBeLessThan(1);expect(Math.abs((box.y+box.height/2)-(svg.y+svg.height/2))).toBeLessThan(1)}
+ const language=profile.getByRole('combobox',{name:'Язык приложения'});await language.selectOption('en');await expect(profile.getByRole('link',{name:'Project architecture',exact:true})).toHaveAttribute('href','https://anyminus.github.io/app/architecture/');
+});

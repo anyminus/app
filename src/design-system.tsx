@@ -1,6 +1,6 @@
 import {useLayoutEffect,useRef} from 'react';
 import type {ComponentPropsWithoutRef,FormEventHandler,KeyboardEvent,ReactNode,Ref} from 'react';
-import {Search,X,LoaderCircle,Check,UserRound,ChevronRight} from 'lucide-react';
+import {Search,X,LoaderCircle,Check,UserRound,ChevronRight,ExternalLink} from 'lucide-react';
 export function SettingsGroup({title,children}:{title:string;children:ReactNode}){
  return <section className="ds-settings-group"><h2 className="ds-section-label">{title}</h2><div className="ds-settings-surface">{children}</div></section>
 }
@@ -108,4 +108,9 @@ export function ProfileSummary({avatar,name,status,children,stats}:{avatar:React
 }
 export function PlaylistSummary({title,subtitle,icon,eyebrow,action}:{title:string;subtitle?:string;icon:ReactNode;eyebrow?:string;action?:ReactNode}){
  return <div className="playlist-detail ds-playlist-summary"><div className="playlist-cover big" aria-hidden="true">{icon}</div><div className="ds-playlist-summary-copy">{eyebrow&&<div className="eyebrow">{eyebrow}</div>}<h1>{title}</h1>{subtitle&&<p className="metadata">{subtitle}</p>}</div>{action}</div>
+}
+
+/** Public documentation link: native anchor preserves normal browser navigation. */
+export function SettingsExternalLink({icon,label,href}:{icon:ReactNode;label:string;href:string}){
+ return <a className="setting-row ds-settings-link ds-settings-external-link" href={href} target="_blank" rel="noopener noreferrer"><span className="ds-settings-icon" aria-hidden="true">{icon}</span><span className="ds-settings-copy">{label}</span><ExternalLink size={18} aria-hidden="true"/></a>
 }

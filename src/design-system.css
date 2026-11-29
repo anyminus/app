@@ -208,10 +208,12 @@ body:not(.karaoke-open) .app.has-original-player:not(.is-player) .lyrics-notific
 .ds-profile-summary .stats>div+div{border-left:1px solid var(--border);padding-left:var(--am-space-3)}
 .ds-profile-summary .stats strong{font-size:24px;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .ds-profile-summary .stats>div>span:last-child{grid-column:2;overflow-wrap:anywhere}
-.ds-stat-icon{color:var(--accent)!important;display:grid;place-items:center;grid-row:span 2}
+.ds-stat-icon{color:var(--accent)!important;width:24px;height:24px;display:flex;align-items:center;justify-content:center;line-height:0;grid-row:span 2}
+.ds-stat-icon>svg{width:18px;height:18px;display:block;margin:0;flex:none}
 .ds-profile .ds-settings-surface>.setting-row{min-height:var(--am-touch-comfort)}
 .ds-settings-link{display:flex;align-items:center;gap:var(--am-space-2);width:100%}
-.ds-settings-icon{width:32px;height:32px;flex:none;border-radius:var(--am-radius-sm);display:grid;place-items:center;background:var(--raised);color:var(--accent)}
+.ds-settings-icon{width:32px;height:32px;flex:0 0 32px;border-radius:var(--am-radius-sm);display:flex;align-items:center;justify-content:center;padding:0;line-height:0;background:var(--raised);color:var(--accent)}
+.ds-settings-link .ds-settings-icon>svg{width:20px;height:20px;display:block;margin:0;flex:none}
 .ds-settings-copy{flex:1;min-width:0;text-align:left}
 .ds-settings-value{font-size:var(--am-font-caption);color:var(--muted);max-width:40%;text-align:right}
 .ds-settings-link>svg:last-child{flex:none;margin-left:0;color:var(--muted)}
@@ -256,3 +258,5 @@ body:not(.karaoke-open) .app.has-original-player:not(.is-player) .lyrics-notific
 
 /* Equal emphasis for both self-reported headphone choices. */
 .ds-headphone-survey-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--am-space-3);min-width:0}
+
+.ds-settings-external-link{min-height:var(--am-touch-comfort);padding:var(--am-space-3) var(--am-space-4);border-radius:var(--am-radius-lg);color:var(--text);text-decoration:none;box-sizing:border-box}

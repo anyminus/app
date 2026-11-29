@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.40 — 2026-11-29
+- Add localized public Project architecture link above the profile version, using shared settings styling and a native external anchor with noopener/noreferrer. Center nested settings and statistic SVGs explicitly, overriding the legacy auto margin. Add Storybook and compact profile geometry/localization coverage. Preserve concurrent 0.7.39 CI configuration fix and all production audio behavior. New CI pending.
+
 ## 0.7.39 — 2026-11-29
 - 0.7.39: both E2E shards in CI 46255411764 stopped at test collection with Playwright's explicit worker-scope error: Cannot use({ launchOptions }) in a describe group. Move the exact fake-device launch options and test-context permissions to the top level of audio.spec.ts, matching the existing video-karaoke.spec.ts configuration. No tests removed, skipped or weakened. Previous 0.7.38 authenticated queue setup and all Hi-Fi lifecycle assertions retained. Production audio code unchanged. Compilation and previews passed in 0.7.38; E2E collection and execution, Pages and physical CarPlay acceptance still require verification in the new run.
 
