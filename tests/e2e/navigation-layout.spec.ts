@@ -1,3 +1,4 @@
+import {mockApi} from './fixture';
 import {test,expect} from '@playwright/test';
 test('bottom navigation is compact and keeps usable touch targets',async({page})=>{
  for(const size of [{width:390,height:664},{width:320,height:568},{width:667,height:375}]){
@@ -25,4 +26,17 @@ test('shared settings preserve native controls and keyboard operation',async({pa
  await page.setViewportSize({width:320,height:664});await page.goto('/#/settings');
  const auto=page.getByRole('checkbox',{name:'Автопрокрутка'});const before=await auto.isChecked();await auto.focus();await auto.press('Space');expect(await auto.isChecked()).toBe(!before);
  const size=page.getByRole('slider',{name:'Размер текста'});await expect(size).toHaveClass('ds-slider');await size.fill('35');await expect(size).toHaveValue('35');await page.reload();await expect(size).toHaveValue('35');expect(await auto.isChecked()).toBe(!before);
+});
+
+test('tabs restore their nested route without reopening playback',async({page})=>{
+ await mockApi(page);await page.goto('/#/profile');const nav=page.getByRole('navigation');
+ await page.getByRole('button',{name:'Настройки',exact:true}).click();await expect(page).toHaveURL(/#\/settings$/);
+ await nav.getByRole('button',{name:'Главная',exact:true}).click();await expect(page).toHaveURL(/#\/home$/);
+ await nav.getByRole('button',{name:'Профиль',exact:true}).click();await expect(page).toHaveURL(/#\/settings$/);await expect(nav.getByRole('button',{name:'Профиль',exact:true})).toHaveAttribute('aria-current','page');
+ await nav.getByRole('button',{name:'Профиль',exact:true}).click();await expect(page).toHaveURL(/#\/profile$/);
+});
+test('tablet portrait shell and navigation fit in both themes',async({page})=>{
+ await mockApi(page);await page.setViewportSize({width:768,height:1024});await page.goto('/#/profile');
+ const nav=page.getByRole('navigation'),app=page.locator('.app');await expect(app).toHaveCSS('max-width','720px');
+ for(let i=0;i<2;i++){const b=await nav.boundingBox();expect(b!.x).toBeGreaterThanOrEqual(24);expect(b!.x+b!.width).toBeLessThanOrEqual(744);await page.getByRole('button',{name:'Сменить тему'}).click()}
 });

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.19 — 2026-11-29
+- Add bounded independent in-memory tab stacks, selected-tab indication for nested routes, reselection to root, optional Telegram/browser selection haptics, and inert cached previous-screen previews during edge back. Do not resume playback by tab switching or retain live media/DOM handlers. Expand portrait tablet shell to 720px and add high-contrast focus/selection treatment. Add unit/E2E checks; CI and physical-device acceptance pending. Full live swipe preview, accessibility audit and visual screenshot matrix remain follow-up.
+
 ## 0.7.18 — 2026-11-29
 - Remember session-local scroll offsets per route, search query and artist/favorites tab. Restore after async list growth with bounded observation, cancel on user interaction, retain synchronous iOS search focus without forced scrolling, and exclude karaoke lyrics/player state. No persisted account data, extra network calls or route stack changes. Add E2E coverage; CI and device acceptance pending.
 

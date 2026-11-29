@@ -192,3 +192,15 @@ test('Telegram transport renews an expired access token and rejects a previous a
 import {canRetryKaraoke,submitKaraoke} from '../src/api.mjs';
 test('terminal karaoke retry uses authenticated operation requeue, not new admission',async()=>{const calls=[];const id='00000000-0000-4000-8000-000000000001';const api=createDemoApi('https://api.example.test',async(url,init)=>{calls.push({url,init});return Response.json({state:'queued',operationId:id},{status:202})});const job=normalizeJob({state:'failed',retryable:false,jobId:id});assert.equal(canRetryKaraoke(job),true);assert.equal(canRetryKaraoke(normalizeJob({state:'failed',retryable:false})),false);assert.equal((await submitKaraoke(api,job,{},'token')).state,'queued');assert.equal(new URL(calls[0].url).pathname,'/demo/queue/requeue');assert.deepEqual(JSON.parse(calls[0].init.body),{pairOperationId:id});assert.equal(calls[0].init.headers.Authorization,'Bearer token');await submitKaraoke(api,{state:'running'}, {},'token');assert.equal(calls.length,1);});
 test('karaoke failures retain safe API error code',async()=>{const api=createDemoApi('https://api.example.test',async()=>Response.json({error:{code:'pair_not_requeueable'}},{status:409}));await assert.rejects(api.requeue('00000000-0000-4000-8000-000000000001','token'),e=>e.status===409&&e.apiCode==='pair_not_requeueable');});
+
+import {createTabHistory} from '../src/tabHistory.mjs';
+test('independent tab stacks restore non-player routes and reset on reselection',()=>{
+ const nav=createTabHistory('#/search');nav.push('#/artist/Artist?author_id=42');nav.push('#/track/101');
+ assert.equal(nav.select('profile'),'#/profile');nav.push('#/settings');
+ assert.equal(nav.select('search'),'#/artist/Artist?author_id=42');assert.equal(nav.back(),'#/search');
+ assert.equal(nav.select('profile'),'#/settings');assert.equal(nav.select('profile'),'#/profile');
+});
+test('deep links and external hash changes remain valid',()=>{
+ const nav=createTabHistory('#/track/101');assert.equal(nav.back(),'#/home');
+ nav.sync('#/profile');nav.push('#/history');nav.sync('#/profile');assert.equal(nav.active,'profile');assert.equal(nav.current,'#/profile');
+});

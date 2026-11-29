@@ -141,3 +141,17 @@ body:not(.karaoke-open) .app.has-original-player:not(.is-player) .lyrics-notific
 .search-track-list .ds-skeleton-row{min-height:60px}
 @keyframes ds-skeleton-pulse{from{opacity:.55}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.ds-skeleton-art,.ds-skeleton-action,.ds-skeleton-copy>i{animation:none}}
+
+/* Inert previous-screen preview. No live media, event handlers or duplicate IDs. */
+.ds-back-preview{position:fixed;top:0;height:100dvh;overflow:hidden;z-index:0;background:var(--base);pointer-events:none;user-select:none}
+.ds-back-preview>.content{width:100%;min-height:100dvh}
+.app[data-edge-dragging=true]>.content.edge-back-surface{position:relative;z-index:1}
+/* Wider tablets retain the centered shell; the karaoke player keeps its own layout. */
+@media(min-width:768px) and (orientation:portrait){
+ body:not(.karaoke-open) .app{--am-shell-width:720px;max-width:var(--am-shell-width)}
+ body:not(.karaoke-open) .app>.content{padding-inline:32px}
+ body:not(.karaoke-open) .app .global-notices{width:min(calc(100% - 28px),640px)}
+}
+.ds-artist-card .search-artist-info strong{line-height:1.35}
+.ds-track-row .track-title:focus-visible,.ds-artist-card:focus-visible{outline-offset:-1px}
+@media(prefers-contrast:more){.ds-track-row,.ds-artist-card,.ds-notice,.ds-bottom-sheet{border-color:currentColor}.tab-bar button.active{box-shadow:inset 0 0 0 2px var(--accent)}}

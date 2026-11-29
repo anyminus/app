@@ -5,17 +5,17 @@ import {useEffect,useRef,type RefObject} from 'react';
 const blocked='dialog[open], [role="dialog"][aria-modal="true"], .modal-backdrop, .video-capture-panel, .video-result-panel, .player-coach-panel';
 const interactive='input,textarea,select,[contenteditable="true"],[role="slider"],[draggable="true"],[data-no-edge-back],.karaoke-timeline,.karaoke-mix-tools,.original-mini-player,.tab-bar';
 type Drag={id:number;x:number;y:number;start:number;dx:number;active:boolean;surface:HTMLElement;width:number;hash:string};
-export function useEdgeBack(root:RefObject<HTMLDivElement|null>,enabled:boolean,onBack:()=>void,routeKey:string){
- const latest=useRef(onBack);latest.current=onBack;
+export function useEdgeBack(root:RefObject<HTMLDivElement|null>,enabled:boolean,onBack:()=>void,routeKey:string,showPreview?:(app:HTMLDivElement)=>HTMLElement|null){
+ const latest=useRef(onBack);latest.current=onBack;const previewFactory=useRef(showPreview);previewFactory.current=showPreview;
  useEffect(()=>{
   const app=root.current;if(!app||!enabled)return;
-  let drag:Drag|null=null,timer=0,animation:HTMLElement|null=null,suppressUntil=0;
+  let drag:Drag|null=null,timer=0,animation:HTMLElement|null=null,preview:HTMLElement|null=null,suppressUntil=0;
   const reduce=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const isBlocked=()=>!!document.querySelector(blocked);
   function clear(){
    window.clearTimeout(timer);timer=0;drag=null;
    if(animation){animation.classList.remove('edge-back-surface','edge-back-settling');animation.style.removeProperty('--edge-back-x');animation=null}
-   app!.removeAttribute('data-edge-dragging');
+   preview?.remove();preview=null;app!.removeAttribute('data-edge-dragging');
   }
   function moveSurface(surface:HTMLElement,x:number){animation=surface;surface.classList.add('edge-back-surface');surface.style.setProperty('--edge-back-x',x+'px');app!.setAttribute('data-edge-dragging','true')}
   function settle(commit:boolean){
@@ -47,7 +47,7 @@ export function useEdgeBack(root:RefObject<HTMLDivElement|null>,enabled:boolean,
     // If the browser or Telegram has already taken the gesture, do not
     // perform an additional application navigation.
     if(!e.cancelable){clear();return}
-    d.active=true;
+    d.active=true;preview=previewFactory.current?.(app!)??null;
    }
    if(!e.cancelable){settle(false);return}
    e.preventDefault();d.dx=Math.max(0,Math.min(d.width,dx));moveSurface(d.surface,d.dx);
