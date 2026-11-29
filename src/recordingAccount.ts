@@ -1,8 +1,8 @@
 import {useEffect,useRef,useState} from 'react';
 import {api} from './catalog';
-import type {RecordingLevels,VoiceEffects,SyncSettings} from './recordingSync';
+import {defaultVoiceEffects,type RecordingLevels,type VoiceEffects,type SyncSettings} from './recordingSync';
 export type RecordingAudioProfile={levels:RecordingLevels;effects:VoiceEffects;sync:SyncSettings;carplaySync:SyncSettings;monitorBoost:boolean;smart:{enabled:boolean;offsetDb:number};smartLatency:boolean;hifi:'standard'|'rebuild'|'stream'|'auto'|'reset';mastering:boolean;vocalMonitorVolume:number;vocalMonitorPreferred:boolean;maskEnabled:boolean;includeLyrics:boolean};
-export const recordingDefaults:RecordingAudioProfile={levels:{music:70,voice:100},effects:{boostDb:3,echo:0,reverb:0},sync:{mode:'auto',manualMs:150},carplaySync:{mode:'auto',manualMs:300},monitorBoost:false,smart:{enabled:true,offsetDb:2},smartLatency:false,hifi:'standard',mastering:false,vocalMonitorVolume:25,vocalMonitorPreferred:false,maskEnabled:true,includeLyrics:true};
+export const recordingDefaults:RecordingAudioProfile={levels:{music:70,voice:100},effects:{...defaultVoiceEffects},sync:{mode:'auto',manualMs:150},carplaySync:{mode:'auto',manualMs:300},monitorBoost:false,smart:{enabled:true,offsetDb:2},smartLatency:false,hifi:'standard',mastering:false,vocalMonitorVolume:25,vocalMonitorPreferred:false,maskEnabled:true,includeLyrics:true};
 type Patch=Partial<RecordingAudioProfile>;
 type Cache={settings:Patch;pending:Patch};
 type Status='guest'|'loading'|'saving'|'saved'|'local';

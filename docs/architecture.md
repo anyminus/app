@@ -1,5 +1,8 @@
 # Frontend architecture
 
+## 0.7.0 release consolidation
+Shared `defaultVoiceEffects` is used by guest and authenticated profile defaults. Explicit saved values remain authoritative; preset and zero reset are separate actions. Interactive settings use compact help buttons separate from the native control/label; help does not toggle state. All five audio modes are described according to actual routing in RemoteAudio and hiFiCapture. The mixer uses only the opt-in player tour. See [release notes](releases/v0.7.0.md).
+
 ## Recording sound settings v2 (0.6.32)
 The existing sound dialog and audio handlers are retained. Visible groups: recording levels, automatic processing (vocal mix, mastering, latency measurement), voice effects, listening/monitoring. Rare delay compensation, device diagnostics, Hi-Fi and listening boost move into a native collapsed advanced disclosure. Grouped surfaces replace nested fieldset borders; full-width sliders have larger targets and consistent spacing. Duplicate static descriptions are removed in favor of existing translated contextual help. Essential headphone safety and active recording warnings remain visible. Sources: [Apple HIG Settings](https://developer.apple.com/design/human-interface-guidelines/settings), [Toggles](https://developer.apple.com/design/human-interface-guidelines/toggles), [Android settings patterns](https://developer.android.com/design/ui/mobile/guides/patterns/settings). No DSP, defaults, storage or API changes.
 

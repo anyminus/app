@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0 — 2026-11-29
+- Consolidate Telegram Mini App, account profiles, player and recording improvements since 0.6.2. See [release notes](docs/releases/v0.7.0.md).
+- Use discreet independent help icons for interactive recording settings; keep dotted help on sliders. Explain all five output modes. Remove individual mixer/pitch/speed help buttons, retain the player tour.
+- Add karaoke-bar starting preset: +3 dB, echo 35%, reverb 40%, preserve saved preferences and keep the zero-effects reset. Values are AnyMinus-specific, not a mixer standard.
+
+
 ## 0.6.32 — 2026-11-29
 - Redesign sound settings as grouped mobile lists inspired by Apple HIG and Material Design: full-width sliders, simple toggle rows, concise safety notes and collapsed advanced controls. Preserve all sound processing, recording options, saved preferences and contextual bubbles.
 

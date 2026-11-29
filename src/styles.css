@@ -564,3 +564,19 @@ html[data-telegram-fullscreen] .video-settings-dialog{top:calc(max(env(safe-area
 .audio-settings-v2 .audio-advanced-body .hifi-panel>select{display:block;width:100%;min-width:0;min-height:44px;margin:8px 0 0;padding:8px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--text);font:inherit}
 .audio-settings-v2 .audio-advanced-body .audio-toggle-row{min-height:44px}
 .audio-settings-v2>p[role=status]{font-size:11px;padding:0 4px;margin-top:6px}
+
+/* Discreet help on interactive rows; the label still activates its real control. */
+.app .context-help-quiet{display:inline-grid;place-items:center;width:24px;height:24px;min-width:24px;min-height:24px;flex:0 0 24px;padding:0!important;border:0;border-radius:50%;background:transparent!important;box-shadow:none;color:var(--muted);opacity:.66;vertical-align:middle;cursor:pointer}
+.app .context-help-quiet:hover,.app .context-help-quiet:focus-visible,.app .context-help-quiet[aria-expanded=true]{opacity:1;color:var(--text)}
+.app .context-help-quiet:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.audio-settings-v2 .audio-toggle-row{gap:6px}
+.audio-settings-v2 .audio-toggle-label{flex:1;min-width:0;cursor:pointer}
+.audio-settings-v2 .audio-toggle-row>.context-help-quiet{margin-right:4px}
+.audio-settings-v2 .audio-select-heading{display:flex;align-items:center;gap:5px}
+.audio-settings-v2 .audio-advanced>summary>span{flex:1}
+.audio-settings-v2 .video-sync-diagnostics summary .context-help-quiet{margin-left:4px}
+.app .video-capture-options .video-overlay-option>.context-help-quiet{width:19px;height:19px;min-width:19px;min-height:19px;flex-basis:19px}
+.app .video-capture-options .video-overlay-option>label{font:inherit;cursor:pointer;min-width:0}
+.help-mode-list{display:grid;gap:8px;margin:0;font-size:12px;line-height:1.4}
+.help-mode-list dt{font-weight:650;color:var(--text)}
+.help-mode-list dd{margin:2px 0 0;color:var(--muted)}

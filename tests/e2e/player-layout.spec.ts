@@ -204,13 +204,11 @@ test('bright background is on by default and cover and profile share a persisten
  await cover.click();await expect(background).toHaveCSS('opacity','0');await cover.click();await expect(background).toHaveCSS('opacity','1');await page.getByRole('button',{name:'Назад',exact:true}).click();await nav.getByRole('button',{name:'Профиль',exact:true}).click();await expect(setting).toBeChecked();
 });
 
-test('context help is opt-in and does not stop playback or change mixer values',async({page})=>{
+test('player tour replaces individual mixer help without changing playback',async({page})=>{
  await mockApi(page);await page.setViewportSize({width:390,height:844});await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
  const music=page.getByRole('slider',{name:'Музыка',exact:true}),value=await music.inputValue();
- await expect(page.locator('.context-help-dialog')).toHaveCount(0);await page.getByRole('button',{name:'Справка: Музыка',exact:true}).click();
- const dialog=page.getByRole('dialog',{name:'Музыка',exact:true});await expect(dialog).toBeVisible();await expect(dialog).toHaveClass(/help-bubble/);await expect(dialog.locator('.help-bubble-tail')).toBeVisible();await expect(dialog).toHaveAttribute('data-side',/^(top|bottom|left|right)$/);expect((await dialog.boundingBox())!.width).toBeLessThanOrEqual(301);await dialog.getByRole('button',{name:'Понятно',exact:true}).click();await expect(dialog).toHaveCount(0);
- await expect(music).toHaveValue(value);await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
- await page.getByRole('button',{name:'Справка: Тональность',exact:true}).click();await expect(page.getByRole('dialog',{name:'Тональность',exact:true})).toBeVisible();await page.keyboard.press('Escape');await expect(page.locator('.context-help-dialog')).toHaveCount(0);
+ await expect(page.locator('.karaoke-mix-tools .context-help-button')).toHaveCount(0);
+ await page.getByRole('button',{name:'Подсказки плеера',exact:true}).click();const tour=page.locator('.player-coach-panel');await expect(tour).toBeVisible();await tour.getByRole('button',{name:'Закрыть подсказки',exact:true}).click();await expect(tour).toHaveCount(0);await expect(music).toHaveValue(value);await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
 });
 
 test('mixer visibility persists globally across player reopen and reload, default expanded',async({page})=>{

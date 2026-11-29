@@ -70,11 +70,11 @@ const help={
   },
   "echo": {
     "title": "Эхо",
-    "body": "Добавляет затухающие повторения вашего голоса."
+    "body": "Добавляет затухающие повторы голоса. Для звучания в стиле караоке-бара начните с 35% (по умолчанию), уменьшите до 20–30%, если слова теряют чёткость. Это шкала AnyMinus, а не стандарт микшерного пульта."
   },
   "reverb": {
     "title": "Реверберация",
-    "body": "Создаёт пространственное звучание, как в студии или концертном зале."
+    "body": "Добавляет ощущение помещения. Для звучания в стиле караоке-бара начните с 40% (по умолчанию), для более сухого голоса попробуйте 20–30%. Значения относятся к шкале AnyMinus."
   },
   "monitor": {
     "title": "Vocal Monitoring",
@@ -86,7 +86,7 @@ const help={
   },
   "hifi": {
     "title": "Hi-Fi Audio Capture",
-    "body": "Выберите другой режим аудиовыхода, если при записи музыка становится тише, хуже звучит или прерывается. Режим применяется при начале записи."
+    "body": "Начните со стандартного режима. Если возникают проблемы, попробуйте новый аудиодвижок. Качество зависит от устройства; режим применяется при начале записи."
   },
   "master": {
     "title": "Smart Mastering",
@@ -104,13 +104,15 @@ const help={
     "title": "Вокал относительно музыки",
     "body": "Задаёт, насколько громче или тише должен звучать ваш голос относительно музыки при автоматическом сведении."
   },
+  "advanced": {"title":"Дополнительные настройки","body":"Здесь находятся ручная компенсация задержки, диагностика устройств, режим аудиовыхода и компенсация приглушения музыки. Меняйте их только при необходимости."},
   "duck": {
     "title": "Компенсировать приглушение музыки",
     "body": "Усиливает музыку на 3 дБ только при прослушивании во время записи. Системное приглушение может сохраниться."
   }
 } as const;
+const audioModes=[["Стандартный","Обычный аудиовыход без принудительной пересборки. Базовый режим совместимости."],["Новый аудиодвижок","Пересоздаёт аудиовыход перед записью. Попробуйте при заикании или ухудшении звука."],["MediaStream (Hi-Fi)","Воспроизводит музыку через отдельный медиапоток. При отсутствии поддержки возвращается к стандартному выводу."],["Автоаудиосессия","Просит систему автоматически выбрать тип аудиосессии, если браузер поддерживает эту функцию."],["Сброс аудиосессии","Сбрасывает тип аудиосессии и пересоздаёт выход перед записью. Попробуйте при нестабильной работе звука."]] as const;
 export type HelpTopic=keyof typeof help;
-export function ContextHelp({topic,label}:{topic:HelpTopic;label?:string}){
+export function ContextHelp({topic,label,quiet=false}:{topic:HelpTopic;label?:string;quiet?:boolean}){
  const [open,setOpen]=useState(false),button=useRef<HTMLButtonElement>(null),dialog=useRef<HTMLDialogElement>(null);
  const item=help[topic],title=trUi(item.title);
  useLayoutEffect(()=>{
@@ -130,5 +132,5 @@ export function ContextHelp({topic,label}:{topic:HelpTopic;label?:string}){
   return()=>{observer.disconnect();window.removeEventListener('resize',measure);window.removeEventListener('scroll',measure,true);window.visualViewport?.removeEventListener('resize',measure);window.visualViewport?.removeEventListener('scroll',measure);if(d.open)d.close()};
  },[open]);
  const host=button.current?.closest('.karaoke-screen')??button.current?.closest('.app')??document.body;
- return <><button ref={button} type="button" className={label===undefined?"context-help-button":"context-help-label"} aria-label={trUi('Справка: ')+(topic==='video'?trUi('Видеокараоке'):title)} aria-haspopup="dialog" aria-expanded={open} onClick={e=>{e.preventDefault();e.stopPropagation();setOpen(true)}}>{label===undefined?<CircleHelp aria-hidden="true" size={16}/>:label}</button>{open&&createPortal(<dialog ref={dialog} className="context-help-dialog help-bubble" tabIndex={-1} aria-label={title} onCancel={e=>{e.preventDefault();setOpen(false)}} onClick={e=>{if(e.target===e.currentTarget)setOpen(false)}}><div className="help-bubble-tail" aria-hidden="true"/><div className="context-help-content help-bubble-body"><header><strong>{title}</strong><button type="button" onClick={()=>setOpen(false)} aria-label={trUi('Закрыть подсказку')}><X size={20}/></button></header><p>{trUi(item.body)}</p><button type="button" className="context-help-ok" onClick={()=>setOpen(false)}>{trUi('Понятно')}</button></div></dialog>,host)}</>;
+ return <><button ref={button} type="button" className={quiet?"context-help-quiet":label===undefined?"context-help-button":"context-help-label"} aria-label={trUi('Справка: ')+(topic==='video'?trUi('Видеокараоке'):title)} aria-haspopup="dialog" aria-expanded={open} onClick={e=>{e.preventDefault();e.stopPropagation();setOpen(true)}}>{quiet?<CircleHelp aria-hidden="true" size={13}/>:label===undefined?<CircleHelp aria-hidden="true" size={16}/>:label}</button>{open&&createPortal(<dialog ref={dialog} className="context-help-dialog help-bubble" tabIndex={-1} aria-label={title} onCancel={e=>{e.preventDefault();setOpen(false)}} onClick={e=>{if(e.target===e.currentTarget)setOpen(false)}}><div className="help-bubble-tail" aria-hidden="true"/><div className="context-help-content help-bubble-body"><header><strong>{title}</strong><button type="button" onClick={()=>setOpen(false)} aria-label={trUi('Закрыть подсказку')}><X size={20}/></button></header><p>{trUi(item.body)}</p>{topic==='hifi'&&<dl className="help-mode-list">{audioModes.map(([name,description])=><div key={name}><dt>{trUi(name)}</dt><dd>{trUi(description)}</dd></div>)}</dl>}<button type="button" className="context-help-ok" onClick={()=>setOpen(false)}>{trUi('Понятно')}</button></div></dialog>,host)}</>;
 }
