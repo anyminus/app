@@ -20,9 +20,13 @@ The CI run #295 (historical development label 0.8.0) failed on a 77.5px two-arti
 
 ## Floating navigation (0.7.8)
 
-Owner reference, 2026-11-29: floating outer capsule with full selected-tab oval, transparent icon-only background and matching accent icon/label; inactive items use normal text color. Preserve lavender branding in both themes. Bar height 60px, side inset 8px, bottom gap 6px above safe area. Four/five equal-width items, touch targets at least 44px, no layout shift when selection changes. Main content, mini-player and bottom toast offsets use common dimensions. Karaoke remains unaffected. CI and physical-device acceptance pending.
+Owner reference, 2026-11-29: floating outer capsule with full selected-tab oval, transparent icon-only background and matching accent icon/label; inactive items use normal text color. Preserve lavender branding in both themes. Bar height 60px, side inset 8px, bottom gap 6px above safe area. Four/five equal-width items, touch targets at least 44px, no layout shift when selection changes. Main content, mini-player and bottom toast offsets use common dimensions. Karaoke remains unaffected. CI #298 succeeded; physical-device acceptance pending.
 
 See [design roadmap](design-roadmap.md) for acceptance criteria, remaining work and owner decisions.
+
+## Original mini-player controls (0.7.10)
+
+Owner decision: three action buttons, favorite (outline/filled, aria-pressed), play/pause and close. Remove ±10-second buttons from markup, not merely hide them; retain the seek slider and current playback. Favorite is controlled by the same App track ID state and handler as catalog and detail, with existing localized labels, remembered track metadata, 44px touch target and accent when selected. No changes to playback engine or karaoke controls. E2E verifies toggle synchronization and state across track changes; CI/device acceptance pending.
 
 ## Follow-up
 

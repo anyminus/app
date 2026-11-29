@@ -36,6 +36,7 @@
 body:not(.karaoke-open) .app:not(.is-player) .content{padding-bottom:calc(var(--am-nav-height) + var(--am-nav-gap) + var(--am-safe-bottom) + 14px)}
 .original-mini{bottom:calc(var(--am-nav-height) + var(--am-nav-gap) + var(--am-safe-bottom) + 4px);width:min(calc(100% - 16px),calc(var(--am-shell-width) - 16px));border:1px solid var(--border);border-radius:var(--am-radius-lg);background:var(--raised);padding:6px 8px 3px}
 .original-mini-row>button:not(.original-mini-song){width:44px;height:44px}
+.original-mini-row>.original-mini-favorite[aria-pressed=true]{color:var(--accent)}
 .original-mini-song{min-height:44px}
 .original-mini-song strong{font-size:14px}
 .original-mini-song small,.original-mini-progress{font-size:11px}

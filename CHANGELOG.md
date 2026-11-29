@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.10 — 2026-11-29
+- Remove both ten-second skip buttons from the original mini-player markup; replace with a 44px favorite toggle using the existing track favorites state and translations. Keep play/pause, close and seek slider; synchronize with detail/list state without restarting playback. Extend E2E coverage and update design roadmap/specification. CI/device acceptance pending.
+
 ## 0.7.9 — 2026-11-29
 - Explicit retries of failed karaoke operations use the authenticated requeue endpoint instead of refusing terminal status; the server validates ownership and retry eligibility. Preserve safe API error codes for creation/status/requeue. Add unit regressions. CI and live acceptance pending. This does not repair downstream callback failures.
 
