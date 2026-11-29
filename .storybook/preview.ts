@@ -1,1 +1,1 @@
-import '../src/styles.css';import type {Preview} from '@storybook/react';const preview:Preview={parameters:{layout:'centered'}};export default preview;
+import '../src/design-tokens.css';import '../src/styles.css';import '../src/design-system.css';import type {Preview} from '@storybook/react';const preview:Preview={parameters:{layout:'centered'}};export default preview;

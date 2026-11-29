@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.0 — 2026-11-29
+- Begin Design System 2.0: semantic light/dark tokens, shared navigation/settings components, grouped profile, selected navigation pill, compact floating mini-player, catalog typography and more readable artwork backdrop. Centralize Telegram safe-area values and preserve recording controls, audio logic, routes and stored settings. Preserve 0.7.6 in design_v0; no formal release requested.
+
+
 ## 0.7.6 — 2026-11-29
 - Place Karaoke preset and Reset voice-effects actions in one compact row. Keep the existing preset and zero-reset values unchanged; verify alignment and both actions in E2E.
 

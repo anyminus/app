@@ -16,3 +16,6 @@ For an explicitly requested description-only update to an already published vers
 
 ## Informative release descriptions
 Start every release with direct, verified Telegram Mini App and web links, plus the English translation link. Add relevant public feature routes, concise how-to steps, documentation, changelog and feedback links inside the matching collapsed sections; explain benefits, defaults, compatibility, privacy and known limitations. Prefer tag-pinned documentation links; never invent a route or claim live acceptance from CI alone. Update both languages together. An explicitly approved notes-only edit can target an already published version independently of the current package version; never create a release or move a tag in that mode.
+
+## Design system discipline
+Use `src/design-tokens.css`, shared `src/design-system.tsx` components and `src/design-system.css` for new visual work. Keep feature logic separate, preserve five languages and both themes, and cover compact layout and focus states in Storybook/E2E. The immutable design reference branch `design_v0` starts at 0.7.6; do not update it during routine work. End implementation responses with observed CI links and status.

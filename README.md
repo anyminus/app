@@ -61,3 +61,6 @@ Provider-ranked artist songs use explicit 20-track continuation where available.
 
 ### Ссылки в релизах
 [Telegram Mini App](https://t.me/anyminusbot?startapp&mode=fullscreen) · [Веб-приложение](https://anyminus.github.io/app/) · [Профиль в Telegram](https://t.me/anyminusbot?startapp=profile&mode=fullscreen). В релизах добавлять проверенные прямые ссылки на функции, инструкции, changelog и обратную связь в соответствующих раскрывающихся разделах, на обоих языках.
+
+### Design System 2.0
+[UI specification](docs/design-system.md) · [Previous design source](https://github.com/anyminus/app/tree/design_v0). New styling uses semantic tokens, reusable grouped settings and navigation components. Audio and server contracts remain unchanged.

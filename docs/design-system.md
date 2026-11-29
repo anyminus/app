@@ -1,0 +1,25 @@
+# AnyMinus Design System 2.0
+
+Baseline: `design_v0` at 4480ff42e6219875a0e408e96ff178fa47d18a5d (0.7.6). Implementation starts in main with 0.8.0; no formal GitHub Release until owner approval.
+
+## Principles
+
+Keep the lavender brand and dark/light palette. Borrow clear hierarchy and grouped lists from Apple HIG and selected-state indicators and semantic tokens from Material Design 3. Keep visual effects inexpensive during audio and camera use. Preserve native Telegram controls.
+
+## Implemented in 0.8.0
+
+- Semantic colors, spacing 4/8/12/16/24/32, shape 8/12/16/24/pill, type and motion tokens in design-tokens.css. Existing feature CSS remains for compatibility.
+- SettingsGroup and NavigationItem with selected state announced via aria-current. Profile groups keep all prior controls directly reachable; history/settings links are not removed. Logout moves below other settings. No saved values or data migrations.
+- Floating inset original mini-player above the fixed navigation; same playback controls and actions. Catalog status type size increased; share remains directly accessible.
+- Common Telegram top/bottom inset variables, reserved top strip on scrolling regular screens, no changes to auth semantics. Artwork scrim strengthens contrast using a fixed dark/light overlay, not luminance sampling.
+- Storybook settings/navigation examples and E2E coverage. Existing zoom lock and portrait-only behavior are deliberately retained from owner requirements.
+
+## Follow-up
+
+- Migrate remaining legacy selectors and remove redundant overrides in small tested steps.
+- Expand all touch targets to 44–48 CSS px where feasible (compact capture rows, help icons and narrow mixer remain exceptions). Add non-conflicting accessibility text scaling, screen-reader and physical-device checks.
+- Refine per-tab navigation stack and scroll restoration; live previous-screen swipe preview; responsive tablet layouts.
+- Unified dialogs, error/empty/loading states, haptic feedback and optional adaptive artwork luminance. Do not introduce animation or blur overhead during recording.
+- Full Storybook states and screenshots for five languages, light/dark, 320/390/540 widths. Verify Telegram safe areas on real iOS and Android.
+
+References: [Apple HIG](https://developer.apple.com/design/human-interface-guidelines/), [Material Design 3](https://m3.material.io/), [Telegram Mini Apps](https://core.telegram.org/bots/webapps).

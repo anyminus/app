@@ -1,0 +1,21 @@
+/* AnyMinus DS 2.0 — semantic tokens; CSS px are web layout units. */
+:root{
+ --am-space-1:4px;--am-space-2:8px;--am-space-3:12px;--am-space-4:16px;--am-space-5:24px;--am-space-6:32px;
+ --am-radius-sm:8px;--am-radius-md:12px;--am-radius-lg:16px;--am-radius-xl:24px;--am-radius-full:999px;
+ --am-touch:44px;--am-touch-comfort:48px;--am-nav-height:52px;--am-shell-width:540px;
+ --am-font-caption:12px;--am-font-secondary:14px;--am-font-body:16px;--am-font-section:20px;--am-font-title:34px;
+ --am-motion-fast:140ms;--am-motion-normal:220ms;
+ --am-safe-top:max(env(safe-area-inset-top,0px),var(--am-tg-safe-top,0px));
+ --am-safe-bottom:max(env(safe-area-inset-bottom,0px),calc(var(--am-tg-safe-bottom,0px) + var(--am-tg-content-bottom,0px)));
+ --am-content-top:calc(var(--am-safe-top) + var(--am-tg-content-top,0px));
+}
+.app{
+ --base:#101019;--card:#191925;--raised:#242434;--text:#f7f6fc;--muted:#a8a6bc;--accent:#c5b4ff;--on:#171027;--border:#333244;
+ --am-success:#79d6aa;--am-warning:#efc17d;--am-error:#f18b9d;--am-info:#91bcf7;--am-record:#a72e4b;
+ --am-surface-subtle:color-mix(in srgb,var(--card) 88%,var(--base));
+ --am-focus:var(--accent);--am-cover-scrim:rgba(16,16,25,.63);
+}
+.app.light{
+ --base:#f8f7fc;--card:#fff;--raised:#edeaf4;--text:#1b1727;--muted:#656176;--accent:#6241c8;--on:#fff;--border:#dcd7e8;
+ --am-success:#176a49;--am-warning:#85520f;--am-error:#aa294d;--am-info:#245d9f;--am-record:#a72e4b;--am-cover-scrim:rgba(248,247,252,.76);
+}

@@ -1,5 +1,9 @@
 # Frontend architecture
 
+## Design System 2.0
+See [design system specification](design-system.md). `design-tokens.css` precedes legacy CSS; `design-system.css` defines common presentation rules after it. `design-system.tsx` provides reusable navigation items and grouped settings. No audio DSP, queue, authorization, persistence or route semantics change. Telegram inset values are validated and shared across surfaces.
+
+
 ## Compact voice effects actions (0.7.6)
 The karaoke preset and zero-reset remain separate buttons, aligned in a single flex row below the voice effect sliders. Existing DSP and saved preference behavior are unchanged; E2E covers the preset, reset and horizontal alignment.
 

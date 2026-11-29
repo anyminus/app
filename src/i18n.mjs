@@ -1,6 +1,11 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+"Моя музыка":["My music","Meine Musik","Mi música","Η μουσική μου"],
+"Оформление":["Appearance","Darstellung","Apariencia","Εμφάνιση"],
+"Звук и воспроизведение":["Sound and playback","Ton und Wiedergabe","Sonido y reproducción","Ήχος και αναπαραγωγή"],
+"Хранилище":["Storage","Speicher","Almacenamiento","Αποθήκευση"],
+
 "Сбросить":["Reset","Zurücksetzen","Restablecer","Επαναφορά"],
 "Добавляет затухающие повторы голоса. Для звучания в стиле караоке-бара начните с 35% (по умолчанию), уменьшите до 20–30%, если слова теряют чёткость. Это шкала AnyMinus, а не стандарт микшерного пульта.":["Adds fading vocal repeats. For a karaoke-bar sound, start at 35% (default), or reduce to 20–30% if words lose clarity. This is the AnyMinus scale, not a mixer standard.","Fügt abklingende Gesangswiederholungen hinzu. Für Karaoke-Bar-Klang mit 35 % (Standard) beginnen, bei undeutlichen Worten auf 20–30 % senken. Dies ist die AnyMinus-Skala, kein Mischpultstandard.","Añade repeticiones de voz que se atenúan. Para un sonido de bar de karaoke, empieza con 35% (predeterminado); baja a 20–30% si se pierde claridad. Es la escala de AnyMinus, no un estándar de mezcladores.","Προσθέτει επαναλήψεις φωνής που σβήνουν. Για ήχο μπαρ καραόκε ξεκινήστε με 35% (προεπιλογή), μειώστε στο 20–30% αν χάνεται η καθαρότητα. Είναι η κλίμακα AnyMinus, όχι πρότυπο κονσόλας."],
 "Добавляет ощущение помещения. Для звучания в стиле караоке-бара начните с 40% (по умолчанию), для более сухого голоса попробуйте 20–30%. Значения относятся к шкале AnyMinus.":["Adds room ambience. For a karaoke-bar sound, start at 40% (default); try 20–30% for a drier voice. Values refer to the AnyMinus scale.","Erzeugt Raumklang. Für Karaoke-Bar-Klang mit 40 % (Standard) beginnen, für trockeneren Gesang 20–30 % ausprobieren. Die Werte beziehen sich auf AnyMinus.","Añade ambiente de sala. Para un sonido de bar de karaoke, empieza con 40% (predeterminado); prueba 20–30% para una voz más seca. Los valores son de AnyMinus.","Προσθέτει αίσθηση χώρου. Για ήχο μπαρ καραόκε ξεκινήστε με 40% (προεπιλογή), δοκιμάστε 20–30% για πιο στεγνή φωνή. Οι τιμές αφορούν την κλίμακα AnyMinus."],
