@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.21 — 2026-11-29
+- CI #310: TypeScript build passed, 188/189 E2E passed; playlist CRUD test expected tab switching to discard its route. Update the test to assert restoration of the editing route, active tab, and reselection to list root before deletion. Preserve all CRUD, search, sort and delete assertions. Add independent editor/public collection navigation unit regression. No production navigation behavior changes. New CI pending.
+
 ## 0.7.20 — 2026-11-29
 - Fix CI #309 TS2345 in App.tsx: tab history peek, select and back always return a string route with explicit root fallback. Preserve navigation and preview behavior and all existing tests; add root/deep-link regression. New CI and device acceptance pending.
 

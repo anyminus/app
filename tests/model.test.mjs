@@ -208,3 +208,7 @@ test('deep links and external hash changes remain valid',()=>{
 test('tab history always returns a valid previous route including root and deep links',()=>{
  const nav=createTabHistory('#/search');assert.equal(nav.peek(),'#/home');nav.push('#/artist/Test?author_id=42');assert.equal(nav.peek(),'#/search');nav.back();assert.equal(nav.peek(),'#/home');nav.select('profile');assert.equal(nav.peek(),'#/home');nav.push('#/settings');assert.equal(nav.peek(),'#/profile');assert.equal(nav.back(),'#/profile');assert.equal(nav.peek(),'#/home');
 });
+
+test('playlist editor tab retains its route independently of the public collection',()=>{
+ const nav=createTabHistory('#/playlists');nav.push('#/playlist/example');assert.equal(nav.select('home'),'#/home');nav.push('#/collection/example');assert.equal(nav.select('playlists'),'#/playlist/example');assert.equal(nav.active,'playlists');assert.equal(nav.select('playlists'),'#/playlists');assert.equal(nav.select('home'),'#/collection/example');
+});
