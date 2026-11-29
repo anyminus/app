@@ -94,3 +94,8 @@ History, favorites and playlists revalidate cached non-ready track IDs on entry/
 ### 0.7.31 — mirrored video capture
 
 0.7.31: mirror the camera horizontally in the shared preview/recording canvas using an isolated save/translate/scale/restore around drawImage. Existing CSS mirror of the underlying raw video stays unchanged; no double mirror of the visible canvas or exported playback. Mask detector still reads the raw frame; reflect and reorder normalized eye coordinates for upright musical notes aligned with the mirrored face. Song title, artist, lyrics, countdown and watermark remain unmirrored. Existing frame cadence, resolution, audio, camera layout, file encoding, storage and settings unchanged. Mirror applies automatically to every newly captured video; no retroactive file editing or new preference. Unit geometry and browser canvas/recording regression added. CI and physical-device acceptance pending.
+
+
+### 0.7.32 — cross-tab regression route fix
+
+0.7.32: CI #46242412441 compiled and passed the video mirror E2E and the complete second shard (98 passed). First shard failed only at the last click in the cross-tab authentication regression, after successful renewed session, deep-link and secret-storage assertions. Full-screen track playback does not expose bottom navigation. Exercise the ordinary hash profile route in the same tab and retain the visible account and one-renewal assertion. No production feature logic changed. New CI/Pages and physical-device acceptance pending.

@@ -474,6 +474,7 @@ test('new same-origin browser tab restores a device session after another tab co
   await expect.poll(()=>other.evaluate(()=>JSON.parse(sessionStorage.getItem('anyminus:telegram-browser-session-v1')||'null')?.name),{timeout:15000}).toBe('Browser Telegram');
   await expect(other).toHaveURL(/#\/track\/102$/);expect(renewals).toBe(1);
   expect(await other.evaluate(()=>JSON.stringify(localStorage))).not.toContain('fixture-device-credential');expect(await other.evaluate(()=>JSON.stringify(localStorage))).not.toContain('fixture.');
-  await other.getByRole('navigation').getByRole('button',{name:'Профиль',exact:true}).click();await expect(other.getByRole('heading',{name:'Browser Telegram'})).toBeVisible();
+  // The full-screen track player hides bottom navigation. Open the public profile route in the same tab, without reloading or bypassing auth.
+  await other.evaluate(()=>{location.hash='#/profile'});await expect(other).toHaveURL(/#\/profile$/);await expect(other.getByRole('heading',{name:'Browser Telegram'})).toBeVisible();expect(renewals).toBe(1);
  }finally{releaseEnrollment();await other.close()}
 });

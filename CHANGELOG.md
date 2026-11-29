@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.32 — 2026-11-29
+- 0.7.32: CI #46242412441 compiled and passed the video mirror E2E and the complete second shard (98 passed). First shard failed only at the last click in the cross-tab authentication regression, after successful renewed session, deep-link and secret-storage assertions. Full-screen track playback does not expose bottom navigation. Exercise the ordinary hash profile route in the same tab and retain the visible account and one-renewal assertion. No production feature logic changed. New CI/Pages and physical-device acceptance pending.
+
 ## 0.7.31 — 2026-11-29
 - Mirror the camera in preview and saved video, preserving readable overlays and aligned upright musical-note masks. Unit and E2E regressions added; CI/device acceptance pending.
 

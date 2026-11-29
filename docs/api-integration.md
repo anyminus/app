@@ -111,3 +111,8 @@ History, favorites and playlists revalidate cached non-ready track IDs on entry/
 ### 0.7.30 — browser session continuity
 
 0.7.30: browser sessions remain tab-scoped; shared same-origin IndexedDB device credentials are recovered with the existing signed challenge and server verification. Add a credential-free storage-event wakeup after durable device enrollment and on requests from another browser tab, retry recovery on foreground/online/pageshow and explicit sign-in, coalesce recovery/enrollment and synchronize browser logout. Keep Mini App signed-launch recovery isolated. No bearer, renewal credential, raw initData or private key in URLs, localStorage or wakeup signals. Different browser profiles/private tabs/Telegram WebViews with isolated storage still require their own verified login; expired or unavailable credentials cannot be silently restored. Regression opens a fresh tab during delayed enrollment and verifies same track route and restored account. Also correct the previously failing notification regression to dismiss the persistent notification before accessing the covered Back control. CI and physical iPhone acceptance pending.
+
+
+### 0.7.32 — cross-tab regression route fix
+
+0.7.32: CI #46242412441 compiled and passed the video mirror E2E and the complete second shard (98 passed). First shard failed only at the last click in the cross-tab authentication regression, after successful renewed session, deep-link and secret-storage assertions. Full-screen track playback does not expose bottom navigation. Exercise the ordinary hash profile route in the same tab and retain the visible account and one-renewal assertion. No production feature logic changed. New CI/Pages and physical-device acceptance pending.
