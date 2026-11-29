@@ -145,7 +145,7 @@ jobs:
         uses: actions/deploy-pages@v4
 
   release:
-    if: github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish_release == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, 'Release-Approved:')))
+    if: github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish_release == true) || (github.event_name == 'push' && (contains(github.event.head_commit.message, 'Release-Approved:') || contains(github.event.head_commit.message, 'Release-Notes-Approved:'))))
     needs: deploy
     permissions:
       contents: write
@@ -163,9 +163,12 @@ jobs:
           set -euo pipefail
           version=$(node -p "require('./package.json').version")
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          notes_edit=false
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            notes_approved=$(git log -1 --format=%B "$GITHUB_SHA" | git interpret-trailers --parse | sed -n 's/^Release-Notes-Approved: //p')
+            if [[ "$notes_approved" == "$version" ]]; then notes_edit=true; fi
             approved=$(git log -1 --format=%B "$GITHUB_SHA" | git interpret-trailers --parse | sed -n 's/^Release-Approved: //p')
-            [[ "$approved" == "$version" ]] || { echo "Release approval trailer must match source version exactly"; exit 1; }
+            [[ "$approved" == "$version" || "$notes_edit" == true ]] || { echo "Release approval trailer must match source version exactly"; exit 1; }
           fi
           tag="v$version"
           notes="docs/releases/$tag.md"
@@ -174,9 +177,17 @@ jobs:
             exit 0
           fi
           if gh release view "$tag" --json tagName >/dev/null 2>&1; then
-            echo "Release $tag already exists; not changing it."
+            if [[ "$notes_edit" == true ]]; then
+              [[ -s "docs/releases/$tag.en.md" ]]
+              rendered=$(mktemp)
+              sed "s|https://github.com/${GH_REPO}/blob/main/docs/releases/$tag.en.md|https://github.com/${GH_REPO}/blob/$GITHUB_SHA/docs/releases/$tag.en.md|g" "$notes" > "$rendered"
+              gh release edit "$tag" --notes-file "$rendered"
+            else
+              echo "Release $tag already exists; not changing it."
+            fi
             exit 0
           fi
+          [[ "$notes_edit" == false ]] || { echo "Notes-only update requires an existing release"; exit 1; }
           if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
             echo "Tag already exists without a release; verify target manually."
             exit 1
@@ -185,7 +196,7 @@ jobs:
             [[ "$status" -eq 2 ]] || exit "$status"
           fi
           # New releases use separate language pages pinned to the release tag.
-          if [[ -s "docs/releases/$tag.ru.md" && -s "docs/releases/$tag.en.md" ]]; then
+          if [[ -s "docs/releases/$tag.en.md" ]]; then
             rendered=$(mktemp)
             sed "s|https://github.com/${GH_REPO}/blob/main/docs/releases/$tag\\.|https://github.com/${GH_REPO}/blob/$tag/docs/releases/$tag.|g" "$notes" > "$rendered"
             notes="$rendered"
