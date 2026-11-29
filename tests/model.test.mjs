@@ -235,3 +235,15 @@ test('CarPlay evidence requires a route clue, not merely ordinary latency or mod
  assert.equal(routeEvidence(a,{...a,mode:'carplay',outputMs:70},true),null);
  assert.equal(routeEvidence(a,{...a,carPlayLabel:true}),'carplay-output-name');
 });
+
+import {createLatencyRouteDetector} from '../src/routeEvidence.mjs';
+test('CarPlay latency classifier needs three valid samples and confirmation, resets at low latency',()=>{
+ const d=createLatencyRouteDetector(),s={mode:'auto',native:false,contextState:'running',playing:true,outputMs:1614};
+ assert.equal(d.sample(s,0),null);assert.equal(d.sample(s,2000),null);assert.equal(d.sample(s,4000),'ask');
+ assert.equal(d.sample(s,6000),null);assert.equal(d.answer(true,s),true);assert.equal(d.sample(s,8000),'confirmed');
+ assert.equal(d.sample({...s,outputMs:0},10000),null);assert.equal(d.sample({...s,contextState:'suspended'},12000),null);
+ const low={...s,outputMs:15};assert.equal(d.sample(low,14000),null);assert.equal(d.sample(low,16000),null);assert.equal(d.sample(low,18000),'low');
+ assert.equal(d.sample(s,20000),null);assert.equal(d.sample(s,22000),null);assert.equal(d.sample(s,24000),'ask');
+ assert.equal(d.answer(false,s),true);assert.equal(d.sample(s,26000),null);
+ assert.equal(d.sample({...s,mode:'standard'},28000),null);
+});

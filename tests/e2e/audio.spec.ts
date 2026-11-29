@@ -82,3 +82,20 @@ test('opt-in route calibration asks for confirmation and stores only local diagn
  expect(report).not.toContain('private-device-id');expect(report).not.toContain('CarPlay Private Device');expect(report).not.toContain('private-group-id');
  expect(await page.evaluate(()=>localStorage.getItem('anyminus:carplay-native-device-v1'))).toBeNull();
 });
+
+test('auto output asks after sustained high latency and uses compatibility only after confirmation',async({page})=>{
+ await page.addInitScript(()=>{
+  localStorage.setItem('anyminus:audio-output-mode','auto');const session={type:'auto'};Object.defineProperty(navigator,'audioSession',{configurable:true,value:session});Reflect.set(window,'__autoRouteSession',session);
+  Object.defineProperty(AudioContext.prototype,'outputLatency',{configurable:true,get:()=>1.614});
+  Object.defineProperty(navigator.mediaDevices,'enumerateDevices',{configurable:true,value:async()=>[]});
+ });
+ const api=await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
+ const question=page.getByRole('dialog',{name:'Вы подключены к CarPlay?'});
+ await expect(question).toHaveCount(0);await expect(question).toBeVisible({timeout:7000});
+ expect(await page.evaluate(()=>Reflect.get(window,'__autoRouteSession').type)).toBe('playback');
+ await question.getByRole('button',{name:'Да',exact:true}).click();
+ await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__autoRouteSession').type)).toBe('play-and-record');
+ await expect(question).toHaveCount(0);expect(api.media).toBe(2);
+ expect(await page.evaluate(()=>localStorage.getItem('anyminus:audio-output-mode'))).toBe('auto');
+});

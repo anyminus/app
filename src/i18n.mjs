@@ -1,6 +1,8 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+"При подтверждении включится совместимость с CarPlay.":["Confirm to enable CarPlay compatibility.","Bestätigen, um CarPlay-Kompatibilität zu aktivieren.","Confirma para activar la compatibilidad con CarPlay.","Επιβεβαιώστε για ενεργοποίηση συμβατότητας CarPlay."],
+"Обычный вывод. При высокой задержке предлагает совместимость с CarPlay. При сбоях пробует резервный аудиовыход.":["Normal output. At high latency, offers CarPlay compatibility. On faults, tries a fallback output.","Normale Ausgabe. Bei hoher Latenz wird CarPlay-Kompatibilität angeboten. Bei Fehlern alternative Ausgabe.","Salida normal. Con latencia alta, ofrece compatibilidad CarPlay. En caso de fallo, prueba otra salida.","Κανονική έξοδος. Σε υψηλή καθυστέρηση προτείνει συμβατότητα CarPlay. Σε αστοχία δοκιμάζει εναλλακτική έξοδο."],
 "Вы подключены к CarPlay?":["Are you connected to CarPlay?","Sind Sie mit CarPlay verbunden?","¿Estás conectado a CarPlay?","Είστε συνδεδεμένοι στο CarPlay;"],
 "Подтвердите аудиовыход. Режим звука пока не изменится.":["Confirm your audio output. Sound mode will not change yet.","Bestätigen Sie die Audioausgabe. Der Audiomodus bleibt unverändert.","Confirma la salida de audio. El modo no cambiará todavía.","Επιβεβαιώστε την έξοδο ήχου. Η λειτουργία δεν θα αλλάξει ακόμη."],
 "Диагностика CarPlay":["CarPlay diagnostics","CarPlay-Diagnose","Diagnóstico de CarPlay","Διαγνωστικά CarPlay"],

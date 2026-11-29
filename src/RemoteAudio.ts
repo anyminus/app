@@ -14,6 +14,14 @@ export function playbackSession(type='playback'){try{const session=(navigator as
 class OutputClockError extends Error {}
 export class RemoteAudio {
  private readonly outputMode=readAudioOutputMode();private profile:'normal'|'alternate'|'compatibility'='normal';
+ private routeCompatibility=false;
+ get autoRouteCompatibility(){return this.outputMode==='auto'&&this.routeCompatibility;}
+ async applyAutoCarPlay(enabled:boolean){
+  if(this.outputMode!=='auto'||this.capturing||this.nativeCapture||!this.context||this.buffers.length!==2||this.routeCompatibility===enabled)return;
+  const resume=this.playing;const next=enabled?'compatibility':'normal';this.routeCompatibility=enabled;
+  if(this.profile===next)return;
+  this.pause();this.profile=next;this.rebuildOutput();if(resume)await this.play(true);
+ }
  private native:NativeMix|null=null;private nativeCapture=false;
  private get nativeActive(){return this.outputMode==='carplay-native'&&!this.nativeCapture&&!this.capturing}
  private nativeParams(){return {music:this.levels[0],vocals:this.levels[1],pitch:this.semitones,speed:this.rate}}
