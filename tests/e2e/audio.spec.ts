@@ -1,4 +1,6 @@
 import {test,expect} from '@playwright/test';import {mockApi} from './fixture';
+// Worker-scoped browser launch options must be declared at file scope.
+test.use({launchOptions:{args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']},permissions:['camera','microphone']});
 test('audio session is prepared for playback and gain graph emits a nonzero signal',async({page})=>{
  await page.addInitScript(()=>{
  const session={type:'auto'};Object.defineProperty(navigator,'audioSession',{configurable:true,value:session});
@@ -17,7 +19,6 @@ test('audio session is prepared for playback and gain graph emits a nonzero sign
 
 
 test.describe('CarPlay Hi-Fi camera transition',()=>{
- test.use({launchOptions:{args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']},permissions:['camera','microphone']});
  test('CarPlay Hi-Fi uses playback session and one mixed MediaStream, then releases it for camera',async({page})=>{
  await page.addInitScript(()=>{
   const session={type:'auto'};Object.defineProperty(navigator,'audioSession',{configurable:true,value:session});

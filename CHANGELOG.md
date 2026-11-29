@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.39 — 2026-11-29
+- 0.7.39: both E2E shards in CI 46255411764 stopped at test collection with Playwright's explicit worker-scope error: Cannot use({ launchOptions }) in a describe group. Move the exact fake-device launch options and test-context permissions to the top level of audio.spec.ts, matching the existing video-karaoke.spec.ts configuration. No tests removed, skipped or weakened. Previous 0.7.38 authenticated queue setup and all Hi-Fi lifecycle assertions retained. Production audio code unchanged. Compilation and previews passed in 0.7.38; E2E collection and execution, Pages and physical CarPlay acceptance still require verification in the new run.
+
 ## 0.7.38 — 2026-11-29
 - 0.7.38: CI 46254721798 passed shard 2 and the Hi-Fi preference, playback session, stream and pause/resume assertions, but the camera transition timed out in audio.spec.ts, which did not configure the fake media devices/permissions used by video-karaoke.spec.ts. Scope identical fake-device configuration to the camera test and add diagnostic error reporting plus return-to-playback verification. The other failing artist-list enqueue scenario could enter the guest view before authenticated hydration; wait for confirmed account, drive status from the mock's actual accepted enqueue counter, and await persisted waiting state before reload. Apply authenticated setup also to the row error scenario. Keep all queue and audio assertions; no production audio, auth, API or UI changes. New CI/Pages and physical CarPlay acceptance pending.
 
