@@ -49,3 +49,9 @@ test('profile uses grouped surfaces and accessible settings links on compact scr
  for(const width of [320,390,540]){await page.setViewportSize({width,height:664});await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);await profile.getByRole('button',{name:'Сменить тему'}).click()}
  await profile.getByRole('button',{name:'Настройки',exact:true}).click();await expect(page).toHaveURL(/#\/settings$/);
 });
+
+test('lyrics notifications open a separate profile subroute with count and removal',async({page})=>{
+ await mockApi(page);await page.setViewportSize({width:320,height:664});
+ await page.addInitScript(()=>{localStorage.setItem('anyminus:lyrics-subscriptions',JSON.stringify({'102':{state:'waiting',track:{providerTrackId:'102',title:'Waiting lyrics',artist:'Test artist',durationMs:8000}}}))});
+ await page.goto('/#/profile');const link=page.getByRole('button',{name:'Уведомления о текстах',exact:true});await expect(link).toHaveAttribute('aria-description','1');await expect(page.locator('.ds-profile .lyric-notice-row')).toHaveCount(0);await link.click();await expect(page).toHaveURL(/#\/lyrics-notifications$/);await expect(page.getByRole('navigation').getByRole('button',{name:'Профиль',exact:true})).toHaveAttribute('aria-current','page');await expect(page.getByText('Waiting lyrics',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Удалить подписку'}).click();await expect(page.getByText('Пока пусто.',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Назад',exact:true}).click();await expect(page).toHaveURL(/#\/profile$/);await expect(link).toHaveCount(0);
+});

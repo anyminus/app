@@ -222,9 +222,9 @@ body:not(.karaoke-open) .app.has-original-player:not(.is-player) .lyrics-notific
 .ds-profile .stem-cache-settings .setting-row{min-height:var(--am-touch)}
 .ds-profile .stem-cache-settings strong{white-space:nowrap;font-size:var(--am-font-caption);font-variant-numeric:tabular-nums}
 .ds-profile .section{gap:var(--am-space-2)}
-.ds-profile .lyric-notice-row{background:var(--card);border:0;border-radius:var(--am-radius-lg);padding:var(--am-space-2) var(--am-space-3);gap:var(--am-space-2);min-height:var(--am-touch-comfort)}
-.ds-profile .lyric-notice-row>svg{flex:none;color:var(--accent)}
-.ds-profile .lyric-notice-row .track-title{min-height:var(--am-touch);text-align:left;overflow-wrap:anywhere}
+.ds-notification-list .lyric-notice-row{background:var(--card);border:0;border-radius:var(--am-radius-lg);padding:var(--am-space-2) var(--am-space-3);gap:var(--am-space-2);min-height:var(--am-touch-comfort)}
+.ds-notification-list .lyric-notice-row>svg{flex:none;color:var(--accent)}
+.ds-notification-list .lyric-notice-row .track-title{min-height:var(--am-touch);text-align:left;overflow-wrap:anywhere}
 .ds-profile .ds-version{padding-block:var(--am-space-2)}
 .ds-playlists>.screen-header{margin-bottom:0}
 .ds-playlists .playlist-heading h1{margin:0 0 var(--am-space-1)}
@@ -247,3 +247,9 @@ body:not(.karaoke-open) .app.has-original-player:not(.is-player) .lyrics-notific
 .ds-playlists .playlist-action{border-radius:var(--am-radius-md)}
 .ds-playlists .ds-search-field{min-width:0}
 @media(max-width:350px){.ds-profile-summary .stats{padding-inline:var(--am-space-3)}.ds-profile .ds-settings-surface>.setting-row,.ds-profile .ds-settings-surface>section{padding-inline:var(--am-space-3)}.ds-settings-value{max-width:32%}.ds-playlist-summary .playlist-cover.big{width:64px;height:64px}}
+
+/* Notification screens are profile subroutes, not inline profile sections. */
+.ds-settings-count{font-size:var(--am-font-caption);font-variant-numeric:tabular-nums;font-weight:650;color:var(--accent);flex:none;min-width:24px;padding:var(--am-space-1) var(--am-space-2);text-align:center;border-radius:var(--am-radius-full);background:var(--raised)}
+.ds-notification-list{display:grid;gap:var(--am-space-2);min-width:0}
+.ds-notification-list .lyric-notice-row>div{display:grid;gap:var(--am-space-1)}
+.ds-notification-list .lyric-notice-row .metadata{overflow-wrap:anywhere}

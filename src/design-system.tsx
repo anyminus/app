@@ -100,8 +100,8 @@ export function SettingsDisclosure({title,heading,children,className='',group}:{
  return <details className={'ds-settings-disclosure'+(className?' '+className:'')} data-settings-group={group}><summary aria-label={title}>{heading??<span>{title}</span>}</summary>{children}</details>
 }
 
-export function SettingsLink({icon,label,value,onClick}:{icon:ReactNode;label:string;value?:string;onClick:()=>void}){
- return <button type="button" className="setting-row ds-settings-link" aria-label={label} onClick={onClick}><span className="ds-settings-icon" aria-hidden="true">{icon}</span><span className="ds-settings-copy">{label}</span>{value&&<span className="ds-settings-value" aria-hidden="true">{value}</span>}<ChevronRight size={18} aria-hidden="true"/></button>
+export function SettingsLink({icon,label,value,count,onClick}:{icon:ReactNode;label:string;value?:string;count?:number;onClick:()=>void}){
+ return <button type="button" className="setting-row ds-settings-link" aria-label={label} aria-description={count===undefined?undefined:String(count)} onClick={onClick}><span className="ds-settings-icon" aria-hidden="true">{icon}</span><span className="ds-settings-copy">{label}</span>{value&&<span className="ds-settings-value" aria-hidden="true">{value}</span>}{count!==undefined&&<span className="ds-settings-count" aria-hidden="true">{count}</span>}<ChevronRight size={18} aria-hidden="true"/></button>
 }
 export function ProfileSummary({avatar,name,status,children,stats}:{avatar:ReactNode;name:string;status:string;children?:ReactNode;stats:{label:string;value:number;icon:ReactNode}[]}){
  return <section className="ds-profile-summary"><div className="profile-card">{avatar}<div><h2>{name}</h2><span className="metadata">{status}</span></div></div>{children&&<div className="ds-profile-account">{children}</div>}<div className="stats">{stats.map(s=><div key={s.label}><span className="ds-stat-icon" aria-hidden="true">{s.icon}</span><strong>{s.value}</strong><span>{s.label}</span></div>)}</div></section>

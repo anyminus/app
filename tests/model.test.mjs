@@ -212,3 +212,5 @@ test('tab history always returns a valid previous route including root and deep 
 test('playlist editor tab retains its route independently of the public collection',()=>{
  const nav=createTabHistory('#/playlists');nav.push('#/playlist/example');assert.equal(nav.select('home'),'#/home');nav.push('#/collection/example');assert.equal(nav.select('playlists'),'#/playlist/example');assert.equal(nav.active,'playlists');assert.equal(nav.select('playlists'),'#/playlists');assert.equal(nav.select('home'),'#/collection/example');
 });
+
+test('notification subroutes belong to profile and return to its root',()=>{for(const page of ['karaoke-notifications','lyrics-notifications']){const hash='#/'+page;const nav=createTabHistory(hash);assert.equal(nav.active,'profile');assert.equal(nav.back(),'#/profile');nav.push(hash);assert.equal(nav.select('home'),'#/home');assert.equal(nav.select('profile'),hash);assert.equal(nav.back(),'#/profile')}});

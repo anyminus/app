@@ -7,7 +7,7 @@ function owner(hash,fallback='home'){
  const page=parseRoute(hash).page;
  if(page==='live')return 'home';
  if(roots.includes(page))return page;
- if(page==='settings'||page==='history')return 'profile';
+ if(['settings','history','karaoke-notifications','lyrics-notifications'].includes(page))return 'profile';
  if(page==='playlist')return 'playlists';
  return fallback;
 }

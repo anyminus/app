@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.29 — 2026-11-29
+- Move karaoke and lyrics notifications from inline profile lists to separate profile subroutes using shared SettingsLink rows in My music with accessible counts and chevrons. Preserve existing conditional visibility (hide zero-count entries), pending-only karaoke filtering, individual dismissal, song navigation and global ready notifications. Empty open screens remain navigable back to profile. Add Storybook and route/E2E checks. CI #319 succeeded; new CI/device acceptance pending.
+
 ## 0.7.28 — 2026-11-29
 - Fix CI #318 TypeScript compilation failure in DesignSystem.stories.tsx: alias the lucide Settings icon as SettingsIcon to avoid collision with the existing exported Settings story. Preserve story IDs, all new profile/playlist examples, application behavior and all regression tests. New CI pending.
 

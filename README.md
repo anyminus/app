@@ -82,3 +82,5 @@ History, favorites and playlists revalidate cached non-ready track IDs on entry/
 В профиле только ожидающие и неудачные задания. Готовые песни остаются в верхнем уведомлении до открытия или закрытия. Пустой раздел скрывается.
 
 0.7.28 fixes the Storybook Settings icon name collision in CI #318 without changing the new profile or playlist layout.
+
+0.7.29 moves karaoke and lyrics notification lists to profile subroutes with counts.

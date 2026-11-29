@@ -153,7 +153,7 @@ test('karaoke completion notice follows navigation, opens the ready track and ne
  const api=await mockApi(page,'accepted');let ready=false;const pair='00000000-0000-4000-8000-000000000001';
  await page.route(/^https:\/\/[^/]+\/demo\/karaoke\/status(?:\?|$)/,r=>{if(r.request().method()==='OPTIONS'||new URL(r.request().url()).searchParams.get('providerTrackId')!=='102')return r.fallback();return r.fulfill({json:ready?{state:'ready',pairOperationId:pair,lyricsFormat:'LRC'}:{state:api.enqueued?'running':'none'},headers:{'Access-Control-Allow-Origin':'*'}})});
  await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();await page.getByRole('navigation').getByRole('button',{name:'Поиск',exact:true}).click();await page.getByRole('textbox',{name:'Поиск песни'}).fill('Test song');await page.getByRole('button',{name:'Test song two',exact:true}).click();await page.getByRole('button',{name:'Создать караоке'}).click();await expect(page.getByText('Караоке готовится…',{exact:true})).toBeVisible();await expect(page.getByText('Не обязательно ждать здесь',{exact:true})).toBeVisible();await expect(page.getByText('Вы можете выбрать другую песню. Когда караоке будет готово, мы пришлём уведомление в открытом приложении.',{exact:true})).toBeVisible();expect(api.enqueued).toBe(1);
- await page.getByRole('navigation').getByRole('button',{name:'Главная',exact:true}).click();await page.getByRole('navigation').getByRole('button',{name:'Профиль',exact:true}).click();await expect(page.getByRole('heading',{name:'Уведомления о караоке'})).toBeVisible();
+ await page.getByRole('navigation').getByRole('button',{name:'Главная',exact:true}).click();await page.getByRole('navigation').getByRole('button',{name:'Профиль',exact:true}).click();await expect(page.getByRole('button',{name:'Уведомления о караоке',exact:true})).toBeVisible();await expect(page.locator('.ds-profile .lyric-notice-row')).toHaveCount(0);
  ready=true;const notice=page.getByRole('complementary',{name:'Уведомление о готовом караоке'});await expect(notice).toBeVisible({timeout:20000});await expect(notice.getByText('Test song two',{exact:true})).toBeVisible();expect(api.media).toBe(0);
  await notice.getByRole('button',{name:/Открыть караоке/}).click();await expect(page).toHaveURL(/#\/track\/102$/);await expect(notice).toHaveCount(0);await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:10000});expect(api.enqueued).toBe(1);expect(api.media).toBe(2);
 });
@@ -403,7 +403,7 @@ test('old failed karaoke notices resume monitoring and announce verified automat
   checks++;return r.fulfill({json:state==='ready'?{state,pairOperationId:pair,lyricsFormat:'LRC'}:{state},headers:{'Access-Control-Allow-Origin':'*'}});
  });
  await page.goto('/#/profile');
- await expect(page.getByText('Не удалось подтвердить готовность',{exact:true})).toBeVisible();
+ const pendingLink=page.getByRole('button',{name:'Уведомления о караоке',exact:true});await expect(pendingLink).toHaveAttribute('aria-description','1');await pendingLink.click();await expect(page).toHaveURL(/#\/karaoke-notifications$/);await expect(page.getByText('Не удалось подтвердить готовность',{exact:true})).toBeVisible();
  await expect.poll(()=>checks).toBeGreaterThan(0);
  await expect.poll(()=>page.evaluate(()=>!!Reflect.get(window,'__retrySocket'))).toBe(true);
  state='running';
@@ -413,7 +413,7 @@ test('old failed karaoke notices resume monitoring and announce verified automat
  await page.evaluate(()=>Reflect.get(window,'__retrySocket').onmessage(new MessageEvent('message',{data:JSON.stringify({type:'karaoke.ready',v:1,trackId:'102'})})));
  const notice=page.getByRole('complementary',{name:'Уведомление о готовом караоке'});await expect(notice).toBeVisible();
  await expect(notice.getByText('Retried song',{exact:true})).toBeVisible();
- await expect(page.getByRole('heading',{name:'Уведомления о караоке',exact:true})).toHaveCount(0);
+ await expect(page.locator('.ds-notification-list .lyric-notice-row')).toHaveCount(0);await expect(page.getByText('Пока пусто.',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Назад',exact:true}).click();await expect(page).toHaveURL(/#\/profile$/);await expect(pendingLink).toHaveCount(0);
  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus:karaoke-notifications')||'{}')['102']?.state)).toBe('ready');
  expect(api.enqueued).toBe(0);expect(api.media).toBe(0);
 });
@@ -435,7 +435,7 @@ test('profile hides ready notices while retaining the global notification queue 
  const notice=page.getByRole('complementary',{name:'Уведомление о готовом караоке'});
  await expect(notice.getByText('Completed one',{exact:true})).toBeVisible();
  await expect(notice.getByText('Караоке в базе · ещё 1',{exact:true})).toBeVisible();
- const rows=page.locator('.lyric-notice-row');
+ await expect(page.getByRole('button',{name:'Уведомления о караоке',exact:true})).toHaveAttribute('aria-description','1');await page.getByRole('button',{name:'Уведомления о караоке',exact:true}).click();await expect(page).toHaveURL(/#\/karaoke-notifications$/);const rows=page.locator('.ds-notification-list .lyric-notice-row');
  await expect(rows.filter({hasText:'Pending song'})).toHaveCount(1);
  await expect(rows.filter({hasText:'Completed one'})).toHaveCount(0);
  await expect(rows.filter({hasText:'Completed two'})).toHaveCount(0);

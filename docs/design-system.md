@@ -74,6 +74,10 @@ Owner refinement (0.7.25): add 8px block margins (space-2) to the create/retry a
 
 ProfileSummary combines avatar, existing authentication/sync content and two original counts in a single surface; SettingsLink aligns semantic icons, labels, optional current value and chevron. Preserve four settings groups, existing controls and pending-only notifications. Cache progress reflects existing byte statistics, no additional requests. PlaylistSummary is shared by editor and public collection, uses semantic artwork placeholder; one primary create/add action, separate rename/delete, shared SearchField including autofocus and clear, existing sortable rows and confirmation sheets. All stored values, routes, CRUD and hidden mode preserved. Storybook adds screen-level examples in compact light/dark and wider layouts, plus empty state; E2E extends compact profile and playlist checks. CI #316 failed actual song-action clearance; replace sticky action with fixed safe-area offset and reserved slot, keeping 12px clearance assertion and unchanged artwork. CI #318 stopped at TypeScript compilation due to a name collision between the imported Settings icon and exported Settings story; 0.7.28 aliases the icon as SettingsIcon without changing the story ID, runtime UI or tests. New CI/device acceptance pending.
 
+## Notification subroutes (0.7.29)
+
+Owner decision: show compact SettingsLink rows for karaoke and lyrics notifications in My music, with icon, live accessible count and chevron. Keep previous zero-count hiding; existing open subroute shows EmptyState when the final entry disappears. Separate profile-owned hash routes, shared ScreenHeader/back, existing tab history and edge gesture. Reuse notification rows and unchanged open/dismiss handlers; pending-only karaoke filtering and global ready queue remain intact. No polling/storage/API changes. Storybook and E2E updated. CI #319 succeeded for 0.7.28; new CI/device acceptance pending.
+
 ## Follow-up
 
 - Migrate remaining legacy selectors and remove redundant overrides in small tested steps.
