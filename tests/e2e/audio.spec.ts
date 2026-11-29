@@ -24,9 +24,9 @@ test('CarPlay Hi-Fi uses playback session and one mixed MediaStream, then releas
   Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:(c:MediaStreamConstraints)=>{state.cameraCalls++;state.monitorAtCamera=document.querySelectorAll('audio[data-hifi-monitor]').length;return native(c)}});
  });
  const api=await mockApi(page);await page.goto('/#/profile');
- await page.getByLabel('Режим аудиовыхода',{exact:true}).selectOption('carplay-hifi');
- await expect(page.getByLabel('Режим аудиовыхода',{exact:true})).toHaveValue('carplay-hifi');
- await page.reload();await expect(page.getByLabel('Режим аудиовыхода',{exact:true})).toHaveValue('carplay-hifi');
+ await page.getByRole('combobox',{name:'Режим аудиовыхода',exact:true}).selectOption('carplay-hifi');
+ await expect(page.getByRole('combobox',{name:'Режим аудиовыхода',exact:true})).toHaveValue('carplay-hifi');
+ await page.reload();await expect(page.getByRole('combobox',{name:'Режим аудиовыхода',exact:true})).toHaveValue('carplay-hifi');
  await page.getByRole('navigation').getByRole('button',{name:'Главная',exact:true}).click();await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
  const monitor=page.locator('audio[data-hifi-monitor]');await expect(monitor).toHaveCount(1);
  expect(await page.evaluate(()=>Reflect.get(window,'__carplayHiFiTest').session.type)).toBe('playback');
