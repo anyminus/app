@@ -1,6 +1,6 @@
 import {t as trUi} from './i18n.mjs';
 import {readStem,writeStem,removeStem,STEM_LIMIT} from './stemCache';
-const LIMIT=STEM_LIMIT,IDLE_MS=45000,CHECKPOINT_BYTES=256*1024,CHECKPOINT_MS=2000;
+const LIMIT=STEM_LIMIT,IDLE_MS=45000,CHECKPOINT_BYTES=1024*1024,CHECKPOINT_MS=3000;
 export type DownloadPhase='connecting'|'loading'|'waiting'|'retrying'|'done'|'decoding';
 export type StemProgress={received:number;total:number|null;phase:DownloadPhase;cached?:number};
 export type DownloadProgress={stems:StemProgress[];phase:DownloadPhase};
@@ -32,9 +32,9 @@ export class StemDownload {
  private checkpoint(s:Stem,url:string,force=false){
   if(!s.received||(!force&&s.saved>0&&s.received-s.saved<CHECKPOINT_BYTES&&Date.now()-s.savedAt<CHECKPOINT_MS))return s.write;
   const parts=s.parts.slice(),total=s.total,done=s.done;s.saved=s.received;s.savedAt=Date.now();
-  s.pending={parts,total,done};if(!s.writing){s.writing=true;s.write=(async()=>{try{while(s.pending){const next=s.pending;s.pending=undefined;await writeStem(url,next.parts,next.total,next.done)}}catch{}finally{s.writing=false}})()}return s.write;
+  s.pending={parts,total,done};if(!s.writing){s.writing=true;s.write=(async()=>{try{while(s.pending){const next=s.pending;s.pending=undefined;const saved=await writeStem(url,next.parts,next.total,next.done);if(!saved){s.saved=0;s.savedAt=0}}}catch{}finally{s.writing=false}})()}return s.write;
  }
- private async restore(signal:AbortSignal){if(this.restored)return;this.restored=true;await Promise.all(this.stems.map(async(s,i)=>{if(s.received)return;try{const entry=await readStem(this.urls[i]);if(!entry||signal.aborted)return;const bytes=new Uint8Array(await entry.data.arrayBuffer());if(signal.aborted||bytes.byteLength!==entry.data.size)return;s.parts=[bytes];s.received=bytes.byteLength;s.total=entry.total;s.done=entry.done;s.cached=s.received;s.saved=s.received;s.savedAt=Date.now();s.phase=s.done?'done':'loading'}catch{}}));check(signal);}
+ private async restore(signal:AbortSignal){if(this.restored)return;await Promise.all(this.stems.map(async(s,i)=>{if(s.received)return;try{const entry=await readStem(this.urls[i]);if(!entry||signal.aborted)return;const bytes=new Uint8Array(await entry.data.arrayBuffer());if(signal.aborted||bytes.byteLength!==entry.data.size)return;s.parts=[bytes];s.received=bytes.byteLength;s.total=entry.total;s.done=entry.done;s.cached=s.received;s.saved=s.received;s.savedAt=Date.now();s.phase=s.done?'done':'loading'}catch{}}));check(signal);this.restored=true;}
  snapshot(phase?:DownloadPhase):DownloadProgress{
   const stems=this.stems.map(({received,total,phase,cached})=>({received,total,phase,cached}));
   return {stems,phase:phase??(stems.some(s=>s.phase==='waiting')?'waiting':stems.some(s=>s.phase==='retrying')?'retrying':stems.every(s=>s.phase==='done')?'done':'loading')};

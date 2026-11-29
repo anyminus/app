@@ -217,7 +217,7 @@ function StemLoading({progress,loading}:{progress:DownloadProgress|null;loading:
   <div className="stem-loading-top"><strong>{overall===null?trUi('Загрузка'):overall+'%'}</strong><span>{mb(received)}{total!==null?' / '+mb(total):''}</span></div>
   <progress aria-label={trUi("Общий прогресс загрузки")} max={total??1} {...(total!==null?{value:received}:loading?{}:{value:0})}/>
   {stems.map((s,i)=><div className="stem-loading-row" key={i}><div><span>{i===0?trUi('Музыка'):trUi('Голос')}</span><span>{mb(s.received)}{s.total!==null?' / '+mb(s.total):''}</span></div><progress aria-label={i===0?trUi('Загрузка музыки'):trUi('Загрузка голоса')} max={s.total??1} {...(s.total!==null?{value:s.received}:loading?{}:{value:0})}/></div>)}
-  {cached>0&&<p className="stem-cache-saved">{trUi("Из кеша:")} {mb(cached)}</p>}
+  {cached>0&&<p className="stem-cache-saved">{trUi("Из кеша:")} {mb(cached)}</p>}{received>cached&&<p className="stem-cache-saved">{trUi("Из сети:")} {mb(received-cached)}</p>}
   <p>{!loading?trUi('Можно повторить загрузку. Полученные части сохраняются, если доступен кеш браузера.'):progress?.phase==='waiting'?trUi('Продолжим, когда вы вернётесь в приложение и появится связь.'):progress?.phase==='retrying'?trUi('Пытаемся докачать недостающие данные.'):progress?.phase==='decoding'?trUi('Дорожки загружены, готовим воспроизведение.'):trUi('На медленной сети это может занять несколько минут.')}</p>
  </section>
 }

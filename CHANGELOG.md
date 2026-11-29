@@ -585,3 +585,6 @@
 ## 0.6.20 — 2026-11-29
 - Expand recording sound settings in portrait to the available area above the transport. Keep camera and player dock in place; scroll settings independently with a sticky close header; restore lyrics when closed. Landscape layout unchanged.
 - Fix Telegram fullscreen update and ready-karaoke notifications by positioning the global stack below native controls using the same safe-area variables as the player. Browser notification positioning unchanged; existing anchored onboarding remains within safe content/lyrics bounds.
+
+## 0.6.21 — 2026-11-29
+- Persistent 300 MB stem cache: migrate existing Blob entries to separate metadata index, eliminate whole-cache Blob reads during checkpoints/usage, remove seven-day idle expiry, retry transient database open failures, extend storage timeouts, and preserve valid cached stems on canceled decode. Less frequent large-file checkpoints; still flush the first chunk, completion and errors. Profile shows complete/partial count and unavailable storage; progress shows cached vs downloaded bytes. No credential caching, playback grant remains mandatory. Real iOS persistence depends on WebKit quota/eviction.
