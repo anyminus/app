@@ -46,7 +46,10 @@ test('unknown search readiness retains status check on selection and does not cr
   if(route.request().method()==='OPTIONS'){await route.fulfill({status:204,headers});return}
   await route.fulfill({json:{items:[{providerTrackId:'102',title:'Unknown song',artist:'Artist',durationMs:8000,karaokeStatus:{state:'unknown'}}]},headers});
  });
- await page.goto('/#/search');await page.getByRole('textbox',{name:'Поиск песни'}).fill('Unknown');await expect(page.getByRole('button',{name:'Unknown song',exact:true})).toBeVisible();
+ // This case tests authenticated readiness, not the separate login/hydration race.
+ await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();
+ await page.getByRole('button',{name:'Поиск',exact:true}).click();
+ const input=page.getByRole('textbox',{name:'Поиск песни'});await input.fill('Unknown');await expect(input).toHaveValue('Unknown');await expect(page.getByRole('button',{name:'Unknown song',exact:true})).toBeVisible();
  await expect(page.getByText('Текст с таймкодами',{exact:true})).toHaveCount(0);expect(api.enqueued).toBe(0);
  await page.getByRole('button',{name:'Unknown song',exact:true}).click();await expect(page.getByRole('button',{name:'Создать караоке'})).toBeVisible();expect(api.requests.filter(p=>p==='/demo/karaoke/status')).toHaveLength(1);expect(api.enqueued).toBe(0);
 });

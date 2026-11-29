@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.3 — 2026-11-29
+- Align the authenticated search readiness test with completed profile hydration, retain the separate typing-during-login regression, and cover token renewal/account isolation at transport level. Backend companion fix accepts timestamped singing history for profile synchronization. Device and live Worker acceptance pending.
+
+
 ## 0.7.2 — 2026-11-29
 - Correct authenticated search fixture CORS preflight; retain account isolation across transport aliases and the Mini App launch signature during tab recovery. Add direct launch, feature and documentation links to bilingual 0.7.0 notes; support approved notes-only edits of existing releases independently of current source version.
 
