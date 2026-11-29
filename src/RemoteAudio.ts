@@ -1,5 +1,6 @@
 import {t as trUi} from './i18n.mjs';
 import {NativeMix} from './NativeMix';
+import {attachMusicBleed,type BleedMode} from './musicBleed';
 import type {AudioRouteSample} from './routeDiagnostics';
 import {readAudioOutputMode,isNativeMode} from './audioOutputMode';
 import {nextAudioProfile} from './adaptiveAudio.mjs';
@@ -154,7 +155,7 @@ export class RemoteAudio {
  pause(){this.playEpoch++;if(this.nativeActive){this.offset=this.position;this.native?.pause();return}if(!this.running)return;this.offset=this.position;this.running=false;if(this.pitchGate&&this.context){this.pitchGate.gain.cancelScheduledValues(this.context.currentTime);this.pitchGate.gain.setValueAtTime(0,this.context.currentTime)}for(const source of this.sources){try{source.stop()}catch{}source.disconnect()}this.sources=[];}
  async seek(t:number){if(this.nativeActive){this.offset=Math.max(0,Math.min(t,this.duration));this.native?.seek(this.offset);return}const resume=this.running;this.pause();this.offset=Math.max(0,Math.min(t,this.duration));if(resume&&this.offset<this.duration)await this.play();}
  recordingDiagnostics(track?:MediaStreamTrack){return readAudioDiagnostics(this.context,track,this.autoRouteCompatibility?'carplay-native-close':this.outputMode);}
- async createRecordingMix(microphone:MediaStream,settings:SyncSettings=defaultSync,levels:RecordingLevels=defaultRecordingLevels,boostListening=false,effects:VoiceEffects=defaultVoiceEffects,smart:SmartVocalSettings=defaultSmartVocal,onSmartReading:(v:SmartVocalReading)=>void=()=>{},smartLatency=false,hifi:HiFiMode='standard'){
+ async createRecordingMix(microphone:MediaStream,settings:SyncSettings=defaultSync,levels:RecordingLevels=defaultRecordingLevels,boostListening=false,effects:VoiceEffects=defaultVoiceEffects,smart:SmartVocalSettings=defaultSmartVocal,onSmartReading:(v:SmartVocalReading)=>void=()=>{},smartLatency=false,hifi:HiFiMode='standard',bleed:BleedMode='off',onBleedFailure:()=>void=()=>{}){
  if(this.capturing||this.buffers.length!==2||!microphone.getAudioTracks().some(t=>t.readyState==='live'))throw Error(trUi('Аудиовыход не готов к записи'));
  // The camera permission can interrupt Safari's old playback context. Recover
  // synchronously on the explicit recording gesture, BEFORE attaching the mic.
@@ -189,6 +190,12 @@ export class RemoteAudio {
  // Measure before MediaRecorder starts and before any recording mix is connected.
  const calibration=smartLatency?await measureAcousticLatency(ctx,mic,microphone,monitorTarget):null;
  if(this.context!==ctx||ctx.state!=='running'||!microphone.getAudioTracks().some(t=>t.readyState==='live')){streamMonitor?.close();mic.disconnect();micMono.disconnect();micCentered.disconnect();throw Error(trUi('Аудиовыход недоступен. Повторите запись.'))}
+ let suppression:Awaited<ReturnType<typeof attachMusicBleed>>|null=null;
+ if(bleed==='anyminus'){
+  try{suppression=await attachMusicBleed(ctx,micMono,output);if(this.context!==ctx||ctx.state!=='running'||!microphone.getAudioTracks().some(t=>t.readyState==='live'))throw Error('Audio unavailable');micMono.disconnect(micCentered);suppression.node.connect(micCentered);
+   suppression.node.onprocessorerror=()=>{suppression?.close();suppression=null;micMono.connect(micCentered);onBleedFailure()};
+  }catch{suppression?.close();streamMonitor?.close();mic.disconnect();micMono.disconnect();micCentered.disconnect();throw Error(trUi('Подавление музыки AnyMinus недоступно. Выберите другой режим.'))}
+ }
  const musicExport=ctx.createMediaStreamDestination(),voiceExport=ctx.createMediaStreamDestination();
   const destination=ctx.createMediaStreamDestination(),music=ctx.createGain(),voice=ctx.createGain();music.connect(musicExport);voice.connect(voiceExport);
  const masterLimiter=ctx.createDynamicsCompressor();masterLimiter.threshold.value=-1.5;masterLimiter.knee.value=0;masterLimiter.ratio.value=20;masterLimiter.attack.value=.003;masterLimiter.release.value=.06;masterLimiter.connect(destination);
@@ -268,7 +275,7 @@ export class RemoteAudio {
   vocalMonitorGain.gain.cancelScheduledValues(ctx.currentTime);vocalMonitorGain.gain.setTargetAtTime(target,ctx.currentTime,.03);return true
  }
  this.capturing=true;
- let closed=false;const close=()=>{if(closed)return;closed=true;this.capturing=false;stopVocalMonitor();navigator.mediaDevices?.removeEventListener?.('devicechange',unsafeMonitor);document.removeEventListener('visibilitychange',onVisibility);ctx.removeEventListener('statechange',onContextState);track?.removeEventListener('ended',unsafeMonitor);track?.removeEventListener('mute',unsafeMonitor);smartVocal.close();setMonitorBoost(false);streamMonitor?.close();this.captureSession='play-and-record';try{output.disconnect(delay??musicLimiter)}catch{}delay?.disconnect();musicLimiter.disconnect();music.disconnect();mic.disconnect();micMono.disconnect();micCentered.disconnect();preamp.disconnect();for(const node of effectNodes)node.disconnect();voiceLimiter.disconnect();voice.disconnect();masterLimiter.disconnect();for(const sink of [destination,musicExport,voiceExport]){sink.stream.getTracks().forEach(t=>t.stop());sink.disconnect();}};
+ let closed=false;const close=()=>{if(closed)return;closed=true;this.capturing=false;stopVocalMonitor();navigator.mediaDevices?.removeEventListener?.('devicechange',unsafeMonitor);document.removeEventListener('visibilitychange',onVisibility);ctx.removeEventListener('statechange',onContextState);track?.removeEventListener('ended',unsafeMonitor);track?.removeEventListener('mute',unsafeMonitor);smartVocal.close();setMonitorBoost(false);streamMonitor?.close();this.captureSession='play-and-record';try{output.disconnect(delay??musicLimiter)}catch{}delay?.disconnect();musicLimiter.disconnect();music.disconnect();suppression?.close();mic.disconnect();micMono.disconnect();micCentered.disconnect();preamp.disconnect();for(const node of effectNodes)node.disconnect();voiceLimiter.disconnect();voice.disconnect();masterLimiter.disconnect();for(const sink of [destination,musicExport,voiceExport]){sink.stream.getTracks().forEach(t=>t.stop());sink.disconnect();}};
  try{setVoiceEffects(effects,true);setMonitorBoost(boostListening)}catch(e){close();throw e}
  return {stream:destination.stream,musicStream:musicExport.stream,voiceStream:voiceExport.stream,delayMs,diagnostics,calibration,hifi:activeHiFi,sessionType:currentAudioSession(),setVocalMonitor:(enabled:boolean,volume:number,onUnsafe?:()=>void)=>!closed&&setVocalMonitor(enabled,volume,onUnsafe),setLevels:(value:RecordingLevels)=>{if(!closed){currentLevels=value;setLevels(value);smartVocal.set({...smartCurrent,enabled:smartCurrent.enabled&&value.voice>0})}},setSmartVocal:(value:SmartVocalSettings)=>{if(!closed){smartCurrent=value;smartVocal.set({...value,enabled:value.enabled&&currentLevels.voice>0})}},setVoiceEffects:(value:VoiceEffects)=>{if(!closed){currentEffects=value;setVoiceEffects(value)}},setMonitorBoost:(enabled:boolean)=>{if(!closed)setMonitorBoost(enabled)},close};
  }

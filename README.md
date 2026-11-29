@@ -166,3 +166,8 @@ Retire low-quality CarPlay fallback from menu and automatic recovery; migrate le
 ### 0.7.49 — CarPlay browser regression
 
 Update obsolete media-session browser regression to select retained Native PCM CarPlay mode, verify playback session without microphone access, pause/seek/resume and return to standard Web Audio. Fix CI failure in 0.7.48 (removed option); no production audio logic changes.
+
+
+### 0.7.50 — microphone music bleed cancellation
+
+Add mutually exclusive device-local recording modes Off (default), System AEC (echoCancellation true; noise suppression/AGC off), and AnyMinus experimental reference canceller (system AEC requested off; refuse if still reported on). Local AudioWorklet uses actual playback mix and mono mic, bounded delay search up to 2 seconds and conservative adaptive FIR subtraction before voice gain/FX/balance, trains only on strong correlation and freezes during double talk. Direct music bus unchanged. Selection before each take; worklet failure reports warning and restores raw mic or prevents start if unavailable. Browser may not honor/expose AEC settings. Synthetic test verifies delayed music reduction and quiet independent voice preservation; actual car acoustics and CPU unverified. No core changes.

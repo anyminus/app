@@ -688,3 +688,14 @@ test('headphone survey asks before camera permission and both answers preserve o
   await page.getByRole('button',{name:'Отмена',exact:true}).click();await expect(camera).toHaveCount(0);
  }
 });
+
+test('music cancellation has one exclusive device-local choice before recording',async({page})=>{
+ await page.addInitScript(()=>{localStorage.setItem('anyminus:recording-bleed-mode-v1','system');const gum=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);Object.defineProperty(navigator.mediaDevices,'getUserMedia',{configurable:true,value:async(c:MediaStreamConstraints)=>{Reflect.set(window,'__bleedRequest',c.audio);return gum(c)}})});
+ await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();
+ await page.getByRole('button',{name:'Настройки звука',exact:true}).click();
+ const select=page.getByRole('combobox',{name:'Удаление музыки из микрофона'});
+ if(!await select.isVisible())await page.locator('.audio-automation').locator('..').locator('summary').click();
+ await expect(select).toHaveValue('system');expect(await page.evaluate(()=>Reflect.get(window,'__bleedRequest'))).toEqual({echoCancellation:true,noiseSuppression:false,autoGainControl:false});
+ await select.selectOption('anyminus');await expect(select).toHaveValue('anyminus');await select.selectOption('off');await expect(select).toHaveValue('off');expect(await page.evaluate(()=>localStorage.getItem('anyminus:recording-bleed-mode-v1'))).toBe('off');
+});
