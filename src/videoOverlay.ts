@@ -34,7 +34,11 @@ export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement
  const w=Math.max(2,Math.round(video.videoWidth*scale/2)*2),h=Math.max(2,Math.round(video.videoHeight*scale/2)*2);
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;resetVideoMotion(canvas);}
  const context=canvas.getContext('2d');if(!context)return false;const ctx:CanvasRenderingContext2D=context;
- ctx.drawImage(video,0,0,w,h);
+ // Mirror only the camera layer. The mask uses reflected eye coordinates;
+ // titles, lyrics and watermark are drawn in the original coordinate space.
+ ctx.save();
+ try{ctx.translate(w,0);ctx.scale(-1,1);ctx.drawImage(video,0,0,w,h);}
+ finally{ctx.restore();}
  mask?.(ctx,video,w,h,now);
  let index=-1;for(let i=0;i<lines.length&&lines[i].startMs<=seconds*1000;i++)index=i;
  let motion=motionByCanvas.get(canvas);

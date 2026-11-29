@@ -61,7 +61,7 @@ export function createFaceMask(status:(value:MaskStatus)=>void):FaceMask{
   }
   if(!points||performance.now()-lastValid>650){display=null;if(ready)report('searching');return;}
   display=smoothEyes(display,points,.48);
-  const g=eyeGeometry(display,w,h);if(!g)return;
+  const g=eyeGeometry(display,w,h,true);if(!g)return;
   ctx.save();
   ctx.font='bold '+Math.round(g.size)+'px system-ui, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.fillStyle='#d8b4fe';ctx.strokeStyle='#30154b';ctx.lineWidth=Math.max(2,g.size*.075);ctx.lineJoin='round';

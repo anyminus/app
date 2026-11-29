@@ -13,3 +13,8 @@ Padded and denser face search at 480px, lower score threshold, approximate eye a
 
 ## Production promotion (0.5.87)
 Owner confirmed the updated mask works on iPhone. Main now includes this feature with the checkbox checked by default and no beta marker. The existing preview branch stays available for future experiments; the root is served from main. The preceding prototype real-face E2E passed. Production regression additionally checks the default state and off/on behavior. Camera pixels remain local. No changes to the audio or backend.
+
+
+### 0.7.31 — mirrored video capture
+
+0.7.31: mirror the camera horizontally in the shared preview/recording canvas using an isolated save/translate/scale/restore around drawImage. Existing CSS mirror of the underlying raw video stays unchanged; no double mirror of the visible canvas or exported playback. Mask detector still reads the raw frame; reflect and reorder normalized eye coordinates for upright musical notes aligned with the mirrored face. Song title, artist, lyrics, countdown and watermark remain unmirrored. Existing frame cadence, resolution, audio, camera layout, file encoding, storage and settings unchanged. Mirror applies automatically to every newly captured video; no retroactive file editing or new preference. Unit geometry and browser canvas/recording regression added. CI and physical-device acceptance pending.

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.31 — 2026-11-29
+- Mirror the camera in preview and saved video, preserving readable overlays and aligned upright musical-note masks. Unit and E2E regressions added; CI/device acceptance pending.
+
 ## 0.7.30 — 2026-11-29
 - Restore browser Telegram authorization across same-origin tabs via existing device proof and credential-free storage wakeups; retry after enrollment and on foreground. Add cross-tab regression. Fix notification E2E sequence after ready toast. CI/device acceptance pending.
 

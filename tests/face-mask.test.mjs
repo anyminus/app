@@ -13,3 +13,10 @@ test('canvas geometry preserves eye position, tilt and distance',()=>{
  assert.equal(g.angle,Math.atan2(50,200));
  assert.equal(eyeGeometry([.5,.5,.5,.5],400,200),null);
 });
+
+test('mirrored camera geometry reflects and reorders eyes without flipping note glyphs',()=>{
+ const g=eyeGeometry([.125,.25,.625,.5],400,200,true);
+ assert.deepEqual([g.x1,g.y1,g.x2,g.y2],[150,100,350,50]);
+ assert.equal(g.angle,Math.atan2(-50,200));
+ assert.equal(g.size,eyeGeometry([.125,.25,.625,.5],400,200).size);
+});
