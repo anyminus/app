@@ -14,6 +14,10 @@ Keep the lavender brand and dark/light palette. Borrow clear hierarchy and group
 - Common Telegram top/bottom inset variables, reserved top strip on scrolling regular screens, no changes to auth semantics. Artwork scrim strengthens contrast using a fixed dark/light overlay, not luminance sampling.
 - Storybook settings/navigation examples and E2E coverage. Existing zoom lock and portrait-only behavior are deliberately retained from owner requirements.
 
+## 0.8.1 — compact search
+
+The 0.8.0 CI run #295 failed on a 77.5px two-artist-line search row (76px maximum). Reduce search-only vertical padding from 4px to 2px; preserve typography and the original E2E constraints. Verification of the new run and physical-device acceptance remain pending.
+
 ## Follow-up
 
 - Migrate remaining legacy selectors and remove redundant overrides in small tested steps.

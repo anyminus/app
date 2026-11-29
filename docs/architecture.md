@@ -1,7 +1,7 @@
 # Frontend architecture
 
 ## Design System 2.0
-See [design system specification](design-system.md). `design-tokens.css` precedes legacy CSS; `design-system.css` defines common presentation rules after it. `design-system.tsx` provides reusable navigation items and grouped settings. No audio DSP, queue, authorization, persistence or route semantics change. Telegram inset values are validated and shared across surfaces.
+See [design system specification](design-system.md). `design-tokens.css` precedes legacy CSS; `design-system.css` defines common presentation rules after it. `design-system.tsx` provides reusable navigation items and grouped settings. No audio DSP, queue, authorization, persistence or route semantics change. Telegram inset values are validated and shared across surfaces. Search-only row padding is 2px in the shared design stylesheet to preserve the existing compact-row contract while retaining the larger status text.
 
 
 ## Compact voice effects actions (0.7.6)
