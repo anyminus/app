@@ -1,9 +1,6 @@
 // Clock stalls are evidence of an output fault, not a CarPlay identification.
-export function nextAudioProfile(mode,profile,confirmedStall,sessionAvailable){
- if(mode!=='auto'||!confirmedStall)return profile;
- if(profile==='normal')return 'alternate';
- if(profile==='alternate'&&sessionAvailable)return 'compatibility';
- return profile;
+export function nextAudioProfile(mode,profile,confirmedStall){
+ return mode==='auto'&&confirmedStall?'native':profile;
 }
 export function createOutputWatchdog(){
  let last=null,started=null,stalledAt=null,shortStalls=[];

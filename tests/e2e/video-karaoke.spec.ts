@@ -455,7 +455,7 @@ for(const kind of ['plain','missing','disabled'] as const)test('video branding i
 });
 
 test('CarPlay auto uses the stored estimate only when output latency is missing or tiny',()=>{
- const info:AudioDiagnostics={micLabel:'Test mic',inputMs:0,baseMs:3,outputMs:0,sampleRate:48000,micRate:48000,channels:1,sinkId:null,outputMode:'carplay'};
+ const info:AudioDiagnostics={micLabel:'Test mic',inputMs:0,baseMs:3,outputMs:0,sampleRate:48000,micRate:48000,channels:1,sinkId:null,outputMode:'carplay-native-close'};
  const settings={mode:'auto' as const,manualMs:300};
  expect(usesCarPlayEstimate(info)).toBe(true);expect(resolveDelay(settings,info)).toBe(300);expect(resolveDelay(settings,{...info,outputMs:null})).toBe(300);expect(resolveDelay(settings,{...info,outputMs:15})).toBe(300);
  expect(resolveDelay(settings,{...info,outputMs:200})).toBe(200);

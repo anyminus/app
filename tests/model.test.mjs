@@ -120,7 +120,7 @@ test('analytics counts unique played coverage, not seeks or repeated pauses',()=
 test('analytics skips jumps and long scheduling gaps',()=>{const events=[];const p=createPlaybackOccurrence('original','123',e=>events.push(e),()=> 'id');p.resume(0,0);p.sample(80,100,1,1000);p.sample(99,100,1,20000);assert.deepEqual(events.map(e=>e.kind),['start'])});
 
 import {nextAudioProfile,createOutputWatchdog} from '../src/adaptiveAudio.mjs';
-test('adaptive audio advances only on confirmed stalls, never manual modes',()=>{assert.equal(nextAudioProfile('auto','normal',true,true),'alternate');assert.equal(nextAudioProfile('auto','alternate',true,true),'compatibility');assert.equal(nextAudioProfile('auto','compatibility',true,true),'compatibility');assert.equal(nextAudioProfile('auto','alternate',true,false),'alternate');assert.equal(nextAudioProfile('auto','normal',false,true),'normal');assert.equal(nextAudioProfile('standard','normal',true,true),'normal');assert.equal(nextAudioProfile('carplay','normal',true,true),'normal')});
+test('adaptive audio selects native directly on confirmed stalls, never manual modes',()=>{assert.equal(nextAudioProfile('auto','normal',true),'native');assert.equal(nextAudioProfile('auto','native',true),'native');assert.equal(nextAudioProfile('auto','normal',false),'normal');assert.equal(nextAudioProfile('standard','normal',true),'normal');assert.equal(nextAudioProfile('carplay-native-close','normal',true),'normal')});
 test('audio watchdog ignores normal clock, hidden tabs and scheduling gaps',()=>{const w=createOutputWatchdog();for(let n=0;n<3000;n+=80)assert.equal(w.sample(n/1000,n),false);assert.equal(w.sample(3,8000),false);for(let n=8080;n<12000;n+=80)assert.equal(w.sample(3,n,false),false)});
 test('audio watchdog detects repeated short stalls or a long stall',()=>{const w=createOutputWatchdog();for(let n=0;n<=1600;n+=80)assert.equal(w.sample(n/1000,n),false);for(let n=1680;n<=1920;n+=80)assert.equal(w.sample(1.6,n),false);assert.equal(w.sample(1.68,2000),false);for(let n=2080;n<=2320;n+=80)assert.equal(w.sample(1.68,n),false);assert.equal(w.sample(1.76,2400),true);const x=createOutputWatchdog();let fault=false;for(let n=0;n<4000;n+=80)fault=x.sample(Math.min(n/1000,1.6),n)||fault;assert.equal(fault,true)});
 
@@ -265,4 +265,12 @@ test('silent CarPlay routing requires sustained evidence and never treats hidden
  assert.equal(d.sample(high,22000),null);assert.equal(d.sample(high,24000),'high-output-latency');
  for(let t=26000;t<=32000;t+=2000)assert.equal(d.sample(native,t),null);
  assert.equal(d.sample({...high,mode:'standard'},34000),null);
+});
+
+test('auto uses native for sustained voice-rate playback or slow clock even without device labels',()=>{
+ const d=createAutoRouteDetector(),s={mode:'auto',native:false,contextState:'running',playing:true,session:'playback',sampleRate:24000,outputMs:152,carPlayLabel:false,outputLabelsVisible:false,clockRatio:1};
+ assert.equal(d.sample(s,0),null);assert.equal(d.sample(s,2000),null);assert.equal(d.sample(s,4000),'degraded-playback-rate');
+ d.reset();const slow={...s,sampleRate:48000,outputMs:15,clockRatio:.5};
+ assert.equal(d.sample(slow,0),null);assert.equal(d.sample(slow,2000),null);assert.equal(d.sample(slow,4000),'slow-playback-clock');
+ d.reset();const normal={...slow,clockRatio:1};for(let i=0;i<8;i++)assert.equal(d.sample(normal,i*2000),null);
 });

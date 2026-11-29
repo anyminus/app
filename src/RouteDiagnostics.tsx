@@ -37,5 +37,5 @@ export function PlayerRouteDiagnostics({audio,playing,ready,blocked,onAutoRoute}
   return()=>{stopped=true;clearInterval(timer);navigator.mediaDevices?.removeEventListener?.('devicechange',device)};
  },[audio,playing,ready,blocked]);
  if(!ready||blocked)return null;
- return <>{status&&<p className="metadata" role="status">{trUi(status)}</p>}{enabled&&<div className="route-diagnostics-controls ds-headphone-survey-actions"><Button variant="secondary" onClick={()=>{markStutter();setMarked(true)}}>{trUi(marked?'Сбой отмечен':'Отметить заикание')}</Button></div>}</>
+ return <>{status&&<p className="metadata" role="status">{trUi(status)}</p>}{(enabled||(playing&&audio.current?.routeSample().mode==='auto'&&!audio.current?.autoRouteCompatibility))&&<div className="route-diagnostics-controls ds-headphone-survey-actions"><Button variant="secondary" onClick={()=>{markStutter();setMarked(true);const a=audio.current;if(a?.routeSample().mode==='auto'&&!a.autoRouteCompatibility&&a.playing){noteAutoRoute('reported-audible-stutter',true);applyRoute.current(true)}}}>{trUi(marked?'Сбой отмечен':'Отметить заикание')}</Button></div>}</>
 }

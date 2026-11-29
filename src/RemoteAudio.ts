@@ -1,7 +1,7 @@
 import {t as trUi} from './i18n.mjs';
 import {NativeMix} from './NativeMix';
 import type {AudioRouteSample} from './routeDiagnostics';
-import {readAudioOutputMode,audioSessionAvailable,isNativeMode} from './audioOutputMode';
+import {readAudioOutputMode,isNativeMode} from './audioOutputMode';
 import {nextAudioProfile} from './adaptiveAudio.mjs';
 import {createStreamMonitor,currentAudioSession,type HiFiMode} from './hiFiCapture';
 import {measureAcousticLatency} from './smartLatency';
@@ -13,7 +13,7 @@ type MediaSessionNavigator=Navigator&{audioSession?:{type:string}};
 export function playbackSession(type='playback'){try{const session=(navigator as MediaSessionNavigator).audioSession;if(session&&session.type!==type)session.type=type}catch{/* Optional Safari API; ordinary playback still works. */}}
 class OutputClockError extends Error {}
 export class RemoteAudio {
- private readonly outputMode=readAudioOutputMode();private profile:'normal'|'alternate'|'compatibility'='normal';
+ private readonly outputMode=readAudioOutputMode();private profile:'normal'='normal';
  private routeCompatibility=false;
  get autoRouteCompatibility(){return this.outputMode==='auto'&&this.routeCompatibility;}
  async applyAutoCarPlay(enabled:boolean){
@@ -31,8 +31,8 @@ export class RemoteAudio {
  get nativeUpdating(){return this.nativeActive&&!!this.native?.updating}
  prepareRecordingOutput(){if(this.usesNativeRoute&&!this.nativeCapture){this.pause();this.native?.dispose();this.native=null;this.nativeCapture=true;if(!this.context&&this.buffers.length===2){this.prepare('play-and-record');this.connectGains(this.context!);}}}
 
- private get latencyHint():AudioContextLatencyCategory{return this.profile==='alternate'?'interactive':'playback'}
- private get sessionType(){return this.outputMode==='carplay'||(this.outputMode==='auto'&&this.profile==='compatibility')?'play-and-record':'playback';}
+ private get latencyHint():AudioContextLatencyCategory{return 'playback'}
+ private get sessionType(){return 'playback';}
  restorePlaybackSession(){if(this.nativeCapture){this.pause();this.nativeCapture=false;}playbackSession(this.sessionType);}
  private context:AudioContext|null=null;private capturing=false;private captureSession='play-and-record';private playEpoch=0;private buffers:AudioBuffer[]=[];private gains:GainNode[]=[];private output:GainNode|null=null;private sources:AudioBufferSourceNode[]=[];private offset=0;private start=0;private running=false;private levels=[100,15];private duration=0;private starting:Promise<void>|null=null;private needsRecovery=false;private semitones=0;private rate=1;private pitchNode:StretchNode|null=null;private pitchGate:GainNode|null=null;private pitchLatency=0;
  get position(){if(this.nativeActive)return this.native?.position??this.offset;return Math.max(0,Math.min(this.duration,this.running&&this.context?this.offset+Math.max(0,this.context.currentTime-this.start)*this.rate:this.offset));}
@@ -49,7 +49,9 @@ export class RemoteAudio {
   if(!Number.isFinite(duration)||duration<=0||duration>900||urls.length!==2||!download.matches(urls))throw Error(trUi('Неподдерживаемая длительность или дорожки'));
   this.prepare();const ctx=this.context!;
   try{const bytes=await download.fetchAll(signal,onProgress,refresh);
-   let buffers:AudioBuffer[];try{buffers=await Promise.all(bytes.map(b=>ctx.decodeAudioData(b.buffer)));if(buffers.some(b=>Math.abs(b.duration-duration)>1)||Math.abs(buffers[0].duration-buffers[1].duration)>0.1)throw Error(trUi('Длительности дорожек не совпадают'));}catch(e){if(!signal.aborted&&this.context===ctx&&ctx.state!=='closed')await download.clear();throw e}
+   let buffers:AudioBuffer[];try{// Decode full-band stems independently when iOS leaves the playback context at voice rate.
+   const decoder=ctx.sampleRate<44100&&typeof OfflineAudioContext!=='undefined'?new OfflineAudioContext(2,1,48000):ctx;
+   buffers=await Promise.all(bytes.map(b=>decoder.decodeAudioData(b.buffer)));if(buffers.some(b=>Math.abs(b.duration-duration)>1)||Math.abs(buffers[0].duration-buffers[1].duration)>0.1)throw Error(trUi('Длительности дорожек не совпадают'));}catch(e){if(!signal.aborted&&this.context===ctx&&ctx.state!=='closed')await download.clear();throw e}
    if(signal.aborted||this.context!==ctx)throw Error(trUi('Отменено'));this.buffers=buffers;this.duration=Math.min(duration,...buffers.map(b=>b.duration));this.connectGains(ctx);
   }catch(e){this.dispose();throw e;}
  }
@@ -130,7 +132,7 @@ export class RemoteAudio {
  private connectGains(ctx:AudioContext){const output=ctx.createGain();output.connect(ctx.destination);this.output=output;this.gains=this.buffers.map((_,i)=>{const gain=ctx.createGain();gain.gain.value=this.levels[i]/100;gain.connect(output);return gain;});}
  // A running state alone is not proof that WebKit's render clock is advancing.
  // Keep decoded stems and position. Only a confirmed clock stall advances the adaptive profile.
- markOutputStalled(allowLatencyChange=true,confirmedStall=false){if(this.nativeActive){this.pause();return false}this.pause();this.needsRecovery=true;const previous=this.profile;if(allowLatencyChange&&!this.capturing){this.profile=nextAudioProfile(this.outputMode,this.profile,confirmedStall,audioSessionAvailable()) as typeof this.profile;}return previous!==this.profile;}
+ markOutputStalled(allowLatencyChange=true,confirmedStall=false){if(this.nativeActive){this.pause();return false}this.pause();this.needsRecovery=true;if(allowLatencyChange&&!this.capturing&&!this.nativeCapture&&nextAudioProfile(this.outputMode,this.profile,confirmedStall)==='native'){this.routeCompatibility=true;this.needsRecovery=false;return true;}return false;}
  private rebuildOutput(sessionType=this.sessionType){this.pause();this.starting=null;const old=this.context;for(const gain of this.gains)try{gain.disconnect()}catch{}this.gains=[];this.clearPitch();this.output?.disconnect();this.output=null;this.context=null;if(old&&old.state!=='closed')void old.close().catch(()=>{});this.prepare(sessionType);this.connectGains(this.context!);this.needsRecovery=false;}
  private async waitForClock(ctx:AudioContext){const deadline=performance.now()+1800;while(this.context===ctx&&this.running){if(ctx.state==='running'&&ctx.currentTime>this.start+.02)return;if(performance.now()>=deadline)break;await new Promise<void>(resolve=>window.setTimeout(resolve,60))}if(this.context!==ctx||!this.running)return;throw new OutputClockError(trUi('Аудиовыход не запустился. Нажмите воспроизведение ещё раз.'));}
  async play(userInitiated=false,automaticRecovery=false){if(this.starting)return this.starting;
