@@ -250,7 +250,24 @@ test('unknown lyric capability does not hide the create action or prevent explic
 });
 
 test('Mini App rejected initData shows retry, never browser OAuth button',async({page})=>{await mockApi(page,'rejected');await page.goto('/#/profile');await expect(page.getByRole('alert').filter({hasText:'Telegram не подтвердил вход'})).toBeVisible();await expect(page.getByRole('button',{name:'Войти через Telegram'})).toHaveCount(0);await expect(page.getByRole('button',{name:'Повторить',exact:true})).toBeVisible();expect(await page.evaluate(()=>sessionStorage.getItem('anyminus:telegram-browser-session-v1'))).toBeNull()});
-test('Mini App automatically authenticates again on reload without storing bearer',async({page})=>{await mockApi(page,'accepted');await page.goto('/#/profile');await expect(page.getByRole('heading',{name:'Test Telegram'})).toBeVisible();await expect(page.getByRole('button',{name:'Войти через Telegram'})).toHaveCount(0);await page.reload();await expect(page.getByRole('heading',{name:'Test Telegram'})).toBeVisible();expect(await page.evaluate(()=>sessionStorage.getItem('anyminus:telegram-browser-session-v1'))).toBeNull()});
+test('Mini App restores verified tab session on reload even when launch data disappears',async({page})=>{
+ await mockApi(page,'accepted');let exchanges=0;
+ await page.route(/^https:\/\/[^/]+\/v1\/auth\/telegram$/,r=>{if(r.request().method()==='POST')exchanges++;return r.fallback()});
+ await page.addInitScript(()=>{if(sessionStorage.getItem('fixture-mini-reload')){Object.defineProperty(window,'Telegram',{value:{WebApp:{initData:'',platform:'ios',ready:()=>{}}},configurable:true})}});
+ await page.goto('/#/profile');await expect(page.getByRole('heading',{name:'Test Telegram'})).toBeVisible();expect(exchanges).toBe(1);
+ await page.evaluate(()=>sessionStorage.setItem('fixture-mini-reload','1'));await page.reload();
+ await expect(page.getByRole('heading',{name:'Test Telegram'})).toBeVisible();expect(exchanges).toBe(1);
+ expect(await page.evaluate(()=>sessionStorage.getItem('anyminus:telegram-browser-session-v1'))).toBeNull();
+ expect(await page.evaluate(()=>Object.keys(localStorage).some(k=>localStorage.getItem(k)?.includes('test-telegram-only')))).toBe(false);
+ await page.getByRole('button',{name:'Выйти из аккаунта'}).click();expect(await page.evaluate(()=>sessionStorage.getItem('anyminus:telegram-mini-session-v1'))).toBeNull();
+});
+test('Mini App does not restore a session for a different launch signature',async({page})=>{
+ await mockApi(page,'accepted');let exchanges=0;
+ await page.route(/^https:\/\/[^/]+\/v1\/auth\/telegram$/,r=>{if(r.request().method()==='POST')exchanges++;return r.fallback()});
+ await page.addInitScript(()=>{if(sessionStorage.getItem('fixture-new-launch'))Object.defineProperty(window,'Telegram',{value:{WebApp:{initData:'user='+encodeURIComponent(JSON.stringify({id:43,first_name:'Second Telegram'}))+'&hash=new-launch',ready:()=>{}}},configurable:true})});
+ await page.goto('/#/profile');await expect(page.getByRole('heading',{name:'Test Telegram'})).toBeVisible();
+ await page.evaluate(()=>sessionStorage.setItem('fixture-new-launch','1'));await page.reload();await expect(page.getByRole('heading',{name:'Second Telegram'})).toBeVisible();expect(exchanges).toBe(2);
+});
 
 
 test('Mini App native chrome follows app theme',async({page})=>{

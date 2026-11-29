@@ -1,5 +1,8 @@
 # Frontend architecture
 
+## Telegram Mini App reload (0.6.26)
+A successful signed initData exchange saves the issued bearer, original expiration and display profile to a separate tab-scoped sessionStorage key, alongside only the launch signature. Reload restores the same unexpired session even if the SDK no longer exposes initData. A different signed launch must authenticate again; OAuth browser callback clears Mini App state. Logout, expiry and rejected exchange clear the saved session. No localStorage access token, no raw signed payload persistence and no extension of expiry. Account API remains authoritative.
+
 ## Timestamped history and mobile portrait orientation (0.6.25)
 The existing `anyminus:real-history` serialized value now contains `{trackId,startedAt}` entries, with ISO UTC timestamp at actual playback start; legacy string IDs normalize to null dates without a fabricated timestamp. Repeated playback sessions remain distinct. The account profile SQL RPC already accepts serialized string values for this key, and the analytics database already has started_at/completed_at timestamptz. Verify the deployed Worker accepts the new serialized history shape. Telegram locks the current orientation only when portrait (API 8+); browser screen.orientation.lock is best effort, with a mobile-only landscape notice when unavailable.
 

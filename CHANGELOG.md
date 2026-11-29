@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.26 — 2026-11-29
+- Restore the unexpired, backend-verified Telegram Mini App session after page reload or app updates. Keep the bearer only in tab-scoped sessionStorage; never persist signed initData. A changed launch signature, expiry or logout invalidates the saved session.
+
 ## 0.6.25 — 2026-11-29
 - Record UTC timestamps for each new karaoke history occurrence and display local dates and times; preserve legacy entries with unknown dates. Use the existing account profile history key. Attempt portrait lock via Telegram Mini Apps API 8+ and supported mobile browsers; show a portrait notice if rotation is not preventable. Desktop layout unchanged.
 

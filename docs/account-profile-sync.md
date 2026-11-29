@@ -3,7 +3,7 @@
 Status: specified, implementation and device acceptance tracked separately.
 
 ## Goal and invariants
-An account follows the verified Telegram user across Safari, Chrome, Telegram Mini App and devices. Supabase is authoritative. Never use Telegram user ID supplied by the client to authorize access. Guests keep local storage until a successful first import. A returning account must load its server state, not upload that device's guest state.
+An account follows the verified Telegram user across Safari, Chrome, Telegram Mini App and devices. A backend-verified Mini App bearer is retained only in tab-scoped sessionStorage until its original expiration, to survive reload and app updates; a different launch signature requires a fresh exchange. Supabase is authoritative. Never use Telegram user ID supplied by the client to authorize access. Guests keep local storage until a successful first import. A returning account must load its server state, not upload that device's guest state.
 
 ## State and ownership
 - Library: ordered favorite track IDs, favorite playlist IDs, playlists and track order.
