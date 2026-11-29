@@ -26,18 +26,22 @@
 .artist-profile-actions{margin-top:0}
 .artist-profile-actions button{font-size:14px}
 .chips button{min-height:var(--am-touch);border-radius:var(--am-radius-full)}
-.tab-bar{height:calc(var(--am-nav-height) + var(--am-safe-bottom));padding:0 8px var(--am-safe-bottom);box-shadow:0 -4px 18px #0002}
-.tab-bar button{min-height:48px;gap:1px;padding:1px 0;font-size:10px;min-width:0}
-.tab-bar .ds-nav-indicator{width:48px;height:25px;max-width:100%;border-radius:var(--am-radius-full);display:grid;place-items:center;transition:background-color var(--am-motion-fast),color var(--am-motion-fast)}
-.tab-bar button.active .ds-nav-indicator{background:var(--accent);color:var(--on)}
-.tab-bar button.active .ds-nav-label{color:var(--text)}
-.tab-bar .ds-nav-label{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.original-mini{bottom:calc(var(--am-nav-height) + var(--am-safe-bottom) + 4px);width:min(calc(100% - 16px),calc(var(--am-shell-width) - 16px));border:1px solid var(--border);border-radius:var(--am-radius-lg);background:var(--raised);padding:6px 8px 3px}
+/* Floating capsule navigation: the complete selected tab is highlighted. */
+.tab-bar{bottom:calc(var(--am-safe-bottom) + var(--am-nav-gap));width:min(calc(100% - var(--am-nav-inset) - var(--am-nav-inset)),calc(var(--am-shell-width) - var(--am-nav-inset) - var(--am-nav-inset)));height:var(--am-nav-height);padding:4px;border:1px solid var(--border);border-radius:var(--am-radius-full);gap:2px;box-shadow:0 4px 16px #0002;grid-template-columns:repeat(4,minmax(0,1fr))}
+.tab-bar.five-tabs{padding-inline:4px}
+.tab-bar button{min-height:48px;min-width:0;gap:3px;padding:2px 3px;border-radius:var(--am-radius-full);color:var(--text);background:transparent;font-size:11px;font-weight:500;transition:background-color var(--am-motion-fast),color var(--am-motion-fast)}
+.tab-bar .ds-nav-indicator{width:24px;height:24px;max-width:100%;display:grid;place-items:center;color:inherit;background:transparent}
+.tab-bar button.active{background:var(--am-nav-selected);color:var(--accent);font-weight:650}
+.tab-bar .ds-nav-label{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;color:inherit}
+body:not(.karaoke-open) .app:not(.is-player) .content{padding-bottom:calc(var(--am-nav-height) + var(--am-nav-gap) + var(--am-safe-bottom) + 14px)}
+.original-mini{bottom:calc(var(--am-nav-height) + var(--am-nav-gap) + var(--am-safe-bottom) + 4px);width:min(calc(100% - 16px),calc(var(--am-shell-width) - 16px));border:1px solid var(--border);border-radius:var(--am-radius-lg);background:var(--raised);padding:6px 8px 3px}
 .original-mini-row>button:not(.original-mini-song){width:44px;height:44px}
 .original-mini-song{min-height:44px}
 .original-mini-song strong{font-size:14px}
 .original-mini-song small,.original-mini-progress{font-size:11px}
-.has-original-player .content{padding-bottom:calc(182px + var(--am-safe-bottom))}
+body:not(.karaoke-open) .app.has-original-player:not(.is-player) .content{padding-bottom:calc(130px + var(--am-nav-height) + var(--am-nav-gap) + var(--am-safe-bottom))}
+body:not(.karaoke-open) .app:not(.is-player) .toast{bottom:calc(var(--am-nav-height) + var(--am-nav-gap) + var(--am-safe-bottom) + 12px)}
+body:not(.karaoke-open) .app.has-original-player:not(.is-player) .toast{bottom:calc(98px + var(--am-nav-height) + var(--am-nav-gap) + var(--am-safe-bottom))}
 .profile-card{border-radius:var(--am-radius-xl);padding:var(--am-space-4);gap:var(--am-space-3)}
 .profile-card>div:last-child{min-width:0;overflow-wrap:anywhere}
 .profile-card h2{font-size:20px;line-height:1.25}
@@ -64,4 +68,4 @@
 .karaoke-pitch .pitch-buttons button{border-radius:var(--am-radius-sm)}
 html[data-telegram-fullscreen] body:not(.karaoke-open) .app:before{content:"";position:fixed;z-index:7;top:0;left:50%;transform:translateX(-50%);width:min(100%,var(--am-shell-width));height:var(--am-content-top);background:var(--base);pointer-events:none}
 @media(max-width:350px){.track-row .icon-button{width:40px}.original-mini-row{gap:1px}.original-mini-row>button:not(.original-mini-song){width:44px}.artist-profile-actions button{font-size:12px}}
-@media(prefers-reduced-motion:reduce){.tab-bar .ds-nav-indicator{transition:none}}
+@media(prefers-reduced-motion:reduce){.tab-bar button{transition:none}}

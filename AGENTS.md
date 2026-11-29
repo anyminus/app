@@ -22,3 +22,6 @@ Use `src/design-tokens.css`, shared `src/design-system.tsx` components and `src/
 
 ## Active version series
 Continue all incremental design-system development and Pages deployments in `main` using 0.7.x patch increments. Design System 2.0 is a design generation, not permission to bump application minor version. Do not switch to 0.8.0 or create a formal release without explicit owner approval. The 0.8.0/0.8.1 development labels in historical CI runs were premature; 0.7.7 supersedes them without rolling back features.
+
+## Design roadmap is mandatory
+Before any visual or UX change, read `docs/design-roadmap.md` and `docs/design-system.md`. Implement the owner's latest design decision in code and update both documents in the same commit, including acceptance criteria, affected stages, version and verification status. Keep prior decisions and record superseding decisions explicitly. Do not mark an item complete based on code alone: distinguish implementation, CI and physical-device acceptance. Follow incremental 0.7.x deployments; no 0.8.0 or formal release without owner instruction. Do not modify design_v0. Preserve audio, recording, authorization, caching, API and server behavior unless separately requested.

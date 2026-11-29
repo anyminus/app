@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.8 — 2026-11-29
+- Floating capsule bottom navigation with full selected-tab tint, accent icon and label, both themes, compact 60px height and safe-area-aware content/mini-player/toast offsets. Add E2E layout and selection checks, light Storybook example. Consolidate design roadmap and mandate updating specification/roadmap alongside each design change. CI and physical-device verification pending.
+
 ## 0.7.7 — 2026-11-29
 - Continue design work within 0.7.x by owner instruction; supersede the premature 0.8.0/0.8.1 development labels, not formal releases. Preserve all design changes and the compact search fix. Historical builds #295/#296 and original notes remain in Git history. Reserve 0.8.0 for explicit owner approval.
 

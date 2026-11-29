@@ -3,9 +3,20 @@ test('bottom navigation is compact and keeps usable touch targets',async({page})
  for(const size of [{width:390,height:664},{width:320,height:568},{width:667,height:375}]){
  await page.setViewportSize(size);await page.goto('/#/profile');
  const nav=page.getByRole('navigation',{name:'Навигация'});await expect(nav).toBeVisible();await expect(nav.getByRole('button',{name:'Профиль'})).toHaveAttribute('aria-current','page');await expect(page.locator('.ds-settings-group')).toHaveCount(4);
- const b=await nav.boundingBox();expect(b!.height).toBeLessThanOrEqual(52);expect(b!.y+b!.height).toBeCloseTo(size.height,0);
+ const b=await nav.boundingBox();expect(b!.height).toBeCloseTo(60,0);expect(b!.y+b!.height).toBeCloseTo(size.height-6,0);expect(b!.x).toBeGreaterThanOrEqual(8);expect(b!.x+b!.width).toBeLessThanOrEqual(size.width-8);
  const buttons=await nav.getByRole('button').all();expect(buttons).toHaveLength(4);
  for(const button of buttons){const r=await button.boundingBox();expect(r!.height).toBeGreaterThanOrEqual(44);expect(r!.width).toBeGreaterThanOrEqual(44)}
- await nav.getByRole('button',{name:'Профиль'}).click();await expect(page.getByRole('heading',{name:'Профиль',exact:true})).toBeVisible();
+ const selected=nav.getByRole('button',{name:'Профиль'});const inactive=nav.getByRole('button',{name:'Главная'});
+ await expect(selected).toHaveCSS('border-top-left-radius','999px');await expect(selected).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(inactive).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(selected.locator('.ds-nav-indicator')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+ const colors=await selected.evaluate(el=>[el,...el.querySelectorAll('span')].map(n=>getComputedStyle(n).color));expect(new Set(colors).size).toBe(1);
+ await selected.click();await expect(page.getByRole('heading',{name:'Профиль',exact:true})).toBeVisible();
  }
+});
+
+test('floating tab bar respects bottom safe area and five-tab mode',async({page})=>{
+ await page.setViewportSize({width:320,height:664});await page.addInitScript(()=>sessionStorage.setItem('anyminus:playlist-mode','1'));await page.goto('/#/profile');
+ const nav=page.getByRole('navigation',{name:'Навигация'});await expect(nav.getByRole('button')).toHaveCount(5);
+ await page.evaluate(()=>document.documentElement.style.setProperty('--am-tg-safe-bottom','20px'));
+ const b=await nav.boundingBox();expect(b!.y+b!.height).toBeCloseTo(638,0);
+ for(const button of await nav.getByRole('button').all()){const r=await button.boundingBox();expect(r!.width).toBeGreaterThanOrEqual(44);expect(r!.height).toBeGreaterThanOrEqual(44)}
 });

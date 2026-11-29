@@ -16,7 +16,13 @@ Keep the lavender brand and dark/light palette. Borrow clear hierarchy and group
 
 ## Compact search (0.7.7)
 
-The CI run #295 (historical development label 0.8.0) failed on a 77.5px two-artist-line search row (76px maximum). Reduce search-only vertical padding from 4px to 2px; preserve typography and the original E2E constraints. Verification of the new run and physical-device acceptance remain pending.
+The CI run #295 (historical development label 0.8.0) failed on a 77.5px two-artist-line search row (76px maximum). Reduce search-only vertical padding from 4px to 2px; preserve typography and the original E2E constraints. CI #297 completed successfully; physical-device acceptance remains pending.
+
+## Floating navigation (0.7.8)
+
+Owner reference, 2026-11-29: floating outer capsule with full selected-tab oval, transparent icon-only background and matching accent icon/label; inactive items use normal text color. Preserve lavender branding in both themes. Bar height 60px, side inset 8px, bottom gap 6px above safe area. Four/five equal-width items, touch targets at least 44px, no layout shift when selection changes. Main content, mini-player and bottom toast offsets use common dimensions. Karaoke remains unaffected. CI and physical-device acceptance pending.
+
+See [design roadmap](design-roadmap.md) for acceptance criteria, remaining work and owner decisions.
 
 ## Follow-up
 
