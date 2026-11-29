@@ -93,3 +93,16 @@ html[data-telegram-fullscreen] .ds-bottom-sheet{max-height:calc(100dvh - var(--a
 .ds-bottom-sheet .sheet-title>.icon-button{flex:0 0 var(--am-touch)}
 .setting-row>span{min-width:0;overflow-wrap:anywhere}
 .ds-slider:disabled{opacity:.5;cursor:not-allowed}
+
+/* Player and capture component states. Geometry remains owned by compact feature layouts. */
+.ds-stepper>output{font-variant-numeric:tabular-nums}
+.karaoke-cover-background-on .ds-stepper>.pitch-buttons>button{background:var(--am-stepper-artwork)}
+.karaoke-cover-background-on .ds-stepper>.pitch-buttons>button:active:not(:disabled){background:var(--am-stepper-artwork-pressed)}
+.ds-stepper>.pitch-buttons>button:focus-visible,.video-karaoke-actions>.ds-capture-action:focus-visible{outline-offset:-2px}
+.video-karaoke-actions>.ds-capture-action{border-radius:var(--am-radius-capture)}
+.video-karaoke-actions>.ds-capture-action.video-karaoke-start,.ds-recording-badge{background:var(--am-record);color:var(--am-record-on)}
+.ds-recording-badge{border-radius:var(--am-radius-record-badge);font-variant-numeric:tabular-nums}
+.video-settings-dialog{border-radius:var(--am-radius-xl)}
+.ds-dialog-heading>strong{min-width:0;overflow-wrap:anywhere}
+.ds-dialog-heading>button{flex:none}
+@media(prefers-reduced-motion:reduce){.ds-capture-action,.ds-stepper>.pitch-buttons>button{transition:none}}

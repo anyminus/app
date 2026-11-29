@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.15 — 2026-11-29
+- Unify pitch/speed panels, compact capture actions, recording badge and sound dialog heading in the design system. Use shared recording and artwork-stepper palette tokens; preserve playback, capture, slider values, localization, geometry and existing native dialog behavior. Add interactive player/capture Storybook examples and extend E2E assertions. CI/device acceptance pending.
+
 ## 0.7.14 — 2026-11-29
 - Add shared native Switch, Slider, SettingsRow and BottomSheet components. Migrate profile/recording toggles, font/mixer/recording/seek ranges, seven settings labels, share/auth/playlist sheets. Preserve existing callbacks, values, checkbox semantics, help labels, playback/recording geometry and form submission. Shared sheets add safe-height limits, keyboard Escape/Tab handling and focus restoration. Add interactive Storybook examples in both themes and E2E regressions; CI and device acceptance pending.
 

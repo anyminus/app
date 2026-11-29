@@ -55,3 +55,16 @@ export function BottomSheet({label,onClose,children,role='dialog',onSubmit}:{lab
  const content=<><div className="sheet-handle" aria-hidden="true"/>{children}</>;
  return <div ref={root} className="modal-backdrop" onClick={e=>{if(e.target===e.currentTarget)onClose()}}>{onSubmit?<form {...common} onSubmit={onSubmit}>{content}</form>:<section {...common}>{content}</section>}</div>
 }
+
+type StepperPanelProps={label:string;title:string;value:ReactNode;valueLabel:string;minusLabel:string;plusLabel:string;minusDisabled?:boolean;plusDisabled?:boolean;onMinus:()=>void;onPlus:()=>void;className?:string};
+export function StepperPanel({label,title,value,valueLabel,minusLabel,plusLabel,minusDisabled,plusDisabled,onMinus,onPlus,className=''}:StepperPanelProps){
+ return <section className={'karaoke-pitch ds-stepper'+(className?' '+className:'')} aria-label={label}><div className="mixer-title">{title}</div><output aria-label={valueLabel}>{value}</output><div className="pitch-buttons"><button type="button" aria-label={minusLabel} disabled={minusDisabled} onClick={onMinus}>−</button><button type="button" aria-label={plusLabel} disabled={plusDisabled} onClick={onPlus}>+</button></div></section>
+}
+type CaptureActionProps=ComponentPropsWithoutRef<'button'>&{record?:boolean};
+export function CaptureAction({record=false,type='button',className='',children,...props}:CaptureActionProps){
+ return <button {...props} type={type} className={'ds-capture-action'+(record?' video-karaoke-start':'')+(className?' '+className:'')}>{children}</button>
+}
+export function RecordingBadge(){return <span className="video-karaoke-rec ds-recording-badge">● REC</span>}
+export function DialogHeading({title,closeLabel,onClose}:{title:string;closeLabel:string;onClose:()=>void}){
+ return <div className="video-sync-heading ds-dialog-heading"><strong>{title}</strong><button type="button" aria-label={closeLabel} onClick={onClose}><X size={15} aria-hidden="true"/></button></div>
+}

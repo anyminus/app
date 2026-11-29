@@ -38,7 +38,11 @@ Button uses primary/secondary styles, native button type/disabled and optional b
 
 ## Shared settings and sheets (0.7.14)
 
-Switch and Slider render native checkbox/range inputs with their original event, value, disabled, id, ARIA and styling props; SettingsRow renders the existing native label layout. Existing capture/mixer compact sizing exceptions, stored values, help label behavior and audio processing remain unchanged. BottomSheet is the shared non-native sheet for sharing, auth and playlist management; supports form submission, dialog/alertdialog labels, backdrop dismissal, Escape, Tab cycling and focus restoration, safe-area-aware maximum height and internal scrolling. It does not replace native capture dialogs or HelpBubble. Storybook adds interactive controls in both themes; E2E covers native keyboard/persistence and sheet focus. CI/device acceptance pending.
+Switch and Slider render native checkbox/range inputs with their original event, value, disabled, id, ARIA and styling props; SettingsRow renders the existing native label layout. Existing capture/mixer compact sizing exceptions, stored values, help label behavior and audio processing remain unchanged. BottomSheet is the shared non-native sheet for sharing, auth and playlist management; supports form submission, dialog/alertdialog labels, backdrop dismissal, Escape, Tab cycling and focus restoration, safe-area-aware maximum height and internal scrolling. It does not replace native capture dialogs or HelpBubble. Storybook adds interactive controls in both themes; E2E covers native keyboard/persistence and sheet focus. CI #304 succeeded; physical-device acceptance pending.
+
+## Player and capture primitives (0.7.15)
+
+StepperPanel centralizes pitch and speed with translated region/output/action labels and independent disabled bounds. Keep existing responsive equal-width geometry and artwork tint (35%, pressed 50%). CaptureAction preserves compact native buttons and callbacks; RecordingBadge and capture start/stop use the shared recording color, DialogHeading provides the existing sound settings title and close action. Sound dialog uses the large radius token; retain native top-layer behavior, safe-area placement, dotted help labels, camera layout and recording/playback logic. Interactive Storybook and existing geometry tests cover the new primitives. CI/device acceptance pending.
 
 ## Follow-up
 
