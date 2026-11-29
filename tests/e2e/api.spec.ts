@@ -413,8 +413,9 @@ test('old failed karaoke notices resume monitoring and announce verified automat
  await page.evaluate(()=>Reflect.get(window,'__retrySocket').onmessage(new MessageEvent('message',{data:JSON.stringify({type:'karaoke.ready',v:1,trackId:'102'})})));
  const notice=page.getByRole('complementary',{name:'Уведомление о готовом караоке'});await expect(notice).toBeVisible();
  await expect(notice.getByText('Retried song',{exact:true})).toBeVisible();
- await expect(page.locator('.ds-notification-list .lyric-notice-row')).toHaveCount(0);await expect(page.getByText('Пока пусто.',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Назад',exact:true}).click();await expect(page).toHaveURL(/#\/profile$/);await expect(pendingLink).toHaveCount(0);
+ await expect(page.locator('.ds-notification-list .lyric-notice-row')).toHaveCount(0);await expect(page.getByText('Пока пусто.',{exact:true})).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus:karaoke-notifications')||'{}')['102']?.state)).toBe('ready');
+ await notice.getByRole('button',{name:'Закрыть уведомление о караоке'}).click();await expect(notice).toHaveCount(0);await page.getByRole('button',{name:'Назад',exact:true}).click();await expect(page).toHaveURL(/#\/profile$/);await expect(pendingLink).toHaveCount(0);
  expect(api.enqueued).toBe(0);expect(api.media).toBe(0);
 });
 
@@ -446,4 +447,33 @@ test('profile hides ready notices while retaining the global notification queue 
  await expect(rows.filter({hasText:'Pending song'})).toHaveCount(1);
  await expect.poll(()=>page.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem('anyminus:karaoke-notifications')||'{}')))).toEqual(['103']);
  expect(api.enqueued).toBe(0);expect(api.media).toBe(0);
+});
+
+
+test('new same-origin browser tab restores a device session after another tab completes enrollment',async({page,context})=>{
+ const token='fixture.'+Buffer.from(JSON.stringify({aud:'anyminus-telegram-session',sub:'42'})).toString('base64url')+'.signature';
+ const renewed='fixture.'+Buffer.from(JSON.stringify({aud:'anyminus-telegram-session',sub:'42',renewed:true})).toString('base64url')+'.renewed';
+ await mockApi(page);
+ await page.addInitScript(({token})=>sessionStorage.setItem('anyminus:telegram-browser-session-v1',JSON.stringify({token,expires:Date.now()+1200000,name:'Browser Telegram'})),{token});
+ let releaseEnrollment!:()=>void;const enrollmentGate=new Promise<void>(resolve=>{releaseEnrollment=resolve});let enrollment=0,renewals=0;
+ await page.route(/^https:\/\/[^/]+\/v1\/auth\/telegram\/device$/,async r=>{
+  const headers={'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'content-type, authorization','Access-Control-Allow-Methods':'POST, OPTIONS'};
+  if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers});
+  enrollment++;expect(r.request().postDataJSON().publicKey).toMatch(/^[A-Za-z0-9_-]{87}$/);await enrollmentGate;await r.fulfill({json:{renewalToken:'fixture-device-credential',expiresIn:2592000},headers});
+ });
+ await page.goto('/#/profile');await expect(page.getByRole('heading',{name:'Browser Telegram'})).toBeVisible();await expect.poll(()=>enrollment).toBe(1);
+ const other=await context.newPage();await mockApi(other);
+ await other.route(/^https:\/\/[^/]+\/v1\/auth\/telegram\/renew$/,async r=>{
+  const headers={'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'content-type','Access-Control-Allow-Methods':'POST, OPTIONS'};
+  if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers});
+  renewals++;const proof=r.request().postDataJSON();expect(proof.renewalToken).toBe('fixture-device-credential');expect(proof.proof).toMatch(/^[A-Za-z0-9_-]{86}$/);await r.fulfill({json:{accessToken:renewed,expiresIn:1800,tokenType:'Bearer'},headers});
+ });
+ try{
+  await other.goto('/#/track/102');await expect.poll(()=>other.evaluate(()=>sessionStorage.getItem('anyminus:telegram-browser-session-v1'))).toBeNull();
+  releaseEnrollment();
+  await expect.poll(()=>other.evaluate(()=>JSON.parse(sessionStorage.getItem('anyminus:telegram-browser-session-v1')||'null')?.name),{timeout:15000}).toBe('Browser Telegram');
+  await expect(other).toHaveURL(/#\/track\/102$/);expect(renewals).toBe(1);
+  expect(await other.evaluate(()=>JSON.stringify(localStorage))).not.toContain('fixture-device-credential');expect(await other.evaluate(()=>JSON.stringify(localStorage))).not.toContain('fixture.');
+  await other.getByRole('navigation').getByRole('button',{name:'Профиль',exact:true}).click();await expect(other.getByRole('heading',{name:'Browser Telegram'})).toBeVisible();
+ }finally{releaseEnrollment();await other.close()}
 });
