@@ -171,3 +171,8 @@ Update obsolete media-session browser regression to select retained Native PCM C
 ### 0.7.50 — microphone music bleed cancellation
 
 Add mutually exclusive device-local recording modes Off (default), System AEC (echoCancellation true; noise suppression/AGC off), and AnyMinus experimental reference canceller (system AEC requested off; refuse if still reported on). Local AudioWorklet uses actual playback mix and mono mic, bounded delay search up to 2 seconds and conservative adaptive FIR subtraction before voice gain/FX/balance, trains only on strong correlation and freezes during double talk. Direct music bus unchanged. Selection before each take; worklet failure reports warning and restores raw mic or prevents start if unavailable. Browser may not honor/expose AEC settings. Synthetic test verifies delayed music reduction and quiet independent voice preservation; actual car acoustics and CPU unverified. No core changes.
+
+
+### 0.7.51 — adjustable mastering and recording headroom
+
+Smart Mastering: device-local adjustable target from -24 to -8 LUFS (1 LU step, -14 default; presets -18/-14/-10), frozen per take and passed to the actual offline meter, not just UI. Retain peak margin, +12 dB gain cap and fixed gain; target may be unattainable. System AEC recording mix receives fixed -6 dB summed-bus headroom to reduce shared-limiter pumping, without altering separate music/voice stems, playback or vocal-rider settings. This does not control iOS speaker ducking; existing music-session experiment can be tested separately. Original recording retained on mastering failure. Update help, translations and regression tests. No core changes. CI and device listening pending.

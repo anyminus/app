@@ -1,11 +1,11 @@
 import {Input,BlobSource,ALL_FORMATS,AudioSampleSink,AudioSample,EncodedPacketSink,EncodedVideoPacketSource,AudioSampleSource,Output,BufferTarget,Mp4OutputFormat,WebMOutputFormat} from 'mediabunny';
 import {createMasterMeter} from './masteringModel.mjs';
-const scope=self as unknown as {onmessage:((event:MessageEvent<File>)=>void)|null;postMessage:(message:unknown)=>void};
+const scope=self as unknown as {onmessage:((event:MessageEvent<{file:File;target:number}>)=>void)|null;postMessage:(message:unknown)=>void};
 function readPlanes(sample:AudioSample){
  const planes=Array.from({length:sample.numberOfChannels},(_,index)=>{const data=new Float32Array(sample.numberOfFrames);sample.copyTo(data,{planeIndex:index,format:'f32-planar'});return data});
  return planes;
 }
-async function processFile(file:File){
+async function processFile(file:File,targetLufs:number){
  const input=new Input({source:new BlobSource(file),formats:ALL_FORMATS});
  let output:Output|undefined,finished=false;
  try{
@@ -18,7 +18,7 @@ async function processFile(file:File){
   const sink=new AudioSampleSink(audio);let meter:ReturnType<typeof createMasterMeter>|undefined,rate=0,channels=0,last=0;
   for await(const sample of sink.samples()){
    try{
-    if(!meter){rate=sample.sampleRate;channels=sample.numberOfChannels;meter=createMasterMeter(rate,channels)}
+    if(!meter){rate=sample.sampleRate;channels=sample.numberOfChannels;meter=createMasterMeter(rate,channels,targetLufs)}
     if(sample.sampleRate!==rate||sample.numberOfChannels!==channels)throw Error('Audio format changed');
     meter.push(readPlanes(sample));
     const progress=Math.min(45,Math.round(sample.timestamp/duration*45));if(progress>last){last=progress;scope.postMessage({progress})}
@@ -56,4 +56,4 @@ async function processFile(file:File){
   scope.postMessage({done:true,stats,blob:result});
  }finally{input.dispose();if(output&&!finished)await output.cancel().catch(()=>{})}
 }
-scope.onmessage=event=>{void processFile(event.data).catch(()=>scope.postMessage({error:true}))};
+scope.onmessage=event=>{void processFile(event.data.file,event.data.target).catch(()=>scope.postMessage({error:true}))};

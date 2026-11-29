@@ -278,3 +278,12 @@ test('auto uses native for sustained voice-rate playback or slow clock even with
 import {Canceller} from '../public/music-bleed-worklet.js';
 function measure(){const rate=48000,N=rate*6,delay=9600,x=new Float32Array(N),v=new Float32Array(N),m=new Float32Array(N),o=new Float32Array(N);let seed=12345,sm=0;for(let i=0;i<N;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;sm=.96*sm+.04*(seed/4294967296*2-1);x[i]=sm*.8;v[i]=i>rate*3?.055*Math.sin(i*2*Math.PI*237/rate):0;m[i]=v[i]+(i>=delay?.65*x[i-delay]:0)}const c=new Canceller(rate);for(let i=0;i<N;i+=128)c.process(m.subarray(i,i+128),x.subarray(i,i+128),o.subarray(i,i+128));let b=0,a=0,vg=0,vp=0;for(let i=rate*4;i<N;i++){b+=(m[i]-v[i])**2;a+=(o[i]-v[i])**2;vg+=o[i]*v[i];vp+=v[i]**2}return {db:10*Math.log10(b/a),gain:vg/vp,delay:c.delay,learned:c.learned,ratio:a/b}}
 test('reference cancellation preserves quiet independent vocals in synthetic delayed mix',()=>{const result=measure();assert.ok(result.ratio<.6);assert.ok(Math.abs(result.gain-1)<.15);const x=Float32Array.from({length:128},(_,i)=>.1*Math.sin(i*.2)),out=new Float32Array(128);new Canceller(48000).process(x,new Float32Array(128),out);assert.deepEqual(out,x)});
+
+test('mastering target changes fixed gain, preserves peak safety and clamps invalid settings',()=>{
+ const rate=48000,plane=Float32Array.from({length:rate*2},(_,i)=>.12*Math.sin(2*Math.PI*1000*i/rate));
+ const analyze=target=>{const m=createMasterMeter(rate,2,target);m.push([plane,plane]);return m.finish()};
+ const quiet=analyze(-18),normal=analyze(-14),loud=analyze(-10);
+ assert.ok(Math.abs(quiet.estimatedLufs+18)<.01);assert.ok(Math.abs(normal.estimatedLufs+14)<.01);assert.ok(Math.abs(loud.estimatedLufs+10)<.01);
+ assert.deepEqual(analyze(NaN),normal);assert.deepEqual(analyze(0),analyze(-8));assert.deepEqual(analyze(-100),analyze(-24));
+ const peak=new Float32Array(plane);peak[0]=1;const m=createMasterMeter(rate,2,-8);m.push([peak,peak]);assert.ok(m.finish().gainDb<=-2);
+});

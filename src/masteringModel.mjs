@@ -13,7 +13,10 @@ function kFilter(rate){
  const hp=biquad([1,-2,1],[1,2*(r*r-1)/den,(1-r/.5003270373238773+r*r)/den]);
  return x=>hp(shelf(x));
 }
-export function createMasterMeter(rate,channels){
+export const defaultMasterTarget=-14;
+export function boundedMasterTarget(value){return typeof value==='number'&&Number.isFinite(value)?Math.max(-24,Math.min(-8,Math.round(value))):defaultMasterTarget}
+export function createMasterMeter(rate,channels,target=defaultMasterTarget){
+ target=boundedMasterTarget(target);
  if(!Number.isFinite(rate)||rate<8000||rate>192000||![1,2].includes(channels))throw Error('Unsupported mastering audio format');
  const hop=Math.round(rate*.1),filters=Array.from({length:channels},()=>kFilter(rate)),blocks=[],recent=[];
  let peak=0,total=0,count=0,frames=0;
@@ -29,7 +32,7 @@ export function createMasterMeter(rate,channels){
   const absolute=blocks.filter(x=>loudness(x)>=-70);
   if(!absolute.length||peak===0)return {lufs:null,peakDb:peak?20*Math.log10(peak):null,gainDb:0,estimatedLufs:null,limited:false};
   const relative=loudness(mean(absolute))-10,gated=absolute.filter(x=>loudness(x)>=relative),lufs=loudness(mean(gated));
-  const peakDb=20*Math.log10(peak),desired=-14-lufs;
+  const peakDb=20*Math.log10(peak),desired=target-lufs;
   const gainDb=Math.min(12,desired,-2-peakDb);
   return {lufs,peakDb,gainDb,estimatedLufs:lufs+gainDb,limited:gainDb<desired-.1};
  }};
