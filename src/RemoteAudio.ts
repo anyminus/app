@@ -12,6 +12,10 @@ export function playbackSession(type='playback'){try{const session=(navigator as
 class OutputClockError extends Error {}
 export class RemoteAudio {
  private readonly outputMode=readAudioOutputMode();private profile:'normal'|'alternate'|'compatibility'='normal';
+ private playbackMonitor:Awaited<ReturnType<typeof createStreamMonitor>>=null;
+ private hiFiFallback=false;
+ get carPlayHiFiStatus(){return this.outputMode!=='carplay-hifi'?null:this.hiFiFallback?'fallback':this.playbackMonitor?'active':null;}
+ suspendPlaybackMonitor(){const monitor=this.playbackMonitor;this.playbackMonitor=null;monitor?.close();}
  private get latencyHint():AudioContextLatencyCategory{return this.profile==='alternate'?'interactive':'playback'}
  private get sessionType(){return this.outputMode==='carplay'||(this.outputMode==='auto'&&this.profile==='compatibility')?'play-and-record':'playback';}
  restorePlaybackSession(){playbackSession(this.sessionType);}
@@ -108,8 +112,8 @@ export class RemoteAudio {
  private connectGains(ctx:AudioContext){const output=ctx.createGain();output.connect(ctx.destination);this.output=output;this.gains=this.buffers.map((_,i)=>{const gain=ctx.createGain();gain.gain.value=this.levels[i]/100;gain.connect(output);return gain;});}
  // A running state alone is not proof that WebKit's render clock is advancing.
  // Keep decoded stems and position. Only a confirmed clock stall advances the adaptive profile.
- markOutputStalled(allowLatencyChange=true,confirmedStall=false){this.pause();this.needsRecovery=true;const previous=this.profile;if(allowLatencyChange&&!this.capturing){this.profile=nextAudioProfile(this.outputMode,this.profile,confirmedStall,audioSessionAvailable()) as typeof this.profile;}return previous!==this.profile;}
- private rebuildOutput(sessionType=this.sessionType){this.pause();this.starting=null;const old=this.context;for(const gain of this.gains)try{gain.disconnect()}catch{}this.gains=[];this.clearPitch();this.output?.disconnect();this.output=null;this.context=null;if(old&&old.state!=='closed')void old.close().catch(()=>{});this.prepare(sessionType);this.connectGains(this.context!);this.needsRecovery=false;}
+ markOutputStalled(allowLatencyChange=true,confirmedStall=false){this.pause();this.needsRecovery=true;const previous=this.profile;if(allowLatencyChange&&confirmedStall&&!this.capturing&&this.outputMode==='carplay-hifi'&&this.playbackMonitor){this.suspendPlaybackMonitor();this.hiFiFallback=true;return true;}if(allowLatencyChange&&!this.capturing){this.profile=nextAudioProfile(this.outputMode,this.profile,confirmedStall,audioSessionAvailable()) as typeof this.profile;}return previous!==this.profile;}
+ private rebuildOutput(sessionType=this.sessionType){this.pause();this.suspendPlaybackMonitor();this.starting=null;const old=this.context;for(const gain of this.gains)try{gain.disconnect()}catch{}this.gains=[];this.clearPitch();this.output?.disconnect();this.output=null;this.context=null;if(old&&old.state!=='closed')void old.close().catch(()=>{});this.prepare(sessionType);this.connectGains(this.context!);this.needsRecovery=false;}
  private async waitForClock(ctx:AudioContext){const deadline=performance.now()+1800;while(this.context===ctx&&this.running){if(ctx.state==='running'&&ctx.currentTime>this.start+.02)return;if(performance.now()>=deadline)break;await new Promise<void>(resolve=>window.setTimeout(resolve,60))}if(this.context!==ctx||!this.running)return;throw new OutputClockError(trUi('Аудиовыход не запустился. Нажмите воспроизведение ещё раз.'));}
  async play(userInitiated=false,automaticRecovery=false){if(this.starting)return this.starting;if(!this.context||this.buffers.length!==2)throw Error(trUi('Аудио не загружено'));playbackSession(this.capturing?this.captureSession:this.sessionType);
  if((userInitiated||automaticRecovery)&&(this.needsRecovery||this.interrupted||String(this.context.state)==='interrupted')){if(this.capturing)throw Error(trUi('Аудиовыход прерван. Повторите запись.'));this.rebuildOutput();}
@@ -118,6 +122,12 @@ export class RemoteAudio {
  if(epoch!==this.playEpoch)return;
  if(this.context!==ctx||ctx.state!=='running')throw Error(trUi('Аудиовыход недоступен. Нажмите воспроизведение ещё раз.'));
  if(this.running)return;if(this.offset>=this.duration)this.offset=0;
+ if(!this.capturing&&this.outputMode==='carplay-hifi'&&!this.hiFiFallback&&!this.playbackMonitor){
+  const monitor=await createStreamMonitor(ctx,this.output!);
+  if(this.context!==ctx||epoch!==this.playEpoch){monitor?.close();return}
+  if(monitor)this.playbackMonitor=monitor;else this.hiFiFallback=true;
+ }
+ if(this.context!==ctx||epoch!==this.playEpoch)return;
  if((this.semitones!==0||this.rate!==1)&&!this.pitchNode){const prepared=await this.createPitch(ctx,this.compensatedPitch());if(this.context!==ctx||epoch!==this.playEpoch){prepared.node.disconnect();prepared.node.port.close();if(epoch!==this.playEpoch)return;throw Error(trUi('Аудиовыход изменился'))}this.attachPitch(ctx,prepared.node,prepared.latency)}
  const inputStart=ctx.currentTime+.04;this.start=inputStart+this.pitchLatency;
  if(this.pitchGate){this.pitchGate.gain.cancelScheduledValues(ctx.currentTime);this.pitchGate.gain.setValueAtTime(0,ctx.currentTime);this.pitchGate.gain.setValueAtTime(1,this.start)}
@@ -131,6 +141,7 @@ export class RemoteAudio {
  if(!this.context||this.capturing||this.buffers.length!==2||!microphone.getAudioTracks().some(t=>t.readyState==='live'))throw Error(trUi('Аудиовыход не готов к записи'));
  // The camera permission can interrupt Safari's old playback context. Recover
  // synchronously on the explicit recording gesture, BEFORE attaching the mic.
+ this.suspendPlaybackMonitor();
  let activeHiFi:HiFiMode=hifi;
  if(hifi==='reset')playbackSession('auto');
  const session=hifi==='auto'&&currentAudioSession()!==null?'auto':'play-and-record';
@@ -242,5 +253,5 @@ export class RemoteAudio {
  try{setVoiceEffects(effects,true);setMonitorBoost(boostListening)}catch(e){close();throw e}
  return {stream:destination.stream,musicStream:musicExport.stream,voiceStream:voiceExport.stream,delayMs,diagnostics,calibration,hifi:activeHiFi,sessionType:currentAudioSession(),setVocalMonitor:(enabled:boolean,volume:number,onUnsafe?:()=>void)=>!closed&&setVocalMonitor(enabled,volume,onUnsafe),setLevels:(value:RecordingLevels)=>{if(!closed){currentLevels=value;setLevels(value);smartVocal.set({...smartCurrent,enabled:smartCurrent.enabled&&value.voice>0})}},setSmartVocal:(value:SmartVocalSettings)=>{if(!closed){smartCurrent=value;smartVocal.set({...value,enabled:value.enabled&&currentLevels.voice>0})}},setVoiceEffects:(value:VoiceEffects)=>{if(!closed){currentEffects=value;setVoiceEffects(value)}},setMonitorBoost:(enabled:boolean)=>{if(!closed)setMonitorBoost(enabled)},close};
  }
- dispose(){this.pause();const ctx=this.context;this.clearPitch();this.output?.disconnect();this.output=null;this.context=null;this.buffers=[];this.gains=[];this.semitones=0;this.rate=1;this.needsRecovery=false;if(ctx&&ctx.state!=='closed')void ctx.close().catch(()=>{});}
+ dispose(){this.pause();this.suspendPlaybackMonitor();const ctx=this.context;this.clearPitch();this.output?.disconnect();this.output=null;this.context=null;this.buffers=[];this.gains=[];this.semitones=0;this.rate=1;this.needsRecovery=false;if(ctx&&ctx.state!=='closed')void ctx.close().catch(()=>{});}
 }

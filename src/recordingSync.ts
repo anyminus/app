@@ -1,5 +1,5 @@
 import {t as trUi} from './i18n.mjs';
-import {readAudioOutputMode,type AudioOutputMode} from './audioOutputMode';
+import {readAudioOutputMode,isCarPlayMode,type AudioOutputMode} from './audioOutputMode';
 export type SyncMode='auto'|'manual'|'off';
 export type SyncSettings={mode:SyncMode;manualMs:number};
 export type AudioDiagnostics={micLabel:string;inputMs:number|null;baseMs:number|null;outputMs:number|null;sampleRate:number|null;micRate:number|null;channels:number|null;sinkId:string|null;outputMode?:AudioOutputMode};
@@ -12,7 +12,7 @@ export function readAudioDiagnostics(ctx:AudioContext|null,track?:MediaStreamTra
  return {outputMode,micLabel:track?.label||trUi('Не определён'),inputMs:validMs(s.latency),baseMs:validMs(ctx?.baseLatency),outputMs:validMs(ctx?.outputLatency),sampleRate:ctx?.sampleRate??null,micRate:s.sampleRate??null,channels:s.channelCount??null,sinkId:typeof sink==='string'&&sink!==''&&sink!=='default'&&sink!=='communications'?sink:null};
 }
 export const defaultCarPlayDelay=300;
-export function usesCarPlayEstimate(info:AudioDiagnostics){return info.outputMode==='carplay'&&(info.outputMs===null||info.outputMs<40);}
+export function usesCarPlayEstimate(info:AudioDiagnostics){return (info.outputMode!==undefined&&isCarPlayMode(info.outputMode))&&(info.outputMs===null||info.outputMs<40);}
 export function resolveDelay(settings:SyncSettings,info:AudioDiagnostics){
  if(settings.mode==='off')return 0;
  if(settings.mode==='manual')return boundedDelay(settings.manualMs);
@@ -26,8 +26,8 @@ export function resolveDelay(settings:SyncSettings,info:AudioDiagnostics){
  const total=info.outputMs+(info.baseMs??0)+(info.inputMs??0);
  return total<40?0:boundedDelay(total);
 }
-const syncKey=(mode:AudioOutputMode)=>mode==='carplay'?'anyminus.video.sync.carplay.v1':'anyminus.video.sync.v1';
-export function loadSync(mode=readAudioOutputMode()):SyncSettings{try{const s=JSON.parse(localStorage.getItem(syncKey(mode))??'null');if(s&&['auto','manual','off'].includes(s.mode)&&typeof s.manualMs==='number'&&Number.isFinite(s.manualMs))return {mode:s.mode,manualMs:boundedDelay(s.manualMs)};}catch{}return {...defaultSync,manualMs:mode==='carplay'?defaultCarPlayDelay:defaultSync.manualMs};}
+const syncKey=(mode:AudioOutputMode)=>isCarPlayMode(mode)?'anyminus.video.sync.carplay.v1':'anyminus.video.sync.v1';
+export function loadSync(mode=readAudioOutputMode()):SyncSettings{try{const s=JSON.parse(localStorage.getItem(syncKey(mode))??'null');if(s&&['auto','manual','off'].includes(s.mode)&&typeof s.manualMs==='number'&&Number.isFinite(s.manualMs))return {mode:s.mode,manualMs:boundedDelay(s.manualMs)};}catch{}return {...defaultSync,manualMs:isCarPlayMode(mode)?defaultCarPlayDelay:defaultSync.manualMs};}
 export function saveSync(settings:SyncSettings,mode=readAudioOutputMode()){try{localStorage.setItem(syncKey(mode),JSON.stringify(settings));}catch{}}
 export type ClockSample={time:number;position:number;revision:number};
 export function delayedClock(history:ClockSample[],sample:ClockSample,delayMs:number){

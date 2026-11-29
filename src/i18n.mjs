@@ -1,6 +1,9 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+"CarPlay Hi-Fi (эксперимент)":["CarPlay Hi-Fi (experimental)","CarPlay Hi-Fi (experimentell)","CarPlay Hi-Fi (experimental)","CarPlay Hi-Fi (πειραματικό)"],
+"Музыкальная аудиосессия и альтернативный вывод MediaStream. Сохраняется на этом устройстве. При сбое — обычный вывод.":["Music audio session and alternative MediaStream output. Saved on this device. Falls back to normal output.","Musik-Audiositzung und alternative MediaStream-Ausgabe. Auf diesem Gerät gespeichert. Bei Fehlern normale Ausgabe.","Sesión de audio musical y salida alternativa MediaStream. Se guarda en este dispositivo. Si falla, usa la salida normal.","Συνεδρία μουσικής και εναλλακτική έξοδος MediaStream. Αποθηκεύεται σε αυτή τη συσκευή. Σε αστοχία, κανονική έξοδος."],
+"CarPlay Hi-Fi недоступен. Используется обычный вывод.":["CarPlay Hi-Fi unavailable. Using normal output.","CarPlay Hi-Fi nicht verfügbar. Normale Ausgabe aktiv.","CarPlay Hi-Fi no disponible. Se usa la salida normal.","Το CarPlay Hi-Fi δεν είναι διαθέσιμο. Χρησιμοποιείται κανονική έξοδος."],
 "Вы записываетесь в наушниках?":["Are you recording with headphones?","Nehmen Sie mit Kopfhörern auf?","¿Estás grabando con auriculares?","Ηχογραφείτε με ακουστικά;"],
 "Да":["Yes","Ja","Sí","Ναι"],
 "Нет":["No","Nein","No","Όχι"],
