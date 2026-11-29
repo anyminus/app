@@ -1,6 +1,14 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+"Видео и аудиодорожки не отправляются на сервер": ["Video and audio tracks are not uploaded","Video und Audiospuren werden nicht hochgeladen","El vídeo y las pistas de audio no se suben","Το βίντεο και τα κομμάτια ήχου δεν αποστέλλονται"],
+"Отдельные аудиодорожки": ["Separate audio tracks","Separate Audiospuren","Pistas de audio separadas","Ξεχωριστά κομμάτια ήχου"],
+"Музыка (запись)": ["Music (recording)","Musik (Aufnahme)","Música (grabación)","Μουσική (ηχογράφηση)"],
+"Ваш вокал (запись)": ["Your vocals (recording)","Dein Gesang (Aufnahme)","Tu voz (grabación)","Η φωνή σας (ηχογράφηση)"],
+"Скачать музыку": ["Download music","Musik herunterladen","Descargar música","Λήψη μουσικής"],
+"Скачать вокал": ["Download vocals","Gesang herunterladen","Descargar voz","Λήψη φωνής"],
+"Сохраняем аудио…": ["Saving audio…","Audio wird gespeichert…","Guardando audio…","Αποθήκευση ήχου…"],
+"Дорожка недоступна": ["Track unavailable","Spur nicht verfügbar","Pista no disponible","Το κομμάτι δεν είναι διαθέσιμο"],
 "Проверяем вход Telegram…": ["Checking Telegram sign-in…","Telegram-Anmeldung wird geprüft…","Comprobando inicio de sesión de Telegram…","Έλεγχος σύνδεσης Telegram…"],
 "Автоматический вход через Telegram": ["Automatic Telegram sign-in","Automatische Telegram-Anmeldung","Inicio de sesión automático de Telegram","Αυτόματη σύνδεση Telegram"],
  "Настройки сохранены в аккаунте": ["Settings saved to account","Einstellungen im Konto gespeichert","Ajustes guardados en la cuenta","Οι ρυθμίσεις αποθηκεύτηκαν στον λογαριασμό"],

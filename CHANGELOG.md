@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.22 — 2026-11-29
+- Sound settings use a native modal over the karaoke screen without reflow. Save processed music and vocals as separate local audio-only files alongside the unchanged video and optional video mastering. Audio-only encoder failures do not prevent video export.
+
 ## 0.6.14 — 2026-11-29
 - Cloud account profile: first-login guest import, authoritative returning login, cross-device library/history/preferences and per-song sound; preserve existing recording audio preferences. Account-scoped pending edits, revision conflicts, retry and foreground sync; no media or credentials uploaded. Database/Worker rollout and device acceptance required.
 

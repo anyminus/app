@@ -1,5 +1,8 @@
 # Frontend architecture
 
+## Local recording stem export (0.6.22)
+The existing processed music and vocal gain buses feed independent audio-only MediaStream destinations before the summed master limiter. Audio recorders start in the same gesture before playback and stop with the video, including latency tail. Independent encoder startup/priming may introduce a small offset; final combined limiter and optional post-video mastering are not applied to the separate files. Apple uses M4A/AAC; other browsers prefer WebM/Opus. Audio-only failures are isolated from video, each audio file is bounded at 48 MiB, object URLs are revoked on close/unmount, no upload. The modal settings dialog uses the native top layer and Telegram safe area. Device acceptance is required.
+
 ## Build identity and channel (0.6.2 main / 0.6.3 preview)
 Vite embeds the semantic source version plus validated GitHub workflow run/attempt metadata in the application and version.json. The same main Pages workflow identity flows into its independent preview builds. The comparator orders numeric source and build components. Local builds without CI metadata use source version only. The package channel distinguishes production and experimental UI. See [Pages previews](pages-previews.md).
 
