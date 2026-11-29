@@ -549,9 +549,11 @@ test('voice boost echo and reverb are live recording-only effects and persist lo
  await page.getByRole('button',{name:'Закрыть настройки звука'}).click();await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
 });
 
-for(const smart of [true,false])test('left-only microphone is centered in both recording channels, Smart Vocal '+smart,async({page})=>{
+for(const smart of [true,false])test('dry left-only microphone is centered in both recording channels, Smart Vocal '+smart,async({page})=>{
  await page.addInitScript(enabled=>{
   localStorage.setItem('anyminus:prototype:smart-vocal-v1',JSON.stringify({enabled,offsetDb:2}));
+  // Measure the direct centered vocal, not the intentionally stereo room impulse.
+  localStorage.setItem('anyminus.video.voice-effects.v1',JSON.stringify({boostDb:3,echo:0,reverb:0}));
   localStorage.setItem('anyminus:prototype:smart-latency-v1','false');
   const real=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
   const create=AudioContext.prototype.createMediaStreamDestination;

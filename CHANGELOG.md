@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.7.0 — 2026-11-29
+- Release notes use collapsible feature groups and localized workflow infographics. Publish via Actions only after successful CI and Pages, with explicit owner approval. Dry vocal centering tests explicitly disable stereo ambience while retaining their original channel equality assertion.
 - Consolidate Telegram Mini App, account profiles, player and recording improvements since 0.6.2. See [release notes](docs/releases/v0.7.0.md).
 - Use discreet independent help icons for interactive recording settings; keep dotted help on sliders. Explain all five output modes. Remove individual mixer/pitch/speed help buttons, retain the player tour.
 - Add karaoke-bar starting preset: +3 dB, echo 35%, reverb 40%, preserve saved preferences and keep the zero-effects reset. Values are AnyMinus-specific, not a mixer standard.

@@ -145,7 +145,7 @@ jobs:
         uses: actions/deploy-pages@v4
 
   release:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish_release == true
+    if: github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish_release == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, 'Release-Approved:')))
     needs: deploy
     permissions:
       contents: write
@@ -163,6 +163,10 @@ jobs:
           set -euo pipefail
           version=$(node -p "require('./package.json').version")
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            approved=$(git log -1 --format=%B "$GITHUB_SHA" | git interpret-trailers --parse | sed -n 's/^Release-Approved: //p')
+            [[ "$approved" == "$version" ]] || { echo "Release approval trailer must match source version exactly"; exit 1; }
+          fi
           tag="v$version"
           notes="docs/releases/$tag.md"
           if [[ ! -s "$notes" ]]; then
