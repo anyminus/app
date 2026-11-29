@@ -31,6 +31,7 @@ function snapshotGuest(){
  const recording:Record<string,unknown>={},recordingSource:Values={};
  const fields:Record<string,string>={'anyminus.video.levels.v1':'levels','anyminus.video.voice-effects.v1':'effects','anyminus.video.sync.v1':'sync','anyminus.video.sync.carplay.v1':'carplaySync','anyminus.video.monitor-boost.v1':'monitorBoost','anyminus:prototype:smart-vocal-v1':'smart','anyminus:prototype:smart-latency-v1':'smartLatency','anyminus:prototype:hifi-output-v1':'hifi','anyminus:prototype:smart-mastering-v1':'mastering','anyminus:prototype:recording-levels-hq-v1':'levels'};
  for(const [k,field] of Object.entries(fields)){const raw=guestProfileStorage.getItem(k);if(raw===null||Object.hasOwn(recording,field))continue;try{recording[field]=field==='hifi'?raw:JSON.parse(raw);recordingSource[k]=raw}catch{}}
+ const videoKey='anyminus:recording-video-options-v1',video=guestProfileStorage.getItem(videoKey);if(video!==null)try{const v=JSON.parse(video);if(typeof v.maskEnabled==='boolean')recording.maskEnabled=v.maskEnabled;if(typeof v.includeLyrics==='boolean')recording.includeLyrics=v.includeLyrics;recordingSource[videoKey]=video}catch{}
  const monitorKey='anyminus:recording-monitor-v1',monitor=guestProfileStorage.getItem(monitorKey);
  if(monitor!==null)try{const m=JSON.parse(monitor);if(typeof m.volume==='number')recording.vocalMonitorVolume=m.volume;if(typeof m.preferred==='boolean')recording.vocalMonitorPreferred=m.preferred;recordingSource[monitorKey]=monitor}catch{}
  return {values,recording,recordingSource};

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.23 — 2026-11-29
+- Opt-in player tour: question-mark invitation, automatic mixer expansion, camera-free video preview, actual sound settings highlighted and scrolled, result preview. Save mask and lyrics options to the recording preference cache and submit them with account preferences.
+
 ## 0.6.22 — 2026-11-29
 - Sound settings use a native modal over the karaoke screen without reflow. Save processed music and vocals as separate local audio-only files alongside the unchanged video and optional video mastering. Audio-only encoder failures do not prevent video export.
 

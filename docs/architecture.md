@@ -1,5 +1,8 @@
 # Frontend architecture
 
+## Opt-in interactive player tour (0.6.23)
+Only the question-mark invitation appears automatically. The tour opens the mixer without changing its persisted collapsed setting, shows a camera-free recording/result preview and the real sound settings in an inert non-modal dialog. No media access or recording is initiated. Mask and lyrics switches use guest storage and the account recording preference queue; cloud acceptance of the new fields must be verified separately.
+
 ## Local recording stem export (0.6.22)
 The existing processed music and vocal gain buses feed independent audio-only MediaStream destinations before the summed master limiter. Audio recorders start in the same gesture before playback and stop with the video, including latency tail. Independent encoder startup/priming may introduce a small offset; final combined limiter and optional post-video mastering are not applied to the separate files. Apple uses M4A/AAC; other browsers prefer WebM/Opus. Audio-only failures are isolated from video, each audio file is bounded at 48 MiB, object URLs are revoked on close/unmount, no upload. The modal settings dialog uses the native top layer and Telegram safe area. Device acceptance is required.
 
