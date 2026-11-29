@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.5 — 2026-11-29
+- Add iOS-style interactive left-edge swipe back to nested routes in browser and Telegram. Short, vertical and interior gestures do not navigate. Keep tab roots, input controls, open dialogs, player tour and video recording/preview protected. Reuse existing navigation and preserve the original mini-player.
+
+
 ## 0.7.4 — 2026-11-29
 - Make authenticated search/creation regressions wait for verified profile hydration before interacting with search; keep the separate deliberately blocked sign-in typing regression. No production authorization behavior changed from 0.7.3.
 

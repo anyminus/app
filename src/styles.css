@@ -580,3 +580,9 @@ html[data-telegram-fullscreen] .video-settings-dialog{top:calc(max(env(safe-area
 .help-mode-list{display:grid;gap:8px;margin:0;font-size:12px;line-height:1.4}
 .help-mode-list dt{font-weight:650;color:var(--text)}
 .help-mode-list dd{margin:2px 0 0;color:var(--muted)}
+
+/* Interactive left-edge navigation. No layout mutation or overlay hit target. */
+.edge-back-surface{translate:var(--edge-back-x,0px) 0;will-change:translate;box-shadow:-12px 0 32px #0004;background-color:var(--base)}
+.edge-back-surface.edge-back-settling{transition:translate 180ms cubic-bezier(.22,.75,.25,1)}
+.app[data-edge-dragging=true]{user-select:none;-webkit-user-select:none}
+@media(prefers-reduced-motion:reduce){.edge-back-surface.edge-back-settling{transition:none}}

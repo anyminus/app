@@ -1,5 +1,9 @@
 # Frontend architecture
 
+## Edge-swipe back (0.7.5)
+`useEdgeBack` handles single-touch starts within 30 CSS pixels of the app's left edge on nested routes. Direction lock requires rightward horizontal motion; a 32% distance or a fast 64px minimum swipe commits through the existing `back()` callback. Short gestures animate to their starting position. Root tabs, dialogs, coach panels, video capture/results, ranges and editable controls are excluded. The existing page translates with the finger, not a live preview of the previous screen. Native WebKit/Telegram gestures take precedence when the touch event is no longer cancelable. Reduced motion disables the settle transition. E2E synthetic touch coverage verifies navigation and cancellation; physical iOS/Android acceptance remains required.
+
+
 ## 0.7.0 release consolidation
 Shared `defaultVoiceEffects` is used by guest and authenticated profile defaults. Explicit saved values remain authoritative; preset and zero reset are separate actions. Interactive settings use compact help buttons separate from the native control/label; help does not toggle state. All five audio modes are described according to actual routing in RemoteAudio and hiFiCapture. The mixer uses only the opt-in player tour. See [release notes](releases/v0.7.0.md).
 
