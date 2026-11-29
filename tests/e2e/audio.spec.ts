@@ -18,53 +18,35 @@ test('audio session is prepared for playback and gain graph emits a nonzero sign
 });
 
 
-test.describe('CarPlay Hi-Fi camera transition',()=>{
- test('CarPlay Hi-Fi uses playback session and one mixed MediaStream, then releases it for camera',async({page})=>{
- await page.addInitScript(()=>{
-  const session={type:'auto'};Object.defineProperty(navigator,'audioSession',{configurable:true,value:session});
-  const native=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-  const state={session,cameraCalls:0,monitorAtCamera:-1};Reflect.set(window,'__carplayHiFiTest',state);
-  Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:(c:MediaStreamConstraints)=>{state.cameraCalls++;state.monitorAtCamera=document.querySelectorAll('audio[data-hifi-monitor]').length;return native(c)}});
- });
- const api=await mockApi(page);await page.goto('/#/profile');
- await page.getByRole('combobox',{name:'Режим аудиовыхода',exact:true}).selectOption('carplay-hifi');
- await expect(page.getByRole('combobox',{name:'Режим аудиовыхода',exact:true})).toHaveValue('carplay-hifi');
- await page.reload();await expect(page.getByRole('combobox',{name:'Режим аудиовыхода',exact:true})).toHaveValue('carplay-hifi');
- await page.getByRole('navigation').getByRole('button',{name:'Главная',exact:true}).click();await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
- const monitor=page.locator('audio[data-hifi-monitor]');await expect(monitor).toHaveCount(1);
- expect(await page.evaluate(()=>Reflect.get(window,'__carplayHiFiTest').session.type)).toBe('playback');
- expect(await monitor.evaluate(e=>{const a=e as HTMLAudioElement;return {tracks:(a.srcObject as MediaStream).getAudioTracks().length,paused:a.paused}})).toEqual({tracks:1,paused:false});
- expect(await page.evaluate(()=>Reflect.get(window,'__carplayHiFiTest').cameraCalls)).toBe(0);
- await page.getByRole('button',{name:'Пауза',exact:true}).click();await page.getByRole('button',{name:'Воспроизвести',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();await expect(monitor).toHaveCount(1);
- await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();
- await expect.poll(async()=>await page.getByLabel('Предпросмотр камеры').isVisible()?'preview':(await page.locator('.video-karaoke-error,.karaoke-error').allTextContents()).join(' | ')||'preparing',{timeout:10000}).toBe('preview');await expect(monitor).toHaveCount(0);
- expect(await page.evaluate(()=>Reflect.get(window,'__carplayHiFiTest').monitorAtCamera)).toBe(0);expect(api.media).toBe(2);
- await page.getByRole('button',{name:'Отмена',exact:true}).click();await expect(page.getByLabel('Предпросмотр камеры')).toHaveCount(0);
- await page.getByRole('button',{name:'Воспроизвести',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();await expect(monitor).toHaveCount(1);expect(await page.evaluate(()=>Reflect.get(window,'__carplayHiFiTest').session.type)).toBe('playback');expect(api.media).toBe(2);
- });
+test('replaces obsolete experiments and persists new device-local modes',async({page})=>{
+ await page.addInitScript(()=>localStorage.setItem('anyminus:carplay-hifi-device-v1','true'));
+ await mockApi(page);await page.goto('/#/profile');
+ const select=page.getByRole('combobox',{name:'Режим аудиовыхода',exact:true});
+ await expect(select.locator('option[value="carplay-hifi"],option[value="carplay-native"]')).toHaveCount(0);
+ for(const mode of ['carplay-native-close','carplay-native-44','carplay-session-reset','carplay-web-44','carplay-buffer','carplay-aac-48','carplay-aac-44']){
+  await select.selectOption(mode);await expect(select).toHaveValue(mode);
+ }
+ await page.reload();await expect(select).toHaveValue('carplay-aac-44');
+ await select.selectOption('standard');await expect(select).toHaveValue('standard');
+ expect(await page.evaluate(()=>localStorage.getItem('anyminus:carplay-experiment-device-v2'))).toBeNull();
 });
-
-test('CarPlay Hi-Fi blocked stream falls back to music playback without microphone or additional downloads',async({page})=>{
- await page.addInitScript(()=>{
-  localStorage.setItem('anyminus:carplay-hifi-device-v1','true');const session={type:'auto'};Object.defineProperty(navigator,'audioSession',{configurable:true,value:session});Reflect.set(window,'__hifiSession',session);
-  const native=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){if(this.dataset.hifiMonitor)return Promise.reject(new DOMException('blocked','NotAllowedError'));return native.call(this)};
- });
- const api=await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
- await expect(page.getByText('CarPlay Hi-Fi недоступен. Используется обычный вывод.',{exact:true})).toBeVisible();await expect(page.locator('audio[data-hifi-monitor]')).toHaveCount(0);expect(await page.evaluate(()=>Reflect.get(window,'__hifiSession').type)).toBe('playback');expect(api.media).toBe(2);
+test('44.1 kHz Web Audio keeps musical session',async({page})=>{
+ await page.addInitScript(()=>{localStorage.setItem('anyminus:carplay-experiment-device-v2','carplay-web-44');const session={type:'auto'};Object.defineProperty(navigator,'audioSession',{configurable:true,value:session});const contexts:AudioContext[]=[];const orig=AudioContext.prototype.createGain;AudioContext.prototype.createGain=function(){if(!contexts.includes(this))contexts.push(this);return orig.call(this)};Reflect.set(window,'__test441',{contexts,session});});
+ await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>{const x=Reflect.get(window,'__test441');return x.session.type==='playback'&&x.contexts.some((c:AudioContext)=>c.sampleRate===44100&&c.state==='running')})).toBe(true);
 });
-
-test('CarPlay Native uses ordinary local PCM audio with a suspended Web Audio context',async({page})=>{
+test('CarPlay Native uses ordinary local PCM audio with a closed Web Audio context',async({page})=>{
  await page.addInitScript(()=>{
-  localStorage.setItem('anyminus:carplay-native-device-v1','true');const session={type:'auto'};Object.defineProperty(navigator,'audioSession',{configurable:true,value:session});Reflect.set(window,'__nativeSession',session);
+  localStorage.setItem('anyminus:carplay-experiment-device-v2','carplay-native-close');const session={type:'auto'};Object.defineProperty(navigator,'audioSession',{configurable:true,value:session});Reflect.set(window,'__nativeSession',session);
   const contexts:AudioContext[]=[];const orig=AudioContext.prototype.createGain;AudioContext.prototype.createGain=function(){if(!contexts.includes(this))contexts.push(this);return orig.call(this)};Reflect.set(window,'__nativeContexts',contexts);
  });
- const api=await mockApi(page);await page.goto('/#/profile');await expect(page.getByRole('combobox',{name:'Режим аудиовыхода',exact:true})).toHaveValue('carplay-native');
+ const api=await mockApi(page);await page.goto('/#/profile');await expect(page.getByRole('combobox',{name:'Режим аудиовыхода',exact:true})).toHaveValue('carplay-native-close');
  await page.getByRole('navigation').getByRole('button',{name:'Главная',exact:true}).click();await page.getByRole('button',{name:'Test song one',exact:true}).click();
  await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible({timeout:15000});
  const audio=page.locator('audio[data-native-mix]');await expect(audio).toHaveCount(1);
  const inspect=()=>audio.evaluate(async el=>{const a=el as HTMLAudioElement;const blob=await (await fetch(a.src)).blob();const h=new DataView(await blob.slice(0,44).arrayBuffer());return {src:a.src,channels:h.getUint16(22,true),rate:h.getUint32(24,true),playbackRate:a.playbackRate,preservesPitch:a.preservesPitch,stream:!!a.srcObject}});
  const initial=await inspect();expect(initial.channels).toBe(2);expect(initial.stream).toBe(false);expect(initial.src).toMatch(/^blob:/);
- expect(await page.evaluate(()=>Reflect.get(window,'__nativeSession').type)).toBe('playback');expect(await page.evaluate(()=>Reflect.get(window,'__nativeContexts').every((c:AudioContext)=>c.state!=='running'))).toBe(true);
+ expect(await page.evaluate(()=>Reflect.get(window,'__nativeSession').type)).toBe('playback');expect(await page.evaluate(()=>Reflect.get(window,'__nativeContexts').every((c:AudioContext)=>c.state==='closed'))).toBe(true);
  await page.getByRole('button',{name:'Пауза',exact:true}).click();
  await page.getByRole('button',{name:'Приглушить: Голос артиста'}).click();await expect.poll(async()=>(await inspect()).src,{timeout:10000}).not.toBe(initial.src);
  await page.getByRole('button',{name:'Повысить тональность',exact:true}).click();await expect.poll(async()=>(await inspect()).rate).toBeGreaterThan(initial.rate);

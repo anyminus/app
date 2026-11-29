@@ -16,7 +16,7 @@ export function RouteDiagnosticsSettings(){
 }
 export function PlayerRouteDiagnostics({audio,playing,ready,blocked,onAutoRoute}:{audio:RefObject<RemoteAudio|null>;playing:boolean;ready:boolean;blocked:boolean;onAutoRoute:(compatibility:boolean)=>void}){
  const [enabled,setEnabled]=useState(routeDiagnosticsEnabled),[question,setQuestion]=useState<string|null>(null);
- const applyRoute=useRef(onAutoRoute);applyRoute.current=onAutoRoute;
+ const applyRoute=useRef(onAutoRoute);applyRoute.current=onAutoRoute;const manualRoute=useRef<boolean|null>(null);
  const [marked,setMarked]=useState(false);const lastClock=useRef<{at:number;position:number;speed:number}|null>(null);
  useEffect(()=>{const changed=()=>setEnabled(routeDiagnosticsEnabled());window.addEventListener('anyminus-route-diagnostics',changed);return()=>window.removeEventListener('anyminus-route-diagnostics',changed)},[]);
  useEffect(()=>{if(blocked)setQuestion(null)},[blocked]);
@@ -30,8 +30,8 @@ export function PlayerRouteDiagnostics({audio,playing,ready,blocked,onAutoRoute}
     const elapsed=prev?(now-prev.at)/1000:0,delta=prev?position-prev.position:0;
     const ratio=prev&&elapsed>.3&&elapsed<5&&prev.speed===speed&&delta>=0&&delta<elapsed*speed*2?Math.round(delta/(elapsed*speed)*100)/100:null;
     const reason=observeRoute(a.routeSample(),devices,ratio);
-    if(reason==='auto-low'){setQuestion(old=>old==='high-output-latency'?null:old);if(a.autoRouteCompatibility)applyRoute.current(false);}
-    else if(reason==='auto-confirmed'){if(!a.autoRouteCompatibility)applyRoute.current(true);}
+    if(reason==='auto-low'){setQuestion(old=>old==='high-output-latency'?null:old);if(a.autoRouteCompatibility&&manualRoute.current!==true)applyRoute.current(false);}
+    else if(reason==='auto-confirmed'){if(!a.autoRouteCompatibility&&manualRoute.current!==false)applyRoute.current(true);}
     else if(reason)setQuestion(old=>reason==='high-output-latency'?reason:old??reason);
    }finally{busy=false}
   };
@@ -40,7 +40,7 @@ export function PlayerRouteDiagnostics({audio,playing,ready,blocked,onAutoRoute}
   return()=>{stopped=true;clearInterval(timer);navigator.mediaDevices?.removeEventListener?.('devicechange',device)};
  },[audio,playing,ready,blocked]);
  if(!ready||blocked)return null;
- const modal=question?<RouteQuestion switchOnYes={question==='high-output-latency'} onClose={()=>{if(question==='high-output-latency')latencyRoute.dismiss();setQuestion(null)}} onAnswer={answer=>{answerRoute(answer,question);const a=audio.current;const auto=question==='high-output-latency'&&a&&latencyRoute.answer(answer,a.routeSample());setQuestion(null);if(auto&&answer)applyRoute.current(true)}}/>:null;
+ const modal=question?<RouteQuestion switchOnYes={question==='high-output-latency'||(question==='manual'&&audio.current?.routeSample().mode==='auto')} onClose={()=>{if(question==='high-output-latency')latencyRoute.dismiss();setQuestion(null)}} onAnswer={answer=>{answerRoute(answer,question);const a=audio.current;const auto=question==='high-output-latency'&&a&&latencyRoute.answer(answer,a.routeSample());setQuestion(null);if(question==='manual'&&a?.routeSample().mode==='auto'){manualRoute.current=answer;applyRoute.current(answer);}else if(auto&&answer){manualRoute.current=null;applyRoute.current(true)}}}/>:null;
  const host=document.querySelector('.app');
  return <>{enabled&&<div className="route-diagnostics-controls ds-headphone-survey-actions"><Button variant="secondary" onClick={()=>setQuestion('manual')}>{trUi('Указать CarPlay')}</Button><Button variant="secondary" onClick={()=>{markStutter();setMarked(true)}}>{trUi(marked?'Сбой отмечен':'Отметить заикание')}</Button></div>}{modal&&(host?createPortal(modal,host):modal)}</>
 }
