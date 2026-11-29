@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.6 — 2026-11-29
+- Place Karaoke preset and Reset voice-effects actions in one compact row. Keep the existing preset and zero-reset values unchanged; verify alignment and both actions in E2E.
+
+
 ## 0.7.5 — 2026-11-29
 - Add iOS-style interactive left-edge swipe back to nested routes in browser and Telegram. Short, vertical and interior gestures do not navigate. Keep tab roots, input controls, open dialogs, player tour and video recording/preview protected. Reuse existing navigation and preserve the original mini-player.
 

@@ -1,5 +1,9 @@
 # Frontend architecture
 
+## Compact voice effects actions (0.7.6)
+The karaoke preset and zero-reset remain separate buttons, aligned in a single flex row below the voice effect sliders. Existing DSP and saved preference behavior are unchanged; E2E covers the preset, reset and horizontal alignment.
+
+
 ## Edge-swipe back (0.7.5)
 `useEdgeBack` handles single-touch starts within 30 CSS pixels of the app's left edge on nested routes. Direction lock requires rightward horizontal motion; a 32% distance or a fast 64px minimum swipe commits through the existing `back()` callback. Short gestures animate to their starting position. Root tabs, dialogs, coach panels, video capture/results, ranges and editable controls are excluded. The existing page translates with the finger, not a live preview of the previous screen. Native WebKit/Telegram gestures take precedence when the touch event is no longer cancelable. Reduced motion disables the settle transition. E2E synthetic touch coverage verifies navigation and cancellation; physical iOS/Android acceptance remains required.
 
