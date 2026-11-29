@@ -55,9 +55,9 @@ test('CarPlay name activates native music without a question and diagnostics pre
  await expect(page.locator('audio[data-native-mix]')).toHaveCount(1,{timeout:15000});
  await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
  await expect(page.getByRole('dialog',{name:'Вы подключены к CarPlay?'})).toHaveCount(0);
- await page.getByRole('button',{name:'Отметить заикание',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Отметить заикание',exact:true})).toHaveCount(0);
  const report=await page.evaluate(()=>localStorage.getItem('anyminus:route-diagnostics-log-v1')||'[]');const entries=JSON.parse(report);
- expect(entries.some((e:any)=>e.kind==='auto-route'&&e.answer===true)).toBe(true);expect(entries.some((e:any)=>e.kind==='audible-stutter')).toBe(true);
+ expect(entries.some((e:any)=>e.kind==='auto-route'&&e.answer===true)).toBe(true);
  expect(report).not.toContain('private-device-id');expect(report).not.toContain('CarPlay Private Device');expect(report).not.toContain('private-group-id');
 });
 
@@ -78,12 +78,12 @@ test('auto output uses native music after sustained high latency without a quest
  expect(await page.evaluate(()=>localStorage.getItem('anyminus:audio-output-mode'))).toBe('auto');
 });
 
-test('reported audible stutter switches auto to native even with hidden route and normal clock',async({page})=>{
+test('auto mode does not expose manual stutter button with hidden route and normal clock',async({page})=>{
  await page.addInitScript(()=>{localStorage.setItem('anyminus:audio-output-mode','auto');const session={type:'auto'};Object.defineProperty(navigator,'audioSession',{configurable:true,value:session});Reflect.set(window,'__stutterSession',session);Object.defineProperty(AudioContext.prototype,'outputLatency',{configurable:true,get:()=>.015});Object.defineProperty(navigator.mediaDevices,'enumerateDevices',{configurable:true,value:async()=>[]});});
  const api=await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();
  await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();await expect(page.locator('audio[data-native-mix]')).toHaveCount(0);
- await page.getByRole('button',{name:'Отметить заикание',exact:true}).click();
- await expect(page.locator('audio[data-native-mix]')).toHaveCount(1,{timeout:15000});await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Отметить заикание',exact:true})).toHaveCount(0);
+ await expect(page.locator('audio[data-native-mix]')).toHaveCount(0);await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
  expect(await page.evaluate(()=>Reflect.get(window,'__stutterSession').type)).toBe('playback');expect(api.media).toBe(2);
 });
 test('legacy low-quality CarPlay preference migrates to high quality',async({page})=>{

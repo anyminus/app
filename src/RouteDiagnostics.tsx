@@ -3,7 +3,7 @@ import {X} from 'lucide-react';
 import {BottomSheet,Button,IconButton,SettingsRow,Switch} from './design-system';
 import {t as trUi} from './i18n.mjs';
 import type {RemoteAudio} from './RemoteAudio';
-import {routeDiagnosticsEnabled,setRouteDiagnostics,routeReport,clearRouteLog,observeRoute,outputEvidence,noteDeviceChange,noteAutoRoute,markStutter} from './routeDiagnostics';
+import {routeDiagnosticsEnabled,setRouteDiagnostics,routeReport,clearRouteLog,observeRoute,outputEvidence,noteDeviceChange,noteAutoRoute} from './routeDiagnostics';
 import {createAutoRouteDetector} from './routeEvidence.mjs';
 export function RouteDiagnosticsSettings(){
  const [enabled,setEnabled]=useState(routeDiagnosticsEnabled),[report,setReport]=useState<string|null>(null),[copied,setCopied]=useState(false);
@@ -11,11 +11,10 @@ export function RouteDiagnosticsSettings(){
  return <div className="route-diagnostics-settings"><SettingsRow><span>{title}</span><Switch checked={enabled} onChange={e=>{setRouteDiagnostics(e.target.checked);setEnabled(e.target.checked)}}/></SettingsRow><p className="metadata">{trUi('Сохраняет параметры аудиовыхода локально. Без микрофона и отправки на сервер.')}</p><div className="ds-headphone-survey-actions"><Button variant="secondary" onClick={()=>{setCopied(false);setReport(routeReport())}}>{trUi('Отчёт диагностики')}</Button><Button variant="secondary" onClick={()=>{clearRouteLog();setReport(null)}}>{trUi('Очистить отчёт')}</Button></div>{report!==null&&<BottomSheet label={trUi('Отчёт диагностики')} onClose={()=>setReport(null)}><div className="sheet-title"><h2>{trUi('Отчёт диагностики')}</h2><IconButton label={trUi('Закрыть')} onClick={()=>setReport(null)}><X size={20}/></IconButton></div><textarea aria-label={trUi('Отчёт диагностики')} className="route-diagnostics-report" readOnly value={report} onFocus={e=>e.target.select()}/><Button onClick={()=>void navigator.clipboard?.writeText(report).then(()=>setCopied(true)).catch(()=>{})}>{trUi(copied?'Скопировано':'Копировать')}</Button></BottomSheet>}</div>
 }
 export function PlayerRouteDiagnostics({audio,playing,ready,blocked,onAutoRoute}:{audio:RefObject<RemoteAudio|null>;playing:boolean;ready:boolean;blocked:boolean;onAutoRoute:(compatibility:boolean)=>void}){
- const [enabled,setEnabled]=useState(routeDiagnosticsEnabled),[status,setStatus]=useState<string|null>(null);
+ const [status,setStatus]=useState<string|null>(null);
  const applyRoute=useRef(onAutoRoute);applyRoute.current=onAutoRoute;
  const detector=useRef(createAutoRouteDetector()),owner=useRef<RemoteAudio|null>(null),lastNative=useRef(false);
- const [marked,setMarked]=useState(false);const lastClock=useRef<{at:number;position:number;speed:number;pitch:number}|null>(null);
- useEffect(()=>{const changed=()=>setEnabled(routeDiagnosticsEnabled());window.addEventListener('anyminus-route-diagnostics',changed);return()=>window.removeEventListener('anyminus-route-diagnostics',changed)},[]);
+ const lastClock=useRef<{at:number;position:number;speed:number;pitch:number}|null>(null);
  useEffect(()=>{if(!status)return;const timer=window.setTimeout(()=>setStatus(null),3500);return()=>clearTimeout(timer)},[status]);
  useEffect(()=>{
   if(!ready||!playing||blocked)return;
@@ -37,5 +36,5 @@ export function PlayerRouteDiagnostics({audio,playing,ready,blocked,onAutoRoute}
   return()=>{stopped=true;clearInterval(timer);navigator.mediaDevices?.removeEventListener?.('devicechange',device)};
  },[audio,playing,ready,blocked]);
  if(!ready||blocked)return null;
- return <>{status&&<p className="metadata" role="status">{trUi(status)}</p>}{(enabled||(playing&&audio.current?.routeSample().mode==='auto'&&!audio.current?.autoRouteCompatibility))&&<div className="route-diagnostics-controls ds-headphone-survey-actions"><Button variant="secondary" onClick={()=>{markStutter();setMarked(true);const a=audio.current;if(a?.routeSample().mode==='auto'&&!a.autoRouteCompatibility&&a.playing){noteAutoRoute('reported-audible-stutter',true);applyRoute.current(true)}}}>{trUi(marked?'Сбой отмечен':'Отметить заикание')}</Button></div>}</>
+ return status?<p className="metadata" role="status">{trUi(status)}</p>:null;
 }
