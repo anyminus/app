@@ -439,3 +439,11 @@ html[data-telegram-fullscreen] .video-settings-dialog{top:calc(max(env(safe-area
 .app .video-capture-options input.settings-switch[type=checkbox]::before{width:15px;height:15px}
 .app .video-capture-options input.settings-switch[type=checkbox]:checked::before{transform:translateX(13px)}
 @media(prefers-reduced-motion:reduce){.app input.settings-switch[type=checkbox],.app input.settings-switch[type=checkbox]::before{transition:none}}
+
+/* The preview is space-constrained beside the portrait camera. Let both
+   switches use the full control width rather than wrap inside a half-column. */
+.karaoke-top:has(.video-capture-panel) .video-capture-preview>.video-capture-options{grid-column:1/-1;grid-row:2;gap:1px}
+.karaoke-top:has(.video-capture-panel) .video-capture-preview>.video-capture-options .video-overlay-option:has(.settings-switch){min-height:23px;gap:5px;font-size:11px;line-height:1.15}
+.karaoke-top:has(.video-capture-panel) .video-capture-preview>.video-capture-options .context-check{gap:4px}
+.karaoke-top:has(.video-capture-panel) .video-capture-preview>button:nth-of-type(3){grid-column:2;grid-row:3}
+.karaoke-top:has(.video-capture-panel) .video-capture-preview>.video-capture-hint{grid-column:1;grid-row:3;align-self:center}

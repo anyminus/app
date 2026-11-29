@@ -455,3 +455,6 @@ Keep 300,000,000 compressed bytes, 19,000,000 per stem, up to 512 entries as a m
 
 ### Portrait regression tests (0.6.26 build fix)
 The iPhone-emulated E2E tests now assert the landscape notice blocks mobile interaction, then rotate back before testing mixer and cover controls. They still verify no reload/refetch and preservation of background state. No production behavior or version changes in this CI-only fix.
+
+### Compact preview layout (0.6.27 build fix)
+The two recording switches now span the available control width next to the camera, with the cancel button and recording hint below. The original 140px panel-height regression test remains unchanged; no changes to recording behavior or persistence.
