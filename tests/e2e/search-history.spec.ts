@@ -50,3 +50,7 @@ test('shared favorite button exposes pressed state on catalog rows',async({page}
  await mockApi(page);await page.goto('/#/search');await page.getByRole('textbox',{name:'Поиск песни'}).fill('Test song');
  const row=page.locator('.track-row').filter({has:page.getByRole('button',{name:'Test song one',exact:true})});const heart=row.getByRole('button',{name:'В любимое',exact:true});await expect(heart).toHaveAttribute('aria-pressed','false');await heart.click();const liked=row.getByRole('button',{name:'Убрать из любимого',exact:true});await expect(liked).toHaveAttribute('aria-pressed','true');await liked.click();await expect(heart).toHaveAttribute('aria-pressed','false');
 });
+
+test('shared compact empty state preserves the search hint',async({page})=>{
+ await mockApi(page);await page.goto('/#/search');await expect(page.locator('.ds-empty-inline')).toHaveText('Введите минимум 2 символа');
+});

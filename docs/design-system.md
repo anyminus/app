@@ -44,6 +44,10 @@ Switch and Slider render native checkbox/range inputs with their original event,
 
 StepperPanel centralizes pitch and speed with translated region/output/action labels and independent disabled bounds. Keep existing responsive equal-width geometry and artwork tint (35%, pressed 50%). CaptureAction preserves compact native buttons and callbacks; RecordingBadge and capture start/stop use the shared recording color, DialogHeading provides the existing sound settings title and close action. Sound dialog uses the large radius token; retain native top-layer behavior, safe-area placement, dotted help labels, camera layout and recording/playback logic. Interactive Storybook and existing geometry tests cover the new primitives. CI/device acceptance pending.
 
+## Shared feedback states (0.7.16)
+
+LoadingState uses a polite native status and decorative lightweight spinner, static in reduced motion. ErrorState keeps alert semantics and semantic error colors. EmptyState provides a compact inline or full icon/title/action layout. Notice shares release/karaoke-ready/lyrics wrappers, preserving their existing classes, live regions and callbacks; Toast retains status semantics. Lyrics notification follows the navigation and original mini-player offsets. Catalog/search, favorites and playlist management adopt the new components without new network calls or changes to error text and retry decisions. Both themes have Storybook examples and E2E covers empty states. Skeletons and remaining feature-local messages are follow-up work. CI/device acceptance pending.
+
 ## Follow-up
 
 - Migrate remaining legacy selectors and remove redundant overrides in small tested steps.

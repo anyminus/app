@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.16 — 2026-11-29
+- Shared LoadingState, ErrorState, EmptyState, Notice and Toast for catalog/search, favorites, playlist manager and global notifications. Preserve localized messages, retry/notification callbacks and request behavior. Add semantic error palette, reduced-motion loading indicator, compact empty layouts and safe-area-aware lyrics notification offsets above original mini-player. Storybook and E2E extended; CI/device acceptance pending.
+
 ## 0.7.15 — 2026-11-29
 - Unify pitch/speed panels, compact capture actions, recording badge and sound dialog heading in the design system. Use shared recording and artwork-stepper palette tokens; preserve playback, capture, slider values, localization, geometry and existing native dialog behavior. Add interactive player/capture Storybook examples and extend E2E assertions. CI/device acceptance pending.
 

@@ -1,6 +1,6 @@
 import {useLayoutEffect,useRef} from 'react';
 import type {ComponentPropsWithoutRef,FormEventHandler,KeyboardEvent,ReactNode,Ref} from 'react';
-import {Search,X} from 'lucide-react';
+import {Search,X,LoaderCircle,Check} from 'lucide-react';
 export function SettingsGroup({title,children}:{title:string;children:ReactNode}){
  return <section className="ds-settings-group"><h2 className="ds-section-label">{title}</h2><div className="ds-settings-surface">{children}</div></section>
 }
@@ -67,4 +67,21 @@ export function CaptureAction({record=false,type='button',className='',children,
 export function RecordingBadge(){return <span className="video-karaoke-rec ds-recording-badge">● REC</span>}
 export function DialogHeading({title,closeLabel,onClose}:{title:string;closeLabel:string;onClose:()=>void}){
  return <div className="video-sync-heading ds-dialog-heading"><strong>{title}</strong><button type="button" aria-label={closeLabel} onClick={onClose}><X size={15} aria-hidden="true"/></button></div>
+}
+
+export function LoadingState({children}:{children:ReactNode}){
+ return <p role="status" className="metadata ds-loading"><LoaderCircle size={16} aria-hidden="true"/><span>{children}</span></p>
+}
+export function ErrorState({children}:{children:ReactNode}){
+ return <p role="alert" className="live-error ds-error">{children}</p>
+}
+export function EmptyState({icon,title,children,action,compact=false}:{icon?:ReactNode;title?:string;children?:ReactNode;action?:ReactNode;compact?:boolean}){
+ if(compact)return <p className="metadata ds-empty-inline">{children}</p>;
+ return <div className="empty ds-empty">{icon}{title&&<h2>{title}</h2>}{children&&<p>{children}</p>}{action}</div>
+}
+export function Notice({kind,label,icon,children}:{kind:'release'|'karaoke-ready'|'lyrics';label?:string;icon:ReactNode;children:ReactNode}){
+ return <aside className={kind+'-notification ds-notice'} aria-label={label} role={kind==='lyrics'?'status':undefined}>{icon}{children}</aside>
+}
+export function Toast({children}:{children:ReactNode}){
+ return <div className="toast ds-toast" role="status"><Check size={18} aria-hidden="true"/><span>{children}</span></div>
 }

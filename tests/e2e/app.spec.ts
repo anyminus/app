@@ -172,3 +172,9 @@ test('shared share sheet traps tab focus and closes with Escape',async({page})=>
  await last.focus();await page.keyboard.press('Tab');await expect(first).toBeFocused();await page.keyboard.press('Shift+Tab');await expect(last).toBeFocused();
  await page.keyboard.press('Escape');await expect(sheet).toHaveCount(0);await expect(trigger).toBeFocused();
 });
+
+test('shared empty favorites state offers the existing search action',async({page})=>{
+ await mockApi(page);await page.setViewportSize({width:320,height:664});await page.goto('/#/favorites');
+ const empty=page.locator('.ds-empty');await expect(empty.getByRole('heading',{name:'Твои любимые песни'})).toBeVisible();await empty.getByRole('button',{name:'Найти песни'}).click();await expect(page).toHaveURL(/#\/search$/);
+ await expect(page.getByRole('textbox',{name:'Поиск песни'})).toBeVisible();
+});
