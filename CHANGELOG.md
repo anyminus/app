@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.25 — 2026-11-29
+- Record UTC timestamps for each new karaoke history occurrence and display local dates and times; preserve legacy entries with unknown dates. Use the existing account profile history key. Attempt portrait lock via Telegram Mini Apps API 8+ and supported mobile browsers; show a portrait notice if rotation is not preventable. Desktop layout unchanged.
+
 ## 0.6.24 — 2026-11-29
 - Replace the step-by-step onboarding with contextual question-mark help for mixer, pitch, speed, cover, recording and sound settings. Native help dialogs preserve playback and settings, including over the existing sound dialog. Translate descriptions into all five supported languages.
 

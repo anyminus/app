@@ -1,5 +1,8 @@
 # Frontend architecture
 
+## Timestamped history and mobile portrait orientation (0.6.25)
+The existing `anyminus:real-history` serialized value now contains `{trackId,startedAt}` entries, with ISO UTC timestamp at actual playback start; legacy string IDs normalize to null dates without a fabricated timestamp. Repeated playback sessions remain distinct. The account profile SQL RPC already accepts serialized string values for this key, and the analytics database already has started_at/completed_at timestamptz. Verify the deployed Worker accepts the new serialized history shape. Telegram locks the current orientation only when portrait (API 8+); browser screen.orientation.lock is best effort, with a mobile-only landscape notice when unavailable.
+
 ## Contextual help (0.6.24)
 The player no longer mounts the sequential tour or camera-free tour demos. ContextHelp is shared by the mixer and recording controls; each help button opens a native modal without changing a setting or invoking media access. A second native dialog stacks above sound settings. All explanations use the existing five-language dictionary. Existing profile storage keys and recording preferences are retained for compatibility.
 

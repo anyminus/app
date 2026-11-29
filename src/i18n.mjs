@@ -1,6 +1,9 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+"Дата не сохранена":["Date not recorded","Datum nicht gespeichert","Fecha no registrada","Η ημερομηνία δεν αποθηκεύτηκε"],
+"Поверните телефон вертикально":["Turn your phone upright","Drehe dein Telefon ins Hochformat","Gira el teléfono a la posición vertical","Γυρίστε το τηλέφωνο κάθετα"],
+"AnyMinus работает в портретном режиме.":["AnyMinus works in portrait mode.","AnyMinus funktioniert im Hochformat.","AnyMinus funciona en modo vertical.","Το AnyMinus λειτουργεί σε κατακόρυφη προβολή."],
 "Управляйте громкостью музыки и оригинального голоса исполнителя независимо друг от друга.":["Adjust the music and original artist's vocals independently.","Regle Musik und Originalgesang unabhängig voneinander.","Ajusta por separado la música y la voz original del artista.","Ρυθμίστε ανεξάρτητα την ένταση της μουσικής και της αρχικής φωνής."],
 "Регулируйте громкость сопровождения. Нажмите на ноту, чтобы отключить или вернуть звук.":["Adjust the backing track volume. Tap the note to mute or unmute.","Regle die Lautstärke der Begleitung. Tippe auf die Note, um den Ton ein- oder auszuschalten.","Ajusta el volumen del acompañamiento. Toca la nota para silenciarlo o reactivarlo.","Ρυθμίστε την ένταση της συνοδείας. Πατήστε τη νότα για σίγαση ή επαναφορά."],
 "Оставьте немного голоса исполнителя для подсказки при пении или отключите его полностью.":["Keep some original vocals as a singing guide or mute them completely.","Lass etwas Originalgesang als Singhilfe hörbar oder schalte ihn ganz aus.","Deja un poco de voz original como guía para cantar o silénciala por completo.","Κρατήστε λίγο από την αρχική φωνή ως οδηγό ή απενεργοποιήστε την εντελώς."],

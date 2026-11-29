@@ -7,7 +7,7 @@ An account follows the verified Telegram user across Safari, Chrome, Telegram Mi
 
 ## State and ownership
 - Library: ordered favorite track IDs, favorite playlist IDs, playlists and track order.
-- Search history: normalized existing 20-entry history. Singing history: distinct occurrences; repeated track IDs must not be deduplicated.
+- Search history: normalized existing 20-entry history. Singing history: distinct occurrences `{trackId,startedAt}` with UTC ISO timestamp or null for legacy records; repeated track IDs must not be deduplicated. The existing serialized `anyminus:real-history` key is retained.
 - Personal settings: language, theme, name if editable, lyric font, auto-scroll, cover background, remember-per-track switch, artist tab preferences, notification subscriptions and status, onboarding flags.
 - Sound: per-track music/vocal volumes, mute states, pitch, speed; mixer visibility; audio output compatibility mode; recording levels, microphone boost, echo/reverb, recording latency/CarPlay compensation, monitoring volume/preference, smart vocal mix/offset, latency calibration, HiFi and mastering (where supported). Do not overwrite unsupported experimental fields from main.
 - Track metadata is public cache; rebuild/fetch on demand. Downloaded stems, binary recordings, local hardware permissions, actual device/microphone IDs, browser credentials and tokens are never part of the profile. Audit events remain server-owned, separate from editable profile.
