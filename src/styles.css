@@ -447,3 +447,12 @@ html[data-telegram-fullscreen] .video-settings-dialog{top:calc(max(env(safe-area
 .karaoke-top:has(.video-capture-panel) .video-capture-preview>.video-capture-options .context-check{gap:4px}
 .karaoke-top:has(.video-capture-panel) .video-capture-preview>button:nth-of-type(3){grid-column:2;grid-row:3}
 .karaoke-top:has(.video-capture-panel) .video-capture-preview>.video-capture-hint{grid-column:1;grid-row:3;align-self:center}
+
+/* Keep the recording preview below the existing 140px budget. */
+.karaoke-top:has(.video-capture-panel) .video-capture-preview{row-gap:2px}
+.karaoke-top:has(.video-capture-panel) .video-capture-preview>.video-capture-options{gap:0}
+.karaoke-top:has(.video-capture-panel) .video-capture-preview>.video-capture-options .video-overlay-option:has(.settings-switch){min-height:20px}
+.karaoke-top:has(.video-capture-panel) .video-capture-preview>.video-capture-options input.settings-switch[type=checkbox]{height:19px;min-height:19px;width:32px;min-width:32px}
+.karaoke-top:has(.video-capture-panel) .video-capture-preview>.video-capture-options input.settings-switch[type=checkbox]::before{width:13px;height:13px}
+.karaoke-top:has(.video-capture-panel) .video-capture-preview>.video-capture-options input.settings-switch[type=checkbox]:checked::before{transform:translateX(13px)}
+.karaoke-top:has(.video-capture-panel) .video-capture-preview>button:nth-of-type(3){min-height:30px;padding-block:3px}

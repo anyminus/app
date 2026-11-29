@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.28 — 2026-11-29
+- Remove separate header help badges. Restore one manually launched short player tour highlighting real controls and temporarily expanding the mixer; keep detailed contextual help inside settings. Tighten recording preview spacing to meet the existing 140px regression limit.
+
 ## 0.6.27 — 2026-11-29
 - Replace binary settings checkboxes with accessible native-input switch styling. Keep existing setting state, labels, keyboard and profile persistence. Retrieve Telegram profile photos via the authenticated avatar endpoint when the signed launch photo is absent or fails to load.
 

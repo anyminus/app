@@ -1,5 +1,8 @@
 # Frontend architecture
 
+## Short player tour (0.6.28)
+One question-mark button opens a concise, localized tour of real player controls. No auto-start, no camera/microphone permission, no playback setting changes. The mixer temporarily expands on relevant steps and returns to its prior persisted state. Detailed ContextHelp remains in mixer and audio settings. Recording preview switch spacing is reduced without changing the existing height assertion.
+
 ## Settings switches and avatar fallback (0.6.27)
 Existing native checkboxes retain their checked, disabled, change and label semantics, with CSS switch visuals. The profile first tries the verified Telegram login photo URL, then requests `/v1/profile/avatar` using the existing bearer if absent or broken. A bounded JPEG response is kept in component memory only; no bot credential or photo is persisted locally. Missing or private photos fall back to the default icon.
 
