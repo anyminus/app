@@ -526,3 +526,8 @@ History, favorites and playlists revalidate cached non-ready track IDs on entry/
 ### 0.7.32 — cross-tab regression route fix
 
 0.7.32: CI #46242412441 compiled and passed the video mirror E2E and the complete second shard (98 passed). First shard failed only at the last click in the cross-tab authentication regression, after successful renewed session, deep-link and secret-storage assertions. Full-screen track playback does not expose bottom navigation. Exercise the ordinary hash profile route in the same tab and retain the visible account and one-renewal assertion. No production feature logic changed. New CI/Pages and physical-device acceptance pending.
+
+
+### 0.7.33 — portrait navigation regression
+
+0.7.33: CI 46242764008 passed shard 1 (99 tests), including cross-tab authorization; shard 2 passed 97 tests, including mirrored video, but a legacy navigation test attempted a tap through the intentional portrait-only guard on a landscape viewport. Preserve touch-target and geometry assertions in portrait and landscape; test mobile rotation explicitly, require the landscape overlay to intercept the underlying button, then return to portrait and verify navigation is usable. Mock API and deterministic orientation events avoid resize timing races. No production behavior changed. New CI/Pages and physical-device acceptance pending.

@@ -1,9 +1,10 @@
 import {mockApi} from './fixture';
 import {test,expect} from '@playwright/test';
 test('bottom navigation is compact and keeps usable touch targets',async({page})=>{
- for(const size of [{width:390,height:664},{width:320,height:568},{width:667,height:375}]){
+ await mockApi(page);
+ for(const size of [{width:390,height:664},{width:320,height:568},{width:540,height:720}]){
  await page.setViewportSize(size);await page.goto('/#/profile');
- const nav=page.getByRole('navigation',{name:'Навигация'});await expect(nav).toBeVisible();await expect(nav.getByRole('button',{name:'Профиль'})).toHaveAttribute('aria-current','page');await expect(page.locator('.ds-settings-group')).toHaveCount(4);
+ const nav=page.getByRole('navigation',{name:'Навигация'});await expect(page.locator('.portrait-notice')).toHaveCount(0);await expect(nav).toBeVisible();await expect(nav.getByRole('button',{name:'Профиль'})).toHaveAttribute('aria-current','page');await expect(page.locator('.ds-settings-group')).toHaveCount(4);
  const b=await nav.boundingBox();expect(b!.height).toBeCloseTo(60,0);expect(b!.y+b!.height).toBeCloseTo(size.height-6,0);expect(b!.x).toBeGreaterThanOrEqual(8);expect(b!.x+b!.width).toBeLessThanOrEqual(size.width-8);
  const buttons=await nav.getByRole('button').all();expect(buttons).toHaveLength(4);
  for(const button of buttons){const r=await button.boundingBox();expect(r!.height).toBeGreaterThanOrEqual(44);expect(r!.width).toBeGreaterThanOrEqual(44)}
@@ -54,4 +55,35 @@ test('lyrics notifications open a separate profile subroute with count and remov
  await mockApi(page);await page.setViewportSize({width:320,height:664});
  await page.addInitScript(()=>{localStorage.setItem('anyminus:lyrics-subscriptions',JSON.stringify({'102':{state:'waiting',track:{providerTrackId:'102',title:'Waiting lyrics',artist:'Test artist',durationMs:8000}}}))});
  await page.goto('/#/profile');const link=page.getByRole('button',{name:'Уведомления о текстах',exact:true});await expect(link).toHaveAttribute('aria-description','1');await expect(page.locator('.ds-profile .lyric-notice-row')).toHaveCount(0);await link.click();await expect(page).toHaveURL(/#\/lyrics-notifications$/);await expect(page.getByRole('navigation').getByRole('button',{name:'Профиль',exact:true})).toHaveAttribute('aria-current','page');await expect(page.getByText('Waiting lyrics',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Удалить подписку'}).click();await expect(page.getByText('Пока пусто.',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Назад',exact:true}).click();await expect(page).toHaveURL(/#\/profile$/);await expect(link).toHaveCount(0);
+});
+
+
+test('portrait-only mobile guard blocks landscape interaction and restores portrait navigation',async({page})=>{
+ await mockApi(page);
+ // Explicit orientation events make this independent of Chromium's emulated
+ // screen resize timing. Exercise the actual mobile guard, not a CSS bypass.
+ await page.addInitScript(()=>{
+  let orientation='portrait-primary';
+  Object.defineProperty(screen.orientation,'type',{configurable:true,get:()=>orientation});
+  Reflect.set(window,'__setTestOrientation',(type:string)=>{orientation=type;screen.orientation.dispatchEvent(new Event('change'));});
+ });
+ await page.setViewportSize({width:390,height:664});await page.goto('/#/profile');
+ const nav=page.getByRole('navigation',{name:'Навигация'}),selected=nav.getByRole('button',{name:'Профиль',exact:true});
+ await expect(selected).toHaveAttribute('aria-current','page');
+ // Wait for Telegram/browser mode initialization before rotating.
+ await expect(page.getByRole('button',{name:'Войти через Telegram',exact:true})).toBeVisible();
+ await page.setViewportSize({width:667,height:375});
+ await page.evaluate(()=>Reflect.get(window,'__setTestOrientation')('landscape-primary'));
+ const guard=page.locator('.portrait-notice');
+ await expect(guard).toBeVisible();
+ await expect(guard).toContainText('Поверните телефон вертикально');
+ const bounds=(await guard.boundingBox())!;expect(bounds.width).toBeCloseTo(667,0);expect(bounds.height).toBeCloseTo(375,0);
+ // Preserve compact geometry checks behind the guard, and verify the
+ // overlay intercepts the navigation target instead of trying to click it.
+ const bar=(await nav.boundingBox())!;expect(bar.height).toBeCloseTo(60,0);expect(bar.y+bar.height).toBeCloseTo(369,0);
+ for(const button of await nav.getByRole('button').all()){const b=(await button.boundingBox())!;expect(b.width).toBeGreaterThanOrEqual(44);expect(b.height).toBeGreaterThanOrEqual(44)}
+ expect(await selected.evaluate(el=>{const r=el.getBoundingClientRect();return !!document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('.portrait-notice')})).toBe(true);
+ await page.setViewportSize({width:390,height:664});
+ await page.evaluate(()=>Reflect.get(window,'__setTestOrientation')('portrait-primary'));
+ await expect(guard).toHaveCount(0);await selected.click();await expect(page.getByRole('heading',{name:'Профиль',exact:true})).toBeVisible();
 });
