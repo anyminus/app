@@ -92,3 +92,7 @@ Mini App shares use `https://t.me/anyminusbot?startapp=...&mode=fullscreen` for 
 
 ### Production recording promotion (0.6.19)
 Recording features from prototype 0.6.18 now use the existing shared authenticated recording-audio API and local guest keys in production. No database migration or API change. Do not reset saved preferences. Monitor activation is explicit per take and off by default. Main remains production; no EXP badges or colors. See docs/smart-vocal-mix.md for DSP, calibration, encoding limitations and acceptance tests.
+
+
+### 0.7.13 — cached list readiness
+History, favorites and playlists revalidate cached non-ready track IDs on entry/foreground and every 60 seconds while visible. Deduplicate repeated performances; bounded batches of 20 with at most 3 concurrent status GETs, 15s minimum refresh interval, cancel on navigation and stop batch on 429. Only verified ready responses promote cached rows; failures or non-ready responses never erase known readiness. Preserve metadata, dates, order and existing visual design; no enqueue, provider or audio download added. Player readiness follows the shared cache path. CI/device acceptance pending.

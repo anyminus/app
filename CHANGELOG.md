@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.13 — 2026-11-29
+- Refresh stale non-ready cached tracks on history/favorites/playlist entry and foreground, then once per minute while visible. Deduplicate track IDs, up to 20 checks per cycle and three concurrent, abort on navigation, preserve known ready pairs on failed checks. A verified ready response updates all repeated rows, no enqueue or media download. Player readiness uses the same confirmed-row cache path. E2E regression; CI/device verification pending.
+
 ## 0.7.12 — 2026-11-29
 - Centralize Button, IconButton, ScreenHeader and SearchField in the shared design system. Migrate 20 existing App actions, catalog/detail/playlist headers and playlist form submit. Retain existing feature styles, event handlers, synchronous search focus and translations. Favorite icon controls now expose aria-pressed when active state is supplied. Add component stories in both themes and search/favorite regressions. CI and physical-device acceptance pending.
 

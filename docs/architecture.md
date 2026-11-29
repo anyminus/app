@@ -493,3 +493,7 @@ The two recording switches now span the available control width next to the came
 
 ## Karaoke admission hotfix (0.7.9)
 Keep the operation jobId distinct from playable pairOperationId. Explicit retry of a failed job with a valid operation ID calls the existing authenticated /demo/queue/requeue API; the DB remains authoritative for eligibility and deduplication. Keep active and ready jobs unchanged. Surface safe API error codes. Live DB showed 48 callback_http_4xx failures in the prior 12h; callback transport is a separate unresolved backend incident. CI and device acceptance pending.
+
+
+### 0.7.13 — cached list readiness
+History, favorites and playlists revalidate cached non-ready track IDs on entry/foreground and every 60 seconds while visible. Deduplicate repeated performances; bounded batches of 20 with at most 3 concurrent status GETs, 15s minimum refresh interval, cancel on navigation and stop batch on 429. Only verified ready responses promote cached rows; failures or non-ready responses never erase known readiness. Preserve metadata, dates, order and existing visual design; no enqueue, provider or audio download added. Player readiness follows the shared cache path. CI/device acceptance pending.

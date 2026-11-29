@@ -48,3 +48,7 @@ References: [Apple HIG](https://developer.apple.com/design/human-interface-guide
 
 ### 0.7.9 — queue error behavior
 Existing queue controls and error styling are retained. Explicit retry can be offered for an existing failed operation; backend eligibility decides the outcome. Safe API error code may accompany existing localized error copy. CI/device acceptance pending.
+
+
+### 0.7.13 — cached list readiness
+History, favorites and playlists revalidate cached non-ready track IDs on entry/foreground and every 60 seconds while visible. Deduplicate repeated performances; bounded batches of 20 with at most 3 concurrent status GETs, 15s minimum refresh interval, cancel on navigation and stop batch on 429. Only verified ready responses promote cached rows; failures or non-ready responses never erase known readiness. Preserve metadata, dates, order and existing visual design; no enqueue, provider or audio download added. Player readiness follows the shared cache path. CI/device acceptance pending.
