@@ -37,3 +37,6 @@ Authenticated API with existing Telegram bearer. Server verifies the token and d
 
 ## Rollout
 Apply database migration and verify permissions first, deploy actual demo-search worker, then frontends. Keep existing recording API compatible during transition. Add integration tests, changelog and release/deployment status; do not create formal main releases without owner command. Version increment only for new functionality, not build fixes.
+
+## Session continuity (0.7.1)
+A stable in-memory account token alias keeps React profile/player mounted while the transport uses renewed short access tokens. Verified login can enroll a P-256 non-exportable IndexedDB key; the server returns a separate 30-day renewal credential bound to that key. Browser and Mini App storage are separate; a different signed Mini App launch is verified independently. The API refreshes before expiry or on an authenticated 401, then retries once. Network/DB errors do not call logout. Explicit logout invalidates in-memory aliases and deletes the local device record. No unbounded login: expiry, storage loss or revoked signing key requires reauthentication. Server-side device revocation and replay protection beyond the short proof timestamp window are not implemented. Cross-origin IndexedDB support and worker deployment require live verification.

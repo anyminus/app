@@ -189,7 +189,7 @@ function AppContent({telegram,query,setQuery}:{telegram:ReturnType<typeof useTel
    if(next.state==='ready'&&validPairId(next.pairOperationId)){confirmRowReady({...track,pairOperationId:next.pairOperationId,lyricsFormat:next.lyricsFormat,readyObserved:true});return}
    throw Error(trUi('Не удалось добавить в очередь. Попробуйте ещё раз.'));
   }catch(e){
-   if(e instanceof Error&&'status' in e&&e.status===401){api.invalidateAuth();if(telegram.getToken())telegram.logout();setAuthRequired(id);return}
+   if(e instanceof Error&&'status' in e&&e.status===401){api.invalidateAuth();if(!telegram.getToken())setAuthRequired(id);else setQueueErrors(old=>({...old,[id]:trUi('Не удалось добавить в очередь. Попробуйте ещё раз.')}));return}
    setQueueErrors(old=>({...old,[id]:e instanceof Error&&e.message===trUi('Текст отсутствует')?e.message:trUi('Не удалось добавить в очередь. Попробуйте ещё раз.')}));
   }finally{queueLocks.current.delete(id);setQueueBusy(old=>{const next={...old};delete next[id];return next})}
  }

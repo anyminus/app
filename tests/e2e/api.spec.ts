@@ -370,3 +370,10 @@ test('browser OAuth exchange exposes safe server error code without leaking cred
 });
 
 test('Mini App fetches authenticated avatar when initData has no photo',async({page})=>{await mockApi(page,'accepted');let requests=0;await page.route(/^https:\/\/[^/]+\/v1\/profile\/avatar$/,async r=>{const headers={'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'authorization','Access-Control-Allow-Methods':'GET, OPTIONS'};if(r.request().method()==='OPTIONS'){await r.fulfill({status:204,headers});return}requests++;expect(r.request().headers().authorization).toBe('Bearer test-telegram-only');await r.fulfill({json:{photo:'data:image/jpeg;base64,/9j/4P/Z'},headers})});await page.goto('/#/profile');await expect(page.getByRole('heading',{name:'Test Telegram'})).toBeVisible();await expect.poll(()=>requests).toBeGreaterThan(0);});
+
+test('authenticated profile stays mounted after unrelated API 401',async({page})=>{
+ await mockApi(page,'accepted');await page.goto('/#/profile');await expect(page.getByRole('heading',{name:'Test Telegram'})).toBeVisible();
+ await page.route(/^https:\/\/[^/]+\/demo\/karaoke\/status(?:\?|$)/,r=>r.fulfill({status:401,headers:{'Access-Control-Allow-Origin':'*'},json:{error:{code:'authentication_required'}}}));
+ await page.goto('/#/track/102');await page.waitForTimeout(500);await page.goto('/#/profile');
+ await expect(page.getByRole('heading',{name:'Test Telegram'})).toBeVisible();
+});

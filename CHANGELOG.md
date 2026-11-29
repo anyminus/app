@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.1 — 2026-11-29
+- Preserve the verified profile and player across token renewal and ordinary API 401 responses. Add device-bound renewal with non-exportable P-256 key in IndexedDB, separate Mini App/browser records and a 30-day absolute lifetime. Renew on foreground and before expired requests; retry one rejected authenticated request. Raw Telegram launch data is never persisted. Backend deployment and device acceptance required.
+
 ## 0.7.0 — 2026-11-29
 - Release notes use collapsible feature groups and localized workflow infographics. Publish via Actions only after successful CI and Pages, with explicit owner approval. Dry vocal centering tests explicitly disable stereo ambience while retaining their original channel equality assertion.
 - Consolidate Telegram Mini App, account profiles, player and recording improvements since 0.6.2. See [release notes](docs/releases/v0.7.0.md).
