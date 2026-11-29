@@ -24,7 +24,7 @@ export function createTabHistory(initialHash){
  return {
   get active(){return active},
   get current(){return current},
-  peek(){const s=stacks[active];return s.length>1?s.at(-2):'#/home'},
+  peek(){const s=stacks[active];return s.at(-2)??'#/home'},
   push(hash){
    const next=clean(hash);if(next===current)return current;
    const page=parseRoute(next).page;
@@ -41,11 +41,11 @@ export function createTabHistory(initialHash){
    if(!roots.includes(tab))return current;
    if(tab===active)stacks[tab]=[rootHash(tab)];
    else{leave();active=tab}
-   current=stacks[active].at(-1);return current;
+   current=stacks[active].at(-1)??rootHash(active);return current;
   },
   back(){
    const s=stacks[active];
-   if(s.length>1){s.pop();current=s.at(-1)}
+   if(s.length>1){s.pop();current=s.at(-1)??rootHash(active)}
    else{active='home';stacks.home=['#/home'];current='#/home'}
    return current;
   },

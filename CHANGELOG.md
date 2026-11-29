@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.20 — 2026-11-29
+- Fix CI #309 TS2345 in App.tsx: tab history peek, select and back always return a string route with explicit root fallback. Preserve navigation and preview behavior and all existing tests; add root/deep-link regression. New CI and device acceptance pending.
+
 ## 0.7.19 — 2026-11-29
 - Add bounded independent in-memory tab stacks, selected-tab indication for nested routes, reselection to root, optional Telegram/browser selection haptics, and inert cached previous-screen previews during edge back. Do not resume playback by tab switching or retain live media/DOM handlers. Expand portrait tablet shell to 720px and add high-contrast focus/selection treatment. Add unit/E2E checks; CI and physical-device acceptance pending. Full live swipe preview, accessibility audit and visual screenshot matrix remain follow-up.
 

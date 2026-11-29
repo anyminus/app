@@ -204,3 +204,7 @@ test('deep links and external hash changes remain valid',()=>{
  const nav=createTabHistory('#/track/101');assert.equal(nav.back(),'#/home');
  nav.sync('#/profile');nav.push('#/history');nav.sync('#/profile');assert.equal(nav.active,'profile');assert.equal(nav.current,'#/profile');
 });
+
+test('tab history always returns a valid previous route including root and deep links',()=>{
+ const nav=createTabHistory('#/search');assert.equal(nav.peek(),'#/home');nav.push('#/artist/Test?author_id=42');assert.equal(nav.peek(),'#/search');nav.back();assert.equal(nav.peek(),'#/home');nav.select('profile');assert.equal(nav.peek(),'#/home');nav.push('#/settings');assert.equal(nav.peek(),'#/profile');assert.equal(nav.back(),'#/profile');assert.equal(nav.peek(),'#/home');
+});

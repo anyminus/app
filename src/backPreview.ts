@@ -1,4 +1,3 @@
-import type {RefObject} from 'react';
 // In-memory inert preview only, never a second live React tree or media element.
 export function createBackPreviews(){
  const cache=new Map<string,{node:HTMLElement;offset:number}>();
