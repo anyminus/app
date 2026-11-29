@@ -18,21 +18,21 @@ export function createDemoApi(origin,fetcher=fetch){
  const rawCall=client(origin,fetcher);let session=null,inflight=null;
  // The UI holds a stable alias for the lifetime of one verified account.
  // Only that alias is substituted; old aliases remain blocked after logout.
- let activeTelegram=null,renewTelegram=null,telegramExpires=0;const telegramAliases=new Set();
+ let activeTelegram=null,activeAlias=null,renewTelegram=null,telegramExpires=0;const telegramAliases=new Set();
  async function call(path,options={}){
   const supplied=options.token;
   if(!supplied||!telegramAliases.has(supplied))return rawCall(path,options);
-  if(!activeTelegram||!renewTelegram)throw new ApiError(401,0,path);
+  if(supplied!==activeAlias||!activeTelegram||!renewTelegram)throw new ApiError(401,0,path);
   const original=activeTelegram,renew=renewTelegram;
   let token=original;
   if(telegramExpires<=Date.now()){
    token=await abortable(renew(),options.signal);
-   if(!token||renew!==renewTelegram||token!==activeTelegram)throw new ApiError(401,0,path);
+   if(!token||supplied!==activeAlias||renew!==renewTelegram||token!==activeTelegram)throw new ApiError(401,0,path);
   }
   try{return await rawCall(path,{...options,token})}catch(e){
-   if(e.status!==401||options.signal?.aborted||renew!==renewTelegram)throw e;
+   if(e.status!==401||options.signal?.aborted||supplied!==activeAlias||renew!==renewTelegram)throw e;
    const next=activeTelegram!==token?activeTelegram:await abortable(renew(),options.signal);
-   if(!next||next===token||renew!==renewTelegram||next!==activeTelegram)throw e;
+   if(!next||next===token||supplied!==activeAlias||renew!==renewTelegram||next!==activeTelegram)throw e;
    // Authentication failures are rejected before side effects by the worker.
    return rawCall(path,{...options,token:next});
   }
@@ -53,8 +53,8 @@ export function createDemoApi(origin,fetcher=fetch){
  /** @param {Array<{playbackId:string,trackId:string,mode:string,kind:string}>} events @param {string} token @param {AbortSignal} [signal] */
  analytics:(events,token,signal)=>call('/v1/analytics/events',{method:'POST',body:{events},token,signal}),
  invalidateAuth:()=>{session=null},
- setTelegramTransport:(alias,token,expires,renew)=>{telegramAliases.add(alias);activeTelegram=token;telegramExpires=expires;renewTelegram=renew},
- clearTelegramTransport:()=>{activeTelegram=null;telegramExpires=0;renewTelegram=null},
+ setTelegramTransport:(alias,token,expires,renew)=>{telegramAliases.add(alias);activeAlias=alias;activeTelegram=token;telegramExpires=expires;renewTelegram=renew},
+ clearTelegramTransport:()=>{activeAlias=null;activeTelegram=null;telegramExpires=0;renewTelegram=null},
  telegramDevice:(token,publicKey,signal)=>rawCall('/v1/auth/telegram/device',{method:'POST',body:{publicKey},token,signal}),
  telegramRenew:(proof,signal)=>rawCall('/v1/auth/telegram/renew',{method:'POST',body:proof,signal}),
  telegram:(initData,signal)=>call('/v1/auth/telegram',{method:'POST',body:{initData},signal}),

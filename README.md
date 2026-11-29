@@ -58,3 +58,6 @@ Provider-ranked artist songs use explicit 20-track continuation where available.
 
 ### Непрерывность авторизации (0.7.1)
 Короткие токены обновляются автоматически через отдельную привязанную к устройству сессию до 30 дней. Переходы между страницами и отдельные ошибки API не являются выходом. Требуется обновлённый demo-search Worker; при недоступности продления сохраняется текущий профиль, но защищённые запросы могут потребовать повторного входа.
+
+### Ссылки в релизах
+[Telegram Mini App](https://t.me/anyminusbot?startapp&mode=fullscreen) · [Веб-приложение](https://anyminus.github.io/app/) · [Профиль в Telegram](https://t.me/anyminusbot?startapp=profile&mode=fullscreen). В релизах добавлять проверенные прямые ссылки на функции, инструкции, changelog и обратную связь в соответствующих раскрывающихся разделах, на обоих языках.

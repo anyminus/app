@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.2 — 2026-11-29
+- Correct authenticated search fixture CORS preflight; retain account isolation across transport aliases and the Mini App launch signature during tab recovery. Add direct launch, feature and documentation links to bilingual 0.7.0 notes; support approved notes-only edits of existing releases independently of current source version.
+
+
 ## 0.7.1 — 2026-11-29
 - Preserve the verified profile and player across token renewal and ordinary API 401 responses. Add device-bound renewal with non-exportable P-256 key in IndexedDB, separate Mini App/browser records and a 30-day absolute lifetime. Renew on foreground and before expired requests; retry one rejected authenticated request. Raw Telegram launch data is never persisted. Backend deployment and device acceptance required.
 

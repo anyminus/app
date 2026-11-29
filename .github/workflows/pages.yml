@@ -166,9 +166,14 @@ jobs:
           notes_edit=false
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             notes_approved=$(git log -1 --format=%B "$GITHUB_SHA" | git interpret-trailers --parse | sed -n 's/^Release-Notes-Approved: //p')
-            if [[ "$notes_approved" == "$version" ]]; then notes_edit=true; fi
             approved=$(git log -1 --format=%B "$GITHUB_SHA" | git interpret-trailers --parse | sed -n 's/^Release-Approved: //p')
-            [[ "$approved" == "$version" || "$notes_edit" == true ]] || { echo "Release approval trailer must match source version exactly"; exit 1; }
+            if [[ -n "$notes_approved" ]]; then
+              [[ "$notes_approved" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && -z "$approved" ]] || { echo "Invalid or ambiguous notes-only approval"; exit 1; }
+              notes_edit=true
+              version="$notes_approved"
+            else
+              [[ "$approved" == "$version" ]] || { echo "Release approval trailer must match source version exactly"; exit 1; }
+            fi
           fi
           tag="v$version"
           notes="docs/releases/$tag.md"

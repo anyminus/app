@@ -125,7 +125,7 @@ export function useTelegramAuth(){
   try{
    const previous=await readDevice(kind);
    if(version!==generation.current||ref.current?.token!==next.token)return;
-   if(previous?.subject===subject&&(kind==='browser'||previous.signature===signature)){device.current=previous;return}
+   if(previous?.subject===subject&&(kind==='browser'||!signature||previous.signature===signature)){device.current=previous;if(kind==='mini'&&previous.signature)persist(next,kind,previous.signature);return}
    const key=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']);
    const publicKey=base64url(await crypto.subtle.exportKey('raw',key.publicKey));
    const r=await api.telegramDevice(next.token,publicKey,AbortSignal.timeout(12000));
@@ -133,7 +133,7 @@ export function useTelegramAuth(){
    const record:DeviceSession={renewalToken:r.renewalToken,expires:Date.now()+r.expiresIn*1000,key:key.privateKey,subject,name:next.name,photoUrl:next.photoUrl,signature};
    device.current=record;await saveDevice(kind,record);
   }catch{/* Backend rollout or unavailable device storage: keep the verified short session. */}
- },[]);
+ },[persist]);
  const recover=useCallback(async(kind:DeviceMode,data='')=>{
   const version=generation.current,record=await readDevice(kind);
   if(!record||version!==generation.current||ref.current||(kind==='mini'&&data&&record.signature!==launchSignature(data)))return false;
