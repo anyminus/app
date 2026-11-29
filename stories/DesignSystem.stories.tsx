@@ -1,5 +1,6 @@
+import {useState} from 'react';
 import type {Meta,StoryObj} from '@storybook/react';
-import {SettingsGroup,NavigationItem,Button,IconButton,ScreenHeader,SearchField} from '../src/design-system';
+import {SettingsGroup,NavigationItem,Button,IconButton,ScreenHeader,SearchField,Switch,Slider,SettingsRow,BottomSheet} from '../src/design-system';
 import {House,Search,Heart,UserRound,ArrowLeft,Share2} from 'lucide-react';
 const meta={title:'Design System/Settings and navigation',component:SettingsGroup,decorators:[Story=><div className="app dark" style={{width:360,minHeight:0,padding:16}}><Story/></div>]} satisfies Meta<typeof SettingsGroup>;
 export default meta;
@@ -11,3 +12,7 @@ export const NavigationLight:StoryObj<typeof meta>={...Navigation,decorators:[St
 
 export const Controls:StoryObj<typeof meta>={args:{title:'Controls',children:<div style={{display:'grid',gap:12,padding:12}}><Button>Primary action</Button><Button variant="secondary">Secondary action</Button><Button disabled>Disabled</Button><Button busy>Loading…</Button><div style={{display:'flex',gap:8}}><IconButton label="Add favorite" active={false}><Heart/></IconButton><IconButton label="Remove favorite" active><Heart fill="currentColor"/></IconButton><IconButton label="Share"><Share2/></IconButton><IconButton label="Disabled" disabled><Share2/></IconButton></div><ScreenHeader title="Screen title" leading={<IconButton label="Back"><ArrowLeft/></IconButton>}/><SearchField label="Search song" placeholder="Song or artist" value="AnyMinus" clearLabel="Clear" onChange={()=>{}} onClear={()=>{}}/></div>}};
 export const ControlsLight:StoryObj<typeof meta>={...Controls,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};
+
+function SettingsExamples(){const [checked,setChecked]=useState(true),[value,setValue]=useState(32),[open,setOpen]=useState(false);return <><SettingsGroup title="Settings"><SettingsRow><span>Artwork background</span><Switch checked={checked} onChange={e=>setChecked(e.target.checked)}/></SettingsRow><SettingsRow><span>Unavailable option</span><Switch disabled checked={false}/></SettingsRow><SettingsRow><span>Text size</span><output>{value}px</output><Slider aria-label="Text size" min={24} max={40} value={value} onChange={e=>setValue(+e.target.value)}/></SettingsRow></SettingsGroup><Button variant="secondary" onClick={()=>setOpen(true)}>Open sheet</Button>{open&&<BottomSheet label="Example sheet" onClose={()=>setOpen(false)}><h2>Example sheet</h2><Button onClick={()=>setOpen(false)}>Done</Button></BottomSheet>}</>}
+export const SettingsAndSheet:StoryObj<typeof meta>={args:{title:'Settings and sheet',children:<SettingsExamples/>}};
+export const SettingsAndSheetLight:StoryObj<typeof meta>={...SettingsAndSheet,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};

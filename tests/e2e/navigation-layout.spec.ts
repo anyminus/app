@@ -20,3 +20,9 @@ test('floating tab bar respects bottom safe area and five-tab mode',async({page}
  const b=await nav.boundingBox();expect(b!.y+b!.height).toBeCloseTo(638,0);
  for(const button of await nav.getByRole('button').all()){const r=await button.boundingBox();expect(r!.width).toBeGreaterThanOrEqual(44);expect(r!.height).toBeGreaterThanOrEqual(44)}
 });
+
+test('shared settings preserve native controls and keyboard operation',async({page})=>{
+ await page.setViewportSize({width:320,height:664});await page.goto('/#/settings');
+ const auto=page.getByRole('checkbox',{name:'Автопрокрутка'});const before=await auto.isChecked();await auto.focus();await auto.press('Space');expect(await auto.isChecked()).toBe(!before);
+ const size=page.getByRole('slider',{name:'Размер текста'});await expect(size).toHaveClass('ds-slider');await size.fill('35');await expect(size).toHaveValue('35');await page.reload();await expect(size).toHaveValue('35');expect(await auto.isChecked()).toBe(!before);
+});

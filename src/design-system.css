@@ -84,3 +84,12 @@ html[data-telegram-fullscreen] body:not(.karaoke-open) .app:before{content:"";po
 .screen-header>strong{min-width:0;text-align:center;overflow-wrap:anywhere}
 .screen-header>.header-space{flex:0 0 var(--am-touch)}
 .ds-search-field>.icon-button{width:var(--am-touch);height:var(--am-touch)}
+
+/* Shared bottom sheet keeps scrolling inside the safe viewport. */
+.ds-bottom-sheet{max-height:calc(100dvh - var(--am-safe-top) - var(--am-space-2));overscroll-behavior:contain;min-width:0}
+html[data-telegram-fullscreen] .ds-bottom-sheet{max-height:calc(100dvh - var(--am-content-top) - var(--am-space-2))}
+.ds-bottom-sheet:focus{outline:none}
+.ds-bottom-sheet .sheet-title h2{min-width:0;overflow-wrap:anywhere}
+.ds-bottom-sheet .sheet-title>.icon-button{flex:0 0 var(--am-touch)}
+.setting-row>span{min-width:0;overflow-wrap:anywhere}
+.ds-slider:disabled{opacity:.5;cursor:not-allowed}

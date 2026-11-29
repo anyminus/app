@@ -163,3 +163,12 @@ test('global notices clear Telegram native fullscreen controls but browser offse
  await page.goto('/?miniTest=1#/home');await expect(page.locator('html')).toHaveAttribute('data-telegram-fullscreen','');await expect(page.locator('.global-notices')).toHaveCSS('top','102px');
  await page.goto('/#/home');await expect(page.locator('html')).not.toHaveAttribute('data-telegram-fullscreen','');await expect(page.locator('.global-notices')).toHaveCSS('top','10px');
 });
+
+test('shared share sheet traps tab focus and closes with Escape',async({page})=>{
+ await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();
+ const trigger=page.getByRole('button',{name:'Поделиться песней',exact:true});await expect(trigger).toBeVisible();await trigger.click();
+ const sheet=page.getByRole('dialog',{name:'Поделиться песней'});await expect(sheet).toBeVisible();await expect(sheet).toHaveClass(/ds-bottom-sheet/);
+ const first=sheet.getByRole('button',{name:'Закрыть',exact:true}),last=sheet.getByRole('button',{name:'Отправить…',exact:true});
+ await last.focus();await page.keyboard.press('Tab');await expect(first).toBeFocused();await page.keyboard.press('Shift+Tab');await expect(last).toBeFocused();
+ await page.keyboard.press('Escape');await expect(sheet).toHaveCount(0);await expect(trigger).toBeFocused();
+});

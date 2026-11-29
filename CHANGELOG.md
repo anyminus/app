@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.14 — 2026-11-29
+- Add shared native Switch, Slider, SettingsRow and BottomSheet components. Migrate profile/recording toggles, font/mixer/recording/seek ranges, seven settings labels, share/auth/playlist sheets. Preserve existing callbacks, values, checkbox semantics, help labels, playback/recording geometry and form submission. Shared sheets add safe-height limits, keyboard Escape/Tab handling and focus restoration. Add interactive Storybook examples in both themes and E2E regressions; CI and device acceptance pending.
+
 ## 0.7.13 — 2026-11-29
 - Refresh stale non-ready cached tracks on history/favorites/playlist entry and foreground, then once per minute while visible. Deduplicate track IDs, up to 20 checks per cycle and three concurrent, abort on navigation, preserve known ready pairs on failed checks. A verified ready response updates all repeated rows, no enqueue or media download. Player readiness uses the same confirmed-row cache path. E2E regression; CI/device verification pending.
 
