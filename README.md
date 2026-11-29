@@ -181,3 +181,6 @@ Smart Mastering: device-local adjustable target from -24 to -8 LUFS (1 LU step, 
 ### 0.7.52 — preserve independent recording graph
 
 Fix 0.7.51 browser regressions: insert summed-bus headroom only when system AEC is selected; Off and AnyMinus retain direct independent faders to the master limiter. Add a separate system-AEC regression verifying fixed half-gain on the combined bus, unchanged recording faders and independent stem exports. Adjustable mastering target unchanged. No backend or release changes.
+
+
+Experimental native capture preview: https://anyminus.github.io/app/prototype/native-capture/?isolated=1 — isolated playback proof-of-concept, not production recording.

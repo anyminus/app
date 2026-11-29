@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.53 — 2026-11-29
+- Publish isolated Native PCM capture experiment under /app/prototype/native-capture/ (opt in with ?isolated=1). Production audio/recording source is unchanged. Preview is explicitly separate from main; no release.
+
 ## 0.7.52 — 2026-11-29
 - Fix 0.7.51 browser regressions: insert summed-bus headroom only when system AEC is selected; Off and AnyMinus retain direct independent faders to the master limiter. Add a separate system-AEC regression verifying fixed half-gain on the combined bus, unchanged recording faders and independent stem exports. Adjustable mastering target unchanged. No backend or release changes.
 
