@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.54 — 2026-11-30
+- Default guest voice echo and karaoke preset 18% (previously saved effects unchanged). Add recording sound preset links from the recording sound settings menu: compact allowlisted values, regular web and Telegram startapp links, no account identity or audio. Exact full deployed version and build channel required; mismatches/invalid links cannot apply. Explicit Yes/No before replacing settings; account preferences use existing pending patch queue, device-local mastering target/bleed/music-session flags remain local. Both route-specific delay preferences included; monitor preference/volume shared but actual monitoring still requires manual activation. Settings only, no change to recording algorithm or core. Tests cover round-trip, strict validation, version mismatch and browser confirmation. Physical device acceptance and CI pending.
+
 ## 0.7.53 — 2026-11-29
 - Publish isolated Native PCM capture experiment under /app/prototype/native-capture/ (opt in with ?isolated=1). Production audio/recording source is unchanged. Preview is explicitly separate from main; no release.
 

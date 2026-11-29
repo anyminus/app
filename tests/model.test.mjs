@@ -287,3 +287,11 @@ test('mastering target changes fixed gain, preserves peak safety and clamps inva
  assert.deepEqual(analyze(NaN),normal);assert.deepEqual(analyze(0),analyze(-8));assert.deepEqual(analyze(-100),analyze(-24));
  const peak=new Float32Array(plane);peak[0]=1;const m=createMasterMeter(rate,2,-8);m.push([peak,peak]);assert.ok(m.finish().gainDb<=-2);
 });
+
+import {encodeRecordingPreset,decodeRecordingPreset,compatibleRecordingPreset,readRecordingPresetHash,recordingPresetPath} from '../src/recordingPresetModel.mjs';
+test('recording presets validate exact versions and channels, round trip and Telegram links',()=>{
+ const p={version:'0.7.54+350.1',channel:'production',levels:{music:70,voice:100},effects:{boostDb:3,echo:18,reverb:40},sync:{mode:'auto',manualMs:150},carplaySync:{mode:'manual',manualMs:300},monitorBoost:false,smart:{enabled:true,offsetDb:2},smartLatency:false,hifi:'standard',mastering:true,masterTarget:-14,bleed:'system',vocalMonitorVolume:25,vocalMonitorPreferred:false};
+ const encoded=encodeRecordingPreset({...p,token:'never-share'});assert.ok(encoded.length<=512);assert.deepEqual(decodeRecordingPreset(encoded),p);assert.deepEqual(readRecordingPresetHash('#'+recordingPresetPath(encoded)),p);
+ assert.equal(miniAppStartPath(encoded),recordingPresetPath(encoded));assert.equal(compatibleRecordingPreset(p,p.version,p.channel),true);assert.equal(compatibleRecordingPreset(p,'0.7.54+350.2',p.channel),false);assert.equal(compatibleRecordingPreset(p,p.version,'experimental'),false);assert.equal(compatibleRecordingPreset(p,'0.7.54',p.channel),false);
+ assert.throws(()=>encodeRecordingPreset({...p,effects:{...p.effects,echo:101}}));assert.throws(()=>encodeRecordingPreset({...p,bleed:'both'}));assert.equal(decodeRecordingPreset('rp1_bad'),null);assert.equal(decodeRecordingPreset('rp1_'+'x'.repeat(513)),null);
+});

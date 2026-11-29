@@ -34,6 +34,7 @@ export function readGuestVideoOptions(){try{const x=JSON.parse(localStorage.getI
 export function saveGuestVideoOptions(value:{maskEnabled?:boolean;includeLyrics?:boolean}){try{localStorage.setItem('anyminus:recording-video-options-v1',JSON.stringify({...readGuestVideoOptions(),...value}))}catch{}}
 export function readGuestMonitor(){try{const x=JSON.parse(localStorage.getItem('anyminus:recording-monitor-v1')??'null');return {volume:typeof x?.volume==='number'&&Number.isFinite(x.volume)?Math.max(0,Math.min(100,Math.round(x.volume))):25,preferred:x?.preferred===true}}catch{return {volume:25,preferred:false}}}
 export function saveGuestMonitor(volume:number,preferred:boolean){try{localStorage.setItem('anyminus:recording-monitor-v1',JSON.stringify({volume,preferred}))}catch{}}
+export function queueRecordingPatch(token:string,value:Patch){const entry=queue(token);if(!entry)return false;const {id,q}=entry;q.cache.settings={...q.cache.settings,...value};q.cache.pending={...q.cache.pending,...value};q.version++;write(id,q.cache);q.notify?.('saving');schedule(id,q);return true}
 export function useRecordingAccount(token:string|null|undefined,hydrate:(value:RecordingAudioProfile)=>void){
  const [status,setStatus]=useState<Status>(token?'loading':'guest'),hydrateRef=useRef(hydrate);hydrateRef.current=hydrate;
  const [retry,setRetry]=useState(0);
