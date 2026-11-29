@@ -1,6 +1,7 @@
 import {useLayoutEffect,useRef,useState,type CSSProperties} from 'react';
 import {CircleHelp,ChevronLeft,X} from 'lucide-react';
 import {t as trUi} from './i18n.mjs';
+import {bubbleBounds,placeHelpBubble,type BubblePlacement} from './helpBubble';
 const STEPS=[
   {
     "id": "cover",
@@ -59,7 +60,7 @@ const STEPS=[
 ] as const;
 type Step=typeof STEPS[number];
 type Props={hasCover:boolean;timed:boolean;plain:boolean;pitchAvailable:boolean;mixerExpanded:boolean;onMixer:(open:boolean)=>void};
-type Position={left:number;top:number;width:number;maxHeight:number;helpTop:number;helpRight:number};
+type Position=BubblePlacement&{helpTop:number;helpRight:number};
 export function PlayerCoach({hasCover,timed,plain,pitchAvailable,mixerExpanded,onMixer}:Props){
  const host=useRef<HTMLDivElement>(null),panel=useRef<HTMLElement>(null),help=useRef<HTMLButtonElement>(null);
  const [tour,setTour]=useState<readonly Step[]>([]),[index,setIndex]=useState(0),[position,setPosition]=useState<Position|null>(null);
@@ -74,19 +75,27 @@ export function PlayerCoach({hasCover,timed,plain,pitchAvailable,mixerExpanded,o
  useLayoutEffect(()=>{
   const root=host.current?.closest<HTMLElement>('.karaoke-screen'),lyrics=root?.querySelector<HTMLElement>('.karaoke-lyrics');if(!root||!lyrics)return;
   let target:HTMLElement|null=null;
-  function bind(){const next=step?root!.querySelector<HTMLElement>(step.selector):null;if(next===target)return;target?.removeAttribute('data-player-coach-target');target=next;target?.setAttribute('data-player-coach-target','true')}
-  function measure(){bind();const r=root!.getBoundingClientRect(),l=lyrics!.getBoundingClientRect(),b=target?.getBoundingClientRect();const left=Math.max(8,l.left-r.left),right=Math.min(r.width-8,l.right-r.left),available=Math.max(0,right-left),width=Math.min(320,available),maxHeight=Math.max(0,l.height-8),height=Math.min(panel.current?.offsetHeight??150,maxHeight);const anchor=b?b.top-r.top:l.top-r.top;const top=Math.max(l.top-r.top+4,Math.min(l.bottom-r.top-height-4,anchor-height-10));const next={left:left+(available-width)/2,top,width,maxHeight,helpTop:l.top-r.top+3,helpRight:r.right-l.right+3};setPosition(prev=>prev&&Object.keys(next).every(k=>Math.abs(prev[k as keyof Position]-next[k as keyof Position])<.5)?prev:next)}
+  function bind(){const next=step?(step.id==='lyrics'?root!.querySelector<HTMLElement>('.lyric.current')??root!.querySelector<HTMLElement>(step.selector):root!.querySelector<HTMLElement>(step.selector)):null;if(next===target)return;target?.removeAttribute('data-player-coach-target');target=next;target?.setAttribute('data-player-coach-target','true')}
+  function measure(){
+   bind();const r=root!.getBoundingClientRect(),l=lyrics!.getBoundingClientRect(),bounds=bubbleBounds(root!);
+   const content=panel.current?.querySelector<HTMLElement>('.help-bubble-body');
+   const p=placeHelpBubble(target?.getBoundingClientRect()??l,bounds,(content?.scrollHeight??150)+2);
+   const next:Position={...p,left:p.left-r.left,top:p.top-r.top,helpTop:l.top-r.top+3,helpRight:r.right-l.right+3};
+   setPosition(prev=>prev&&prev.side===next.side&&Math.abs(prev.left-next.left)<.5&&Math.abs(prev.top-next.top)<.5&&Math.abs(prev.width-next.width)<.5&&Math.abs(prev.maxHeight-next.maxHeight)<.5&&Math.abs(prev.arrow-next.arrow)<.5&&Math.abs(prev.helpTop-next.helpTop)<.5&&Math.abs(prev.helpRight-next.helpRight)<.5?prev:next);
+  }
   measure();const observer=new ResizeObserver(measure);observer.observe(root);observer.observe(lyrics);if(panel.current)observer.observe(panel.current);
-  const frame=requestAnimationFrame(measure);window.addEventListener('resize',measure);
-  return()=>{cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('resize',measure);target?.removeAttribute('data-player-coach-target')};
+  const frame=requestAnimationFrame(measure);window.addEventListener('resize',measure);window.addEventListener('scroll',measure,true);window.visualViewport?.addEventListener('resize',measure);
+  return()=>{cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('resize',measure);window.removeEventListener('scroll',measure,true);window.visualViewport?.removeEventListener('resize',measure);target?.removeAttribute('data-player-coach-target')};
  },[step?.id,mixerExpanded,!!step]);
  useLayoutEffect(()=>{if(!step)return;function key(e:KeyboardEvent){if(e.key==='Escape'){e.preventDefault();close()}}window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[step?.id]);
  return <div ref={host} className="player-coach-layer">
   {!step&&position&&<button ref={help} type="button" className="player-coach-help" aria-label={trUi('Подсказки плеера')} title={trUi('Подсказки плеера')} style={{top:position.helpTop,right:position.helpRight}} onClick={start}><CircleHelp size={21}/></button>}
-  {step&&position&&<aside ref={panel} className="player-coach-panel" aria-label={trUi('Подсказки плеера')} data-step={step.id} style={{left:position.left,top:position.top,width:position.width,maxHeight:position.maxHeight} as CSSProperties}>
+  {step&&position&&<aside ref={panel} className="player-coach-panel help-bubble" data-side={position.side} aria-label={trUi('Подсказки плеера')} data-step={step.id} style={{left:position.left,top:position.top,width:position.width,maxHeight:position.maxHeight,'--bubble-arrow':position.arrow+'px'} as CSSProperties}>
+   <div className="help-bubble-tail" aria-hidden="true"/><div className="help-bubble-body">
    <div className="player-coach-heading"><span>{trUi('Подсказки плеера')} · {index+1}/{tour.length}</span><button type="button" aria-label={trUi('Закрыть подсказки')} onClick={close}><X size={18}/></button></div>
    <strong>{trUi(step.title)}</strong><p role="status">{trUi(step.message)}</p>
+   <div className="player-coach-dots" aria-hidden="true">{tour.map((s,i)=><i key={s.id} className={i===index?'active':undefined}/>)}</div>
    <div className="player-coach-actions">{index>0&&<button type="button" aria-label={trUi('Предыдущая подсказка')} onClick={()=>setIndex(n=>n-1)}><ChevronLeft size={20}/></button>}<button type="button" onClick={close}>{trUi('Пропустить обучение')}</button><button type="button" className="player-coach-next" onClick={()=>index===tour.length-1?close():setIndex(n=>n+1)}>{trUi(index===tour.length-1?'Завершить обучение':'Далее')}</button></div>
-  </aside>}
+  </div></aside>}
  </div>
 }

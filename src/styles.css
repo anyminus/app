@@ -456,3 +456,28 @@ html[data-telegram-fullscreen] .video-settings-dialog{top:calc(max(env(safe-area
 .karaoke-top:has(.video-capture-panel) .video-capture-preview>.video-capture-options input.settings-switch[type=checkbox]::before{width:13px;height:13px}
 .karaoke-top:has(.video-capture-panel) .video-capture-preview>.video-capture-options input.settings-switch[type=checkbox]:checked::before{transform:translateX(13px)}
 .karaoke-top:has(.video-capture-panel) .video-capture-preview>button:nth-of-type(3){min-height:30px;padding-block:3px}
+
+/* One anchored bubble visual for contextual help and the manually launched tour. */
+.help-bubble{--bubble-surface:var(--card);--bubble-line:var(--border);box-sizing:border-box;overflow:visible;border:1px solid var(--bubble-line);border-radius:18px;background:var(--bubble-surface);color:var(--text);box-shadow:0 8px 28px #0005;padding:0;isolation:isolate}
+.help-bubble-body{max-height:inherit;overflow:auto;overscroll-behavior:contain;padding:12px 14px;border-radius:inherit;position:relative;background:var(--bubble-surface)}
+.help-bubble-tail{position:absolute;width:13px;height:13px;box-sizing:border-box;transform:rotate(45deg);background:var(--bubble-surface);pointer-events:none;z-index:-1}
+.help-bubble[data-side=bottom] .help-bubble-tail{top:-7px;left:calc(var(--bubble-arrow,50%) - 6.5px);border-top:1px solid var(--bubble-line);border-left:1px solid var(--bubble-line)}
+.help-bubble[data-side=top] .help-bubble-tail{bottom:-7px;left:calc(var(--bubble-arrow,50%) - 6.5px);border-bottom:1px solid var(--bubble-line);border-right:1px solid var(--bubble-line)}
+.help-bubble[data-side=right] .help-bubble-tail{left:-7px;top:calc(var(--bubble-arrow,50%) - 6.5px);border-bottom:1px solid var(--bubble-line);border-left:1px solid var(--bubble-line)}
+.help-bubble[data-side=left] .help-bubble-tail{right:-7px;top:calc(var(--bubble-arrow,50%) - 6.5px);border-top:1px solid var(--bubble-line);border-right:1px solid var(--bubble-line)}
+.context-help-dialog.help-bubble,html[data-telegram-fullscreen] .context-help-dialog.help-bubble{position:fixed;inset:auto;margin:0;width:min(300px,calc(100vw - 20px));max-width:none;height:auto;min-height:0;outline:none}
+.context-help-dialog.help-bubble::backdrop{background:transparent}
+.context-help-dialog .context-help-content{display:grid;gap:8px;padding:12px 14px}
+.context-help-dialog .context-help-content header{gap:8px;font-size:15px;line-height:1.25}
+.context-help-dialog .context-help-content header button{min-width:30px;min-height:30px;padding:3px}
+.context-help-dialog .context-help-content p{font-size:13px;line-height:1.45}
+.context-help-dialog .context-help-ok{justify-self:end;padding:7px 14px;min-height:32px;border-radius:999px;background:var(--accent);color:var(--on);font-size:12px}
+.player-coach-panel.help-bubble{position:absolute;padding:0;pointer-events:auto}
+.player-coach-panel .help-bubble-body{padding:10px 13px}
+.player-coach-panel .player-coach-dots{display:flex;align-items:center;gap:5px;margin:8px 0 4px}
+.player-coach-dots i{width:5px;height:5px;border-radius:50%;background:var(--muted);opacity:.35}
+.player-coach-dots i.active{background:var(--accent);opacity:1;width:13px;border-radius:6px}
+.player-coach-actions button.player-coach-next{border-radius:999px}
+.help-bubble[open],.player-coach-panel.help-bubble{animation:help-bubble-in .16s ease-out}
+@keyframes help-bubble-in{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.help-bubble[open],.player-coach-panel.help-bubble{animation:none}}

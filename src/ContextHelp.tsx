@@ -1,5 +1,6 @@
 import {useLayoutEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
+import {bubbleBounds,placeHelpBubble} from './helpBubble';
 import {CircleHelp,X} from 'lucide-react';
 import {t as trUi} from './i18n.mjs';
 const help={
@@ -112,7 +113,22 @@ export type HelpTopic=keyof typeof help;
 export function ContextHelp({topic}:{topic:HelpTopic}){
  const [open,setOpen]=useState(false),button=useRef<HTMLButtonElement>(null),dialog=useRef<HTMLDialogElement>(null);
  const item=help[topic],title=trUi(item.title);
- useLayoutEffect(()=>{const d=dialog.current;if(!open||!d)return;d.showModal();return()=>{if(d.open)d.close()}},[open]);
+ useLayoutEffect(()=>{
+  const d=dialog.current,anchor=button.current;if(!open||!d||!anchor)return;
+  const root=anchor.closest<HTMLElement>('.karaoke-screen')??anchor.closest<HTMLElement>('.app')??document.body;
+  d.showModal();
+  const content=d.querySelector<HTMLElement>('.context-help-content')!;
+  function measure(){
+   if(!d||!anchor)return;
+   const b=bubbleBounds(root);d.style.width=Math.min(300,Math.max(1,b.right-b.left))+'px';
+   const p=placeHelpBubble(anchor.getBoundingClientRect(),b,content.scrollHeight+2);
+   Object.assign(d.style,{left:p.left+'px',top:p.top+'px',width:p.width+'px',maxHeight:p.maxHeight+'px'});
+   d.style.setProperty('--bubble-arrow',p.arrow+'px');d.dataset.side=p.side;
+  }
+  measure();d.focus({preventScroll:true});const observer=new ResizeObserver(measure);observer.observe(content);observer.observe(root);
+  window.addEventListener('resize',measure);window.addEventListener('scroll',measure,true);window.visualViewport?.addEventListener('resize',measure);window.visualViewport?.addEventListener('scroll',measure);
+  return()=>{observer.disconnect();window.removeEventListener('resize',measure);window.removeEventListener('scroll',measure,true);window.visualViewport?.removeEventListener('resize',measure);window.visualViewport?.removeEventListener('scroll',measure);if(d.open)d.close()};
+ },[open]);
  const host=button.current?.closest('.karaoke-screen')??button.current?.closest('.app')??document.body;
- return <><button ref={button} type="button" className="context-help-button" aria-label={trUi('Справка: ')+(topic==='video'?trUi('Видеокараоке'):title)} aria-haspopup="dialog" aria-expanded={open} onClick={e=>{e.preventDefault();e.stopPropagation();setOpen(true)}}><CircleHelp aria-hidden="true" size={16}/></button>{open&&createPortal(<dialog ref={dialog} className="context-help-dialog" aria-label={title} onCancel={e=>{e.preventDefault();setOpen(false)}} onClick={e=>{if(e.target===e.currentTarget)setOpen(false)}}><div className="context-help-content"><header><strong>{title}</strong><button type="button" onClick={()=>setOpen(false)} aria-label={trUi('Закрыть подсказку')}><X size={20}/></button></header><p>{trUi(item.body)}</p><button type="button" className="context-help-ok" autoFocus onClick={()=>setOpen(false)}>{trUi('Понятно')}</button></div></dialog>,host)}</>;
+ return <><button ref={button} type="button" className="context-help-button" aria-label={trUi('Справка: ')+(topic==='video'?trUi('Видеокараоке'):title)} aria-haspopup="dialog" aria-expanded={open} onClick={e=>{e.preventDefault();e.stopPropagation();setOpen(true)}}><CircleHelp aria-hidden="true" size={16}/></button>{open&&createPortal(<dialog ref={dialog} className="context-help-dialog help-bubble" tabIndex={-1} aria-label={title} onCancel={e=>{e.preventDefault();setOpen(false)}} onClick={e=>{if(e.target===e.currentTarget)setOpen(false)}}><div className="help-bubble-tail" aria-hidden="true"/><div className="context-help-content help-bubble-body"><header><strong>{title}</strong><button type="button" onClick={()=>setOpen(false)} aria-label={trUi('Закрыть подсказку')}><X size={20}/></button></header><p>{trUi(item.body)}</p><button type="button" className="context-help-ok" onClick={()=>setOpen(false)}>{trUi('Понятно')}</button></div></dialog>,host)}</>;
 }

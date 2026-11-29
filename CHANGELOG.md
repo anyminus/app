@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.29 — 2026-11-29
+- Replace contextual help cards and player tour panels with compact anchored bubbles, directional tails, adaptive placement and step dots. Respect the Telegram safe area and retain all five translations and existing recording behavior.
+
 ## 0.6.28 — 2026-11-29
 - Remove separate header help badges. Restore one manually launched short player tour highlighting real controls and temporarily expanding the mixer; keep detailed contextual help inside settings. Tighten recording preview spacing to meet the existing 140px regression limit.
 

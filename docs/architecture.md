@@ -1,5 +1,8 @@
 # Frontend architecture
 
+## Anchored help bubbles (0.6.29)
+Both ContextHelp and PlayerCoach share `helpBubble.ts` viewport placement. Compact cards choose above/below or beside the target, clamp to the visible player and safe area, and render a directional tail. ContextHelp retains a native top-layer dialog with transparent backdrop for reliable stacking over sound settings, Escape and outside dismissal; it does not reflow the player. The short manual tour retains existing text, highlights, mixer expansion and navigation and adds step dots. No settings, playback or recording handlers are changed.
+
 ## Short player tour (0.6.28)
 One question-mark button opens a concise, localized tour of real player controls. No auto-start, no camera/microphone permission, no playback setting changes. The mixer temporarily expands on relevant steps and returns to its prior persisted state. Detailed ContextHelp remains in mixer and audio settings. Recording preview switch spacing is reduced without changing the existing height assertion.
 
