@@ -52,3 +52,6 @@ Provider-ranked artist songs use explicit 20-track continuation where available.
 
 ### AnyMinus 0.7.0
 [Описание версии и инфографика](docs/releases/v0.7.0.md).
+
+### Языки описания релизов
+У каждого нового релиза три файла: `v<version>.md` — оглавление с выбором языка, `v<version>.ru.md` — русское описание, `v<version>.en.md` — английское описание. В каждом языке — собственные раскрывающиеся разделы и локализованная инфографика. GitHub Release содержит только короткую карточку и ссылки.
