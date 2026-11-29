@@ -160,8 +160,8 @@ export class RemoteAudio {
  // Measure before MediaRecorder starts and before any recording mix is connected.
  const calibration=smartLatency?await measureAcousticLatency(ctx,mic,microphone,monitorTarget):null;
  if(this.context!==ctx||ctx.state!=='running'||!microphone.getAudioTracks().some(t=>t.readyState==='live')){streamMonitor?.close();mic.disconnect();micMono.disconnect();micCentered.disconnect();throw Error(trUi('Аудиовыход недоступен. Повторите запись.'))}
- const destination=ctx.createMediaStreamDestination(),music=ctx.createGain(),voice=ctx.createGain();
-  const musicExport=ctx.createMediaStreamDestination(),voiceExport=ctx.createMediaStreamDestination();music.connect(musicExport);voice.connect(voiceExport);
+ const musicExport=ctx.createMediaStreamDestination(),voiceExport=ctx.createMediaStreamDestination();
+  const destination=ctx.createMediaStreamDestination(),music=ctx.createGain(),voice=ctx.createGain();music.connect(musicExport);voice.connect(voiceExport);
  const masterLimiter=ctx.createDynamicsCompressor();masterLimiter.threshold.value=-1.5;masterLimiter.knee.value=0;masterLimiter.ratio.value=20;masterLimiter.attack.value=.003;masterLimiter.release.value=.06;masterLimiter.connect(destination);
  // Independent branch gain and peak protection, with a final overload safety stage.
  // The master may attenuate summed peaks only; optional vocal monitoring is a separate branch.
