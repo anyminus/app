@@ -46,11 +46,15 @@ StepperPanel centralizes pitch and speed with translated region/output/action la
 
 ## Shared feedback states (0.7.16)
 
-LoadingState uses a polite native status and decorative lightweight spinner, static in reduced motion. ErrorState keeps alert semantics and semantic error colors. EmptyState provides a compact inline or full icon/title/action layout. Notice shares release/karaoke-ready/lyrics wrappers, preserving their existing classes, live regions and callbacks; Toast retains status semantics. Lyrics notification follows the navigation and original mini-player offsets. Catalog/search, favorites and playlist management adopt the new components without new network calls or changes to error text and retry decisions. Both themes have Storybook examples and E2E covers empty states. Skeletons and remaining feature-local messages are follow-up work. CI/device acceptance pending.
+LoadingState uses a polite native status and decorative lightweight spinner, static in reduced motion. ErrorState keeps alert semantics and semantic error colors. EmptyState provides a compact inline or full icon/title/action layout. Notice shares release/karaoke-ready/lyrics wrappers, preserving their existing classes, live regions and callbacks; Toast retains status semantics. Lyrics notification follows the navigation and original mini-player offsets. Catalog/search, favorites and playlist management adopt the new components without new network calls or changes to error text and retry decisions. Both themes have Storybook examples and E2E covers empty states. Remaining feature-local messages are follow-up work. CI #306 succeeded; physical-device acceptance pending.
 
 ## Catalog presentation (0.7.17)
 
 TrackRowLayout provides shared artwork, metadata and action slots for catalog TrackRow and playlist manager rows; existing class selectors, title/artist behavior, status rendering, callbacks, ordering and artwork sources remain intact. ArtistCard shares the exact search-result structure with a lazy portrait slot and ID-qualified route callback. TrackSkeleton is a bounded, decorative placeholder list with one localized status, no interactive elements and no animation under reduced motion. Use only for initial catalog/popular loads with no rows and playlist search loading; existing catalog pagination remains inline. Two artist lines and compact search geometry remain contractual. Storybook and E2E cover the new components; CI and device acceptance pending.
+
+## Route scroll restoration (0.7.18)
+
+A bounded in-memory map remembers up to 64 offsets keyed by normalized route, artist ID, search query and artist/favorites tab. Save before app navigation/back and on scroll; restore after layout and async content growth (up to six seconds), clamp to available scroll range, cancel deferred restoration on manual pointer/touch/wheel/keyboard interaction. Preserve synchronous search autofocus with preventScroll. Do not manage karaoke lyrics scrolling or retain player instances; no network calls, persisted account data or route/history stack changes. Returning to a reshuffled home or an unpaginated shorter list restores only the available approximate offset. Independent tab stacks and live swipe previews remain follow-up work. E2E covers switching tabs with delayed search results. CI/device acceptance pending.
 
 ## Follow-up
 

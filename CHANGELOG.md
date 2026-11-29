@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.18 — 2026-11-29
+- Remember session-local scroll offsets per route, search query and artist/favorites tab. Restore after async list growth with bounded observation, cancel on user interaction, retain synchronous iOS search focus without forced scrolling, and exclude karaoke lyrics/player state. No persisted account data, extra network calls or route stack changes. Add E2E coverage; CI and device acceptance pending.
+
 ## 0.7.17 — 2026-11-29
 - Share the song-row layout across catalog/history/favorites and playlist editor without changing actions, status logic or ordering. Extract the search artist card with lazy portrait slot and existing ID-qualified navigation. Add decorative bounded skeleton rows for first catalog/popular/playlist search loading; keep existing songs and inline loading indicator during catalog pagination. Reduced-motion support, light/dark stories and E2E coverage. CI and device acceptance pending.
 

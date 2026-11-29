@@ -4,6 +4,7 @@ import {AccountProfileGate,AccountSyncStatus} from './AccountProfileGate';
 import {t as trUi,languages,readLanguagePreference,setLanguagePreference,applyLanguage,getLanguage} from './i18n.mjs';
 import {useEffect,useLayoutEffect,useRef,useState,useCallback} from 'react';
 import {useEdgeBack} from './useEdgeBack';
+import {useRouteScroll} from './useRouteScroll';
 import {SettingsGroup,NavigationItem,Button,ScreenHeader,SearchField,Switch,Slider,SettingsRow,BottomSheet,LoadingState,ErrorState,EmptyState,Notice,Toast,ArtistCard,TrackSkeleton} from './design-system';
 import {flushSync} from 'react-dom';
 import {anyminusChannel} from '../package.json';
@@ -80,7 +81,7 @@ function AppContent({telegram,query,setQuery}:{telegram:ReturnType<typeof useTel
  const [stemCacheInfo,setStemCacheInfo]=useState({bytes:0,count:0,complete:0,available:true}),[cacheBusy,setCacheBusy]=useState(false),[cacheError,setCacheError]=useState(false);
  useEffect(()=>{if(route.page!=='profile')return;let live=true;void cacheStats().then(value=>{if(live)setStemCacheInfo(value)});return()=>{live=false}},[route.page]);
  async function emptyCache(){setCacheBusy(true);setCacheError(false);const ok=await clearStemCache();setStemCacheInfo(await cacheStats());setCacheError(!ok);setCacheBusy(false);}const searchInput=useRef<HTMLInputElement>(null);
- function focusSearch(){const input=searchInput.current;if(input){input.focus();input.setSelectionRange(input.value.length,input.value.length)}}
+ function focusSearch(){const input=searchInput.current;if(input){input.focus({preventScroll:true});input.setSelectionRange(input.value.length,input.value.length)}}
  useLayoutEffect(()=>{if(route.page==='search')focusSearch()},[route.page]);
  const [storedSearchHistory,setSearchHistory]=useStored<string[]>('search-history-v1',[]);
  const searchHistory=normalizeSearchHistory(storedSearchHistory);
@@ -195,10 +196,10 @@ function AppContent({telegram,query,setQuery}:{telegram:ReturnType<typeof useTel
  async function recover(){attempt++;try{const track=await recoverTrackMetadata(id,c.signal);if(!c.signal.aborted)remember([track])}catch(e){if(c.signal.aborted||attempt>=3)return;const wait=e instanceof Error&&'retryAfter' in e?Number(e.retryAfter):0;timer=window.setTimeout(()=>void recover(),Math.max(30000,Number.isFinite(wait)?wait:0))}}
  timer=window.setTimeout(()=>void recover(),15000);return()=>{clearTimeout(timer);c.abort()}
  },[selected?.providerTrackId,selected?.metadataUnavailable,remember]);
- function navigate(page:string,id='',authorId?:string){const next=page==='artist'?'#'+artistPath(id,authorId):'#/'+page+(id?'/'+encodeURIComponent(id):'');if(location.hash!==next){clearLaunch();if(page==='track'&&isTrackId(id)&&(!original.active.current||!!cache[id]?.pairOperationId)){let audio:RemoteAudio|null=new RemoteAudio();try{audio.prepare()}catch{audio.dispose();audio=null}pendingLaunch.current={id,audio}}previous.current.push(location.hash||'#/home');location.hash=next}setShare(null)}
+ function navigate(page:string,id='',authorId?:string){const next=page==='artist'?'#'+artistPath(id,authorId):'#/'+page+(id?'/'+encodeURIComponent(id):'');if(location.hash!==next){saveRouteScroll();clearLaunch();if(page==='track'&&isTrackId(id)&&(!original.active.current||!!cache[id]?.pairOperationId)){let audio:RemoteAudio|null=new RemoteAudio();try{audio.prepare()}catch{audio.dispose();audio=null}pendingLaunch.current={id,audio}}previous.current.push(location.hash||'#/home');location.hash=next}setShare(null)}
  // Mount and focus the real input within the trusted click, before iOS loses user activation.
  function findSong(){flushSync(()=>{navigate('search');setRoute(parseRoute(location.hash))});focusSearch()}
- function back(){clearLaunch();location.hash=previous.current.pop()||'#/home'}
+ function back(){saveRouteScroll();clearLaunch();location.hash=previous.current.pop()||'#/home'}
  function profileTap(){if(!playlistMode){const next=registerProfileTap(profileTaps.current,Date.now());profileTaps.current=next;if(next.count===5){setPlaylistMode(true);try{sessionStorage.setItem('anyminus:playlist-mode','1')}catch{}profileTaps.current={count:0,startedAt:0}}}navigate('profile')}
  function hidePlaylists(){setPlaylistMode(false);profileTaps.current={count:0,startedAt:0};try{sessionStorage.removeItem('anyminus:playlist-mode')}catch{}navigate('profile')}
  function notify(message:string){setToast(message);clearTimeout(toastTimer.current);toastTimer.current=window.setTimeout(()=>setToast(''),2300)}
@@ -260,6 +261,8 @@ function AppContent({telegram,query,setQuery}:{telegram:ReturnType<typeof useTel
  const artistPortrait=artistPortraitId?artistCoverFor(artistPortraitId):null;
  function catalogRows(items:LiveTrack[]){return <>{items.map(track=>row(track))}{catalog.loading&&(items.length?<LoadingState>{trUi("Загрузка…")}</LoadingState>:<TrackSkeleton label={trUi("Загрузка…")}/>)}{catalog.error&&<><ErrorState>{trUi(catalog.error)}</ErrorState><Button variant="secondary" onClick={catalog.retry}>{trUi("Повторить запрос")}</Button></>}{!catalog.error&&!catalog.loading&&!items.length&&<EmptyState compact>{route.page==='artist'?(trUi('Готовых караоке исполнителя пока нет')):route.page==='search'&&query.trim().length<2?trUi('Введите минимум 2 символа'):trUi('Песни не найдены')}</EmptyState>}{route.page!=='artist'&&catalog.cursor&&<Button variant="secondary" disabled={catalog.loading} onClick={catalog.more}>{trUi("Загрузить ещё")}</Button>}</>}
  const edgeRoot=useRef<HTMLDivElement>(null);
+ const scrollKey=JSON.stringify([route.page==='live'?'home':route.page,route.id,route.author_id??'',route.page==='search'?query.trim():'',route.page==='artist'?artistTab:'',route.page==='favorites'?favoriteTab:'']);
+ const saveRouteScroll=useRouteScroll(edgeRoot,scrollKey,!trackPage);
  const edgeEnabled=!landscapeBlocked&&!['home','live','search','favorites','profile'].includes(route.page);
  useEdgeBack(edgeRoot,edgeEnabled,back,route.page+':'+route.id);
  return <div ref={edgeRoot} className={'app '+theme+(original.track?' has-original-player':'')} data-theme={theme} data-channel={anyminusChannel} lang={language}>{landscapeBlocked&&<PortraitNotice/>}<OriginalAudio player={original}/><main className="content">

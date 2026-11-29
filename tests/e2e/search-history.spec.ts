@@ -54,3 +54,15 @@ test('shared favorite button exposes pressed state on catalog rows',async({page}
 test('shared compact empty state preserves the search hint',async({page})=>{
  await mockApi(page);await page.goto('/#/search');await expect(page.locator('.ds-empty-inline')).toHaveText('Введите минимум 2 символа');
 });
+
+test('search scroll position is restored after switching tabs and reloading results',async({page})=>{
+ await mockApi(page);await page.setViewportSize({width:390,height:568});
+ const items=Array.from({length:15},(_,i)=>({providerTrackId:String(700+i),title:'Scroll song '+i,artist:'Artist',durationMs:8000,providerLyricsFormat:'LRC'}));
+ await page.route(/^https:\/\/[^/]+\/demo\/search\?/,r=>r.fulfill({json:{items,nextCursor:null},headers:{'Access-Control-Allow-Origin':'*'}}));
+ await page.goto('/#/search');const input=page.getByRole('textbox',{name:'Поиск песни'}),nav=page.getByRole('navigation');
+ await input.fill('Scroll song');await expect(page.locator('.track-row')).toHaveCount(15);
+ await page.evaluate(()=>window.scrollTo(0,400));await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeGreaterThan(350);
+ const offset=await page.evaluate(()=>window.scrollY);
+ await nav.getByRole('button',{name:'Профиль',exact:true}).click();await expect(page.getByRole('heading',{name:'Профиль',exact:true})).toBeVisible();await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBe(0);
+ await nav.getByRole('button',{name:'Поиск',exact:true}).click();await expect(input).toHaveValue('Scroll song');await expect(input).toBeFocused();await expect(page.locator('.track-row')).toHaveCount(15);await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeCloseTo(offset,0);
+});
