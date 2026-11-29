@@ -495,3 +495,23 @@ html[data-telegram-fullscreen] .video-settings-dialog{top:calc(max(env(safe-area
 .video-sync-settings .video-settings-grid .video-recording-level>svg{align-self:start;margin-top:1px}
 .video-sync-settings .video-sync-diagnostics summary{min-height:26px}
 .video-sync-settings .video-sync-diagnostics summary .context-help-label{margin-left:3px}
+
+/* Compact audio cards; legends do not add a second blank row in WebKit. */
+.video-sync-settings .smart-vocal-panel{padding:2px 9px 7px!important;margin:4px 0!important}
+.video-sync-settings .smart-vocal-panel legend{margin:0;padding:0 4px;line-height:1.15}
+.video-sync-settings .smart-vocal-panel .video-monitor-boost{margin:0 0 2px;min-height:32px;gap:6px}
+.video-sync-settings .smart-vocal-panel p{margin:3px 0 0;line-height:1.3}
+.video-sync-settings .smart-vocal-panel .smart-vocal-offset{margin-top:3px}
+.video-sync-settings .smart-vocal-panel .smart-vocal-offset input[type=range]{margin:2px 0 3px;height:24px}
+.video-sync-settings .hifi-panel label{margin:0}
+.video-sync-settings .hifi-panel select{margin-top:3px}
+.video-settings-dialog:focus:not(:focus-visible){outline:none}
+/* Keep the real toggles on the left; help text is a separate button. */
+.app .video-capture-options .video-overlay-option:has(.settings-switch){justify-content:flex-start;gap:6px}
+.app .video-capture-options .video-overlay-option>.settings-switch{order:0;margin:0;flex:none}
+.app .video-capture-options .video-overlay-option>.context-help-label{display:inline;flex:0 1 auto;min-width:0;min-height:0;width:auto;max-width:100%;height:auto;margin:0;padding:0;border:0;border-radius:2px;background:transparent;box-shadow:none;color:var(--text);font:inherit;font-weight:400;line-height:1.2;text-align:left;text-decoration-line:underline;text-decoration-style:dotted;text-decoration-color:color-mix(in srgb,currentColor 48%,transparent);text-decoration-thickness:1px;text-underline-offset:3px;cursor:pointer;white-space:normal;overflow-wrap:anywhere}
+.app .video-capture-options .context-help-label:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.app .video-capture-options .video-overlay-option:has(input:disabled){opacity:1}
+.app .video-capture-options .video-overlay-option input:disabled{opacity:.55}
+.help-bubble[data-arrow=false] .help-bubble-tail{display:none}
+.help-bubble-body{box-sizing:border-box}

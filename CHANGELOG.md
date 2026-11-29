@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.31 — 2026-11-29
+- Tighten audio setting cards, move recording text/mask switches to the left, and use dotted help labels. Improve shared help-bubble anchors, side selection, tracking and arrow visibility.
+
 ## 0.6.30 — 2026-11-29
 - Reduce visual noise in recording sound settings: replace question-mark badges with dotted-underlined clickable parameter names using the existing anchored bubbles. Keep sliders, switches, translations and the general player tour unchanged.
 

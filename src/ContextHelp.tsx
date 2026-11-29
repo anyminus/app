@@ -1,6 +1,6 @@
 import {useLayoutEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {bubbleBounds,placeHelpBubble} from './helpBubble';
+import {bubbleBounds,placeHelpBubble,helpAnchorRect} from './helpBubble';
 import {CircleHelp,X} from 'lucide-react';
 import {t as trUi} from './i18n.mjs';
 const help={
@@ -121,11 +121,11 @@ export function ContextHelp({topic,label}:{topic:HelpTopic;label?:string}){
   function measure(){
    if(!d||!anchor)return;
    const b=bubbleBounds(root);d.style.width=Math.min(300,Math.max(1,b.right-b.left))+'px';
-   const p=placeHelpBubble(anchor.getBoundingClientRect(),b,content.scrollHeight+2);
+   const p=placeHelpBubble(helpAnchorRect(anchor),b,content.scrollHeight+2);
    Object.assign(d.style,{left:p.left+'px',top:p.top+'px',width:p.width+'px',maxHeight:p.maxHeight+'px'});
-   d.style.setProperty('--bubble-arrow',p.arrow+'px');d.dataset.side=p.side;
+   d.style.setProperty('--bubble-arrow',p.arrow+'px');d.dataset.side=p.side;d.dataset.arrow=String(p.showArrow);
   }
-  measure();d.focus({preventScroll:true});const observer=new ResizeObserver(measure);observer.observe(content);observer.observe(root);
+  measure();d.focus({preventScroll:true});const observer=new ResizeObserver(measure);observer.observe(content);observer.observe(root);observer.observe(anchor);
   window.addEventListener('resize',measure);window.addEventListener('scroll',measure,true);window.visualViewport?.addEventListener('resize',measure);window.visualViewport?.addEventListener('scroll',measure);
   return()=>{observer.disconnect();window.removeEventListener('resize',measure);window.removeEventListener('scroll',measure,true);window.visualViewport?.removeEventListener('resize',measure);window.visualViewport?.removeEventListener('scroll',measure);if(d.open)d.close()};
  },[open]);

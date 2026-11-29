@@ -1,7 +1,7 @@
 import {useLayoutEffect,useRef,useState,type CSSProperties} from 'react';
 import {CircleHelp,ChevronLeft,X} from 'lucide-react';
 import {t as trUi} from './i18n.mjs';
-import {bubbleBounds,placeHelpBubble,type BubblePlacement} from './helpBubble';
+import {bubbleBounds,placeHelpBubble,helpAnchorRect,type BubblePlacement} from './helpBubble';
 const STEPS=[
   {
     "id": "cover",
@@ -29,7 +29,7 @@ const STEPS=[
   },
   {
     "id": "transport",
-    "selector": ".karaoke-dock",
+    "selector": ".play-main",
     "title": "Управление воспроизведением",
     "message": "Центральная кнопка запускает и останавливает песню, стрелки перемещают на 10 секунд, а ползунок — к любому моменту."
   },
@@ -47,7 +47,7 @@ const STEPS=[
   },
   {
     "id": "pitch",
-    "selector": ".karaoke-mix-tools",
+    "selector": ".karaoke-pitch:not(.karaoke-speed)",
     "title": "Тональность и скорость",
     "message": "Подберите тональность под свой голос или измените скорость песни. Эти параметры регулируются независимо."
   },
@@ -79,18 +79,18 @@ export function PlayerCoach({hasCover,timed,plain,pitchAvailable,mixerExpanded,o
   function measure(){
    bind();const r=root!.getBoundingClientRect(),l=lyrics!.getBoundingClientRect(),bounds=bubbleBounds(root!);
    const content=panel.current?.querySelector<HTMLElement>('.help-bubble-body');
-   const p=placeHelpBubble(target?.getBoundingClientRect()??l,bounds,(content?.scrollHeight??150)+2);
+   const p=placeHelpBubble(target?helpAnchorRect(target):l,bounds,(content?.scrollHeight??150)+2);
    const next:Position={...p,left:p.left-r.left,top:p.top-r.top,helpTop:l.top-r.top+3,helpRight:r.right-l.right+3};
-   setPosition(prev=>prev&&prev.side===next.side&&Math.abs(prev.left-next.left)<.5&&Math.abs(prev.top-next.top)<.5&&Math.abs(prev.width-next.width)<.5&&Math.abs(prev.maxHeight-next.maxHeight)<.5&&Math.abs(prev.arrow-next.arrow)<.5&&Math.abs(prev.helpTop-next.helpTop)<.5&&Math.abs(prev.helpRight-next.helpRight)<.5?prev:next);
+   setPosition(prev=>prev&&prev.side===next.side&&prev.showArrow===next.showArrow&&Math.abs(prev.left-next.left)<.5&&Math.abs(prev.top-next.top)<.5&&Math.abs(prev.width-next.width)<.5&&Math.abs(prev.maxHeight-next.maxHeight)<.5&&Math.abs(prev.arrow-next.arrow)<.5&&Math.abs(prev.helpTop-next.helpTop)<.5&&Math.abs(prev.helpRight-next.helpRight)<.5?prev:next);
   }
   measure();const observer=new ResizeObserver(measure);observer.observe(root);observer.observe(lyrics);if(panel.current)observer.observe(panel.current);
-  const frame=requestAnimationFrame(measure);window.addEventListener('resize',measure);window.addEventListener('scroll',measure,true);window.visualViewport?.addEventListener('resize',measure);
-  return()=>{cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('resize',measure);window.removeEventListener('scroll',measure,true);window.visualViewport?.removeEventListener('resize',measure);target?.removeAttribute('data-player-coach-target')};
+  const frame=requestAnimationFrame(measure);const tracking=step?window.setInterval(measure,120):undefined;window.addEventListener('resize',measure);window.addEventListener('scroll',measure,true);window.visualViewport?.addEventListener('resize',measure);
+  return()=>{cancelAnimationFrame(frame);window.clearInterval(tracking);observer.disconnect();window.removeEventListener('resize',measure);window.removeEventListener('scroll',measure,true);window.visualViewport?.removeEventListener('resize',measure);target?.removeAttribute('data-player-coach-target')};
  },[step?.id,mixerExpanded,!!step]);
  useLayoutEffect(()=>{if(!step)return;function key(e:KeyboardEvent){if(e.key==='Escape'){e.preventDefault();close()}}window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[step?.id]);
  return <div ref={host} className="player-coach-layer">
   {!step&&position&&<button ref={help} type="button" className="player-coach-help" aria-label={trUi('Подсказки плеера')} title={trUi('Подсказки плеера')} style={{top:position.helpTop,right:position.helpRight}} onClick={start}><CircleHelp size={21}/></button>}
-  {step&&position&&<aside ref={panel} className="player-coach-panel help-bubble" data-side={position.side} aria-label={trUi('Подсказки плеера')} data-step={step.id} style={{left:position.left,top:position.top,width:position.width,maxHeight:position.maxHeight,'--bubble-arrow':position.arrow+'px'} as CSSProperties}>
+  {step&&position&&<aside ref={panel} className="player-coach-panel help-bubble" data-side={position.side} data-arrow={String(position.showArrow)} aria-label={trUi('Подсказки плеера')} data-step={step.id} style={{left:position.left,top:position.top,width:position.width,maxHeight:position.maxHeight,'--bubble-arrow':position.arrow+'px'} as CSSProperties}>
    <div className="help-bubble-tail" aria-hidden="true"/><div className="help-bubble-body">
    <div className="player-coach-heading"><span>{trUi('Подсказки плеера')} · {index+1}/{tour.length}</span><button type="button" aria-label={trUi('Закрыть подсказки')} onClick={close}><X size={18}/></button></div>
    <strong>{trUi(step.title)}</strong><p role="status">{trUi(step.message)}</p>

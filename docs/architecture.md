@@ -1,5 +1,8 @@
 # Frontend architecture
 
+## Compact settings and accurate bubble anchors (0.6.31)
+Recording preview text and mask options retain independent accessible checkboxes and profile persistence. Their underlined labels open contextual help without changing the option. Audio card padding and toggle-row spacing are reduced. Shared help geometry measures text ranges for underlined labels, selects a non-overlapping side and updates on target resize, scroll, viewport change and active tour tracking. If a large target has no suitable edge, omit the misleading arrow while preserving the help. No changes to media or account APIs.
+
 ## Understated settings help (0.6.30)
 ContextHelp supports an optional visible label instead of its icon. Audio settings use the label form for legends and parameter names; labels are semantic buttons with dotted underlines and unchanged translated accessible help names. The bubble and positioning logic are unchanged. Diagnostic disclosure remains accessible via the summary marker; tapping its underlined name opens help. The ducking switch has its own accessible name and is separate from its help button. Mixer/player help and recording preview are unchanged.
 
