@@ -1,4 +1,5 @@
 import {t as trUi} from './i18n.mjs';
+import {NativeMix} from './NativeMix';
 import {readAudioOutputMode,audioSessionAvailable} from './audioOutputMode';
 import {nextAudioProfile} from './adaptiveAudio.mjs';
 import {createStreamMonitor,currentAudioSession,type HiFiMode} from './hiFiCapture';
@@ -12,24 +13,30 @@ export function playbackSession(type='playback'){try{const session=(navigator as
 class OutputClockError extends Error {}
 export class RemoteAudio {
  private readonly outputMode=readAudioOutputMode();private profile:'normal'|'alternate'|'compatibility'='normal';
+ private native:NativeMix|null=null;private nativeCapture=false;
+ private get nativeActive(){return this.outputMode==='carplay-native'&&!this.nativeCapture&&!this.capturing}
+ private nativeParams(){return {music:this.levels[0],vocals:this.levels[1],pitch:this.semitones,speed:this.rate}}
+ private nativeEngine(){return this.native??(this.native=new NativeMix(this.buffers,this.duration,this.offset))}
+ get nativeUpdating(){return this.nativeActive&&!!this.native?.updating}
+ prepareRecordingOutput(){this.suspendPlaybackMonitor();if(this.outputMode==='carplay-native'&&!this.nativeCapture){this.pause();this.native?.dispose();this.native=null;this.nativeCapture=true;}}
  private playbackMonitor:Awaited<ReturnType<typeof createStreamMonitor>>=null;
  private hiFiFallback=false;
  get carPlayHiFiStatus(){return this.outputMode!=='carplay-hifi'?null:this.hiFiFallback?'fallback':this.playbackMonitor?'active':null;}
  suspendPlaybackMonitor(){const monitor=this.playbackMonitor;this.playbackMonitor=null;monitor?.close();}
  private get latencyHint():AudioContextLatencyCategory{return this.profile==='alternate'?'interactive':'playback'}
  private get sessionType(){return this.outputMode==='carplay'||(this.outputMode==='auto'&&this.profile==='compatibility')?'play-and-record':'playback';}
- restorePlaybackSession(){playbackSession(this.sessionType);}
+ restorePlaybackSession(){if(this.nativeCapture){this.pause();this.nativeCapture=false;}playbackSession(this.sessionType);}
  private context:AudioContext|null=null;private capturing=false;private captureSession='play-and-record';private playEpoch=0;private buffers:AudioBuffer[]=[];private gains:GainNode[]=[];private output:GainNode|null=null;private sources:AudioBufferSourceNode[]=[];private offset=0;private start=0;private running=false;private levels=[100,15];private duration=0;private starting:Promise<void>|null=null;private needsRecovery=false;private semitones=0;private rate=1;private pitchNode:StretchNode|null=null;private pitchGate:GainNode|null=null;private pitchLatency=0;
- get position(){return Math.max(0,Math.min(this.duration,this.running&&this.context?this.offset+Math.max(0,this.context.currentTime-this.start)*this.rate:this.offset));}
+ get position(){if(this.nativeActive)return this.native?.position??this.offset;return Math.max(0,Math.min(this.duration,this.running&&this.context?this.offset+Math.max(0,this.context.currentTime-this.start)*this.rate:this.offset));}
  get length(){return this.duration;}
  get pitch(){return this.semitones;}
  get speed(){return this.rate;}
  // BufferSource speed also changes pitch. Counteract it in the shared live DSP.
  private compensatedPitch(semitones=this.semitones,rate=this.rate){return semitones-12*Math.log2(rate);}
- get pitchSupported(){return !!this.context?.audioWorklet&&typeof AudioWorkletNode!=='undefined';}
- get playing(){return this.running&&this.context?.state==='running';}
- get interrupted(){return this.running&&this.context?.state!=='running';}
- prepare(sessionType=this.sessionType){if(this.context)return;playbackSession(sessionType);const ctx=new AudioContext({latencyHint:sessionType==='play-and-record'?'playback':this.latencyHint});this.context=ctx;void ctx.resume().catch(()=>{});}
+ get pitchSupported(){return (this.outputMode==='carplay-native'&&typeof Worker!=='undefined'&&'preservesPitch' in HTMLMediaElement.prototype)||!!this.context?.audioWorklet&&typeof AudioWorkletNode!=='undefined';}
+ get playing(){if(this.nativeActive)return !!this.native?.playing;return this.running&&this.context?.state==='running';}
+ get interrupted(){if(this.nativeActive)return !!this.native?.interrupted;return this.running&&this.context?.state!=='running';}
+ prepare(sessionType=this.sessionType){if(this.context)return;playbackSession(sessionType);const ctx=new AudioContext({latencyHint:sessionType==='play-and-record'?'playback':this.latencyHint});this.context=ctx;if(!this.nativeActive)void ctx.resume().catch(()=>{});}
  async load(urls:string[],duration:number,signal:AbortSignal,download=new StemDownload(urls),onProgress:(p:DownloadProgress)=>void=()=>{},refresh:()=>Promise<void>=async()=>{}){
   if(!Number.isFinite(duration)||duration<=0||duration>900||urls.length!==2||!download.matches(urls))throw Error(trUi('Неподдерживаемая длительность или дорожки'));
   this.prepare();const ctx=this.context!;
@@ -38,7 +45,7 @@ export class RemoteAudio {
    if(signal.aborted||this.context!==ctx)throw Error(trUi('Отменено'));this.buffers=buffers;this.duration=Math.min(duration,...buffers.map(b=>b.duration));this.connectGains(ctx);
   }catch(e){this.dispose();throw e;}
  }
- setVolumes(music:number,vocals:number){this.levels=[music,vocals].map(n=>Number.isFinite(n)?Math.max(0,Math.min(100,n)):0);this.gains.forEach((g,i)=>g.gain.setTargetAtTime(this.levels[i]/100,this.context!.currentTime,.015));}
+ setVolumes(music:number,vocals:number){this.levels=[music,vocals].map(n=>Number.isFinite(n)?Math.max(0,Math.min(100,n)):0);this.gains.forEach((g,i)=>g.gain.setTargetAtTime(this.levels[i]/100,this.context!.currentTime,.015));if(this.nativeActive)this.native?.schedule(this.nativeParams());}
  // One stereo processor AFTER both independent gains keeps the stems in lockstep.
  private async createPitch(ctx:AudioContext,semitones:number){
   if(!ctx.audioWorklet||typeof AudioWorkletNode==='undefined')throw Error(trUi('Изменение тональности не поддерживается браузером'));
@@ -66,6 +73,7 @@ export class RemoteAudio {
  // Apply a validated link preset in one operation before the first source starts.
  async configureInitialPlayback(pitch:number,speed:number){
   if(!Number.isInteger(pitch)||pitch< -6||pitch>6||!Number.isFinite(speed)||speed<.5||speed>2)throw Error(trUi('Некорректные настройки ссылки'));
+  if(this.nativeActive){this.semitones=pitch;this.rate=speed;return;}
   if(this.running||this.starting||this.pitchNode)throw Error(trUi('Аудиовыход уже запущен'));
   const ctx=this.context;if(!ctx||this.buffers.length!==2)throw Error(trUi('Аудио не загружено'));
   if(pitch!==0||speed!==1){
@@ -78,6 +86,7 @@ export class RemoteAudio {
  async setPitch(value:number){
   if(!Number.isInteger(value)||value< -6||value>6)throw Error(trUi('Недопустимая тональность'));
   if(value===this.semitones)return;
+  if(this.nativeActive){const old=this.semitones;this.semitones=value;try{if(this.native)await this.native.configure(this.nativeParams())}catch(e){this.semitones=old;this.native?.pause();throw e}return;}
   if(this.starting)await this.starting;
   const ctx=this.context;if(!ctx||this.buffers.length!==2)throw Error(trUi('Аудио не загружено'));
   if(this.pitchNode){
@@ -93,6 +102,7 @@ export class RemoteAudio {
  async setSpeed(value:number){
   if(!Number.isFinite(value)||value<.5||value>2)throw Error(trUi('Недопустимая скорость'));
   if(value===this.rate)return;
+  if(this.nativeActive){this.native?.setSpeed(value);this.rate=value;return;}
   if(this.starting)await this.starting;
   const ctx=this.context;if(!ctx||this.buffers.length!==2)throw Error(trUi('Аудио не загружено'));
   // Prepare the DSP before stopping dry playback, so failed setup leaves the
@@ -112,10 +122,11 @@ export class RemoteAudio {
  private connectGains(ctx:AudioContext){const output=ctx.createGain();output.connect(ctx.destination);this.output=output;this.gains=this.buffers.map((_,i)=>{const gain=ctx.createGain();gain.gain.value=this.levels[i]/100;gain.connect(output);return gain;});}
  // A running state alone is not proof that WebKit's render clock is advancing.
  // Keep decoded stems and position. Only a confirmed clock stall advances the adaptive profile.
- markOutputStalled(allowLatencyChange=true,confirmedStall=false){this.pause();this.needsRecovery=true;const previous=this.profile;if(allowLatencyChange&&confirmedStall&&!this.capturing&&this.outputMode==='carplay-hifi'&&this.playbackMonitor){this.suspendPlaybackMonitor();this.hiFiFallback=true;return true;}if(allowLatencyChange&&!this.capturing){this.profile=nextAudioProfile(this.outputMode,this.profile,confirmedStall,audioSessionAvailable()) as typeof this.profile;}return previous!==this.profile;}
+ markOutputStalled(allowLatencyChange=true,confirmedStall=false){if(this.nativeActive){this.pause();return false}this.pause();this.needsRecovery=true;const previous=this.profile;if(allowLatencyChange&&confirmedStall&&!this.capturing&&this.outputMode==='carplay-hifi'&&this.playbackMonitor){this.suspendPlaybackMonitor();this.hiFiFallback=true;return true;}if(allowLatencyChange&&!this.capturing){this.profile=nextAudioProfile(this.outputMode,this.profile,confirmedStall,audioSessionAvailable()) as typeof this.profile;}return previous!==this.profile;}
  private rebuildOutput(sessionType=this.sessionType){this.pause();this.suspendPlaybackMonitor();this.starting=null;const old=this.context;for(const gain of this.gains)try{gain.disconnect()}catch{}this.gains=[];this.clearPitch();this.output?.disconnect();this.output=null;this.context=null;if(old&&old.state!=='closed')void old.close().catch(()=>{});this.prepare(sessionType);this.connectGains(this.context!);this.needsRecovery=false;}
  private async waitForClock(ctx:AudioContext){const deadline=performance.now()+1800;while(this.context===ctx&&this.running){if(ctx.state==='running'&&ctx.currentTime>this.start+.02)return;if(performance.now()>=deadline)break;await new Promise<void>(resolve=>window.setTimeout(resolve,60))}if(this.context!==ctx||!this.running)return;throw new OutputClockError(trUi('Аудиовыход не запустился. Нажмите воспроизведение ещё раз.'));}
- async play(userInitiated=false,automaticRecovery=false){if(this.starting)return this.starting;if(!this.context||this.buffers.length!==2)throw Error(trUi('Аудио не загружено'));playbackSession(this.capturing?this.captureSession:this.sessionType);
+ async play(userInitiated=false,automaticRecovery=false){if(this.starting)return this.starting;
+ if(this.nativeActive){if(!this.context||this.buffers.length!==2)throw Error(trUi('Аудио не загружено'));playbackSession('playback');const ctx=this.context,epoch=this.playEpoch;const task=(async()=>{if(ctx.state==='running')await ctx.suspend();if(this.context!==ctx||epoch!==this.playEpoch||!this.nativeActive)return;await this.nativeEngine().play(this.nativeParams())})();this.starting=task;try{await task}finally{if(this.starting===task)this.starting=null}return;}if(!this.context||this.buffers.length!==2)throw Error(trUi('Аудио не загружено'));playbackSession(this.capturing?this.captureSession:this.sessionType);
  if((userInitiated||automaticRecovery)&&(this.needsRecovery||this.interrupted||String(this.context.state)==='interrupted')){if(this.capturing)throw Error(trUi('Аудиовыход прерван. Повторите запись.'));this.rebuildOutput();}
  const ctx=this.context!,epoch=this.playEpoch;
  const start=async()=>{let timeout:number|undefined;try{await Promise.race([ctx.resume(),new Promise<never>((_,reject)=>{timeout=window.setTimeout(()=>reject(Error(trUi('Браузер заблокировал звук. Нажмите воспроизведение ещё раз.'))),4000)})]);}finally{clearTimeout(timeout)}
@@ -134,14 +145,14 @@ export class RemoteAudio {
  this.sources=this.buffers.map((buffer,i)=>{const source=ctx.createBufferSource();source.buffer=buffer;source.playbackRate.value=this.rate;source.connect(this.gains[i]);source.start(inputStart,this.offset);return source});this.running=true;await this.waitForClock(ctx);};
  const pending=start();this.starting=pending;try{await pending}catch(e){if(epoch!==this.playEpoch)return;if(this.context===ctx)this.markOutputStalled();throw e}finally{if(this.starting===pending)this.starting=null}
  }
- pause(){this.playEpoch++;if(!this.running)return;this.offset=this.position;this.running=false;if(this.pitchGate&&this.context){this.pitchGate.gain.cancelScheduledValues(this.context.currentTime);this.pitchGate.gain.setValueAtTime(0,this.context.currentTime)}for(const source of this.sources){try{source.stop()}catch{}source.disconnect()}this.sources=[];}
- async seek(t:number){const resume=this.running;this.pause();this.offset=Math.max(0,Math.min(t,this.duration));if(resume&&this.offset<this.duration)await this.play();}
+ pause(){this.playEpoch++;if(this.nativeActive){this.offset=this.position;this.native?.pause();return}if(!this.running)return;this.offset=this.position;this.running=false;if(this.pitchGate&&this.context){this.pitchGate.gain.cancelScheduledValues(this.context.currentTime);this.pitchGate.gain.setValueAtTime(0,this.context.currentTime)}for(const source of this.sources){try{source.stop()}catch{}source.disconnect()}this.sources=[];}
+ async seek(t:number){if(this.nativeActive){this.offset=Math.max(0,Math.min(t,this.duration));this.native?.seek(this.offset);return}const resume=this.running;this.pause();this.offset=Math.max(0,Math.min(t,this.duration));if(resume&&this.offset<this.duration)await this.play();}
  recordingDiagnostics(track?:MediaStreamTrack){return readAudioDiagnostics(this.context,track,this.outputMode);}
  async createRecordingMix(microphone:MediaStream,settings:SyncSettings=defaultSync,levels:RecordingLevels=defaultRecordingLevels,boostListening=false,effects:VoiceEffects=defaultVoiceEffects,smart:SmartVocalSettings=defaultSmartVocal,onSmartReading:(v:SmartVocalReading)=>void=()=>{},smartLatency=false,hifi:HiFiMode='standard'){
  if(!this.context||this.capturing||this.buffers.length!==2||!microphone.getAudioTracks().some(t=>t.readyState==='live'))throw Error(trUi('Аудиовыход не готов к записи'));
  // The camera permission can interrupt Safari's old playback context. Recover
  // synchronously on the explicit recording gesture, BEFORE attaching the mic.
- this.suspendPlaybackMonitor();
+ this.prepareRecordingOutput();
  let activeHiFi:HiFiMode=hifi;
  if(hifi==='reset')playbackSession('auto');
  const session=hifi==='auto'&&currentAudioSession()!==null?'auto':'play-and-record';
@@ -253,5 +264,5 @@ export class RemoteAudio {
  try{setVoiceEffects(effects,true);setMonitorBoost(boostListening)}catch(e){close();throw e}
  return {stream:destination.stream,musicStream:musicExport.stream,voiceStream:voiceExport.stream,delayMs,diagnostics,calibration,hifi:activeHiFi,sessionType:currentAudioSession(),setVocalMonitor:(enabled:boolean,volume:number,onUnsafe?:()=>void)=>!closed&&setVocalMonitor(enabled,volume,onUnsafe),setLevels:(value:RecordingLevels)=>{if(!closed){currentLevels=value;setLevels(value);smartVocal.set({...smartCurrent,enabled:smartCurrent.enabled&&value.voice>0})}},setSmartVocal:(value:SmartVocalSettings)=>{if(!closed){smartCurrent=value;smartVocal.set({...value,enabled:value.enabled&&currentLevels.voice>0})}},setVoiceEffects:(value:VoiceEffects)=>{if(!closed){currentEffects=value;setVoiceEffects(value)}},setMonitorBoost:(enabled:boolean)=>{if(!closed)setMonitorBoost(enabled)},close};
  }
- dispose(){this.pause();this.suspendPlaybackMonitor();const ctx=this.context;this.clearPitch();this.output?.disconnect();this.output=null;this.context=null;this.buffers=[];this.gains=[];this.semitones=0;this.rate=1;this.needsRecovery=false;if(ctx&&ctx.state!=='closed')void ctx.close().catch(()=>{});}
+ dispose(){this.pause();this.native?.dispose();this.native=null;this.suspendPlaybackMonitor();const ctx=this.context;this.clearPitch();this.output?.disconnect();this.output=null;this.context=null;this.buffers=[];this.gains=[];this.semitones=0;this.rate=1;this.needsRecovery=false;if(ctx&&ctx.state!=='closed')void ctx.close().catch(()=>{});}
 }

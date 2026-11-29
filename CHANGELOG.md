@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.41 — 2026-11-29
+- 0.7.41: owner reported audible stutter in MediaStream Hi-Fi; retain prior modes for comparison and compatibility. Add opt-in device-local CarPlay Native: decode existing stems once, keep the AudioContext suspended during music playback, create stereo PCM16 WAV in bounded worker chunks with peak headroom, and play one blob URL via HTMLAudioElement (no MediaElementSource/MediaStream/live DSP). Debounce level changes, keep old audio while mixing, preserve song-time across replacement; pitch uses changed WAV sample rate and corresponding native pitch-preserving playbackRate; speed changes rate directly. Native pitch/tempo implementation depends on browser support for WAV rates and preservesPitch; PCM16 quantization, headroom attenuation, brief swap gaps, autoplay retry and memory limits may affect quality/usability. Recording switches back to existing Web Audio path, releases native blob/worker, and returns to native on next play. No extra stem downloads/server/profile enum changes, no speculative CarPlay detection. Unit PCM/timing and E2E browser route tests added; CI/Pages and physical iPhone/CarPlay acceptance pending.
+
 ## 0.7.40 — 2026-11-29
 - Add localized public Project architecture link above the profile version, using shared settings styling and a native external anchor with noopener/noreferrer. Center nested settings and statistic SVGs explicitly, overriding the legacy auto margin. Add Storybook and compact profile geometry/localization coverage. Preserve concurrent 0.7.39 CI configuration fix and all production audio behavior. New CI pending.
 

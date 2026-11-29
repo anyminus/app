@@ -52,3 +52,22 @@ test('CarPlay Hi-Fi blocked stream falls back to music playback without micropho
  const api=await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
  await expect(page.getByText('CarPlay Hi-Fi недоступен. Используется обычный вывод.',{exact:true})).toBeVisible();await expect(page.locator('audio[data-hifi-monitor]')).toHaveCount(0);expect(await page.evaluate(()=>Reflect.get(window,'__hifiSession').type)).toBe('playback');expect(api.media).toBe(2);
 });
+
+test('CarPlay Native uses ordinary local PCM audio with a suspended Web Audio context',async({page})=>{
+ await page.addInitScript(()=>{
+  localStorage.setItem('anyminus:carplay-native-device-v1','true');const session={type:'auto'};Object.defineProperty(navigator,'audioSession',{configurable:true,value:session});Reflect.set(window,'__nativeSession',session);
+  const contexts:AudioContext[]=[];const orig=AudioContext.prototype.createGain;AudioContext.prototype.createGain=function(){if(!contexts.includes(this))contexts.push(this);return orig.call(this)};Reflect.set(window,'__nativeContexts',contexts);
+ });
+ const api=await mockApi(page);await page.goto('/#/profile');await expect(page.getByRole('combobox',{name:'Режим аудиовыхода',exact:true})).toHaveValue('carplay-native');
+ await page.getByRole('navigation').getByRole('button',{name:'Главная',exact:true}).click();await page.getByRole('button',{name:'Test song one',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible({timeout:15000});
+ const audio=page.locator('audio[data-native-mix]');await expect(audio).toHaveCount(1);
+ const inspect=()=>audio.evaluate(async el=>{const a=el as HTMLAudioElement;const blob=await (await fetch(a.src)).blob();const h=new DataView(await blob.slice(0,44).arrayBuffer());return {src:a.src,channels:h.getUint16(22,true),rate:h.getUint32(24,true),playbackRate:a.playbackRate,preservesPitch:a.preservesPitch,stream:!!a.srcObject}});
+ const initial=await inspect();expect(initial.channels).toBe(2);expect(initial.stream).toBe(false);expect(initial.src).toMatch(/^blob:/);
+ expect(await page.evaluate(()=>Reflect.get(window,'__nativeSession').type)).toBe('playback');expect(await page.evaluate(()=>Reflect.get(window,'__nativeContexts').every((c:AudioContext)=>c.state!=='running'))).toBe(true);
+ await page.getByRole('button',{name:'Пауза',exact:true}).click();
+ await page.getByRole('button',{name:'Приглушить: Голос артиста'}).click();await expect.poll(async()=>(await inspect()).src,{timeout:10000}).not.toBe(initial.src);
+ await page.getByRole('button',{name:'Повысить тональность',exact:true}).click();await expect.poll(async()=>(await inspect()).rate).toBeGreaterThan(initial.rate);
+ await page.getByRole('button',{name:'Увеличить скорость',exact:true}).click();await expect.poll(async()=>(await inspect()).playbackRate).toBeGreaterThan((await inspect()).rate/initial.rate);
+ expect((await inspect()).preservesPitch).toBe(true);expect(api.media).toBe(2);expect(api.enqueued).toBe(0);
+});
