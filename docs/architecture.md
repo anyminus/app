@@ -531,3 +531,8 @@ History, favorites and playlists revalidate cached non-ready track IDs on entry/
 ### 0.7.33 — portrait navigation regression
 
 0.7.33: CI 46242764008 passed shard 1 (99 tests), including cross-tab authorization; shard 2 passed 97 tests, including mirrored video, but a legacy navigation test attempted a tap through the intentional portrait-only guard on a landscape viewport. Preserve touch-target and geometry assertions in portrait and landscape; test mobile rotation explicitly, require the landscape overlay to intercept the underlying button, then return to portrait and verify navigation is usable. Mock API and deterministic orientation events avoid resize timing races. No production behavior changed. New CI/Pages and physical-device acceptance pending.
+
+
+### 0.7.34 — deterministic audio recovery test setup
+
+0.7.34: CI 46243190747 passed shard 1 and 98 tests in shard 2, including both orientation checks and mirrored recording. The only failing test was the stalled Web Audio clock recovery after creating karaoke, timing out on finding a search result before testing audio. Make the test await the verified authenticated profile, enter search through navigation, and submit the exact fixture title. Preserve the existing creation, stalled-clock, explicit-play, context-rebuild and no-extra-media/enqueue assertions. No production audio or auth changes. New CI/Pages and physical-device acceptance pending.

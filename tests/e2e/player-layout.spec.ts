@@ -61,9 +61,12 @@ test('player heading keeps collaborating artists and punctuation on a single lin
 
 test('stalled Web Audio clock after creating a song recovers on explicit play without new downloads',async({page})=>{
  await page.addInitScript(()=>{const Native=window.AudioContext;Reflect.set(window,'__freezeTestAudioClock',true);Reflect.set(window,'__testAudioContexts',0);class TestContext extends Native{constructor(options?:AudioContextOptions){super(options);Reflect.set(window,'__testAudioContexts',Number(Reflect.get(window,'__testAudioContexts'))+1);if(Reflect.get(window,'__freezeTestAudioClock'))Object.defineProperty(this,'currentTime',{configurable:true,get:()=>0})}}Object.defineProperty(window,'AudioContext',{configurable:true,value:TestContext})});
- // Creation requires a verified Telegram session; keep the audio recovery assertions unchanged.
+ // Wait for verified account hydration before entering search: the guest
+ // AppContent is replaced by the authenticated profile gate during bootstrap.
  const api=await mockApi(page,'accepted');
- await page.goto('/#/search');await page.getByRole('textbox',{name:'Поиск песни'}).fill('Test song');await page.getByRole('button',{name:'Test song two',exact:true}).click();await page.getByRole('button',{name:'Создать караоке'}).click();
+ await page.goto('/#/profile');await expect(page.getByRole('heading',{name:'Test Telegram',exact:true})).toBeVisible();await expect(page.getByText('Telegram · вход подтверждён',{exact:true})).toBeVisible();
+ await page.getByRole('navigation').getByRole('button',{name:'Поиск',exact:true}).click();await expect(page).toHaveURL(/#\/search$/);
+ const search=page.getByRole('textbox',{name:'Поиск песни'});await search.fill('Test song two');await expect(search).toHaveValue('Test song two');await page.getByRole('button',{name:'Test song two',exact:true}).click();await page.getByRole('button',{name:'Создать караоке'}).click();
  await expect(page.getByText('Аудиовыход не запустился. Нажмите воспроизведение ещё раз.',{exact:true})).toBeVisible({timeout:15000});
  const play=page.getByRole('button',{name:'Воспроизвести',exact:true});await expect(play).toBeEnabled();expect(api.media).toBe(2);expect(api.enqueued).toBe(1);
  const before=await page.evaluate(()=>Number(Reflect.get(window,'__testAudioContexts')));await page.evaluate(()=>Reflect.set(window,'__freezeTestAudioClock',false));await play.click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();await expect.poll(async()=>Number(await page.getByRole('slider',{name:'Позиция песни'}).inputValue())).toBeGreaterThan(.2);expect(await page.evaluate(()=>Number(Reflect.get(window,'__testAudioContexts')))).toBe(before+1);

@@ -99,3 +99,8 @@ History, favorites and playlists revalidate cached non-ready track IDs on entry/
 ### 0.7.32 — cross-tab regression route fix
 
 0.7.32: CI #46242412441 compiled and passed the video mirror E2E and the complete second shard (98 passed). First shard failed only at the last click in the cross-tab authentication regression, after successful renewed session, deep-link and secret-storage assertions. Full-screen track playback does not expose bottom navigation. Exercise the ordinary hash profile route in the same tab and retain the visible account and one-renewal assertion. No production feature logic changed. New CI/Pages and physical-device acceptance pending.
+
+
+### 0.7.34 — deterministic audio recovery test setup
+
+0.7.34: CI 46243190747 passed shard 1 and 98 tests in shard 2, including both orientation checks and mirrored recording. The only failing test was the stalled Web Audio clock recovery after creating karaoke, timing out on finding a search result before testing audio. Make the test await the verified authenticated profile, enter search through navigation, and submit the exact fixture title. Preserve the existing creation, stalled-clock, explicit-play, context-rebuild and no-extra-media/enqueue assertions. No production audio or auth changes. New CI/Pages and physical-device acceptance pending.
