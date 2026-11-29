@@ -1,6 +1,6 @@
 import {useLayoutEffect,useRef} from 'react';
 import type {ComponentPropsWithoutRef,FormEventHandler,KeyboardEvent,ReactNode,Ref} from 'react';
-import {Search,X,LoaderCircle,Check} from 'lucide-react';
+import {Search,X,LoaderCircle,Check,UserRound,ChevronRight} from 'lucide-react';
 export function SettingsGroup({title,children}:{title:string;children:ReactNode}){
  return <section className="ds-settings-group"><h2 className="ds-section-label">{title}</h2><div className="ds-settings-surface">{children}</div></section>
 }
@@ -84,4 +84,14 @@ export function Notice({kind,label,icon,children}:{kind:'release'|'karaoke-ready
 }
 export function Toast({children}:{children:ReactNode}){
  return <div className="toast ds-toast" role="status"><Check size={18} aria-hidden="true"/><span>{children}</span></div>
+}
+
+export function TrackRowLayout({variant='catalog',artwork,children,actions}:{variant?:'catalog'|'playlist';artwork:ReactNode;children:ReactNode;actions:ReactNode}){
+ return <article className={(variant==='catalog'?'track-row':'playlist-track')+' ds-track-row'}>{artwork}<div className="track-info">{children}</div>{actions}</article>
+}
+export function ArtistCard({name,subtitle,label,portrait,onClick}:{name:string;subtitle:string;label:string;portrait?:ReactNode;onClick:()=>void}){
+ return <button type="button" className="search-artist-result ds-artist-card" aria-label={label} onClick={onClick}><span className="search-artist-icon" aria-hidden="true"><UserRound size={25} strokeWidth={1.7}/>{portrait}</span><span className="search-artist-info"><strong>{name}</strong><small>{subtitle}</small></span><ChevronRight size={20} aria-hidden="true"/></button>
+}
+export function TrackSkeleton({label,count=4}:{label:string;count?:number}){
+ return <div className="ds-track-skeleton" role="status"><span className="ds-skeleton-label">{label}</span><div aria-hidden="true">{Array.from({length:Math.min(6,Math.max(1,count))},(_,i)=><div className="ds-skeleton-row" key={i}><span className="ds-skeleton-art"/><span className="ds-skeleton-copy"><i/><i/></span><span className="ds-skeleton-action"/><span className="ds-skeleton-action"/></div>)}</div></div>
 }

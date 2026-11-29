@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import type {Meta,StoryObj} from '@storybook/react';
-import {SettingsGroup,NavigationItem,Button,IconButton,ScreenHeader,SearchField,Switch,Slider,SettingsRow,BottomSheet,StepperPanel,CaptureAction,RecordingBadge,DialogHeading,LoadingState,ErrorState,EmptyState,Notice} from '../src/design-system';
+import {SettingsGroup,NavigationItem,Button,IconButton,ScreenHeader,SearchField,Switch,Slider,SettingsRow,BottomSheet,StepperPanel,CaptureAction,RecordingBadge,DialogHeading,LoadingState,ErrorState,EmptyState,Notice,TrackRowLayout,ArtistCard,TrackSkeleton} from '../src/design-system';
 import {House,Search,Heart,UserRound,ArrowLeft,Share2} from 'lucide-react';
 const meta={title:'Design System/Settings and navigation',component:SettingsGroup,decorators:[Story=><div className="app dark" style={{width:360,minHeight:0,padding:16}}><Story/></div>]} satisfies Meta<typeof SettingsGroup>;
 export default meta;
@@ -23,3 +23,6 @@ export const PlayerControlsLight:StoryObj<typeof meta>={...PlayerControls,decora
 
 export const Feedback:StoryObj<typeof meta>={args:{title:'Feedback states',children:<div style={{display:'grid',gap:12,padding:8}}><LoadingState>Loading songs…</LoadingState><ErrorState>Unable to load songs.</ErrorState><Button variant="secondary">Retry</Button><EmptyState icon={<Heart aria-hidden="true"/>} title="Your favorite songs" action={<Button>Find songs</Button>}/><Notice kind="release" label="Update" icon={<Share2 aria-hidden="true"/>}><div><p role="status">New version available</p><Button variant="secondary">Update</Button></div></Notice></div>}};
 export const FeedbackLight:StoryObj<typeof meta>={...Feedback,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};
+
+export const CatalogCards:StoryObj<typeof meta>={args:{title:'Catalog cards',children:<><ArtistCard name="Artist with a long name" subtitle="Artist" label="Open artist" onClick={()=>{}}/><TrackRowLayout artwork={<div style={{width:52,height:52,borderRadius:12,background:'var(--raised)'}}/>} actions={<IconButton label="Favorite"><Heart/></IconButton>}><button className="track-title">Song title</button><span className="metadata">Artist, Guest artist</span></TrackRowLayout><TrackSkeleton label="Loading songs…" count={3}/></>}};
+export const CatalogCardsLight:StoryObj<typeof meta>={...CatalogCards,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};

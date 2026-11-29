@@ -28,7 +28,7 @@ test('exact artist search puts one artist link above songs and navigates by veri
  await page.route(/^https:\/\/[^/]+\/demo\/search\?/,r=>r.fulfill({json:{items,nextCursor:null},headers:{'Access-Control-Allow-Origin':'*'}}));
  await page.goto('/#/search');const input=page.getByRole('textbox',{name:'Поиск песни'});await input.fill('sold');
  await expect(page.getByRole('button',{name:'First song',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Открыть артиста: Soldatov',exact:true})).toBeVisible();
- await input.fill('SOLDATOV');const artist=page.getByRole('button',{name:'Открыть артиста: Soldatov',exact:true});await expect(artist).toHaveCount(1);await expect(artist).toBeVisible();await expect(page.locator('.track-row')).toHaveCount(3);
+ await input.fill('SOLDATOV');const artist=page.getByRole('button',{name:'Открыть артиста: Soldatov',exact:true});await expect(artist).toHaveCount(1);await expect(artist).toBeVisible();await expect(artist).toHaveClass(/ds-artist-card/);await expect(page.locator('.track-row')).toHaveCount(3);
  expect(await artist.evaluate(el=>el.getBoundingClientRect().bottom<=document.querySelector('.track-row')!.getBoundingClientRect().top+1)).toBe(true);
  await artist.click();await expect(page).toHaveURL(/#\/artist\/Soldatov\?author_id=42$/);await expect(page.getByRole('heading',{name:'Soldatov',exact:true})).toBeVisible();
 });
@@ -50,4 +50,11 @@ test('search song rows are compact without clipping two artist lines or shrinkin
  const rows=page.locator('.search-track-list .track-row');await expect(rows).toHaveCount(2);
  const sizes=await rows.evaluateAll(els=>els.map(el=>({height:el.getBoundingClientRect().height,top:el.getBoundingClientRect().top,bottom:el.getBoundingClientRect().bottom,actionHeight:el.querySelector('.icon-button')!.getBoundingClientRect().height,artistHeight:el.querySelector('.track-artist-lines')!.getBoundingClientRect().height})));
  expect(sizes[0].height).toBeLessThanOrEqual(64);expect(sizes[1].height).toBeLessThanOrEqual(76);expect(sizes[1].artistHeight).toBeGreaterThan(15);expect(sizes[1].artistHeight).toBeLessThanOrEqual(30);expect(sizes[1].top-sizes[0].bottom).toBeLessThanOrEqual(1);expect(sizes.every(x=>x.actionHeight>=44)).toBe(true);
+});
+
+test('initial catalog skeleton is decorative and clears when songs arrive',async({page})=>{
+ await mockApi(page);let release!:()=>void;const gate=new Promise<void>(resolve=>{release=resolve});
+ await page.route(/^https:\/\/[^/]+\/demo\/search\?/,async r=>{await gate;await r.fulfill({json:{items:[{providerTrackId:'501',title:'Loaded song',artist:'Artist',durationMs:8000,providerLyricsFormat:'LRC'}],nextCursor:null},headers:{'Access-Control-Allow-Origin':'*'}})});
+ try{await page.emulateMedia({reducedMotion:'reduce'});await page.goto('/#/search');await page.getByRole('textbox',{name:'Поиск песни'}).fill('Loaded song');const skeleton=page.locator('.ds-track-skeleton');await expect(skeleton).toBeVisible();await expect(skeleton.locator('.ds-skeleton-art').first()).toHaveCSS('animation-name','none');await expect(skeleton.getByRole('button')).toHaveCount(0);await expect(page.locator('.track-row')).toHaveCount(0);}finally{release()}
+ await expect(page.getByRole('button',{name:'Loaded song',exact:true})).toBeVisible();await expect(page.locator('.ds-track-skeleton')).toHaveCount(0);await expect(page.locator('.track-row.ds-track-row')).toHaveCount(1);
 });

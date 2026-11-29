@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.17 — 2026-11-29
+- Share the song-row layout across catalog/history/favorites and playlist editor without changing actions, status logic or ordering. Extract the search artist card with lazy portrait slot and existing ID-qualified navigation. Add decorative bounded skeleton rows for first catalog/popular/playlist search loading; keep existing songs and inline loading indicator during catalog pagination. Reduced-motion support, light/dark stories and E2E coverage. CI and device acceptance pending.
+
 ## 0.7.16 — 2026-11-29
 - Shared LoadingState, ErrorState, EmptyState, Notice and Toast for catalog/search, favorites, playlist manager and global notifications. Preserve localized messages, retry/notification callbacks and request behavior. Add semantic error palette, reduced-motion loading indicator, compact empty layouts and safe-area-aware lyrics notification offsets above original mini-player. Storybook and E2E extended; CI/device acceptance pending.
 
