@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.27 — 2026-11-29
+- Replace binary settings checkboxes with accessible native-input switch styling. Keep existing setting state, labels, keyboard and profile persistence. Retrieve Telegram profile photos via the authenticated avatar endpoint when the signed launch photo is absent or fails to load.
+
 ## 0.6.26 — 2026-11-29
 - Restore the unexpired, backend-verified Telegram Mini App session after page reload or app updates. Keep the bearer only in tab-scoped sessionStorage; never persist signed initData. A changed launch signature, expiry or logout invalidates the saved session.
 

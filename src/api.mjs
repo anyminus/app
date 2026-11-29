@@ -32,6 +32,8 @@ export function createDemoApi(origin,fetcher=fetch){
  analytics:(events,token,signal)=>call('/v1/analytics/events',{method:'POST',body:{events},token,signal}),
  invalidateAuth:()=>{session=null},
  telegram:(initData,signal)=>call('/v1/auth/telegram',{method:'POST',body:{initData},signal}),
+ /** @param {string} token @param {AbortSignal} [signal] */
+ profileAvatar:(token,signal)=>call('/v1/profile/avatar',{token,signal}),
  telegramStart:(challenge,signal)=>call('/v1/auth/telegram/start',{method:'POST',body:{challenge},signal}),
  /** @param {string} token @param {Record<string,unknown>|null} mutation @param {AbortSignal} [signal] */
  accountProfile:(token,mutation,signal)=>call('/v1/profile/account',{method:mutation===null?'GET':'POST',...(mutation===null?{}:{body:mutation}),token,signal}),

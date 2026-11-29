@@ -368,3 +368,5 @@ test('browser OAuth exchange exposes safe server error code without leaking cred
  await page.goto('/?code=fixture&state=fixture-state');await expect(page.getByText('[telegram_code_rejected]',{exact:false})).toBeVisible();
  await expect(page.getByRole('button',{name:'Войти через Telegram'})).toBeVisible();
 });
+
+test('Mini App fetches authenticated avatar when initData has no photo',async({page})=>{await mockApi(page,'accepted');let requests=0;await page.route(/^https:\/\/[^/]+\/v1\/profile\/avatar$/,async r=>{const headers={'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'authorization','Access-Control-Allow-Methods':'GET, OPTIONS'};if(r.request().method()==='OPTIONS'){await r.fulfill({status:204,headers});return}requests++;expect(r.request().headers().authorization).toBe('Bearer test-telegram-only');await r.fulfill({json:{photo:'data:image/jpeg;base64,/9j/4P/Z'},headers})});await page.goto('/#/profile');await expect(page.getByRole('heading',{name:'Test Telegram'})).toBeVisible();await expect.poll(()=>requests).toBeGreaterThan(0);});

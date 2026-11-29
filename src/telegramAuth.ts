@@ -104,6 +104,7 @@ export function useTelegramAuth(){
    // Display name is read only after the backend accepted the signed initData. It never grants permissions.
    let name='Telegram';let photoUrl:string|undefined;
    try{const params=new URLSearchParams(initData),user=JSON.parse(params.get('user')||'{}');name=[user.first_name,user.last_name].filter(v=>typeof v==='string').join(' ').trim().slice(0,100)||'Telegram';photoUrl=safeProfilePhoto(user.photo_url)}catch{}
+   photoUrl=safeProfilePhoto(response.photoUrl)??photoUrl;
    const next={token:response.accessToken,expires:Date.now()+response.expiresIn*1000,name,photoUrl};
    ref.current=next;setSession(next);saveMiniSession(next,initData);
    routeMiniLaunch(initData);

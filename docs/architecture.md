@@ -1,5 +1,8 @@
 # Frontend architecture
 
+## Settings switches and avatar fallback (0.6.27)
+Existing native checkboxes retain their checked, disabled, change and label semantics, with CSS switch visuals. The profile first tries the verified Telegram login photo URL, then requests `/v1/profile/avatar` using the existing bearer if absent or broken. A bounded JPEG response is kept in component memory only; no bot credential or photo is persisted locally. Missing or private photos fall back to the default icon.
+
 ## Telegram Mini App reload (0.6.26)
 A successful signed initData exchange saves the issued bearer, original expiration and display profile to a separate tab-scoped sessionStorage key, alongside only the launch signature. Reload restores the same unexpired session even if the SDK no longer exposes initData. A different signed launch must authenticate again; OAuth browser callback clears Mini App state. Logout, expiry and rejected exchange clear the saved session. No localStorage access token, no raw signed payload persistence and no extension of expiry. Account API remains authoritative.
 

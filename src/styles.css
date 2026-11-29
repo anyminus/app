@@ -424,3 +424,18 @@ html[data-telegram-fullscreen] .video-settings-dialog{top:calc(max(env(safe-area
 .cover-help-anchor{position:relative;flex:none;display:flex;align-items:center;margin-right:4px}.cover-help-anchor .karaoke-cover{margin-right:0}.cover-help-anchor>.context-help-button{position:absolute;right:-6px;bottom:-6px;background:var(--card)!important;opacity:1;width:19px;height:19px;min-width:19px!important;min-height:19px!important}.karaoke-video-trigger-host>.context-help-button{margin-inline:2px}.karaoke-video-trigger-host{position:relative}html[data-telegram-fullscreen] .karaoke-header .karaoke-video-trigger-host>.context-help-button{position:absolute;right:-23px;top:9px}.video-sync-diagnostics summary .context-help-button{margin-left:4px}
 
 .history-performed-at{display:block;font-size:11px;line-height:1.4;color:var(--muted);font-variant-numeric:tabular-nums}.history-fallback{display:grid;gap:4px;margin-bottom:8px}.portrait-notice{position:fixed;inset:0;z-index:2147483646;background:var(--base);color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;touch-action:none}.portrait-notice svg{color:var(--accent)}.portrait-notice strong{font-size:21px}.portrait-notice p{margin:0;color:var(--muted);font-size:14px}
+
+/* Native checkbox semantics with an iOS-style switch; all existing label and persistence handlers stay intact. */
+.app input.settings-switch[type=checkbox]{appearance:none;-webkit-appearance:none;box-sizing:border-box;position:relative;display:inline-block;flex:0 0 auto;width:44px;height:26px;min-width:44px;min-height:26px;margin:0;border:1px solid var(--border);border-radius:999px;background:#62616c;vertical-align:middle;cursor:pointer;transition:background .18s ease,border-color .18s ease;touch-action:manipulation}
+.app input.settings-switch[type=checkbox]::before{content:"";position:absolute;left:2px;top:2px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:transform .18s ease}
+.app input.settings-switch[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
+.app input.settings-switch[type=checkbox]:checked::before{transform:translateX(18px)}
+.app input.settings-switch[type=checkbox]:disabled{opacity:.45;cursor:not-allowed}
+.app .setting-row:has(.settings-switch),.app .video-monitor-boost:has(.settings-switch),.app .video-overlay-option:has(.settings-switch),.app .share-playback-option:has(.settings-switch){display:flex;align-items:center;gap:8px;cursor:pointer;min-height:44px;justify-content:space-between}
+.app .video-monitor-boost>.settings-switch,.app .video-overlay-option>.settings-switch,.app .share-playback-option>.settings-switch{order:2;margin-left:auto}
+.app .video-monitor-boost>span,.app .share-playback-option>span{min-width:0;flex:1}
+.app .video-capture-options .video-overlay-option{font-size:10px;min-height:32px;gap:3px}
+.app .video-capture-options input.settings-switch[type=checkbox]{width:34px;min-width:34px;height:21px;min-height:21px}
+.app .video-capture-options input.settings-switch[type=checkbox]::before{width:15px;height:15px}
+.app .video-capture-options input.settings-switch[type=checkbox]:checked::before{transform:translateX(13px)}
+@media(prefers-reduced-motion:reduce){.app input.settings-switch[type=checkbox],.app input.settings-switch[type=checkbox]::before{transition:none}}
