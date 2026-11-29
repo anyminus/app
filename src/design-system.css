@@ -76,3 +76,11 @@ html[data-telegram-fullscreen] body:not(.karaoke-open) .app:before{content:"";po
 .audio-settings-v2 .audio-advanced>summary>.context-help-label{flex:0 1 auto;min-width:0;max-width:calc(100% - 44px);padding-block:8px!important}
 .audio-settings-v2 .audio-advanced>summary::after{margin-inline:0 12px}
 .audio-settings-v2 .video-sync-diagnostics>summary>.context-help-label{margin-inline-start:3px}
+
+/* Shared primitive states; keep established feature layout exceptions. */
+.primary[aria-busy=true],.secondary[aria-busy=true]{cursor:progress}
+.icon-button:disabled{cursor:not-allowed}
+@media(hover:hover){.primary:hover:not(:disabled),.secondary:hover:not(:disabled){filter:brightness(1.06)}}
+.screen-header>strong{min-width:0;text-align:center;overflow-wrap:anywhere}
+.screen-header>.header-space{flex:0 0 var(--am-touch)}
+.ds-search-field>.icon-button{width:var(--am-touch);height:var(--am-touch)}

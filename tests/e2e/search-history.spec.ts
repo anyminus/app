@@ -39,3 +39,14 @@ test('search requests up to fifteen songs in a single combined response',async({
  const response=page.waitForResponse(r=>{const u=new URL(r.url());return u.pathname==='/demo/search'&&u.searchParams.get('q')==='Test song'});
  await input.fill('Test song');const result=await response;expect(new URL(result.url()).searchParams.get('limit')).toBe('15');await expect(page.getByRole('button',{name:'Test song one',exact:true})).toBeVisible();
 });
+
+test('shared search control has an independent clear action and preserves input constraints',async({page})=>{
+ await mockApi(page);await page.setViewportSize({width:320,height:664});await page.goto('/#/search');
+ const input=page.getByRole('textbox',{name:'Поиск песни'});await expect(input).toBeFocused();await expect(input).toHaveAttribute('maxlength','200');await input.fill('Test song');
+ const clear=page.locator('.ds-search-field').getByRole('button',{name:'Очистить',exact:true});await expect(clear).toBeVisible();const box=await clear.boundingBox();expect(box!.width).toBeGreaterThanOrEqual(44);expect(box!.height).toBeGreaterThanOrEqual(44);await clear.click();await expect(input).toHaveValue('');await expect(clear).toHaveCount(0);
+});
+
+test('shared favorite button exposes pressed state on catalog rows',async({page})=>{
+ await mockApi(page);await page.goto('/#/search');await page.getByRole('textbox',{name:'Поиск песни'}).fill('Test song');
+ const row=page.locator('.track-row').filter({has:page.getByRole('button',{name:'Test song one',exact:true})});const heart=row.getByRole('button',{name:'В любимое',exact:true});await expect(heart).toHaveAttribute('aria-pressed','false');await heart.click();const liked=row.getByRole('button',{name:'Убрать из любимого',exact:true});await expect(liked).toHaveAttribute('aria-pressed','true');await liked.click();await expect(heart).toHaveAttribute('aria-pressed','false');
+});

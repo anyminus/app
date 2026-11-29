@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.12 — 2026-11-29
+- Centralize Button, IconButton, ScreenHeader and SearchField in the shared design system. Migrate 20 existing App actions, catalog/detail/playlist headers and playlist form submit. Retain existing feature styles, event handlers, synchronous search focus and translations. Favorite icon controls now expose aria-pressed when active state is supplied. Add component stories in both themes and search/favorite regressions. CI and physical-device acceptance pending.
+
 ## 0.7.11 — 2026-11-29
 - Replace all remaining question-mark help buttons in recording sound settings with the existing dotted, clickable parameter labels. Keep switches, select and disclosure controls independent; preserve all help content, translations and audio values. Recording preview help icons outside the dialog are unchanged. Extend E2E checks; CI/device acceptance pending.
 

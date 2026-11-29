@@ -30,7 +30,11 @@ Owner decision: three action buttons, favorite (outline/filled, aria-pressed), p
 
 ## Sound settings help labels (0.7.11)
 
-Owner decision supersedes the quiet question-mark style inside the sound settings dialog. Every parameter with contextual help uses the existing dotted underline label, with translated accessible help name and the same anchored bubble. Switches, select and sliders remain independently operable; disclosure arrow/summary keyboard action expands or collapses advanced settings, tapping its underlined title opens help without toggling disclosure. Preserve all values, processing, safety notes and help content. Recording preview and general player help outside the dialog remain unchanged. CI/device acceptance pending.
+Owner decision supersedes the quiet question-mark style inside the sound settings dialog. Every parameter with contextual help uses the existing dotted underline label, with translated accessible help name and the same anchored bubble. Switches, select and sliders remain independently operable; disclosure arrow/summary keyboard action expands or collapses advanced settings, tapping its underlined title opens help without toggling disclosure. Preserve all values, processing, safety notes and help content. Recording preview and general player help outside the dialog remain unchanged. CI #301 succeeded; physical-device acceptance pending.
+
+## Shared primitives (0.7.12)
+
+Button uses primary/secondary styles, native button type/disabled and optional busy state. IconButton retains localized accessible name/title and legacy class names; active is optional and maps to aria-pressed only when supplied. ScreenHeader standardizes leading/trailing actions and equal placeholder width. SearchField has a controlled value, explicit input ref (preserves synchronous focus), 200-character default limit and independent 44px clear action. App actions and catalog/detail/playlist headers use these primitives; existing component import path re-exports IconButton for compatibility. Preserve feature-specific sizing exceptions and audio/API handlers. Storybook includes both themes and disabled/selected/loading examples; E2E adds clear geometry and favorite toggle semantics. CI/device acceptance pending.
 
 ## Follow-up
 
