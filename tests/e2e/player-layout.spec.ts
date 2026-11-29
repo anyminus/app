@@ -202,9 +202,13 @@ test('bright background is on by default and cover and profile share a persisten
  await cover.click();await expect(background).toHaveCSS('opacity','0');await cover.click();await expect(background).toHaveCSS('opacity','1');await page.getByRole('button',{name:'Назад',exact:true}).click();await nav.getByRole('button',{name:'Профиль',exact:true}).click();await expect(setting).toBeChecked();
 });
 
-test('player onboarding explains controls, can skip and replay, and preserves transport',async({page})=>{
- await page.addInitScript(()=>{localStorage.setItem('anyminus:cover-background-coach-v1','true');localStorage.removeItem('anyminus:player-coach-v1')});await mockApi(page);await page.setViewportSize({width:390,height:844});await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();await page.getByRole('button',{name:'Пауза',exact:true}).click();
- const coach=page.getByRole('complementary',{name:'Подсказки плеера'});await expect(coach).toHaveCount(0);await page.getByRole('button',{name:'Подсказки плеера',exact:true}).click();await expect(coach).toBeVisible();await coach.getByRole('button',{name:'Далее',exact:true}).click();await expect(coach).toBeVisible();await expect(page.getByRole('button',{name:'Воспроизвести',exact:true})).toBeVisible();await coach.getByRole('button',{name:'Пропустить обучение'}).click();await expect(coach).toHaveCount(0);const help=page.getByRole('button',{name:'Подсказки плеера',exact:true});await expect(help).toBeVisible();await help.click();await expect(coach).toBeVisible();await coach.getByRole('button',{name:'Закрыть подсказки'}).click();await expect(coach).toHaveCount(0);expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus:player-coach-v1')||'{}').skipped)).toBe(true);
+test('context help is opt-in and does not stop playback or change mixer values',async({page})=>{
+ await mockApi(page);await page.setViewportSize({width:390,height:844});await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
+ const music=page.getByRole('slider',{name:'Музыка',exact:true}),value=await music.inputValue();
+ await expect(page.locator('.context-help-dialog')).toHaveCount(0);await page.getByRole('button',{name:'Справка: Музыка',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Музыка',exact:true});await expect(dialog).toBeVisible();await dialog.getByRole('button',{name:'Понятно',exact:true}).click();await expect(dialog).toHaveCount(0);
+ await expect(music).toHaveValue(value);await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Справка: Тональность',exact:true}).click();await expect(page.getByRole('dialog',{name:'Тональность',exact:true})).toBeVisible();await page.keyboard.press('Escape');await expect(page.locator('.context-help-dialog')).toHaveCount(0);
 });
 
 test('mixer visibility persists globally across player reopen and reload, default expanded',async({page})=>{

@@ -1,5 +1,8 @@
 # Frontend architecture
 
+## Contextual help (0.6.24)
+The player no longer mounts the sequential tour or camera-free tour demos. ContextHelp is shared by the mixer and recording controls; each help button opens a native modal without changing a setting or invoking media access. A second native dialog stacks above sound settings. All explanations use the existing five-language dictionary. Existing profile storage keys and recording preferences are retained for compatibility.
+
 ## Opt-in interactive player tour (0.6.23)
 Only the question-mark invitation appears automatically. The tour opens the mixer without changing its persisted collapsed setting, shows a camera-free recording/result preview and the real sound settings in an inert non-modal dialog. No media access or recording is initiated. Mask and lyrics switches use guest storage and the account recording preference queue; cloud acceptance of the new fields must be verified separately.
 

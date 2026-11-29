@@ -1,0 +1,118 @@
+import {useLayoutEffect,useRef,useState} from 'react';
+import {createPortal} from 'react-dom';
+import {CircleHelp,X} from 'lucide-react';
+import {t as trUi} from './i18n.mjs';
+const help={
+  "mixer": {
+    "title": "Микшер",
+    "body": "Управляйте громкостью музыки и оригинального голоса исполнителя независимо друг от друга."
+  },
+  "music": {
+    "title": "Музыка",
+    "body": "Регулируйте громкость сопровождения. Нажмите на ноту, чтобы отключить или вернуть звук."
+  },
+  "artist": {
+    "title": "Голос артиста",
+    "body": "Оставьте немного голоса исполнителя для подсказки при пении или отключите его полностью."
+  },
+  "pitch": {
+    "title": "Тональность",
+    "body": "Подстройте высоту музыки под свой голос. Один шаг — один полутон. Скорость не меняется."
+  },
+  "speed": {
+    "title": "Скорость",
+    "body": "Замедлите песню, чтобы разучить сложные фрагменты, или ускорьте её. Тональность сохраняется."
+  },
+  "cover": {
+    "title": "Фон из обложки",
+    "body": "Нажмите на обложку, чтобы включить или выключить размытый фон плеера."
+  },
+  "video": {
+    "title": "Записать видео",
+    "body": "Запишите своё исполнение на камеру с любого момента песни. После записи можно сохранить видео и отдельно музыку и вокал. Файлы остаются на устройстве."
+  },
+  "lyrics": {
+    "title": "Текст на видео",
+    "body": "Добавляет синхронизированный текст песни поверх видео, если доступны таймкоды."
+  },
+  "mask": {
+    "title": "Маска: ноты",
+    "body": "Отслеживает лицо и накладывает музыкальные ноты на область глаз."
+  },
+  "levels": {
+    "title": "Громкость в записи",
+    "body": "Настройте баланс музыки и микрофона в файле. Эти настройки не меняют громкость прослушивания."
+  },
+  "recordMusic": {
+    "title": "Музыка в записи",
+    "body": "Громкость музыкального сопровождения в записанном видео и отдельной дорожке."
+  },
+  "recordVoice": {
+    "title": "Голос в записи",
+    "body": "Громкость вашего записанного голоса относительно музыки."
+  },
+  "delay": {
+    "title": "Компенсация задержки",
+    "body": "Синхронизирует голос с музыкой. Если голос в видео отстаёт, увеличьте задержку музыки вручную или используйте автоматическую оценку."
+  },
+  "diagnostics": {
+    "title": "Параметры аудиоустройств",
+    "body": "Показывает доступные браузеру сведения о микрофоне, аудиовыходе и задержке. Некоторые устройства не сообщают эти данные."
+  },
+  "effects": {
+    "title": "Эффекты голоса",
+    "body": "Усиление, эхо и реверберация меняют звучание записанного голоса, а при мониторинге — голос в наушниках."
+  },
+  "boostDb": {
+    "title": "Усиление голоса",
+    "body": "Делает записанный голос громче. Слишком сильное усиление может увеличить фоновый шум."
+  },
+  "echo": {
+    "title": "Эхо",
+    "body": "Добавляет затухающие повторения вашего голоса."
+  },
+  "reverb": {
+    "title": "Реверберация",
+    "body": "Создаёт пространственное звучание, как в студии или концертном зале."
+  },
+  "monitor": {
+    "title": "Vocal Monitoring",
+    "body": "Позволяет слышать собственный голос с эффектами во время пения. Используйте только в наушниках, чтобы избежать обратной связи."
+  },
+  "monitorVolume": {
+    "title": "Громкость своего голоса",
+    "body": "Регулирует громкость собственного голоса в наушниках, не меняя громкость записи."
+  },
+  "hifi": {
+    "title": "Hi-Fi Audio Capture",
+    "body": "Выберите другой режим аудиовыхода, если при записи музыка становится тише, хуже звучит или прерывается. Режим применяется при начале записи."
+  },
+  "master": {
+    "title": "Smart Mastering",
+    "body": "После записи автоматически корректирует итоговую громкость видео до целевого уровня −14 LUFS с защитой от перегрузки."
+  },
+  "latency": {
+    "title": "Smart Latency",
+    "body": "Два коротких сигнала перед записью помогают измерить задержку. Не пойте во время измерения. С наушниками используйте обычную компенсацию."
+  },
+  "smart": {
+    "title": "Smart Vocal Mix",
+    "body": "Автоматически регулирует громкость вашего голоса относительно музыки для сбалансированного звучания."
+  },
+  "offset": {
+    "title": "Вокал относительно музыки",
+    "body": "Задаёт, насколько громче или тише должен звучать ваш голос относительно музыки при автоматическом сведении."
+  },
+  "duck": {
+    "title": "Компенсировать приглушение музыки",
+    "body": "Усиливает музыку на 3 дБ только при прослушивании во время записи. Системное приглушение может сохраниться."
+  }
+} as const;
+export type HelpTopic=keyof typeof help;
+export function ContextHelp({topic}:{topic:HelpTopic}){
+ const [open,setOpen]=useState(false),button=useRef<HTMLButtonElement>(null),dialog=useRef<HTMLDialogElement>(null);
+ const item=help[topic],title=trUi(item.title);
+ useLayoutEffect(()=>{const d=dialog.current;if(!open||!d)return;d.showModal();return()=>{if(d.open)d.close()}},[open]);
+ const host=button.current?.closest('.karaoke-screen')??button.current?.closest('.app')??document.body;
+ return <><button ref={button} type="button" className="context-help-button" aria-label={trUi('Справка: ')+title} aria-haspopup="dialog" aria-expanded={open} onClick={e=>{e.preventDefault();e.stopPropagation();setOpen(true)}}><CircleHelp aria-hidden="true" size={16}/></button>{open&&createPortal(<dialog ref={dialog} className="context-help-dialog" aria-label={title} onCancel={e=>{e.preventDefault();setOpen(false)}} onClick={e=>{if(e.target===e.currentTarget)setOpen(false)}}><div className="context-help-content"><header><strong>{title}</strong><button type="button" onClick={()=>setOpen(false)} aria-label={trUi('Закрыть подсказку')}><X size={20}/></button></header><p>{trUi(item.body)}</p><button type="button" className="context-help-ok" autoFocus onClick={()=>setOpen(false)}>{trUi('Понятно')}</button></div></dialog>,host)}</>;
+}

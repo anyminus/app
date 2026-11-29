@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.24 — 2026-11-29
+- Replace the step-by-step onboarding with contextual question-mark help for mixer, pitch, speed, cover, recording and sound settings. Native help dialogs preserve playback and settings, including over the existing sound dialog. Translate descriptions into all five supported languages.
+
 ## 0.6.23 — 2026-11-29
 - Opt-in player tour: question-mark invitation, automatic mixer expansion, camera-free video preview, actual sound settings highlighted and scrolled, result preview. Save mask and lyrics options to the recording preference cache and submit them with account preferences.
 
