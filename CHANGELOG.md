@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.49 — 2026-11-29
+- Update obsolete media-session browser regression to select retained Native PCM CarPlay mode, verify playback session without microphone access, pause/seek/resume and return to standard Web Audio. Fix CI failure in 0.7.48 (removed option); no production audio logic changes.
+
 ## 0.7.48 — 2026-11-29
 - Retire low-quality CarPlay fallback from menu and automatic recovery; migrate legacy carplay preference to native high-quality route. Confirmed clock watchdog stalls now select Native PCM directly, not alternate/play-and-record. Sustained <=24 kHz playback or slow song clock also triggers native, without claiming CarPlay identity. When WebKit hides the route and its clock advances normally, audible glitches are not observable; Report stutter is now available in auto even with diagnostics disabled and immediately triggers native while playing. Decode full-band stems through a 48 kHz offline decoder when the live context is at voice sample rate. No prompts, no video capture session changes. Existing high-latency/name detection remains. Tests updated for migration, recovery and manual stutter reporting; CI and physical verification pending.
 
