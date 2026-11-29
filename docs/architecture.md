@@ -1,5 +1,8 @@
 # Frontend architecture
 
+## Understated settings help (0.6.30)
+ContextHelp supports an optional visible label instead of its icon. Audio settings use the label form for legends and parameter names; labels are semantic buttons with dotted underlines and unchanged translated accessible help names. The bubble and positioning logic are unchanged. Diagnostic disclosure remains accessible via the summary marker; tapping its underlined name opens help. The ducking switch has its own accessible name and is separate from its help button. Mixer/player help and recording preview are unchanged.
+
 ## Anchored help bubbles (0.6.29)
 Both ContextHelp and PlayerCoach share `helpBubble.ts` viewport placement. Compact cards choose above/below or beside the target, clamp to the visible player and safe area, and render a directional tail. ContextHelp retains a native top-layer dialog with transparent backdrop for reliable stacking over sound settings, Escape and outside dismissal; it does not reflow the player. The short manual tour retains existing text, highlights, mixer expansion and navigation and adds step dots. No settings, playback or recording handlers are changed.
 

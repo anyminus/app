@@ -110,7 +110,7 @@ const help={
   }
 } as const;
 export type HelpTopic=keyof typeof help;
-export function ContextHelp({topic}:{topic:HelpTopic}){
+export function ContextHelp({topic,label}:{topic:HelpTopic;label?:string}){
  const [open,setOpen]=useState(false),button=useRef<HTMLButtonElement>(null),dialog=useRef<HTMLDialogElement>(null);
  const item=help[topic],title=trUi(item.title);
  useLayoutEffect(()=>{
@@ -130,5 +130,5 @@ export function ContextHelp({topic}:{topic:HelpTopic}){
   return()=>{observer.disconnect();window.removeEventListener('resize',measure);window.removeEventListener('scroll',measure,true);window.visualViewport?.removeEventListener('resize',measure);window.visualViewport?.removeEventListener('scroll',measure);if(d.open)d.close()};
  },[open]);
  const host=button.current?.closest('.karaoke-screen')??button.current?.closest('.app')??document.body;
- return <><button ref={button} type="button" className="context-help-button" aria-label={trUi('Справка: ')+(topic==='video'?trUi('Видеокараоке'):title)} aria-haspopup="dialog" aria-expanded={open} onClick={e=>{e.preventDefault();e.stopPropagation();setOpen(true)}}><CircleHelp aria-hidden="true" size={16}/></button>{open&&createPortal(<dialog ref={dialog} className="context-help-dialog help-bubble" tabIndex={-1} aria-label={title} onCancel={e=>{e.preventDefault();setOpen(false)}} onClick={e=>{if(e.target===e.currentTarget)setOpen(false)}}><div className="help-bubble-tail" aria-hidden="true"/><div className="context-help-content help-bubble-body"><header><strong>{title}</strong><button type="button" onClick={()=>setOpen(false)} aria-label={trUi('Закрыть подсказку')}><X size={20}/></button></header><p>{trUi(item.body)}</p><button type="button" className="context-help-ok" onClick={()=>setOpen(false)}>{trUi('Понятно')}</button></div></dialog>,host)}</>;
+ return <><button ref={button} type="button" className={label===undefined?"context-help-button":"context-help-label"} aria-label={trUi('Справка: ')+(topic==='video'?trUi('Видеокараоке'):title)} aria-haspopup="dialog" aria-expanded={open} onClick={e=>{e.preventDefault();e.stopPropagation();setOpen(true)}}>{label===undefined?<CircleHelp aria-hidden="true" size={16}/>:label}</button>{open&&createPortal(<dialog ref={dialog} className="context-help-dialog help-bubble" tabIndex={-1} aria-label={title} onCancel={e=>{e.preventDefault();setOpen(false)}} onClick={e=>{if(e.target===e.currentTarget)setOpen(false)}}><div className="help-bubble-tail" aria-hidden="true"/><div className="context-help-content help-bubble-body"><header><strong>{title}</strong><button type="button" onClick={()=>setOpen(false)} aria-label={trUi('Закрыть подсказку')}><X size={20}/></button></header><p>{trUi(item.body)}</p><button type="button" className="context-help-ok" onClick={()=>setOpen(false)}>{trUi('Понятно')}</button></div></dialog>,host)}</>;
 }

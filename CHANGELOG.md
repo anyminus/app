@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.30 — 2026-11-29
+- Reduce visual noise in recording sound settings: replace question-mark badges with dotted-underlined clickable parameter names using the existing anchored bubbles. Keep sliders, switches, translations and the general player tour unchanged.
+
 ## 0.6.29 — 2026-11-29
 - Replace contextual help cards and player tour panels with compact anchored bubbles, directional tails, adaptive placement and step dots. Respect the Telegram safe area and retain all five translations and existing recording behavior.
 

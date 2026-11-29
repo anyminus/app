@@ -481,3 +481,17 @@ html[data-telegram-fullscreen] .video-settings-dialog{top:calc(max(env(safe-area
 .help-bubble[open],.player-coach-panel.help-bubble{animation:help-bubble-in .16s ease-out}
 @keyframes help-bubble-in{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.help-bubble[open],.player-coach-panel.help-bubble{animation:none}}
+
+/* Quiet help in sound settings: the name itself is the trigger, not an extra badge.
+   Keep native sliders, toggles, and their accessible names unchanged. */
+.video-sync-settings .context-help-label{display:inline;appearance:none;-webkit-appearance:none;min-width:0;min-height:0;width:auto;max-width:100%;height:auto;flex:0 1 auto;margin:0;padding:0!important;border:0!important;border-radius:3px;background:transparent!important;box-shadow:none;color:inherit;font:inherit;line-height:inherit;text-align:left;vertical-align:baseline;white-space:normal;overflow-wrap:anywhere;text-decoration-line:underline;text-decoration-style:dotted;text-decoration-color:color-mix(in srgb,currentColor 48%,transparent);text-decoration-thickness:1px;text-underline-offset:3px;cursor:pointer;touch-action:manipulation}
+.video-sync-settings .context-help-label:hover,.video-sync-settings .context-help-label[aria-expanded=true]{text-decoration-color:currentColor;color:var(--accent)}
+.video-sync-settings .context-help-label:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.video-sync-settings .video-recording-level>span{flex-wrap:nowrap;align-items:start;gap:4px}
+.video-sync-settings .video-recording-level>span>.context-help-label,.video-sync-settings .smart-vocal-offset .context-help-label{min-width:0;flex:1 1 auto}
+.video-sync-settings .video-recording-level>span>strong{flex:none;margin-inline-start:auto}
+.video-sync-settings .video-settings-grid{align-items:stretch}
+.video-sync-settings .video-settings-grid .video-recording-level{grid-template-rows:minmax(2.4em,1fr) auto;align-items:start}
+.video-sync-settings .video-settings-grid .video-recording-level>svg{align-self:start;margin-top:1px}
+.video-sync-settings .video-sync-diagnostics summary{min-height:26px}
+.video-sync-settings .video-sync-diagnostics summary .context-help-label{margin-left:3px}
