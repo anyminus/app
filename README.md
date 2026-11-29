@@ -75,3 +75,8 @@ History, favorites and playlists revalidate cached non-ready track IDs on entry/
 ### Karaoke recovery notifications
 
 0.7.23: previously failed karaoke notices remain subscribed while retained in the local list; queued/running restores waiting, a verified ready pair promotes the notice and shared cache, and the existing global ready notice is shown. No automatic client enqueue. Existing notices (including older than 24h) need no migration. Up to 50 retained notices, 3 status requests per sweep, 60s cadence with healthy socket or failed-only set, 10s otherwise, foreground only; focus/resume and authenticated ready hints trigger verification. Existing dismiss/open behavior, 5 languages and themes unchanged. No delivery outside the open app; no cross-device sync introduced. CI and device acceptance pending.
+
+
+### Уведомления о караоке (0.7.26)
+
+В профиле только ожидающие и неудачные задания. Готовые песни остаются в верхнем уведомлении до открытия или закрытия. Пустой раздел скрывается.

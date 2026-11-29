@@ -413,6 +413,37 @@ test('old failed karaoke notices resume monitoring and announce verified automat
  await page.evaluate(()=>Reflect.get(window,'__retrySocket').onmessage(new MessageEvent('message',{data:JSON.stringify({type:'karaoke.ready',v:1,trackId:'102'})})));
  const notice=page.getByRole('complementary',{name:'Уведомление о готовом караоке'});await expect(notice).toBeVisible();
  await expect(notice.getByText('Retried song',{exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Уведомления о караоке',exact:true})).toHaveCount(0);
  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus:karaoke-notifications')||'{}')['102']?.state)).toBe('ready');
+ expect(api.enqueued).toBe(0);expect(api.media).toBe(0);
+});
+
+
+test('profile hides ready notices while retaining the global notification queue until dismissal',async({page})=>{
+ const api=await mockApi(page);
+ await page.addInitScript(()=>{
+  const track=(id:string,title:string)=>({providerTrackId:id,title,artist:'Test artist',durationMs:8000,pairOperationId:'00000000-0000-4000-8000-000000000001'});
+  const now=Date.now();
+  localStorage.setItem('anyminus:karaoke-notifications',JSON.stringify({
+   '101':{track:track('101','Completed one'),state:'ready',requestedAt:now-3000},
+   '102':{track:track('102','Completed two'),state:'ready',requestedAt:now-2000},
+   '103':{track:{...track('103','Pending song'),pairOperationId:null},state:'failed',requestedAt:now-1000}
+  }));
+ });
+ await page.route(/^https:\/\/[^/]+\/demo\/karaoke\/status(?:\?|$)/,r=>r.request().method()==='OPTIONS'?r.fallback():r.fulfill({json:{state:'failed'},headers:{'Access-Control-Allow-Origin':'*'}}));
+ await page.goto('/#/profile');
+ const notice=page.getByRole('complementary',{name:'Уведомление о готовом караоке'});
+ await expect(notice.getByText('Completed one',{exact:true})).toBeVisible();
+ await expect(notice.getByText('Караоке в базе · ещё 1',{exact:true})).toBeVisible();
+ const rows=page.locator('.lyric-notice-row');
+ await expect(rows.filter({hasText:'Pending song'})).toHaveCount(1);
+ await expect(rows.filter({hasText:'Completed one'})).toHaveCount(0);
+ await expect(rows.filter({hasText:'Completed two'})).toHaveCount(0);
+ await notice.getByRole('button',{name:'Закрыть уведомление о караоке'}).click();
+ await expect(notice.getByText('Completed two',{exact:true})).toBeVisible();
+ await notice.getByRole('button',{name:'Закрыть уведомление о караоке'}).click();
+ await expect(notice).toHaveCount(0);
+ await expect(rows.filter({hasText:'Pending song'})).toHaveCount(1);
+ await expect.poll(()=>page.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem('anyminus:karaoke-notifications')||'{}')))).toEqual(['103']);
  expect(api.enqueued).toBe(0);expect(api.media).toBe(0);
 });
