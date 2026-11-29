@@ -176,3 +176,8 @@ Add mutually exclusive device-local recording modes Off (default), System AEC (e
 ### 0.7.51 — adjustable mastering and recording headroom
 
 Smart Mastering: device-local adjustable target from -24 to -8 LUFS (1 LU step, -14 default; presets -18/-14/-10), frozen per take and passed to the actual offline meter, not just UI. Retain peak margin, +12 dB gain cap and fixed gain; target may be unattainable. System AEC recording mix receives fixed -6 dB summed-bus headroom to reduce shared-limiter pumping, without altering separate music/voice stems, playback or vocal-rider settings. This does not control iOS speaker ducking; existing music-session experiment can be tested separately. Original recording retained on mastering failure. Update help, translations and regression tests. No core changes. CI and device listening pending.
+
+
+### 0.7.52 — preserve independent recording graph
+
+Fix 0.7.51 browser regressions: insert summed-bus headroom only when system AEC is selected; Off and AnyMinus retain direct independent faders to the master limiter. Add a separate system-AEC regression verifying fixed half-gain on the combined bus, unchanged recording faders and independent stem exports. Adjustable mastering target unchanged. No backend or release changes.

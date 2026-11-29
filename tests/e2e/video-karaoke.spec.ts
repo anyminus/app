@@ -283,6 +283,24 @@ test('karaoke microphone requests music-friendly audio and recording has indepen
  await page.waitForTimeout(1100);await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
 });
 
+
+test('system AEC applies fixed headroom only to the summed recording bus',async({page})=>{
+ await page.addInitScript(()=>{
+ localStorage.setItem('anyminus:recording-bleed-mode-v1','system');
+ const get=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices),connect=AudioNode.prototype.connect;
+ Reflect.set(window,'__micConstraints',[]);Reflect.set(window,'__recordingGraph',[]);
+ Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async(c:MediaStreamConstraints)=>{const calls=Reflect.get(window,'__micConstraints') as unknown[];calls.push(c.audio);if(calls.length===1)throw new DOMException('camera constraints','OverconstrainedError');return get(c)}});
+ AudioNode.prototype.connect=function(this:AudioNode,...args:unknown[]){const result=Reflect.apply(connect,this,args);const dest=args[0];if(dest instanceof AudioNode)(Reflect.get(window,'__recordingGraph') as [AudioNode,AudioNode][]).push([this,dest]);return result} as typeof connect;
+ });
+ await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeVisible();
+ const constraints={echoCancellation:true,noiseSuppression:false,autoGainControl:false};expect(await page.evaluate(()=>Reflect.get(window,'__micConstraints'))).toEqual([constraints,constraints]);
+ await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();
+ const graph=await page.evaluate(()=>{const edges=Reflect.get(window,'__recordingGraph') as [AudioNode,AudioNode][];const master=edges.find(([from,to])=>from instanceof DynamicsCompressorNode&&from.threshold.value===-1.5&&to instanceof MediaStreamAudioDestinationNode)?.[0];const finalInputs=edges.filter(([,to])=>to===master);const headroom=finalInputs[0]?.[0];const inputs=edges.filter(([,to])=>to===headroom);const sources=inputs.map(([from])=>from);const upstream=sources.map(source=>edges.filter(([,to])=>to===source).map(([from])=>from));return {finalInputs:finalInputs.length,headroom:headroom instanceof GainNode?headroom.gain.value:null,separateStems:sources.every(s=>edges.some(([from,to])=>from===s&&to instanceof MediaStreamAudioDestinationNode)),inputs:sources.length,gains:sources.map(s=>s instanceof GainNode?s.gain.value:0).sort(),independent:upstream.length===2&&upstream.every(a=>a.length===1&&a[0] instanceof DynamicsCompressorNode)&&upstream[0][0]!==upstream[1][0]};});
+ expect(graph.finalInputs).toBe(1);expect(graph.headroom).toBe(.5);expect(graph.separateStems).toBe(true);expect(graph.inputs).toBe(2);expect(graph.gains[0]).toBeCloseTo(.65,3);expect(graph.gains[1]).toBeCloseTo(.7,3);expect(graph.independent).toBe(true);
+ await page.waitForTimeout(1100);await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
+});
+
 test('second iPhone take after sharing rebuilds audio output and finishes',async({page})=>{
  await page.addInitScript(()=>{
  Object.defineProperty(navigator,'platform',{configurable:true,value:'iPhone'});
