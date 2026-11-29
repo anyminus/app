@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {HeadphoneSurvey} from '../src/HeadphoneSurvey';
 import type {Meta,StoryObj} from '@storybook/react';
 import {SettingsGroup,NavigationItem,Button,IconButton,ScreenHeader,SearchField,Switch,Slider,SettingsRow,BottomSheet,StepperPanel,CaptureAction,RecordingBadge,DialogHeading,LoadingState,ErrorState,EmptyState,Notice,TrackRowLayout,ArtistCard,TrackSkeleton,SettingsDisclosure,SettingsLink,ProfileSummary,PlaylistSummary} from '../src/design-system';
 import {House,Search,Heart,UserRound,ArrowLeft,Share2,History,Settings as SettingsIcon,Sun,ListMusic,Plus,Trash2,Bell} from 'lucide-react';
@@ -39,3 +40,7 @@ export const PlaylistCompactLight:StoryObj<typeof meta>={...PlaylistScreen,decor
 export const ProfileTablet:StoryObj<typeof meta>={...ProfileScreen,decorators:[Story=><div className="app dark" style={{width:540,minHeight:0,padding:24}}><Story/></div>]};
 
 export const NotificationScreen:StoryObj<typeof meta>={args:{title:'Notifications',children:<><ScreenHeader title="Karaoke notifications" leading={<IconButton label="Back"><ArrowLeft/></IconButton>}/><div className="ds-notification-list">{['A song being prepared','A song with a failed request'].map((title,i)=><article className="lyric-notice-row" key={title}><Bell size={18}/><div><button className="track-title">{title}</button><p className="metadata">{i?'Could not confirm readiness':'Preparing karaoke…'}</p></div><IconButton label={'Dismiss '+title}><span aria-hidden="true">×</span></IconButton></article>)}</div></>}};
+
+function HeadphoneSurveyExample(){const [open,setOpen]=useState(false);return <><Button onClick={()=>setOpen(true)}>Record video</Button>{open&&<HeadphoneSurvey onClose={()=>setOpen(false)} onAnswer={()=>setOpen(false)}/>}</>}
+export const RecordingHeadphoneSurvey:StoryObj<typeof meta>={args:{title:'Recording',children:<HeadphoneSurveyExample/>}};
+export const RecordingHeadphoneSurveyLight:StoryObj<typeof meta>={...RecordingHeadphoneSurvey,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};

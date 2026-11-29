@@ -1,6 +1,9 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+"Вы записываетесь в наушниках?":["Are you recording with headphones?","Nehmen Sie mit Kopfhörern auf?","¿Estás grabando con auriculares?","Ηχογραφείτε με ακουστικά;"],
+"Да":["Yes","Ja","Sí","Ναι"],
+"Нет":["No","Nein","No","Όχι"],
 "Моя музыка":["My music","Meine Musik","Mi música","Η μουσική μου"],
 "Оформление":["Appearance","Darstellung","Apariencia","Εμφάνιση"],
 "Звук и воспроизведение":["Sound and playback","Ton und Wiedergabe","Sonido y reproducción","Ήχος και αναπαραγωγή"],

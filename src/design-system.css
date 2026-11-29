@@ -253,3 +253,6 @@ body:not(.karaoke-open) .app.has-original-player:not(.is-player) .lyrics-notific
 .ds-notification-list{display:grid;gap:var(--am-space-2);min-width:0}
 .ds-notification-list .lyric-notice-row>div{display:grid;gap:var(--am-space-1)}
 .ds-notification-list .lyric-notice-row .metadata{overflow-wrap:anywhere}
+
+/* Equal emphasis for both self-reported headphone choices. */
+.ds-headphone-survey-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--am-space-3);min-width:0}

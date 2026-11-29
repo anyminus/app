@@ -25,7 +25,7 @@ test('Pico detects real face and draws notes on captured canvas',async({page,req
   }});
  },src);
  await mockApi(page);await page.goto('/#/track/101');await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled();
- await page.getByRole('button',{name:/Записать видео/}).click();const mask=page.getByRole('checkbox',{name:/Маска: ноты/});await expect(mask).toBeChecked();
+ await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();const mask=page.getByRole('checkbox',{name:/Маска: ноты/});await expect(mask).toBeChecked();
  await expect(page.locator('[data-mask-state]')).toHaveAttribute('data-mask-state',/eyes|face/,{timeout:25000});
  await expect.poll(()=>page.evaluate(()=>Number(Reflect.get(window,'__maskPreviewNotes')))).toBeGreaterThan(1);
  await mask.uncheck();await expect(mask).not.toBeChecked();await expect(page.locator('[data-mask-state]')).toHaveCount(0);
