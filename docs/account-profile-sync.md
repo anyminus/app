@@ -43,3 +43,6 @@ A stable in-memory account token alias keeps React profile/player mounted while 
 
 ## Profile history wire compatibility (0.7.3)
 The Worker companion commit accepts both legacy track IDs and the timestamped performance entries emitted since 0.6.25. An incompatible history patch previously rejected the entire profile mutation; pending local changes are retained and may be retried after backend deployment. The authenticated search readiness regression waits for profile hydration; a separate test continues to exercise input during sign-in. Live server deployment and profile synchronization are not established by CI alone.
+
+## Authenticated E2E setup (0.7.4)
+Search/creation cases whose purpose is post-login behavior explicitly await the verified account profile before filling search. The independent delayed-login test continues to exercise query preservation during hydration. This prevents tests from filling the guest input at the instant it is replaced by the authenticated UI. No production authorization changes in this test-only follow-up.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.4 — 2026-11-29
+- Make authenticated search/creation regressions wait for verified profile hydration before interacting with search; keep the separate deliberately blocked sign-in typing regression. No production authorization behavior changed from 0.7.3.
+
+
 ## 0.7.3 — 2026-11-29
 - Align the authenticated search readiness test with completed profile hydration, retain the separate typing-during-login regression, and cover token renewal/account isolation at transport level. Backend companion fix accepts timestamped singing history for profile synchronization. Device and live Worker acceptance pending.
 
