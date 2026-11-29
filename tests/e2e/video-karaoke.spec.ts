@@ -616,3 +616,17 @@ test('Smart Mastering opt-in preserves original video on unavailable processing'
  await page.addInitScript(()=>{const Original=window.Worker;window.Worker=class extends Original{constructor(url:string|URL,options?:WorkerOptions){if(String(url).includes('masteringWorker'))throw Error('worker unavailable');super(url,options)}}});
  await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('button',{name:'Настройки звука',exact:true}).click();const check=page.getByRole('checkbox',{name:'Автоматический мастеринг видео'});await expect(check).not.toBeChecked();await check.check();await page.getByRole('button',{name:'Закрыть настройки звука'}).click();await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();await page.waitForTimeout(1100);await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();await expect(page.getByText('Мастеринг недоступен. Сохранена исходная запись.',{exact:true})).toBeVisible();expect(await page.evaluate(()=>localStorage.getItem('anyminus:prototype:smart-mastering-v1'))).toBe('true');
 });
+
+
+test('portrait recording sound settings fill the space above the transport and restore lyrics on close',async({page})=>{
+ await mockApi(page);await page.setViewportSize({width:390,height:844});await page.goto('/');
+ await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:/Записать видео/}).click();const camera=page.getByLabel('Предпросмотр камеры');await expect(camera).toBeVisible();
+ const cameraBefore=(await camera.boundingBox())!,dock=page.locator('.karaoke-dock'),dockBefore=(await dock.boundingBox())!;
+ await page.getByRole('button',{name:'Настройки звука',exact:true}).click();const panel=page.getByRole('region',{name:'Настройки звука видеозаписи'});
+ await expect(panel).toBeVisible();await expect.poll(async()=>{const p=(await panel.boundingBox())!,d=(await dock.boundingBox())!;return d.y-p.y-p.height}).toBeLessThan(40);
+ const p=(await panel.boundingBox())!,d=(await dock.boundingBox())!,cam=(await camera.boundingBox())!;
+ expect(p.height).toBeGreaterThan(350);expect(p.y+p.height).toBeLessThanOrEqual(d.y+1);expect(Math.abs(cam.y-cameraBefore.y)).toBeLessThanOrEqual(2);expect(Math.abs(d.y-dockBefore.y)).toBeLessThanOrEqual(2);
+ await panel.evaluate(el=>{el.scrollTop=el.scrollHeight});await expect(panel.getByRole('button',{name:'Закрыть настройки звука'})).toBeInViewport({ratio:1});
+ await panel.getByRole('button',{name:'Закрыть настройки звука'}).click();await expect(panel).toHaveCount(0);await expect(page.locator('.karaoke-lyrics')).toBeVisible();await expect(camera).toBeVisible();
+});

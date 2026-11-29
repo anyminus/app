@@ -581,3 +581,7 @@
 
 ## 0.6.19 — 2026-11-29
 - Promote recording-only features from tested prototype 0.6.18: Smart Vocal Mix, Smart Latency, Hi-Fi capture, headphone monitoring (off per take), Smart Mastering, improved stereo/peak protection, 256 kbps requested audio, and compact camera/control layout. Preserve production channel, appearance, URL, release metadata and all existing account/catalog/Telegram functionality. No formal release created. Physical device verification remains necessary.
+
+## 0.6.20 — 2026-11-29
+- Expand recording sound settings in portrait to the available area above the transport. Keep camera and player dock in place; scroll settings independently with a sticky close header; restore lyrics when closed. Landscape layout unchanged.
+- Fix Telegram fullscreen update and ready-karaoke notifications by positioning the global stack below native controls using the same safe-area variables as the player. Browser notification positioning unchanged; existing anchored onboarding remains within safe content/lyrics bounds.

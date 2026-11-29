@@ -155,3 +155,11 @@ test('Mini App shares Telegram deep links and opens public tracks from startapp'
  await expect(page.getByRole('region',{name:'Плеер караоке'})).toBeVisible();
  await expect(page).toHaveURL(/#\/track\/101\?music=/);
 });
+
+
+test('global notices clear Telegram native fullscreen controls but browser offset is unchanged',async({page})=>{
+ await mockApi(page);await page.route(/\/version\.json(?:\?|$)/,r=>r.fulfill({json:{schemaVersion:1,version:'999.1.0',highlights:[]}}));
+ await page.addInitScript(()=>{if(!location.search.includes('miniTest=1'))return;Object.defineProperty(window,'Telegram',{configurable:true,value:{WebApp:{initData:'test-only',platform:'ios',isFullscreen:true,safeAreaInset:{top:48},contentSafeAreaInset:{top:44},ready:()=>{},expand:()=>{},isVersionAtLeast:()=>true}}})});
+ await page.goto('/?miniTest=1#/home');await expect(page.locator('html')).toHaveAttribute('data-telegram-fullscreen','');await expect(page.locator('.global-notices')).toHaveCSS('top','102px');
+ await page.goto('/#/home');await expect(page.locator('html')).not.toHaveAttribute('data-telegram-fullscreen','');await expect(page.locator('.global-notices')).toHaveCSS('top','10px');
+});
