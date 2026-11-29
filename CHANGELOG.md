@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.28 — 2026-11-29
+- Fix CI #318 TypeScript compilation failure in DesignSystem.stories.tsx: alias the lucide Settings icon as SettingsIcon to avoid collision with the existing exported Settings story. Preserve story IDs, all new profile/playlist examples, application behavior and all regression tests. New CI pending.
+
 ## 0.7.27 — 2026-11-29
 - Redesign profile and playlist manager using shared ProfileSummary, SettingsLink, PlaylistSummary and SearchField. Consolidate account/stat surfaces, align settings, show cache usage, keep pending-only notices, simplify creation and editor hierarchy, and share public collection summary. Preserve authorization, persistence, hidden editor access, all CRUD/sorting and routes. Add profile/playlist Storybook screens and compact E2E coverage. Fix CI #316 actual creation-action clearance with fixed safe-area action and reserved space without changing artwork; retain clearance test. CI/device acceptance pending.
 

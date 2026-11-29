@@ -507,3 +507,5 @@ History, favorites and playlists revalidate cached non-ready track IDs on entry/
 ### 0.7.26 — pending-only karaoke profile
 
 0.7.26: the owner approved keeping only waiting/failed karaoke notices in the profile. Verified ready notices leave the profile immediately, but remain persisted in the existing global ready-notification queue until opened or individually dismissed. When no unfinished notices remain, hide the profile section. Preserve ready count, next-notice behavior, foreground subscription, verified cache, localized strings, themes, and layout; no server, audio, or storage migration changes. E2E covers recovery disappearing from profile, queued ready notices and individual dismissal while a failed notice remains. CI and physical-device acceptance pending.
+
+0.7.28: Storybook aliases the Settings icon to SettingsIcon, preserving the existing Settings story ID and runtime behavior; CI #318 compilation fix, new CI pending.
