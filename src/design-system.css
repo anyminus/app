@@ -70,3 +70,9 @@ body:not(.karaoke-open) .app.has-original-player:not(.is-player) .toast{bottom:c
 html[data-telegram-fullscreen] body:not(.karaoke-open) .app:before{content:"";position:fixed;z-index:7;top:0;left:50%;transform:translateX(-50%);width:min(100%,var(--am-shell-width));height:var(--am-content-top);background:var(--base);pointer-events:none}
 @media(max-width:350px){.track-row .icon-button{width:40px}.original-mini-row{gap:1px}.original-mini-row>button:not(.original-mini-song){width:44px}.artist-profile-actions button{font-size:12px}}
 @media(prefers-reduced-motion:reduce){.tab-bar button{transition:none}}
+
+/* Sound settings: help is the dotted parameter label, independent of controls. */
+.audio-settings-v2 .audio-toggle-row>.context-help-label{flex:1 1 auto;min-width:0;text-align:left}
+.audio-settings-v2 .audio-advanced>summary>.context-help-label{flex:0 1 auto;min-width:0;max-width:calc(100% - 44px);padding-block:8px!important}
+.audio-settings-v2 .audio-advanced>summary::after{margin-inline:0 12px}
+.audio-settings-v2 .video-sync-diagnostics>summary>.context-help-label{margin-inline-start:3px}

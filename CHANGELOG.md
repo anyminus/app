@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.11 — 2026-11-29
+- Replace all remaining question-mark help buttons in recording sound settings with the existing dotted, clickable parameter labels. Keep switches, select and disclosure controls independent; preserve all help content, translations and audio values. Recording preview help icons outside the dialog are unchanged. Extend E2E checks; CI/device acceptance pending.
+
 ## 0.7.10 — 2026-11-29
 - Remove both ten-second skip buttons from the original mini-player markup; replace with a 44px favorite toggle using the existing track favorites state and translations. Keep play/pause, close and seek slider; synchronize with detail/list state without restarting playback. Extend E2E coverage and update design roadmap/specification. CI/device acceptance pending.
 

@@ -26,7 +26,11 @@ See [design roadmap](design-roadmap.md) for acceptance criteria, remaining work 
 
 ## Original mini-player controls (0.7.10)
 
-Owner decision: three action buttons, favorite (outline/filled, aria-pressed), play/pause and close. Remove ±10-second buttons from markup, not merely hide them; retain the seek slider and current playback. Favorite is controlled by the same App track ID state and handler as catalog and detail, with existing localized labels, remembered track metadata, 44px touch target and accent when selected. No changes to playback engine or karaoke controls. E2E verifies toggle synchronization and state across track changes; CI/device acceptance pending.
+Owner decision: three action buttons, favorite (outline/filled, aria-pressed), play/pause and close. Remove ±10-second buttons from markup, not merely hide them; retain the seek slider and current playback. Favorite is controlled by the same App track ID state and handler as catalog and detail, with existing localized labels, remembered track metadata, 44px touch target and accent when selected. No changes to playback engine or karaoke controls. E2E verifies toggle synchronization and state across track changes; CI #300 succeeded; physical-device acceptance pending.
+
+## Sound settings help labels (0.7.11)
+
+Owner decision supersedes the quiet question-mark style inside the sound settings dialog. Every parameter with contextual help uses the existing dotted underline label, with translated accessible help name and the same anchored bubble. Switches, select and sliders remain independently operable; disclosure arrow/summary keyboard action expands or collapses advanced settings, tapping its underlined title opens help without toggling disclosure. Preserve all values, processing, safety notes and help content. Recording preview and general player help outside the dialog remain unchanged. CI/device acceptance pending.
 
 ## Follow-up
 
