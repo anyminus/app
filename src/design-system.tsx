@@ -19,8 +19,8 @@ export function IconButton({label,active,type='button',className='',children,...
 export function ScreenHeader({title,leading,trailing}:{title:string;leading?:ReactNode;trailing?:ReactNode}){
  return <header className="screen-header">{leading??<span className="header-space" aria-hidden="true"/>}<strong>{title}</strong>{trailing??<span className="header-space" aria-hidden="true"/>}</header>
 }
-export function SearchField({inputRef,label,placeholder,value,onChange,onClear,clearLabel,maxLength=200}:{inputRef?:Ref<HTMLInputElement>;label:string;placeholder:string;value:string;onChange:(value:string)=>void;onClear:()=>void;clearLabel:string;maxLength?:number}){
- return <div className="search-field ds-search-field"><Search size={22} aria-hidden="true"/><input ref={inputRef} aria-label={label} placeholder={placeholder} value={value} maxLength={maxLength} onChange={e=>onChange(e.target.value)}/>{value&&<IconButton label={clearLabel} onClick={onClear}><X aria-hidden="true"/></IconButton>}</div>
+export function SearchField({inputRef,label,placeholder,value,onChange,onClear,clearLabel,maxLength=200,autoFocus=false}:{inputRef?:Ref<HTMLInputElement>;label:string;placeholder:string;value:string;onChange:(value:string)=>void;onClear:()=>void;clearLabel:string;maxLength?:number;autoFocus?:boolean}){
+ return <div className="search-field ds-search-field"><Search size={22} aria-hidden="true"/><input ref={inputRef} autoFocus={autoFocus} aria-label={label} placeholder={placeholder} value={value} maxLength={maxLength} onChange={e=>onChange(e.target.value)}/>{value&&<IconButton label={clearLabel} onClick={onClear}><X aria-hidden="true"/></IconButton>}</div>
 }
 
 type NativeInputProps=Omit<ComponentPropsWithoutRef<'input'>,'type'>;
@@ -98,4 +98,14 @@ export function TrackSkeleton({label,count=4}:{label:string;count?:number}){
 
 export function SettingsDisclosure({title,heading,children,className='',group}:{title:string;heading?:ReactNode;children:ReactNode;className?:string;group?:string}){
  return <details className={'ds-settings-disclosure'+(className?' '+className:'')} data-settings-group={group}><summary aria-label={title}>{heading??<span>{title}</span>}</summary>{children}</details>
+}
+
+export function SettingsLink({icon,label,value,onClick}:{icon:ReactNode;label:string;value?:string;onClick:()=>void}){
+ return <button type="button" className="setting-row ds-settings-link" aria-label={label} onClick={onClick}><span className="ds-settings-icon" aria-hidden="true">{icon}</span><span className="ds-settings-copy">{label}</span>{value&&<span className="ds-settings-value" aria-hidden="true">{value}</span>}<ChevronRight size={18} aria-hidden="true"/></button>
+}
+export function ProfileSummary({avatar,name,status,children,stats}:{avatar:ReactNode;name:string;status:string;children?:ReactNode;stats:{label:string;value:number;icon:ReactNode}[]}){
+ return <section className="ds-profile-summary"><div className="profile-card">{avatar}<div><h2>{name}</h2><span className="metadata">{status}</span></div></div>{children&&<div className="ds-profile-account">{children}</div>}<div className="stats">{stats.map(s=><div key={s.label}><span className="ds-stat-icon" aria-hidden="true">{s.icon}</span><strong>{s.value}</strong><span>{s.label}</span></div>)}</div></section>
+}
+export function PlaylistSummary({title,subtitle,icon,eyebrow,action}:{title:string;subtitle?:string;icon:ReactNode;eyebrow?:string;action?:ReactNode}){
+ return <div className="playlist-detail ds-playlist-summary"><div className="playlist-cover big" aria-hidden="true">{icon}</div><div className="ds-playlist-summary-copy">{eyebrow&&<div className="eyebrow">{eyebrow}</div>}<h1>{title}</h1>{subtitle&&<p className="metadata">{subtitle}</p>}</div>{action}</div>
 }

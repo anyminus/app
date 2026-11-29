@@ -70,6 +70,10 @@ Owner explicitly requires unchanged artwork dimensions, aspect ratio and playbac
 
 Owner refinement (0.7.25): add 8px block margins (space-2) to the create/retry action, yielding 16px normal separation above it with the existing flex gap. Use space-3 (12px) sticky clearance above navigation and retain the 90px original mini-player reservation. Artwork, title/byline, button sizing and interaction are unchanged. On short screens sticky positioning takes precedence over the normal flow gap. E2E checks margins, clearance and existing first-viewport/full-width contracts. New CI/device acceptance pending.
 
+## Profile and playlists (0.7.27)
+
+ProfileSummary combines avatar, existing authentication/sync content and two original counts in a single surface; SettingsLink aligns semantic icons, labels, optional current value and chevron. Preserve four settings groups, existing controls and pending-only notifications. Cache progress reflects existing byte statistics, no additional requests. PlaylistSummary is shared by editor and public collection, uses semantic artwork placeholder; one primary create/add action, separate rename/delete, shared SearchField including autofocus and clear, existing sortable rows and confirmation sheets. All stored values, routes, CRUD and hidden mode preserved. Storybook adds screen-level examples in compact light/dark and wider layouts, plus empty state; E2E extends compact profile and playlist checks. CI #316 failed actual song-action clearance; replace sticky action with fixed safe-area offset and reserved slot, keeping 12px clearance assertion and unchanged artwork. New CI/device acceptance pending.
+
 ## Follow-up
 
 - Migrate remaining legacy selectors and remove redundant overrides in small tested steps.

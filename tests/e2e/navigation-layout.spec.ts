@@ -40,3 +40,12 @@ test('tablet portrait shell and navigation fit in both themes',async({page})=>{
  const nav=page.getByRole('navigation'),app=page.locator('.app');await expect(app).toHaveCSS('max-width','720px');
  for(let i=0;i<2;i++){const b=await nav.boundingBox();expect(b!.x).toBeGreaterThanOrEqual(24);expect(b!.x+b!.width).toBeLessThanOrEqual(744);await page.getByRole('button',{name:'Сменить тему'}).click()}
 });
+
+test('profile uses grouped surfaces and accessible settings links on compact screens',async({page})=>{
+ await mockApi(page);await page.setViewportSize({width:320,height:664});await page.goto('/#/profile');
+ const profile=page.locator('.ds-profile');await expect(profile.locator('.ds-profile-summary')).toBeVisible();await expect(profile.locator('.stats strong')).toHaveCount(2);
+ await expect(profile.getByRole('progressbar',{name:'Кеш аудиодорожек'})).toBeVisible();
+ for(const button of await profile.locator('.ds-settings-link').all()){const r=await button.boundingBox();expect(r!.height).toBeGreaterThanOrEqual(44)}
+ for(const width of [320,390,540]){await page.setViewportSize({width,height:664});await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);await profile.getByRole('button',{name:'Сменить тему'}).click()}
+ await profile.getByRole('button',{name:'Настройки',exact:true}).click();await expect(page).toHaveURL(/#\/settings$/);
+});

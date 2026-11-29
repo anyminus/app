@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.27 — 2026-11-29
+- Redesign profile and playlist manager using shared ProfileSummary, SettingsLink, PlaylistSummary and SearchField. Consolidate account/stat surfaces, align settings, show cache usage, keep pending-only notices, simplify creation and editor hierarchy, and share public collection summary. Preserve authorization, persistence, hidden editor access, all CRUD/sorting and routes. Add profile/playlist Storybook screens and compact E2E coverage. Fix CI #316 actual creation-action clearance with fixed safe-area action and reserved space without changing artwork; retain clearance test. CI/device acceptance pending.
+
 ## 0.7.26 — 2026-11-29
 - Hide verified ready karaoke notices from the profile; keep them in the global notice queue until opened or dismissed. Hide empty pending section. Regression tests added; CI/device acceptance pending.
 

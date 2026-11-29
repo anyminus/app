@@ -235,7 +235,7 @@ test('song detail keeps full-size artwork and creation action above floating nav
  await page.goto('/#/search');await page.getByRole('textbox',{name:'Поиск песни'}).fill('Test song');
  await page.getByRole('button',{name:'Test song two',exact:true}).click();
  const detail=page.locator('.ds-song-detail'),create=detail.getByRole('button',{name:'Создать караоке',exact:true}),cover=detail.locator('.artwork.large'),nav=page.getByRole('navigation');
- await expect(create).toBeEnabled();await expect(create).toHaveCSS('margin-top','8px');await expect(create).toHaveCSS('margin-bottom','8px');await expect(detail.locator('.ds-song-byline .ds-song-duration')).toHaveText('0:08');
+ await expect(create).toBeEnabled();await expect(detail.locator('.ds-song-action-slot')).toHaveCSS('margin-top','8px');await expect(detail.locator('.ds-song-action-slot')).toHaveCSS('margin-bottom','8px');await expect(create).toHaveCSS('position','fixed');await expect(detail.locator('.ds-song-byline .ds-song-duration')).toHaveText('0:08');
  await detail.locator('h1').evaluate(el=>{el.textContent='В Беларуси Новый год — очень длинное название песни'});
  for(const viewport of [{width:390,height:844},{width:320,height:664}]){
   await page.setViewportSize(viewport);await page.evaluate(()=>window.scrollTo(0,0));

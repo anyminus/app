@@ -187,5 +187,63 @@ body:not(.karaoke-open) .app.has-original-player:not(.is-player) .lyrics-notific
 .ds-song-detail .telegram-login-panel{margin:0;gap:8px}
 /* Keep the creation action reachable on short viewports without resizing the artwork.
    Reserve the existing mini-player and safe-area offsets; other detail states stay in flow. */
-.ds-song-create{position:sticky;margin-block:var(--am-space-2);bottom:calc(var(--am-nav-height) + var(--am-nav-gap) + var(--am-safe-bottom) + var(--am-space-3));z-index:2;flex:none}
+.ds-song-action-slot{min-height:calc(var(--am-touch-comfort) + var(--am-space-4));margin-block:var(--am-space-2);flex:none}
+.ds-song-create{position:fixed;left:50%;transform:translateX(-50%);width:min(calc(100% - 40px),calc(var(--am-shell-width) - 40px));margin-block:0;bottom:calc(var(--am-nav-height) + var(--am-nav-gap) + var(--am-safe-bottom) + var(--am-space-3));z-index:4;min-height:var(--am-touch-comfort)}
 .has-original-player .ds-song-create{bottom:calc(var(--am-nav-height) + var(--am-nav-gap) + var(--am-safe-bottom) + 90px + var(--am-space-3))}
+@media(min-width:600px){.ds-song-create{width:min(calc(100% - 56px),calc(var(--am-shell-width) - 56px))}}
+@media(min-width:768px) and (orientation:portrait){.ds-song-create{width:min(calc(100% - 64px),calc(var(--am-shell-width) - 64px))}}
+
+/* Profile and playlist editor: shared surfaces, spacing, type and accessible actions. */
+.ds-profile,.ds-playlists{display:flex;flex-direction:column;gap:var(--am-space-4);min-width:0}
+.ds-profile>h1,.ds-playlists h1{font-size:var(--am-font-title);letter-spacing:-.04em;overflow-wrap:anywhere}
+.ds-profile-summary{display:grid;min-width:0;border-radius:var(--am-radius-xl);background:var(--card);overflow:hidden}
+.ds-profile-summary .profile-card{background:transparent;border-radius:0;padding:var(--am-space-4);gap:var(--am-space-3)}
+.ds-profile-summary .avatar{width:64px;height:64px}
+.ds-profile-summary .profile-card h2{font-size:var(--am-font-section);overflow-wrap:anywhere}
+.ds-profile-account{padding:0 var(--am-space-4) var(--am-space-4)}
+.ds-profile-account>.telegram-login-panel{margin:0;gap:var(--am-space-2)}
+.ds-profile-account .telegram-login{border-radius:var(--am-radius-lg)}
+.ds-profile-summary .stats{border-radius:0;background:transparent;border-top:1px solid var(--border);padding:var(--am-space-3) var(--am-space-4);gap:var(--am-space-3)}
+.ds-profile-summary .stats>div{grid-template-columns:24px minmax(0,1fr);align-items:center;gap:var(--am-space-1) var(--am-space-2)}
+.ds-profile-summary .stats>div+div{border-left:1px solid var(--border);padding-left:var(--am-space-3)}
+.ds-profile-summary .stats strong{font-size:24px;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ds-profile-summary .stats>div>span:last-child{grid-column:2;overflow-wrap:anywhere}
+.ds-stat-icon{color:var(--accent)!important;display:grid;place-items:center;grid-row:span 2}
+.ds-profile .ds-settings-surface>.setting-row{min-height:var(--am-touch-comfort)}
+.ds-settings-link{display:flex;align-items:center;gap:var(--am-space-2);width:100%}
+.ds-settings-icon{width:32px;height:32px;flex:none;border-radius:var(--am-radius-sm);display:grid;place-items:center;background:var(--raised);color:var(--accent)}
+.ds-settings-copy{flex:1;min-width:0;text-align:left}
+.ds-settings-value{font-size:var(--am-font-caption);color:var(--muted);max-width:40%;text-align:right}
+.ds-settings-link>svg:last-child{flex:none;margin-left:0;color:var(--muted)}
+.ds-profile .language-setting select{max-width:55%;min-height:var(--am-touch)}
+.ds-profile .audio-output-settings .language-setting{display:grid;grid-template-columns:1fr;gap:var(--am-space-2)}
+.ds-profile .audio-output-settings select{width:100%;max-width:100%}
+.ds-cache-progress{display:block;width:100%;height:8px;accent-color:var(--accent);margin:0 0 var(--am-space-3)}
+.ds-profile .stem-cache-settings .setting-row{min-height:var(--am-touch)}
+.ds-profile .stem-cache-settings strong{white-space:nowrap;font-size:var(--am-font-caption);font-variant-numeric:tabular-nums}
+.ds-profile .section{gap:var(--am-space-2)}
+.ds-profile .lyric-notice-row{background:var(--card);border:0;border-radius:var(--am-radius-lg);padding:var(--am-space-2) var(--am-space-3);gap:var(--am-space-2);min-height:var(--am-touch-comfort)}
+.ds-profile .lyric-notice-row>svg{flex:none;color:var(--accent)}
+.ds-profile .lyric-notice-row .track-title{min-height:var(--am-touch);text-align:left;overflow-wrap:anywhere}
+.ds-profile .ds-version{padding-block:var(--am-space-2)}
+.ds-playlists>.screen-header{margin-bottom:0}
+.ds-playlists .playlist-heading h1{margin:0 0 var(--am-space-1)}
+.ds-playlist-summary{display:flex;align-items:center;gap:var(--am-space-3);min-width:0;background:var(--card);padding:var(--am-space-4);border-radius:var(--am-radius-xl)}
+.ds-playlist-summary .playlist-cover.big{width:80px;height:80px;border-radius:var(--am-radius-lg);background:var(--raised);color:var(--accent)}
+.ds-playlist-summary-copy{flex:1;min-width:0;overflow-wrap:anywhere}
+.ds-playlist-summary h1{font-size:clamp(24px,7vw,32px);letter-spacing:-.03em;margin:var(--am-space-1) 0}
+.ds-playlist-summary .playlist-heart{flex:none}
+.ds-playlists .playlist-controls{gap:var(--am-space-2)}
+.ds-playlists .playlist-controls>.secondary{font-size:var(--am-font-secondary)}
+.ds-playlist-delete{color:var(--am-error)}
+.ds-playlists .playlist-list-row{border:0;background:var(--card);border-radius:var(--am-radius-lg);padding:var(--am-space-2);min-height:72px;gap:var(--am-space-1)}
+.ds-playlists .playlist-open{min-height:var(--am-touch-comfort);gap:var(--am-space-3)}
+.ds-playlists .playlist-open strong{white-space:normal;overflow-wrap:anywhere;font-size:var(--am-font-body)}
+.ds-playlists .playlist-cover:not(.big){background:var(--raised);color:var(--accent);border-radius:var(--am-radius-md)}
+.ds-playlists .playlist-track .track-title{overflow-wrap:anywhere;min-height:var(--am-touch)}
+.ds-playlists .section-header{gap:var(--am-space-2)}
+.ds-playlists .section-header h2{min-width:0;overflow-wrap:anywhere}
+.ds-playlists .section-header .text-button{min-height:var(--am-touch);flex:none;padding-inline:var(--am-space-2)}
+.ds-playlists .playlist-action{border-radius:var(--am-radius-md)}
+.ds-playlists .ds-search-field{min-width:0}
+@media(max-width:350px){.ds-profile-summary .stats{padding-inline:var(--am-space-3)}.ds-profile .ds-settings-surface>.setting-row,.ds-profile .ds-settings-surface>section{padding-inline:var(--am-space-3)}.ds-settings-value{max-width:32%}.ds-playlist-summary .playlist-cover.big{width:64px;height:64px}}
