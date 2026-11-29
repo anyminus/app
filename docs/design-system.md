@@ -66,7 +66,9 @@ All five recording sound groups start closed on every dialog opening, independen
 
 ## Compact song detail (0.7.24)
 
-Owner explicitly requires unchanged artwork dimensions, aspect ratio and playback overlay. Move duration into the artist byline; reduce title and vertical metadata spacing; group karaoke and lyrics statuses without changing their text or semantics. The create/retry action uses a sticky bottom offset above the floating navigation and original mini-player; compact viewports may scroll metadata behind the action. Keep 48px primary action height, safe areas, artist/favorite/share actions, status and auth guards. E2E checks first-viewport action and full-width artwork at 390/320px. CI/device acceptance pending.
+Owner explicitly requires unchanged artwork dimensions, aspect ratio and playback overlay. Move duration into the artist byline; reduce title and vertical metadata spacing; group karaoke and lyrics statuses without changing their text or semantics. The create/retry action uses a sticky bottom offset above the floating navigation and original mini-player; compact viewports may scroll metadata behind the action. Keep 48px primary action height, safe areas, artist/favorite/share actions, status and auth guards. E2E checks first-viewport action and full-width artwork at 390/320px. CI #315 succeeded; physical-device acceptance pending.
+
+Owner refinement (0.7.25): add 8px block margins (space-2) to the create/retry action, yielding 16px normal separation above it with the existing flex gap. Use space-3 (12px) sticky clearance above navigation and retain the 90px original mini-player reservation. Artwork, title/byline, button sizing and interaction are unchanged. On short screens sticky positioning takes precedence over the normal flow gap. E2E checks margins, clearance and existing first-viewport/full-width contracts. New CI/device acceptance pending.
 
 ## Follow-up
 

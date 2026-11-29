@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.25 — 2026-11-29
+- Give the song creation/retry action additional breathing room using design-system spacing tokens: 8px block margins, 16px normal gap above the action and 12px minimum sticky clearance from navigation. Keep artwork, compact metadata, primary action size, mini-player reservation and creation logic unchanged. Extend viewport regression; CI #315 succeeded for 0.7.24. New CI/device acceptance pending.
+
 ## 0.7.24 — 2026-11-29
 - Compact song detail without changing artwork size, aspect ratio, radius or playback control. Move duration into the artist byline, tighten title/status spacing and keep creation action sticky above floating navigation and the original mini-player on short screens. Preserve status, authorization, retry and creation logic. Add first-viewport regression; CI/device acceptance pending.
 

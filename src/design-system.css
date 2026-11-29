@@ -187,5 +187,5 @@ body:not(.karaoke-open) .app.has-original-player:not(.is-player) .lyrics-notific
 .ds-song-detail .telegram-login-panel{margin:0;gap:8px}
 /* Keep the creation action reachable on short viewports without resizing the artwork.
    Reserve the existing mini-player and safe-area offsets; other detail states stay in flow. */
-.ds-song-create{position:sticky;bottom:calc(var(--am-nav-height) + var(--am-nav-gap) + var(--am-safe-bottom) + 8px);z-index:2;flex:none}
-.has-original-player .ds-song-create{bottom:calc(var(--am-nav-height) + var(--am-nav-gap) + var(--am-safe-bottom) + 98px)}
+.ds-song-create{position:sticky;margin-block:var(--am-space-2);bottom:calc(var(--am-nav-height) + var(--am-nav-gap) + var(--am-safe-bottom) + var(--am-space-3));z-index:2;flex:none}
+.has-original-player .ds-song-create{bottom:calc(var(--am-nav-height) + var(--am-nav-gap) + var(--am-safe-bottom) + 90px + var(--am-space-3))}
