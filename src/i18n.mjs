@@ -1,6 +1,15 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+"Вы подключены к CarPlay?":["Are you connected to CarPlay?","Sind Sie mit CarPlay verbunden?","¿Estás conectado a CarPlay?","Είστε συνδεδεμένοι στο CarPlay;"],
+"Подтвердите аудиовыход. Режим звука пока не изменится.":["Confirm your audio output. Sound mode will not change yet.","Bestätigen Sie die Audioausgabe. Der Audiomodus bleibt unverändert.","Confirma la salida de audio. El modo no cambiará todavía.","Επιβεβαιώστε την έξοδο ήχου. Η λειτουργία δεν θα αλλάξει ακόμη."],
+"Диагностика CarPlay":["CarPlay diagnostics","CarPlay-Diagnose","Diagnóstico de CarPlay","Διαγνωστικά CarPlay"],
+"Сохраняет параметры аудиовыхода локально. Без микрофона и отправки на сервер.":["Stores audio output parameters locally. No microphone or server upload.","Speichert Audioparameter lokal. Kein Mikrofon und kein Server-Upload.","Guarda parámetros de audio localmente. Sin micrófono ni envío al servidor.","Αποθηκεύει τοπικά τις παραμέτρους ήχου. Χωρίς μικρόφωνο ή αποστολή στον διακομιστή."],
+"Отчёт диагностики":["Diagnostic report","Diagnosebericht","Informe de diagnóstico","Αναφορά διαγνωστικών"],
+"Очистить отчёт":["Clear report","Bericht löschen","Borrar informe","Εκκαθάριση αναφοράς"],
+"Указать CarPlay":["Confirm CarPlay","CarPlay bestätigen","Confirmar CarPlay","Επιβεβαίωση CarPlay"],
+"Отметить заикание":["Mark audio stutter","Audioaussetzer markieren","Marcar cortes de audio","Σήμανση διακοπής ήχου"],
+"Сбой отмечен":["Stutter marked","Aussetzer markiert","Corte marcado","Η διακοπή σημειώθηκε"],
 "CarPlay Native (эксперимент)":["CarPlay Native (experimental)","CarPlay Native (experimentell)","CarPlay Native (experimental)","CarPlay Native (πειραματικό)"],
 "Локальный стереомикс через системный плеер. Изменение баланса и тона может занять некоторое время.":["Local stereo mix through the system player. Balance and pitch changes may take a moment.","Lokaler Stereomix über den Systemplayer. Balance- und Tonhöhenänderungen können kurz dauern.","Mezcla estéreo local con el reproductor del sistema. Los cambios de balance y tono pueden tardar un momento.","Τοπική στερεοφωνική μίξη μέσω του συστήματος. Η αλλαγή ισορροπίας και τόνου μπορεί να διαρκέσει λίγο."],
 "Не удалось подготовить локальный микс. Выберите другой режим аудиовыхода.":["Could not prepare the local mix. Choose another audio output mode.","Lokaler Mix konnte nicht erstellt werden. Wählen Sie einen anderen Audiomodus.","No se pudo preparar la mezcla local. Elija otro modo de audio.","Δεν ήταν δυνατή η προετοιμασία της τοπικής μίξης. Επιλέξτε άλλη λειτουργία ήχου."],

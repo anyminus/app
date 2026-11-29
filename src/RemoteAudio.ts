@@ -1,5 +1,6 @@
 import {t as trUi} from './i18n.mjs';
 import {NativeMix} from './NativeMix';
+import type {AudioRouteSample} from './routeDiagnostics';
 import {readAudioOutputMode,audioSessionAvailable} from './audioOutputMode';
 import {nextAudioProfile} from './adaptiveAudio.mjs';
 import {createStreamMonitor,currentAudioSession,type HiFiMode} from './hiFiCapture';
@@ -17,6 +18,7 @@ export class RemoteAudio {
  private get nativeActive(){return this.outputMode==='carplay-native'&&!this.nativeCapture&&!this.capturing}
  private nativeParams(){return {music:this.levels[0],vocals:this.levels[1],pitch:this.semitones,speed:this.rate}}
  private nativeEngine(){return this.native??(this.native=new NativeMix(this.buffers,this.duration,this.offset))}
+ routeSample():AudioRouteSample{const c=this.context,d=this.recordingDiagnostics();const raw=(c as (AudioContext&{sinkId?:unknown})|null)?.sinkId;const sinkKind=typeof raw==='string'?(raw===''||raw==='default'?'default':raw==='communications'?'communications':'non-default'):null;const session=currentAudioSession();return {mode:this.outputMode,profile:this.profile,session:session&&['auto','playback','play-and-record','ambient','transient','transient-solo'].includes(session)?session:null,contextState:c?.state??null,sampleRate:d.sampleRate,baseMs:d.baseMs,outputMs:d.outputMs,sinkKind,playing:!!this.playing,native:this.nativeActive};}
  get nativeUpdating(){return this.nativeActive&&!!this.native?.updating}
  prepareRecordingOutput(){this.suspendPlaybackMonitor();if(this.outputMode==='carplay-native'&&!this.nativeCapture){this.pause();this.native?.dispose();this.native=null;this.nativeCapture=true;}}
  private playbackMonitor:Awaited<ReturnType<typeof createStreamMonitor>>=null;

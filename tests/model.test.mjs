@@ -225,3 +225,13 @@ test('native mix keeps stereo, independent levels and bounded PCM peaks',()=>{
  const h=new DataView(wavHeader(3,48000));assert.equal(h.getUint16(22,true),2);assert.equal(h.getUint32(24,true),48000);assert.equal(h.getUint32(40,true),12);
  for(const pitch of [-6,0,6])for(const speed of [.5,1,2]){const t=nativeMixTiming(48000,pitch,speed);assert.ok(Math.abs(t.factor-2**(pitch/12))<.00002);assert.ok(Math.abs(t.playbackRate/t.factor-speed)<1e-9)}
 });
+
+import {routeEvidence} from '../src/routeEvidence.mjs';
+test('CarPlay evidence requires a route clue, not merely ordinary latency or mode changes',()=>{
+ const a={mode:'auto',profile:'normal',session:'playback',outputMs:20,baseMs:10,sampleRate:48000,carPlayLabel:false};
+ assert.equal(routeEvidence(null,a),null);assert.equal(routeEvidence(a,{...a,outputMs:200}),null);
+ assert.equal(routeEvidence(a,{...a,outputMs:70},true),'devicechange-and-audio');
+ assert.equal(routeEvidence(a,{...a,sampleRate:44100,outputMs:70}),'rate-and-latency');
+ assert.equal(routeEvidence(a,{...a,mode:'carplay',outputMs:70},true),null);
+ assert.equal(routeEvidence(a,{...a,carPlayLabel:true}),'carplay-output-name');
+});

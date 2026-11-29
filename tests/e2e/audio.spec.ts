@@ -71,3 +71,14 @@ test('CarPlay Native uses ordinary local PCM audio with a suspended Web Audio co
  await page.getByRole('button',{name:'Увеличить скорость',exact:true}).click();await expect.poll(async()=>(await inspect()).playbackRate).toBeGreaterThan((await inspect()).rate/initial.rate);
  expect((await inspect()).preservesPitch).toBe(true);expect(api.media).toBe(2);expect(api.enqueued).toBe(0);
 });
+
+test('opt-in route calibration asks for confirmation and stores only local diagnostic fields',async({page})=>{
+ await page.addInitScript(()=>{localStorage.setItem('anyminus:route-diagnostics-enabled-v1','true');Object.defineProperty(navigator.mediaDevices,'enumerateDevices',{configurable:true,value:async()=>[{kind:'audiooutput',label:'CarPlay Private Device',deviceId:'private-device-id',groupId:'private-group-id'}]})});
+ await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();
+ const question=page.getByRole('dialog',{name:'Вы подключены к CarPlay?'});await expect(question).toBeVisible();await question.getByRole('button',{name:'Да',exact:true}).click();await expect(question).toHaveCount(0);
+ await page.getByRole('button',{name:'Отметить заикание',exact:true}).click();
+ const report=await page.evaluate(()=>localStorage.getItem('anyminus:route-diagnostics-log-v1')||'[]');const entries=JSON.parse(report);
+ expect(entries.some((e:any)=>e.kind==='answer'&&e.answer===true)).toBe(true);expect(entries.some((e:any)=>e.kind==='audible-stutter')).toBe(true);
+ expect(report).not.toContain('private-device-id');expect(report).not.toContain('CarPlay Private Device');expect(report).not.toContain('private-group-id');
+ expect(await page.evaluate(()=>localStorage.getItem('anyminus:carplay-native-device-v1'))).toBeNull();
+});
