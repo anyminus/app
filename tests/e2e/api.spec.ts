@@ -384,3 +384,35 @@ test('authenticated profile stays mounted after unrelated API 401',async({page})
  await page.goto('/#/track/102');await page.waitForTimeout(500);await page.goto('/#/profile');
  await expect(page.getByRole('heading',{name:'Test Telegram'})).toBeVisible();
 });
+
+test('old failed karaoke notices resume monitoring and announce verified automatic recovery without creating jobs',async({page})=>{
+ const api=await mockApi(page);
+ const pair='00000000-0000-4000-8000-000000000001';let state='failed';let checks=0;
+ await page.addInitScript(()=>{
+  localStorage.setItem('anyminus:karaoke-notifications',JSON.stringify({'102':{track:{providerTrackId:'102',title:'Retried song',artist:'Test artist',durationMs:8000,pairOperationId:null},state:'failed',requestedAt:Date.now()-2*86400000}}));
+  class MockSocket extends EventTarget{
+   onopen:((e:Event)=>void)|null=null;onmessage:((e:MessageEvent)=>void)|null=null;onclose:((e:Event)=>void)|null=null;onerror:((e:Event)=>void)|null=null;
+   constructor(){super();Reflect.set(window,'__retrySocket',this);window.setTimeout(()=>{this.onopen?.(new Event('open'));this.onmessage?.(new MessageEvent('message',{data:JSON.stringify({type:'subscribed',v:1})}))},10)}
+   send(message:string){if(message==='ping')this.onmessage?.(new MessageEvent('message',{data:'pong'}))}close(){}
+  }
+  Object.defineProperty(window,'WebSocket',{configurable:true,value:MockSocket});
+ });
+ await page.route(/^https:\/\/[^/]+\/demo\/notifications\/ticket$/,r=>r.request().method()==='OPTIONS'?r.fallback():r.fulfill({json:{ticket:'payload.signature',expiresIn:60},headers:{'Access-Control-Allow-Origin':'*'}}));
+ await page.route(/^https:\/\/[^/]+\/demo\/karaoke\/status(?:\?|$)/,r=>{
+  if(r.request().method()==='OPTIONS'||new URL(r.request().url()).searchParams.get('providerTrackId')!=='102')return r.fallback();
+  checks++;return r.fulfill({json:state==='ready'?{state,pairOperationId:pair,lyricsFormat:'LRC'}:{state},headers:{'Access-Control-Allow-Origin':'*'}});
+ });
+ await page.goto('/#/profile');
+ await expect(page.getByText('Не удалось подтвердить готовность',{exact:true})).toBeVisible();
+ await expect.poll(()=>checks).toBeGreaterThan(0);
+ await expect.poll(()=>page.evaluate(()=>!!Reflect.get(window,'__retrySocket'))).toBe(true);
+ state='running';
+ await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+ await expect(page.getByText('Караоке готовится…',{exact:true})).toBeVisible({timeout:12000});
+ state='ready';
+ await page.evaluate(()=>Reflect.get(window,'__retrySocket').onmessage(new MessageEvent('message',{data:JSON.stringify({type:'karaoke.ready',v:1,trackId:'102'})})));
+ const notice=page.getByRole('complementary',{name:'Уведомление о готовом караоке'});await expect(notice).toBeVisible();
+ await expect(notice.getByText('Retried song',{exact:true})).toBeVisible();
+ await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus:karaoke-notifications')||'{}')['102']?.state)).toBe('ready');
+ expect(api.enqueued).toBe(0);expect(api.media).toBe(0);
+});

@@ -3,13 +3,13 @@ import {api,origin,isTrackId,type LiveTrack} from './catalog';
 import {normalizeJob,validPairId} from './api.mjs';
 export type KaraokeNotice={track:LiveTrack;state:'waiting'|'ready'|'failed';requestedAt:number};
 export type KaraokeNotices=Record<string,KaraokeNotice>;
-const MAX_AGE=24*60*60*1000;
+const watched=(entry:KaraokeNotice|undefined):entry is KaraokeNotice=>entry?.state==='waiting'||entry?.state==='failed';
 const PROTOCOL='anyminus.ready.v1';
 // One foreground socket for this tab's pending tracks; hints never make a track
 // ready on their own. The existing status API remains the source of truth.
-export function useKaraokeWatch(entries:KaraokeNotices,currentTrackId:string|null,getToken:()=>string|null,update:(id:string,state:'ready'|'failed',track?:LiveTrack)=>void){
+export function useKaraokeWatch(entries:KaraokeNotices,currentTrackId:string|null,getToken:()=>string|null,update:(id:string,state:KaraokeNotice['state'],track?:LiveTrack)=>void){
  const latest=useRef({entries,getToken,update});latest.current={entries,getToken,update};
- const key=Object.values(entries).filter(e=>e?.state==='waiting'&&isTrackId(e.track?.providerTrackId)&&e.track.providerTrackId!==currentTrackId).map(e=>e.track.providerTrackId).sort().slice(0,50).join(',');
+ const key=Object.values(entries).filter(e=>watched(e)&&isTrackId(e.track?.providerTrackId)&&e.track.providerTrackId!==currentTrackId).map(e=>e.track.providerTrackId).sort().slice(0,50).join(',');
  const nextIndex=useRef(0);
  useEffect(()=>{
   if(!key)return;
@@ -20,8 +20,9 @@ export function useKaraokeWatch(entries:KaraokeNotices,currentTrackId:string|nul
   const foreground=()=>document.visibilityState!=='hidden';
   async function check(force=false){
    if(stopped||busy||!foreground())return;
-   if(!force&&!priority.size&&Date.now()-last<(healthy?60000:10000))return;
-   const pending=ids.map(id=>latest.current.entries[id]).filter(e=>e?.state==='waiting');
+   const pending=ids.map(id=>latest.current.entries[id]).filter(watched);
+   const interval=healthy||!pending.some(e=>e.state==='waiting')?60000:10000;
+   if(!force&&!priority.size&&Date.now()-last<interval)return;
    if(!pending.length)return;
    busy=true;last=Date.now();
    try{
@@ -36,16 +37,17 @@ export function useKaraokeWatch(entries:KaraokeNotices,currentTrackId:string|nul
     for(const entry of selected){
      if(stopped)break;
      const id=entry.track.providerTrackId;priority.delete(id);
-     if(Date.now()-entry.requestedAt>MAX_AGE){latest.current.update(id,'failed');continue}
+
      const c=new AbortController();controller=c;const deadline=window.setTimeout(()=>c.abort(),12000);
      try{
       const token=latest.current.getToken()??(await api.auth(c.signal)).accessToken;
       const raw=await api.status(id,token,c.signal);const job=normalizeJob(raw);
-      if(stopped||c.signal.aborted||latest.current.entries[id]?.state!=='waiting')continue;
+      if(stopped||c.signal.aborted||!watched(latest.current.entries[id]))continue;
       if(job.state==='ready'&&validPairId(job.pairOperationId)){
        const duration=Number(raw.durationSeconds);
-       latest.current.update(id,'ready',{...entry.track,pairOperationId:job.pairOperationId,lyricsFormat:job.lyricsFormat,durationMs:Number.isFinite(duration)&&duration>0?Math.round(duration*1000):entry.track.durationMs});
-      }else if(job.state==='failed'||(job.state==='none'&&Date.now()-entry.requestedAt>120000))latest.current.update(id,'failed');
+       latest.current.update(id,'ready',{...entry.track,pairOperationId:job.pairOperationId,readyObserved:true,lyricsFormat:job.lyricsFormat,durationMs:Number.isFinite(duration)&&duration>0?Math.round(duration*1000):entry.track.durationMs});
+      }else if(job.state==='queued'||job.state==='running')latest.current.update(id,'waiting');
+      else if(job.state==='failed'||(job.state==='none'&&Date.now()-entry.requestedAt>120000))latest.current.update(id,'failed');
      }catch(e){if(!stopped&&e instanceof Error&&'status' in e&&e.status===401)api.invalidateAuth()}
      finally{clearTimeout(deadline)}
     }
@@ -73,7 +75,7 @@ export function useKaraokeWatch(entries:KaraokeNotices,currentTrackId:string|nul
      let message;try{message=JSON.parse(e.data)}catch{return}
      if(message?.v!==1)return;
      if(message.type==='subscribed'){healthy=true;reconnectDelay=10000;lastPong=Date.now();void check(true);return}
-     if(message.type==='karaoke.ready'&&allowed.has(message.trackId)&&latest.current.entries[message.trackId]?.state==='waiting'){
+     if(message.type==='karaoke.ready'&&allowed.has(message.trackId)&&watched(latest.current.entries[message.trackId])){
       priority.add(message.trackId);void check(true);
      }
     };

@@ -87,3 +87,8 @@ Existing create/retry controls retain visual styling; failed owned jobs with val
 
 ### 0.7.13 — cached list readiness
 History, favorites and playlists revalidate cached non-ready track IDs on entry/foreground and every 60 seconds while visible. Deduplicate repeated performances; bounded batches of 20 with at most 3 concurrent status GETs, 15s minimum refresh interval, cancel on navigation and stop batch on 429. Only verified ready responses promote cached rows; failures or non-ready responses never erase known readiness. Preserve metadata, dates, order and existing visual design; no enqueue, provider or audio download added. Player readiness follows the shared cache path. CI/device acceptance pending.
+
+
+### 0.7.23 — recovery notifications
+
+0.7.23: previously failed karaoke notices remain subscribed while retained in the local list; queued/running restores waiting, a verified ready pair promotes the notice and shared cache, and the existing global ready notice is shown. No automatic client enqueue. Existing notices (including older than 24h) need no migration. Up to 50 retained notices, 3 status requests per sweep, 60s cadence with healthy socket or failed-only set, 10s otherwise, foreground only; focus/resume and authenticated ready hints trigger verification. Existing dismiss/open behavior, 5 languages and themes unchanged. No delivery outside the open app; no cross-device sync introduced. CI and device acceptance pending.
