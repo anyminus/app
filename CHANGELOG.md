@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.32 — 2026-11-29
+- Redesign sound settings as grouped mobile lists inspired by Apple HIG and Material Design: full-width sliders, simple toggle rows, concise safety notes and collapsed advanced controls. Preserve all sound processing, recording options, saved preferences and contextual bubbles.
+
 ## 0.6.31 — 2026-11-29
 - Tighten audio setting cards, move recording text/mask switches to the left, and use dotted help labels. Improve shared help-bubble anchors, side selection, tracking and arrow visibility.
 

@@ -375,7 +375,7 @@ test('video sync settings use browser estimates, persist manual mode and delay o
  await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
  await page.getByRole('button',{name:/Записать видео/}).click();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Настройки звука',exact:true}).click();const panel=page.getByRole('region',{name:'Настройки звука видеозаписи'});await expect(panel).toBeVisible();
- await expect(panel.locator('output')).toHaveText('180 мс');await panel.locator('.video-sync-diagnostics summary').click({position:{x:4,y:10}});await expect(panel.getByText('Test microphone',{exact:true})).toBeVisible();await panel.locator('.video-sync-diagnostics summary').click({position:{x:4,y:10}});
+ await page.locator('.audio-advanced>summary').click();await expect(panel.locator('output')).toHaveText('180 мс');await panel.locator('.video-sync-diagnostics summary').click({position:{x:4,y:10}});await expect(panel.getByText('Test microphone',{exact:true})).toBeVisible();await panel.locator('.video-sync-diagnostics summary').click({position:{x:4,y:10}});
  await panel.getByRole('button',{name:'Выкл.',exact:true}).click();await expect(panel.locator('output')).toHaveText('0 мс');
  await panel.getByRole('button',{name:'Вручную',exact:true}).click();await panel.getByRole('button',{name:'200',exact:true}).click();await expect(panel.locator('output')).toHaveText('200 мс');
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus.video.sync.v1')!))).toEqual({mode:'manual',manualMs:200});
@@ -384,7 +384,7 @@ test('video sync settings use browser estimates, persist manual mode and delay o
  const graph=await page.evaluate(()=>{const edges=Reflect.get(window,'__syncEdges') as [AudioNode,AudioNode][];const link=edges.find(([,to])=>to instanceof DelayNode);if(!link)return null;const [bus,delay]=link;return {delay:(delay as DelayNode).delayTime.value,unity:(bus as GainNode).gain.value,speaker:edges.some(([from,to])=>from===bus&&to===bus.context.destination),toLimiter:edges.some(([from,to])=>from===delay&&to instanceof DynamicsCompressorNode),directSpeaker:edges.some(([from,to])=>from===delay&&to===delay.context.destination)};});
  expect(graph).not.toBeNull();expect(graph!.delay).toBeCloseTo(.2,3);expect(graph).toMatchObject({unity:1,speaker:true,toLimiter:true,directSpeaker:false});
  await page.waitForTimeout(1100);await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
- await page.getByRole('button',{name:'Закрыть',exact:true}).click();await page.getByRole('button',{name:/Записать видео/}).click();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeVisible();await page.getByRole('button',{name:'Настройки звука',exact:true}).click();await expect(panel.locator('output')).toHaveText('200 мс');await expect(panel.getByRole('button',{name:'Вручную',exact:true})).toHaveAttribute('aria-pressed','true');
+ await page.getByRole('button',{name:'Закрыть',exact:true}).click();await page.getByRole('button',{name:/Записать видео/}).click();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeVisible();await page.getByRole('button',{name:'Настройки звука',exact:true}).click();await page.locator('.audio-advanced>summary').click();await expect(panel.locator('output')).toHaveText('200 мс');await expect(panel.getByRole('button',{name:'Вручную',exact:true})).toHaveAttribute('aria-pressed','true');
 });
 
 test('compensated canvas clock delays seek boundaries without interpolating across them',()=>{
@@ -423,16 +423,17 @@ test('recording levels default to voice 100, can be changed during capture, and 
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus.video.levels.v1')!))).toEqual({music:20,voice:60});
 });
 
-test('compact recording settings keep compensation above collapsed diagnostics on mobile',async({page})=>{
+test('grouped recording settings prioritize full-width levels and hide advanced controls',async({page})=>{
  await mockApi(page);await page.setViewportSize({width:390,height:700});await page.goto('/');
  await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
  await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('button',{name:'Настройки звука',exact:true}).click();
- const panel=page.getByRole('region',{name:'Настройки звука видеозаписи'}),music=panel.getByRole('slider',{name:'Музыка в записи'}),voice=panel.getByRole('slider',{name:'Голос в записи'}),auto=panel.getByRole('button',{name:'Авто',exact:true});
- await expect(panel).toBeVisible();await expect(auto).toBeInViewport({ratio:1});await expect(panel.locator('details')).not.toHaveAttribute('open','');
- const geometry=await panel.evaluate(el=>{const sliders=el.querySelectorAll('input[type=range]'),first=sliders[0].getBoundingClientRect(),second=sliders[1].getBoundingClientRect(),mode=el.querySelector('.video-sync-modes')!.getBoundingClientRect(),box=el.getBoundingClientRect();return {gap:second.top-first.top,modeBottom:mode.bottom,panelBottom:box.bottom,scroll:el.scrollTop}});
- const full=(await page.locator('.karaoke-top').boundingBox())!,settingsBox=(await panel.boundingBox())!;expect(settingsBox.width).toBeGreaterThanOrEqual(full.width-28);expect(geometry.gap).toBeLessThan(54);const ml=(await music.boundingBox())!,vl=(await voice.boundingBox())!;expect(ml.x+ml.width).toBeLessThanOrEqual(vl.x+1);expect(Math.abs(ml.y-vl.y)).toBeLessThan(20);expect(geometry.modeBottom).toBeLessThanOrEqual(geometry.panelBottom);expect(geometry.scroll).toBe(0);
+ const panel=page.getByRole('region',{name:'Настройки звука видеозаписи'}),music=panel.getByRole('slider',{name:'Музыка в записи'}),voice=panel.getByRole('slider',{name:'Голос в записи'}),advanced=panel.locator('.audio-advanced');
+ await expect(music).toBeInViewport({ratio:1});await expect(voice).toBeInViewport({ratio:1});await expect(advanced).not.toHaveAttribute('open','');
+ const box=(await panel.boundingBox())!,ml=(await music.boundingBox())!,vl=(await voice.boundingBox())!;
+ expect(ml.width).toBeGreaterThan(box.width*.78);expect(vl.width).toBeGreaterThan(box.width*.78);expect(vl.y).toBeGreaterThan(ml.y+ml.height);expect(Math.abs(ml.x-vl.x)).toBeLessThan(2);
  await expect(music).toHaveCSS('--progress','70%');await expect(voice).toHaveCSS('--progress','100%');await music.fill('32');await expect(music).toHaveCSS('--progress','32%');
- await panel.getByRole('button',{name:'Вручную',exact:true}).click();await expect(panel.getByRole('slider',{name:'Компенсация задержки в миллисекундах'})).toBeInViewport({ratio:1});
+ await advanced.locator(':scope>summary').click();await expect(advanced).toHaveAttribute('open','');await expect(panel.locator('.video-sync-diagnostics')).not.toHaveAttribute('open','');
+ await panel.getByRole('button',{name:'Вручную',exact:true}).click();const slider=panel.getByRole('slider',{name:'Компенсация задержки в миллисекундах'});await slider.scrollIntoViewIfNeeded();await expect(slider).toBeInViewport({ratio:1});
 });
 
 test('missing canvas support prevents unbranded export without requesting camera',async({page})=>{
@@ -473,7 +474,7 @@ test('CarPlay zero reported latency applies separate auto estimate to recording 
  });
  await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
  await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('button',{name:'Настройки звука',exact:true}).click();const panel=page.getByRole('region',{name:'Настройки звука видеозаписи'});
- await expect(panel.locator('output')).toHaveText('300 мс');await expect(panel.getByText(/CarPlay: примерная задержка/)).toBeVisible();
+ await page.locator('.audio-advanced>summary').click();await expect(panel.locator('output')).toHaveText('300 мс');await expect(panel.getByText(/CarPlay: примерная задержка/)).toBeVisible();
  await panel.getByRole('button',{name:'Вручную',exact:true}).click();await panel.getByRole('button',{name:'400',exact:true}).click();await panel.getByRole('button',{name:'Авто',exact:true}).click();await expect(panel.locator('output')).toHaveText('400 мс');
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus.video.sync.v1')!))).toEqual({mode:'manual',manualMs:100});
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus.video.sync.carplay.v1')!))).toEqual({mode:'auto',manualMs:400});
@@ -492,6 +493,7 @@ test('optional listening boost stays outside recording mix and restores normal o
  });
  await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
  await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('button',{name:'Настройки звука',exact:true}).click();
+ await page.locator('.audio-advanced>summary').click();
  const check=page.getByRole('checkbox',{name:/Компенсировать приглушение музыки/});
  await expect(check).not.toBeChecked();await check.check();expect(await page.evaluate(()=>localStorage.getItem('anyminus.video.monitor-boost.v1'))).toBe('true');
  await page.getByRole('button',{name:'Закрыть настройки звука'}).click();await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();
@@ -503,10 +505,10 @@ test('optional listening boost stays outside recording mix and restores normal o
  return {boost:!!boost,protected:!!boost&&edges.some(([from,to])=>from===boost[1]&&to===from.context.destination),direct:bus?edges.some(([from,to])=>from===bus&&to===bus.context.destination):edges.some(([from,to])=>from instanceof GainNode&&from.gain.value===1&&to===from.context.destination),unity:bus instanceof GainNode?bus.gain.value:1,inputs};
  });
  const boosted=await graph();expect(boosted).toMatchObject({boost:true,protected:true,direct:false,unity:1});expect(boosted.inputs[0]).toBeCloseTo(.65,3);expect(boosted.inputs[1]).toBeCloseTo(.7,3);
- await page.getByRole('button',{name:'Настройки звука',exact:true}).click();await check.uncheck();expect(await graph()).toMatchObject({boost:false,direct:true,inputs:boosted.inputs});
+ await page.getByRole('button',{name:'Настройки звука',exact:true}).click();await page.locator('.audio-advanced>summary').click();await check.uncheck();expect(await graph()).toMatchObject({boost:false,direct:true,inputs:boosted.inputs});
  await check.check();expect(await graph()).toMatchObject({boost:true,direct:false,inputs:boosted.inputs});
  await page.getByRole('button',{name:'Закрыть настройки звука'}).click();await page.waitForTimeout(1000);await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();expect(await graph()).toMatchObject({boost:false,direct:true,inputs:[]});
- await page.getByRole('button',{name:'Закрыть',exact:true}).click();await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('button',{name:'Настройки звука',exact:true}).click();await expect(check).toBeChecked();
+ await page.getByRole('button',{name:'Закрыть',exact:true}).click();await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('button',{name:'Настройки звука',exact:true}).click();await page.locator('.audio-advanced>summary').click();await expect(check).toBeChecked();
 });
 
 
@@ -589,7 +591,7 @@ for(const fallback of [false,true])test('Hi-Fi MediaStream monitor routes music 
   localStorage.setItem('anyminus:prototype:smart-latency-v1','false');
  },fallback);
  await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
- await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('button',{name:'Настройки звука',exact:true}).click();await page.getByLabel('Режим звука при записи').selectOption('stream');await page.getByRole('button',{name:'Закрыть настройки звука'}).click();await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('button',{name:'Настройки звука',exact:true}).click();await page.locator('.audio-advanced>summary').click();await page.getByLabel('Режим звука при записи').selectOption('stream');await page.getByRole('button',{name:'Закрыть настройки звука'}).click();await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();
  const inspect=()=>page.evaluate(()=>{const edges=Reflect.get(window,'__hifiEdges') as [AudioNode,AudioNode][];const el=document.querySelector<HTMLAudioElement>('audio[data-hifi-monitor]');const stream=el?.srcObject;const sink=edges.find(([,to])=>to instanceof MediaStreamAudioDestinationNode&&to.stream===stream)?.[1];const bus=edges.find(([,to])=>to===sink)?.[0];return {element:!!el,connected:!!sink,duplicate:!!bus&&edges.some(([from,to])=>from===bus&&to===bus.context.destination),direct:edges.some(([from,to])=>from instanceof GainNode&&to===from.context.destination)}});
  if(fallback){await expect(page.getByText('Стандартный · Резервный вывод',{exact:true})).toBeVisible();expect(await inspect()).toMatchObject({element:false,direct:true})}else{expect(await inspect()).toMatchObject({element:true,connected:true,duplicate:false,direct:false})}
  await page.waitForTimeout(1100);await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();expect(await inspect()).toMatchObject({element:false,direct:true});

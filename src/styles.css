@@ -515,3 +515,52 @@ html[data-telegram-fullscreen] .video-settings-dialog{top:calc(max(env(safe-area
 .app .video-capture-options .video-overlay-option input:disabled{opacity:.55}
 .help-bubble[data-arrow=false] .help-bubble-tail{display:none}
 .help-bubble-body{box-sizing:border-box}
+
+/* Audio settings v2: grouped mobile settings, consistent rows and full-width sliders. */
+.video-settings-dialog:focus{outline:none}
+.video-settings-dialog #video-sync-settings.audio-settings-v2{border:0;border-radius:0;padding:0 14px 18px;font-size:14px;line-height:1.35;scrollbar-width:thin}
+#video-sync-settings.audio-settings-v2 .video-sync-heading{margin:0 -14px 10px;padding:5px 14px;background:var(--card);min-height:50px;border-bottom:1px solid var(--border)}
+.audio-settings-v2 .video-sync-heading strong{font-size:17px;letter-spacing:-.02em}
+.audio-settings-v2 .video-sync-heading button{width:40px;height:40px;border-radius:50%;background:transparent}
+.audio-settings-v2 .video-sync-heading button:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+#video-sync-settings.audio-settings-v2 .audio-settings-group{display:block;margin:0 0 16px!important;padding:0!important;border:0;border-radius:0;min-width:0}
+.audio-settings-v2 .audio-section-title,.audio-settings-v2 .audio-settings-group>legend{font:inherit;font-size:12px;font-weight:650;color:var(--muted);margin:0 0 7px;padding:0;letter-spacing:.015em}
+.audio-settings-v2 .audio-settings-group>legend .context-help-label{color:inherit}
+.audio-settings-v2 .video-settings-grid,.audio-settings-v2 .audio-setting-item{background:var(--raised)}
+.audio-settings-v2 .video-settings-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:0;border-radius:14px;padding:0 12px;align-items:start}
+#video-sync-settings.audio-settings-v2 .video-settings-grid .video-recording-level{display:grid;grid-template-columns:18px minmax(0,1fr);grid-template-rows:auto auto;gap:0 7px;align-items:center;margin:0;padding:10px 0 5px;min-width:0}
+.audio-settings-v2 .video-recording-level+.video-recording-level{border-top:1px solid var(--border)}
+#video-sync-settings.audio-settings-v2 .video-recording-level>svg{width:16px;height:16px;margin:0;grid-row:1;align-self:center}
+#video-sync-settings.audio-settings-v2 .video-recording-level>span{font-size:13px;align-items:center;gap:8px;min-width:0}
+#video-sync-settings.audio-settings-v2 .video-recording-level input{grid-column:1/-1;height:36px;margin:0;--track-height:4px}
+.audio-settings-v2 .video-recording-level strong,.audio-settings-v2 .smart-vocal-offset strong{font-weight:650;font-size:13px}
+#video-sync-settings.audio-settings-v2 .video-effects-reset{justify-self:end;background:transparent;color:var(--accent);font-size:12px;font-weight:600;min-height:40px;padding:0 4px;border:0;margin:0}
+.audio-settings-v2 .audio-setting-item{padding:0 12px;min-width:0}
+.audio-settings-v2 .audio-settings-group>.audio-setting-item:first-of-type{border-radius:14px 14px 0 0}
+.audio-settings-v2 .audio-settings-group>.audio-setting-item:last-of-type{border-radius:0 0 14px 14px}
+.audio-settings-v2 .audio-settings-group>.audio-setting-item:only-of-type{border-radius:14px}
+.audio-settings-v2 .audio-setting-item+.audio-setting-item{border-top:1px solid var(--border)}
+.audio-settings-v2 .audio-toggle-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:4px 0}
+.audio-settings-v2 .audio-toggle-row>.context-help-label,.audio-settings-v2 .audio-toggle-row>span{flex:1;min-width:0;text-align:left}
+.audio-settings-v2 .audio-toggle-row>input{flex:none}
+.audio-settings-v2 .smart-vocal-offset{padding:4px 0 6px;margin:0}
+.audio-settings-v2 .smart-vocal-offset>span{font-size:12px;gap:8px}
+#video-sync-settings.audio-settings-v2 .smart-vocal-offset input[type=range]{height:34px;margin:0}
+#video-sync-settings.audio-settings-v2 .audio-setting-item p{font-size:11px;line-height:1.4;margin:0;padding:0 0 9px}
+.audio-settings-v2 .audio-safety-note{color:var(--muted)}
+.audio-settings-v2 .audio-advanced{border-radius:14px;background:var(--raised);margin:0 0 10px;overflow:hidden}
+.audio-settings-v2 .audio-advanced>summary{list-style:none;min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 12px;cursor:pointer;font-weight:600;color:var(--text)}
+.audio-settings-v2 .audio-advanced>summary::-webkit-details-marker{display:none}
+.audio-settings-v2 .audio-advanced>summary::after{content:"";width:8px;height:8px;flex:none;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);margin-right:3px;margin-top:-4px}
+.audio-settings-v2 .audio-advanced[open]>summary::after{transform:rotate(225deg);margin-top:4px}
+.audio-settings-v2 .audio-advanced-body{padding:0 12px 8px}
+#video-sync-settings.audio-settings-v2 .audio-advanced-body .video-sync-compensation{border-top:1px solid var(--border);margin:0;padding:10px 0 9px}
+.audio-settings-v2 .audio-advanced-body .video-sync-compensation>legend{padding:0;margin:0;font-size:13px}
+.audio-settings-v2 .audio-advanced-body .video-sync-modes button,.audio-settings-v2 .audio-advanced-body .video-sync-presets button{min-height:44px;background:var(--card)}
+.audio-settings-v2 .audio-advanced-body .video-sync-modes button[aria-pressed=true],.audio-settings-v2 .audio-advanced-body .video-sync-presets button[aria-pressed=true]{background:var(--accent);color:var(--on)}
+.audio-settings-v2 .audio-advanced-body .video-sync-diagnostics{border:0;border-top:1px solid var(--border);padding:4px 0;margin:0}
+.audio-settings-v2 .audio-advanced-body .video-sync-diagnostics summary{padding:10px 0;font-size:12px}
+.audio-settings-v2 .audio-advanced-body .audio-setting-item{padding:8px 0;border-top:1px solid var(--border);border-radius:0}
+.audio-settings-v2 .audio-advanced-body .hifi-panel>select{display:block;width:100%;min-width:0;min-height:44px;margin:8px 0 0;padding:8px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--text);font:inherit}
+.audio-settings-v2 .audio-advanced-body .audio-toggle-row{min-height:44px}
+.audio-settings-v2>p[role=status]{font-size:11px;padding:0 4px;margin-top:6px}

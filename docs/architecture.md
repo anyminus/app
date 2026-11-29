@@ -1,5 +1,8 @@
 # Frontend architecture
 
+## Recording sound settings v2 (0.6.32)
+The existing sound dialog and audio handlers are retained. Visible groups: recording levels, automatic processing (vocal mix, mastering, latency measurement), voice effects, listening/monitoring. Rare delay compensation, device diagnostics, Hi-Fi and listening boost move into a native collapsed advanced disclosure. Grouped surfaces replace nested fieldset borders; full-width sliders have larger targets and consistent spacing. Duplicate static descriptions are removed in favor of existing translated contextual help. Essential headphone safety and active recording warnings remain visible. Sources: [Apple HIG Settings](https://developer.apple.com/design/human-interface-guidelines/settings), [Toggles](https://developer.apple.com/design/human-interface-guidelines/toggles), [Android settings patterns](https://developer.android.com/design/ui/mobile/guides/patterns/settings). No DSP, defaults, storage or API changes.
+
 ## Compact settings and accurate bubble anchors (0.6.31)
 Recording preview text and mask options retain independent accessible checkboxes and profile persistence. Their underlined labels open contextual help without changing the option. Audio card padding and toggle-row spacing are reduced. Shared help geometry measures text ranges for underlined labels, selects a non-overlapping side and updates on target resize, scroll, viewport change and active tour tracking. If a large target has no suitable edge, omit the misleading arrow while preserving the help. No changes to media or account APIs.
 
