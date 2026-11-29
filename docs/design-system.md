@@ -64,6 +64,10 @@ Keep independent in-memory stacks of at most 24 routes per tab. Select another t
 
 All five recording sound groups start closed on every dialog opening, independently expandable with native SettingsDisclosure. Dotted group help remains independent of arrow/summary keyboard disclosure. Ordinary headings toggle across the row. Full-width sliders, safety notes, disabled states, stored audio values and callbacks are preserved. Native dialog geometry unchanged. E2E checks default/reopen/persistence; Storybook example added. CI/device acceptance pending.
 
+## Compact song detail (0.7.24)
+
+Owner explicitly requires unchanged artwork dimensions, aspect ratio and playback overlay. Move duration into the artist byline; reduce title and vertical metadata spacing; group karaoke and lyrics statuses without changing their text or semantics. The create/retry action uses a sticky bottom offset above the floating navigation and original mini-player; compact viewports may scroll metadata behind the action. Keep 48px primary action height, safe areas, artist/favorite/share actions, status and auth guards. E2E checks first-viewport action and full-width artwork at 390/320px. CI/device acceptance pending.
+
 ## Follow-up
 
 - Migrate remaining legacy selectors and remove redundant overrides in small tested steps.

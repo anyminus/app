@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.24 — 2026-11-29
+- Compact song detail without changing artwork size, aspect ratio, radius or playback control. Move duration into the artist byline, tighten title/status spacing and keep creation action sticky above floating navigation and the original mini-player on short screens. Preserve status, authorization, retry and creation logic. Add first-viewport regression; CI/device acceptance pending.
+
 ## 0.7.23 — 2026-11-29
 - Retain failed karaoke notifications in foreground status and WebSocket monitoring until verified ready or dismissed/evicted. Restore waiting on queued/running, notify on readiness without client requeue or audio download; preserve existing local notices. CI and device acceptance pending.
 

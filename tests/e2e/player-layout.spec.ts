@@ -228,3 +228,21 @@ test('Telegram fullscreen reserves native controls and centers recording without
 test('short player tour opens mixer temporarily and keeps header free of help badges',async({page})=>{await mockApi(page);await page.addInitScript(()=>localStorage.setItem('anyminus:karaoke-mixer-collapsed','true'));await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();await expect(page.locator('.karaoke-header .context-help-button')).toHaveCount(0);await expect(page.locator('.player-coach-panel')).toHaveCount(0);await page.getByRole('button',{name:'Подсказки плеера',exact:true}).click();const tip=page.locator('.player-coach-panel');await expect(tip).toBeVisible();for(let i=0;i<8&&await tip.getAttribute('data-step')!=='mixer';i++)await tip.getByRole('button',{name:'Далее',exact:true}).click();await expect(tip).toHaveAttribute('data-step','mixer');await expect(tip.locator('.help-bubble-tail')).toBeVisible();await expect(tip.locator('.player-coach-dots .active')).toHaveCount(1);await expect(page.getByRole('region',{name:'Микшер'})).toBeVisible();await tip.getByRole('button',{name:'Закрыть подсказки',exact:true}).click();await expect(page.getByRole('region',{name:'Микшер'})).toHaveCount(0);await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();expect(await page.evaluate(()=>localStorage.getItem('anyminus:karaoke-mixer-collapsed'))).toBe('true')});
 
 test('help geometry selects an edge facing the actual target',async()=>{const {placeHelpBubble}=await import('../../src/helpBubble');const bounds={left:10,top:100,right:380,bottom:800};const rect=(left:number,top:number,right:number,bottom:number)=>({left,top,right,bottom} as DOMRect);for(const anchor of [rect(22,120,110,143),rect(290,748,360,775),rect(110,400,145,423)]){const p=placeHelpBubble(anchor,bounds,140);expect(p.showArrow).toBe(true);expect(p.left).toBeGreaterThanOrEqual(bounds.left);expect(p.left+p.width).toBeLessThanOrEqual(bounds.right);if(p.side==='bottom')expect(p.top).toBeGreaterThanOrEqual(anchor.bottom);if(p.side==='top')expect(p.top+140).toBeLessThanOrEqual(anchor.top);const tipX=p.left+p.arrow+1;expect(tipX).toBeGreaterThanOrEqual(anchor.left);expect(tipX).toBeLessThanOrEqual(anchor.right)}expect(placeHelpBubble(rect(10,100,380,800),bounds,140).showArrow).toBe(false)});
+
+test('song detail keeps full-size artwork and creation action above floating navigation',async({page})=>{
+ await mockApi(page,'accepted');
+ await page.setViewportSize({width:390,height:844});
+ await page.goto('/#/search');await page.getByRole('textbox',{name:'Поиск песни'}).fill('Test song');
+ await page.getByRole('button',{name:'Test song two',exact:true}).click();
+ const detail=page.locator('.ds-song-detail'),create=detail.getByRole('button',{name:'Создать караоке',exact:true}),cover=detail.locator('.artwork.large'),nav=page.getByRole('navigation');
+ await expect(create).toBeEnabled();await expect(detail.locator('.ds-song-byline .ds-song-duration')).toHaveText('0:08');
+ await detail.locator('h1').evaluate(el=>{el.textContent='В Беларуси Новый год — очень длинное название песни'});
+ for(const viewport of [{width:390,height:844},{width:320,height:664}]){
+  await page.setViewportSize(viewport);await page.evaluate(()=>window.scrollTo(0,0));
+  await expect(create).toBeInViewport({ratio:1});
+  const b=(await create.boundingBox())!,n=(await nav.boundingBox())!,a=(await cover.boundingBox())!,d=(await detail.boundingBox())!;
+  expect(b.y+b.height).toBeLessThanOrEqual(n.y);expect(b.height).toBeGreaterThanOrEqual(44);
+  expect(a.width).toBeCloseTo(d.width,0);
+  expect(await page.evaluate(()=>window.scrollY)).toBe(0);
+ }
+});
