@@ -95,3 +95,7 @@ export function ArtistCard({name,subtitle,label,portrait,onClick}:{name:string;s
 export function TrackSkeleton({label,count=4}:{label:string;count?:number}){
  return <div className="ds-track-skeleton" role="status"><span className="ds-skeleton-label">{label}</span><div aria-hidden="true">{Array.from({length:Math.min(6,Math.max(1,count))},(_,i)=><div className="ds-skeleton-row" key={i}><span className="ds-skeleton-art"/><span className="ds-skeleton-copy"><i/><i/></span><span className="ds-skeleton-action"/><span className="ds-skeleton-action"/></div>)}</div></div>
 }
+
+export function SettingsDisclosure({title,heading,children,className='',group}:{title:string;heading?:ReactNode;children:ReactNode;className?:string;group?:string}){
+ return <details className={'ds-settings-disclosure'+(className?' '+className:'')} data-settings-group={group}><summary aria-label={title}>{heading??<span>{title}</span>}</summary>{children}</details>
+}

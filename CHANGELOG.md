@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.22 — 2026-11-29
+- All five recording sound settings groups start collapsed, independently expandable. Shared native SettingsDisclosure preserves dotted help, values, processing and native dialog geometry. Closing resets disclosure state only. E2E and Storybook updated; CI/device acceptance pending.
+
 ## 0.7.21 — 2026-11-29
 - CI #310: TypeScript build passed, 188/189 E2E passed; playlist CRUD test expected tab switching to discard its route. Update the test to assert restoration of the editing route, active tab, and reselection to list root before deletion. Preserve all CRUD, search, sort and delete assertions. Add independent editor/public collection navigation unit regression. No production navigation behavior changes. New CI pending.
 
