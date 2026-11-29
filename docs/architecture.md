@@ -490,3 +490,6 @@ The iPhone-emulated E2E tests now assert the landscape notice blocks mobile inte
 
 ### Compact preview layout (0.6.27 build fix)
 The two recording switches now span the available control width next to the camera, with the cancel button and recording hint below. The original 140px panel-height regression test remains unchanged; no changes to recording behavior or persistence.
+
+## Karaoke admission hotfix (0.7.9)
+Keep the operation jobId distinct from playable pairOperationId. Explicit retry of a failed job with a valid operation ID calls the existing authenticated /demo/queue/requeue API; the DB remains authoritative for eligibility and deduplication. Keep active and ready jobs unchanged. Surface safe API error codes. Live DB showed 48 callback_http_4xx failures in the prior 12h; callback transport is a separate unresolved backend incident. CI and device acceptance pending.

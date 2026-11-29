@@ -33,3 +33,6 @@ See [design roadmap](design-roadmap.md) for acceptance criteria, remaining work 
 - Full Storybook states and screenshots for five languages, light/dark, 320/390/540 widths. Verify Telegram safe areas on real iOS and Android.
 
 References: [Apple HIG](https://developer.apple.com/design/human-interface-guidelines/), [Material Design 3](https://m3.material.io/), [Telegram Mini Apps](https://core.telegram.org/bots/webapps).
+
+### 0.7.9 — queue error behavior
+Existing queue controls and error styling are retained. Explicit retry can be offered for an existing failed operation; backend eligibility decides the outcome. Safe API error code may accompany existing localized error copy. CI/device acceptance pending.

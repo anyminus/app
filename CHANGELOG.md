@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.9 — 2026-11-29
+- Explicit retries of failed karaoke operations use the authenticated requeue endpoint instead of refusing terminal status; the server validates ownership and retry eligibility. Preserve safe API error codes for creation/status/requeue. Add unit regressions. CI and live acceptance pending. This does not repair downstream callback failures.
+
 ## 0.7.8 — 2026-11-29
 - Floating capsule bottom navigation with full selected-tab tint, accent icon and label, both themes, compact 60px height and safe-area-aware content/mini-player/toast offsets. Add E2E layout and selection checks, light Storybook example. Consolidate design roadmap and mandate updating specification/roadmap alongside each design change. CI and physical-device verification pending.
 

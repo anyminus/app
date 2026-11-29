@@ -69,3 +69,6 @@
 Сначала читать roadmap и спецификацию. Если владелец меняет требования, в том же коммите обновлять решение, критерии и затронутый этап. Указывать версию, ссылку на CI и фактический статус; CI не заменяет визуальную проверку на устройстве. После 0.7.8 — общие компоненты и диалоги, затем плеер/запись, оставшаяся навигация, общие состояния, доступность и Storybook. Приоритет может изменить владелец. Никаких автоматических formal releases.
 
 Источники: [Apple HIG](https://developer.apple.com/design/human-interface-guidelines/), [Material 3](https://m3.material.io/), [Telegram Mini Apps](https://core.telegram.org/bots/webapps).
+
+### 0.7.9 — queue incident hotfix
+Existing create/retry controls retain visual styling; failed owned jobs with valid operation ID allow an explicit server-validated retry. Show safe server error code on failure. No design generation change. CI/device acceptance pending.

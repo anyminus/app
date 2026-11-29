@@ -64,3 +64,5 @@ Provider-ranked artist songs use explicit 20-track continuation where available.
 
 ### Design System 2.0
 [UI specification](docs/design-system.md) · [Previous design source](https://github.com/anyminus/app/tree/design_v0). New styling uses semantic tokens, reusable grouped settings and navigation components. Audio and server contracts remain unchanged. Development version 0.7.7 restores compact search rows without reducing status typography or action height; see the UI specification for CI context. 0.7.8 introduces floating capsule navigation. [Design roadmap](docs/design-roadmap.md) tracks all remaining work and owner decisions.
+
+0.7.9: existing failed karaoke jobs use authenticated operation requeue; see [architecture](docs/architecture.md). Live callback incident remains under investigation.

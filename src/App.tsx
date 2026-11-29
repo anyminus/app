@@ -15,7 +15,7 @@ import {sharedTrackPath,validateSharedPlayback,validateSharedTime,type PlaybackS
 import {readSongPlayback} from './songPlayback.mjs';
 import {LazyCover,Artwork,IconButton,TrackRow,type Track} from './components';
 import {LiveCatalog} from './LiveCatalog';
-import {normalizeJob,validPairId,providerLyricsHint} from './api.mjs';
+import {normalizeJob,validPairId,providerLyricsHint,canRetryKaraoke,submitKaraoke} from './api.mjs';
 import {RemoteAudio} from './RemoteAudio';
 import {cacheStats,clearStemCache,CACHE_LIMIT} from './stemCache';
 import {activateAudioOutputStorage,saveAudioOutputMode,audioSessionAvailable} from './audioOutputMode';
@@ -182,17 +182,17 @@ function AppContent({telegram,query,setQuery}:{telegram:ReturnType<typeof useTel
    const telegramToken=telegram.getToken();if(!telegramToken)throw Error(trUi('Войдите через Telegram снова'));const token=telegramToken;
    let next=normalizeJob(await api.status(id,token,signal));
    let track=t;
-   if(next.state==='none'||(next.state==='failed'&&next.retryable)){
-    if(!track.durationMs){const meta=await api.metadata(id,token,signal);if(meta?.providerTrackId!==id)throw Error(trUi('Некорректные метаданные песни'));const hint=providerLyricsHint(meta);if(hint==='NONE'){remember([{...track,providerLyricsFormat:'NONE'}]);throw Error(trUi('Текст отсутствует'))}track={...track,durationMs:meta.durationMs,title:meta.title,artist:meta.artist};}
+   if(next.state==='none'||canRetryKaraoke(next)){
+    if(!track.durationMs&&!(next.state==='failed'&&next.jobId)){const meta=await api.metadata(id,token,signal);if(meta?.providerTrackId!==id)throw Error(trUi('Некорректные метаданные песни'));const hint=providerLyricsHint(meta);if(hint==='NONE'){remember([{...track,providerLyricsFormat:'NONE'}]);throw Error(trUi('Текст отсутствует'))}track={...track,durationMs:meta.durationMs,title:meta.title,artist:meta.artist};}
     if(telegramToken!==null&&telegram.getToken()!==token)throw Error(trUi('Войдите через Telegram снова'));
-    next=normalizeJob(await api.enqueue(track,token,signal));
+    next=await submitKaraoke(api,next,track,token,signal);
    }
    if(next.state==='queued'||next.state==='running'){watchKaraoke(track);return}
    if(next.state==='ready'&&validPairId(next.pairOperationId)){confirmRowReady({...track,pairOperationId:next.pairOperationId,lyricsFormat:next.lyricsFormat,readyObserved:true});return}
    throw Error(trUi('Не удалось добавить в очередь. Попробуйте ещё раз.'));
   }catch(e){
    if(e instanceof Error&&'status' in e&&e.status===401){api.invalidateAuth();if(!telegram.getToken())setAuthRequired(id);else setQueueErrors(old=>({...old,[id]:trUi('Не удалось добавить в очередь. Попробуйте ещё раз.')}));return}
-   setQueueErrors(old=>({...old,[id]:e instanceof Error&&e.message===trUi('Текст отсутствует')?e.message:trUi('Не удалось добавить в очередь. Попробуйте ещё раз.')}));
+   setQueueErrors(old=>({...old,[id]:e instanceof Error&&e.message===trUi('Текст отсутствует')?e.message:trUi('Не удалось добавить в очередь. Попробуйте ещё раз.')+(e instanceof Error&&'apiCode' in e&&typeof e.apiCode==='string'?' ('+e.apiCode+')':'')}));
   }finally{queueLocks.current.delete(id);setQueueBusy(old=>{const next={...old};delete next[id];return next})}
  }
  function row(t:LiveTrack,entryKey?:string,performedAt?:string|null){t=verifiedRows.current.get(t)??t;const prior=cache[t.providerTrackId];const known=prior?.pairOperationId;const displayed={...t,pairOperationId:t.readyObserved?t.pairOperationId:t.pairOperationId??known??null,providerLyricsFormat:t.providerLyricsFormat??prior?.providerLyricsFormat,lyricsFormat:mergedStoredLyricsFormat(t,prior)};const track=toTrack(displayed);return <TrackRow key={entryKey??track.id} track={track} performedAt={performedAt} queueState={queueBusy[track.id]?'sending':karaokeNotices[track.id]?.state==='waiting'?'queued':undefined} queueError={queueErrors[track.id]} onCreateKaraoke={()=>void queueFromRow(displayed)} hideReadyLabel={route.page==='home'||route.page==='live'} showLyricsAvailability={route.page==='search'||(route.page==='artist'&&artistTab==='popular')} liked={favorites.includes(track.id)} onTrack={()=>open(displayed)} onOriginal={!track.ready?()=>{remember([t]);original.toggle(t)}:undefined} originalPlaying={original.track?.providerTrackId===track.id&&(original.playing||original.waiting)} onArtist={credit=>void openArtist(t,credit)} onShare={()=>shareTrack(track)} onLike={()=>{remember([t]);like(track.id)}}/>}
