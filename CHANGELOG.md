@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.80 — smooth untimed lyrics guide and centered start
+- Make the estimated dashed guide 1px thick at 40% opacity. Interpolate its position continuously between measured lyric rows, keeping the existing duration/line-count scroll calculation and reduced-motion behavior. Center the first logical line at zero scroll in normal and video playback, recalculating on viewport and font changes. Preserve manual scroll, seeks, panel padding and export behavior. Update browser and Storybook regression coverage.
+
 ## 0.7.79 — stabilize lyric marker and countdown checks
 - Exercise a real seek with auto-scroll off and assert actual transport movement before checking the estimated line. Isolate the uncompensated countdown test from automatic latency measurement and wait for the first lyric before checking that countdown digits no longer appear. No runtime changes.
 

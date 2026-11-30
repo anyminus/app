@@ -772,6 +772,7 @@ test('untimed video lyrics retain interior padding, estimated marker, clear edge
   await page.setViewportSize({width,height:844});
   await expect(lyrics).toHaveCSS('padding-top','24px');await expect(lyrics).toHaveCSS('padding-bottom','24px');await expect(lyrics).toHaveCSS('padding-left',width===390?'16px':'14px');
   await expect(lyrics).toHaveCSS('mask-image','none');await expect(lyrics).toHaveCSS('background-image','none');
+  await expect.poll(()=>lyrics.evaluate(el=>{const r=el.getBoundingClientRect(),first=el.querySelector('[data-plain-line]')!.getBoundingClientRect();return Math.abs(first.top+first.height/2-(r.top+el.clientTop+el.clientHeight/2));})).toBeLessThan(2);
   const panel=(await lyrics.boundingBox())!,header=(await page.locator('.karaoke-top').boundingBox())!,dock=(await page.locator('.karaoke-dock').boundingBox())!;expect(panel.y).toBeGreaterThanOrEqual(header.y+header.height+4);expect(panel.y+panel.height).toBeLessThanOrEqual(dock.y-6);
  }
  const marker=lyrics.locator('.plain-lyric-position');await expect(marker).toHaveAttribute('data-line','0');await expect(marker).toHaveCSS('border-top-style','dashed');await seekTimeline(slider,4);await expect.poll(()=>lyrics.evaluate(el=>el.scrollTop)).toBeGreaterThan(100);await expect.poll(async()=>Number(await marker.getAttribute('data-line'))).toBeGreaterThan(0);
