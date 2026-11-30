@@ -1,4 +1,5 @@
 import React from 'react';
+import {Campaign,campaignModes} from './campaign.jsx';
 import {AbsoluteFill,Composition,Img,staticFile,useCurrentFrame,useVideoConfig,interpolate,Easing,spring,registerRoot} from 'remotion';
 
 const modes=['LiquidRibbon','SonicPulse','LightFlow','InfiniteWave','CinematicReveal'];
@@ -35,5 +36,5 @@ function Motion({mode}) {
   </div>
  </AbsoluteFill>;
 }
-function Root(){return <>{modes.flatMap(mode=>['Vertical','Wide'].map(format=><Composition key={mode+format} id={mode+'-'+format} component={Motion} defaultProps={{mode}} durationInFrames={180} fps={30} width={format==='Vertical'?1080:1920} height={format==='Vertical'?1920:1080}/>))}</>;}
+function Root(){return <>{modes.flatMap(mode=>['Vertical','Wide'].map(format=><Composition key={mode+format} id={mode+'-'+format} component={Motion} defaultProps={{mode}} durationInFrames={180} fps={30} width={format==='Vertical'?1080:1920} height={format==='Vertical'?1920:1080}/>))}{campaignModes.map(mode=><Composition key={mode} id={mode+'-Vertical'} component={Campaign} defaultProps={{mode}} durationInFrames={360} fps={30} width={1080} height={1920}/>)}</>;}
 registerRoot(Root);

@@ -15,14 +15,52 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [LiquidRibbon, SonicPulse, LightFlow, InfiniteWave, CinematicReveal]
-        format: [Vertical, Wide]
+        include:
+          - mode: LiquidRibbon
+            format: Vertical
+          - mode: LiquidRibbon
+            format: Wide
+          - mode: SonicPulse
+            format: Vertical
+          - mode: SonicPulse
+            format: Wide
+          - mode: LightFlow
+            format: Vertical
+          - mode: LightFlow
+            format: Wide
+          - mode: InfiniteWave
+            format: Vertical
+          - mode: InfiniteWave
+            format: Wide
+          - mode: CinematicReveal
+            format: Vertical
+          - mode: CinematicReveal
+            format: Wide
+          - mode: FindSingShare
+            format: Vertical
+          - mode: SoundControl
+            format: Vertical
+          - mode: RecordShare
+            format: Vertical
+          - mode: AtHome
+            format: Vertical
+          - mode: WithFriends
+            format: Vertical
+          - mode: OfficeParty
+            format: Vertical
+          - mode: SoloCar
+            format: Vertical
+          - mode: FamilyCar
+            format: Vertical
+          - mode: Everywhere
+            format: Vertical
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund
+      - run: node scripts/joy-audio.mjs
       - run: mkdir -p out
       - name: Render with Remotion
         run: npx remotion render src/index.jsx "${{ matrix.mode }}-${{ matrix.format }}" "out/${{ matrix.mode }}-${{ matrix.format }}.mp4" --codec=h264 --pixel-format=yuv420p --gl=swangle --concurrency=2
@@ -62,15 +100,19 @@ jobs:
               test -s "rendered/$mode-$format.png"
             done
           done
-          test "$(find rendered -maxdepth 1 -type f -name '*.mp4' | wc -l)" -eq 10
-          test "$(find rendered -maxdepth 1 -type f -name '*.png' | wc -l)" -eq 10
+          for mode in FindSingShare SoundControl RecordShare AtHome WithFriends OfficeParty SoloCar FamilyCar Everywhere; do
+            test -s "rendered/$mode-Vertical.mp4"
+            test -s "rendered/$mode-Vertical.png"
+          done
+          test "$(find rendered -maxdepth 1 -type f -name '*.mp4' | wc -l)" -eq 19
+          test "$(find rendered -maxdepth 1 -type f -name '*.png' | wc -l)" -eq 19
           gh auth setup-git
           snapshot="$(mktemp -d)"
           git -C "$snapshot" init -b snapshot
           git -C "$snapshot" remote add origin "https://github.com/$GH_REPO.git"
           old="$(git -C "$snapshot" ls-remote --heads origin refs/heads/motion-media | cut -f1)"
           cp rendered/*.mp4 rendered/*.png "$snapshot/"
-          printf '{"count":10,"source":"%s","run":"%s"}\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" > "$snapshot/manifest.json"
+          printf '{"count":19,"source":"%s","run":"%s"}\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" > "$snapshot/manifest.json"
           git -C "$snapshot" config user.name "github-actions[bot]"
           git -C "$snapshot" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git -C "$snapshot" add .
