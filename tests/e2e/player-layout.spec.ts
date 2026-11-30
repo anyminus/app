@@ -219,12 +219,13 @@ test('mixer visibility persists globally across player reopen and reload, defaul
 });
 
 
-test('Telegram fullscreen reserves native controls and centers recording without moving ordinary browser layout',async({page})=>{
+test('Telegram fullscreen keeps header and recording below native controls without moving ordinary browser layout',async({page})=>{
  await page.setViewportSize({width:390,height:844});
- await page.addInitScript(()=>{const handlers=new Map<string,Set<()=>void>>();const app={platform:'ios',initData:'',isFullscreen:true,safeAreaInset:{top:54},contentSafeAreaInset:{top:48},ready(){},expand(){},onEvent(name:string,cb:()=>void){if(!handlers.has(name))handlers.set(name,new Set());handlers.get(name)!.add(cb)},offEvent(name:string,cb:()=>void){handlers.get(name)?.delete(cb)}};Reflect.set(window,'Telegram',{WebApp:app});Reflect.set(window,'__exitTelegramFullscreen',()=>{app.isFullscreen=false;handlers.get('fullscreenChanged')?.forEach(cb=>cb())})});
+ await page.addInitScript(()=>{const handlers=new Map<string,Set<()=>void>>();const app={platform:'ios',initData:'',isFullscreen:true,safeAreaInset:{top:54},contentSafeAreaInset:{top:48},ready(){},expand(){},onEvent(name:string,cb:()=>void){if(!handlers.has(name))handlers.set(name,new Set());handlers.get(name)!.add(cb)},offEvent(name:string,cb:()=>void){handlers.get(name)?.delete(cb)}};Reflect.set(window,'Telegram',{WebApp:app});Reflect.set(window,'__exitTelegramFullscreen',()=>{app.isFullscreen=false;handlers.get('fullscreenChanged')?.forEach(cb=>cb())});Reflect.set(window,'__resetTelegramInsets',()=>{app.safeAreaInset.top=0;app.contentSafeAreaInset.top=0;handlers.get('safeAreaChanged')?.forEach(cb=>cb());handlers.get('contentSafeAreaChanged')?.forEach(cb=>cb())})});
  await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();
  const header=page.locator('.karaoke-header'),record=header.locator('.video-karaoke-trigger');await expect(record).toBeVisible();await expect(page.locator('html')).toHaveAttribute('data-telegram-fullscreen','');
- const h=await header.boundingBox(),r=await record.boundingBox();expect(h!.y).toBeGreaterThanOrEqual(102);expect(r!.x+r!.width/2).toBeCloseTo(195,0);expect(r!.y+r!.height).toBeLessThanOrEqual(h!.y+1);
+ const checkMiniHeader=async(minTop:number)=>{const h=(await header.boundingBox())!,r=(await record.boundingBox())!,heading=(await page.locator('.karaoke-heading').boundingBox())!;expect(h.y).toBeGreaterThanOrEqual(minTop);expect(r.y).toBeGreaterThanOrEqual(h.y-1);expect(r.y+r.height).toBeLessThanOrEqual(h.y+h.height+1);expect(r.x).toBeGreaterThanOrEqual(heading.x+heading.width-1);expect(r.x+r.width).toBeLessThanOrEqual(h.x+h.width+1);};
+ await checkMiniHeader(110);await page.evaluate(()=>Reflect.get(window,'__resetTelegramInsets')());await checkMiniHeader(108);await page.setViewportSize({width:320,height:664});await checkMiniHeader(108);await page.setViewportSize({width:390,height:844});
  await page.evaluate(()=>Reflect.get(window,'__exitTelegramFullscreen')());await expect(page.locator('html')).not.toHaveAttribute('data-telegram-fullscreen','');const normal=await record.boundingBox(),heading=await page.locator('.karaoke-heading').boundingBox();expect(normal!.x).toBeGreaterThanOrEqual(heading!.x+heading!.width-1);
 });
 

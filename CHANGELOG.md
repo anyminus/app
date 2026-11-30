@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.74 — Telegram player header clearance
+- Keep the video-recording entry inside the song header, below Telegram's native close/menu strip. Reserve a minimum portrait-phone top inset while SDK safe-area values are unavailable; leave ordinary browser layout unchanged. Add responsive and missing-inset regression coverage.
+
 ## 0.7.73 — preserve camera mask warnings
 - Match the face-mask error status enum in the compact recording interface.
 
