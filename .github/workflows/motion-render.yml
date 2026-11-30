@@ -1,0 +1,36 @@
+name: Anyminus Motion / Remotion
+on:
+  push:
+    branches: [motion-design]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: motion-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [LiquidRibbon, SonicPulse, LightFlow, InfiniteWave, CinematicReveal]
+        format: [Vertical, Wide]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: mkdir -p out
+      - name: Render with Remotion
+        run: npx remotion render src/index.jsx "${{ matrix.mode }}-${{ matrix.format }}" "out/${{ matrix.mode }}-${{ matrix.format }}.mp4" --codec=h264 --pixel-format=yuv420p --gl=swangle --concurrency=2
+      - name: Export still preview
+        run: npx remotion still src/index.jsx "${{ matrix.mode }}-${{ matrix.format }}" "out/${{ matrix.mode }}-${{ matrix.format }}.png" --frame=140 --gl=swangle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anyminus-${{ matrix.mode }}-${{ matrix.format }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 30

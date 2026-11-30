@@ -1,8 +1,2 @@
 node_modules/
-dist/
-playwright-report/
-test-results/
-.env*
-!.env.example
-
-/public/face-models/*.bin
+out/
