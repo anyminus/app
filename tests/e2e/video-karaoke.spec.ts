@@ -800,7 +800,7 @@ test('camera switch and dual PiP preserve microphone and canvas recording stream
    }
    const stream=await gum(constraints);if(constraints?.audio)Reflect.set(window,'__dualMic',stream.getAudioTracks()[0]);return stream;
   };
-  CanvasRenderingContext2D.prototype.drawImage=function(...args:Parameters<CanvasRenderingContext2D['drawImage']>){if(this.canvas.classList.contains('video-overlay')&&args[0] instanceof HTMLVideoElement&&args[0].closest('.video-pip-window'))Reflect.set(window,'__dualDraws',Number(Reflect.get(window,'__dualDraws'))+1);return Reflect.apply(draw,this,args);};
+  CanvasRenderingContext2D.prototype.drawImage=function(...args:Parameters<CanvasRenderingContext2D['drawImage']>){if(this.canvas.classList.contains('video-overlay')&&args[0] instanceof HTMLVideoElement){if(this.getTransform().a!==-1)Reflect.set(window,'__dualMirrorError',true);if(args[0].closest('.video-pip-window'))Reflect.set(window,'__dualDraws',Number(Reflect.get(window,'__dualDraws'))+1);}return Reflect.apply(draw,this,args);};
  });
  await mockApi(page);await page.setViewportSize({width:390,height:844});await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();
  await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();
@@ -811,7 +811,7 @@ test('camera switch and dual PiP preserve microphone and canvas recording stream
  await flip.click();await expect(primary).toHaveAttribute('data-camera-facing','user');await expect(pip).toHaveAttribute('data-camera-facing','environment');
  await start.click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();const size=await cv.evaluate(el=>({w:(el as HTMLCanvasElement).width,h:(el as HTMLCanvasElement).height}));await expect.poll(()=>page.evaluate(()=>Number(Reflect.get(window,'__dualDraws')))).toBeGreaterThan(0);
  await flip.click();await expect(primary).toHaveAttribute('data-camera-facing','environment');await expect(pip).toHaveAttribute('data-camera-facing','user');await expect(page.getByText('● REC',{exact:true})).toBeVisible();expect(await cv.evaluate(el=>({w:(el as HTMLCanvasElement).width,h:(el as HTMLCanvasElement).height}))).toEqual(size);
- await dual.click();await expect(dual).toHaveAttribute('aria-pressed','false');await expect(pip).toBeHidden();expect(await page.evaluate(()=>((Reflect.get(window,'__dualMic') as MediaStreamTrack).readyState))).toBe('live');await page.waitForTimeout(500);await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
+ await dual.click();await expect(dual).toHaveAttribute('aria-pressed','false');await expect(pip).toBeHidden();await expect(primary).toHaveCSS('transform','matrix(-1, 0, 0, 1, 0, 0)');expect(await page.evaluate(()=>Boolean(Reflect.get(window,'__dualMirrorError')))).toBe(false);expect(await page.evaluate(()=>((Reflect.get(window,'__dualMic') as MediaStreamTrack).readyState))).toBe('live');await page.waitForTimeout(500);await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
 });
 
 test('Mini App recording presets share and copy only Telegram launch links',async({page})=>{
@@ -830,4 +830,26 @@ test('Mini App recording presets share and copy only Telegram launch links',asyn
  await page.getByRole('button',{name:'Поделиться',exact:true}).click();await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__presetShared'))).toBe(link);
  await page.getByRole('button',{name:'Копировать ссылку',exact:true}).click();await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__presetCopied'))).toBe(link);
  await page.goto('/?tgWebAppStartParam='+url.searchParams.get('startapp'));const dialog=page.getByRole('dialog',{name:'Применить настройки звука?'});await expect(dialog).toBeVisible();await expect(dialog.getByRole('button',{name:'Да',exact:true})).toBeVisible();await dialog.getByRole('button',{name:'Нет',exact:true}).click();await expect(dialog).toHaveCount(0);
+});
+
+test('fullscreen lyric stack stays separated during wrapped-line transitions and extends upward',async({page})=>{
+ await page.addInitScript(()=>{
+  const clear=CanvasRenderingContext2D.prototype.clearRect,fill=CanvasRenderingContext2D.prototype.fillText;
+  const frames:{y:number;size:number;text:string;alpha:number}[][]=[];Reflect.set(window,'__wrappedFrames',frames);
+  CanvasRenderingContext2D.prototype.clearRect=function(...args:Parameters<CanvasRenderingContext2D['clearRect']>){if(this.canvas.classList.contains('fullscreen-video-display')){frames.push([]);if(frames.length>400)frames.shift();}return clear.apply(this,args)};
+  CanvasRenderingContext2D.prototype.fillText=function(...args:Parameters<CanvasRenderingContext2D['fillText']>){if(this.canvas.classList.contains('fullscreen-video-display')&&this.globalAlpha>0&&frames.length){frames.at(-1)!.push({text:args[0],y:args[2],size:Number(this.font.match(/([0-9.]+)px/)?.[1]??0),alpha:this.globalAlpha});}return fill.apply(this,args)};
+ });
+ await mockApi(page);await page.emulateMedia({reducedMotion:'no-preference'});
+ await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/lyrics$/,r=>r.fulfill({json:{state:'available',format:'LRC',timing:'line',lines:Array.from({length:5},(_,i)=>({text:'Verse '+i+' with a particularly long phrase that wraps across two lines on the screen',startMs:i*1400,endMs:(i+1)*1400,startOrigin:'source'}))},headers:{'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true'}}));
+ await page.setViewportSize({width:390,height:844});await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();
+ await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();
+ const start=page.getByRole('button',{name:'Начать запись',exact:true}),timeline=page.getByRole('slider',{name:'Позиция песни'});
+ await expect(start).toBeEnabled();await timeline.press('Home');await expect(timeline).toHaveValue('0');await start.click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();
+ const frames=()=>page.evaluate(()=>Reflect.get(window,'__wrappedFrames') as {text:string;y:number;size:number;alpha:number}[][]);
+ await expect.poll(async()=>(await frames()).some(frame=>frame.length>=6&&frame.some(row=>row.alpha>0&&row.alpha<.5)),{timeout:8000}).toBe(true);
+ const all=(await frames()).filter(frame=>frame.length>1);expect(all.length).toBeGreaterThan(0);
+ for(const frame of all){const rows=frame.slice().sort((a,b)=>a.y-b.y);for(let i=1;i<rows.length;i++)expect(rows[i].y+0.5).toBeGreaterThanOrEqual(rows[i-1].y+rows[i-1].size);}
+ const height=await page.locator('.fullscreen-video-display').evaluate(el=>(el as HTMLCanvasElement).height);
+ expect(all.some(frame=>frame.length>=5&&frame[0].y<height*.56)).toBe(true);
+ await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
 });

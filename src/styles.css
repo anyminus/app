@@ -667,7 +667,7 @@ html:has(.app[data-channel="experimental"])::after{content:"";position:fixed;top
 .karaoke-video-mode .plain-lyric-position{border-color:#d0c0ff}
 
 /* Camera tools follow the camera-first layout; PiP is a real second live view, not OS window PiP. */
-.karaoke-screen:has(.video-capture-panel) .video-karaoke-preview video[data-camera-facing="environment"],.video-pip-window video[data-camera-facing="environment"]{transform:none}
+.karaoke-screen:has(.video-capture-panel) .video-karaoke-preview video,.video-pip-window video{transform:scaleX(-1)}
 .video-camera-tools{position:relative;z-index:2;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0;margin:3px 0}
 .video-camera-toolbar{display:flex;gap:6px;margin-left:auto;flex:none}
 .video-camera-toolbar .video-camera-tool{display:grid;place-items:center;min-width:44px;min-height:44px;width:44px;height:44px;border-radius:50%;background:#10101980;color:#fff;padding:0;touch-action:manipulation}

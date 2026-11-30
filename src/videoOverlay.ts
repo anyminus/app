@@ -89,22 +89,37 @@ export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement
   return cached(layouts,JSON.stringify([text,width,px,bold,template.fontFamily]),()=>layout(ctx,text,width,px,bold,template.fontFamily));
  };
  if(display){
-  // The live stage shows current + two upcoming lyrics. Export retains the original two-line template.
-  const available=bottom-headerEnd,fit=Math.min(1,Math.max(.4,available/(activeSize*3.8+nextSize*3.6)));
-  const currentPx=Math.max(1,Math.round(activeSize*fit)),nextPx=Math.max(1,Math.round(nextSize*fit)),compactGap=Math.max(2,Math.round(unit*.009));
+  // Lay out a single ordered stack, including the outgoing line, on every frame.
+  // Reserve actual wrapped-row height; separately interpolated Y positions can collide.
+  const available=bottom-headerEnd,compactGap=Math.max(2,Math.round(unit*.009)),lineSpacing=1.18;
+  const fit=Math.min(1,Math.max(.15,(available-2*compactGap)/(2*(activeSize+2*nextSize)*lineSpacing)));
+  const currentPx=Math.max(1,Math.round(activeSize*fit)),nextPx=Math.max(1,Math.round(nextSize*fit));
   const countdown=index<0?videoIntroCountdown(lines[0]?.startMs,seconds,rate):null;
   const current=(i:number)=>i===index&&countdown!==null?cached(layouts,JSON.stringify(['screen-countdown',countdown,width,currentPx]),()=>layout(ctx,String(countdown),width,currentPx,750,template.fontFamily)):line(i,currentPx,750);
-  const makeRows=(at:number)=>[{i:at,item:current(at),color:template.lyrics.currentColor,alpha:1},{i:at+1,item:line(at+1,nextPx,550),color:template.lyrics.nextColor,alpha:.78},{i:at+2,item:line(at+2,nextPx,550),color:template.lyrics.nextColor,alpha:.58}].filter(row=>row.item.rows.length);
-  const rowHeight=(item:ReturnType<typeof layout>)=>item.rows.length*item.size*1.1;
-  const place=(rows:ReturnType<typeof makeRows>)=>{let y=bottom;return [...rows].reverse().map(row=>{const height=rowHeight(row.item);y-=height;const positioned={...row,y};y-=compactGap;return positioned;}).reverse()};
-  const rows=place(makeRows(index)),old=progress<1?place(makeRows(motion.previous)):[];
-  const top=Math.max(headerEnd,Math.min(rows[0]?.y??bottom,old[0]?.y??bottom)-compactGap);
-  const shadeStart=Math.max(0,top-margin);
+  type ScreenRow={i:number;item:ReturnType<typeof layout>;color:string;alpha:number};
+  const makeRows=(at:number):ScreenRow[]=>[{i:at,item:current(at),color:template.lyrics.currentColor,alpha:1},{i:at+1,item:line(at+1,nextPx,550),color:template.lyrics.nextColor,alpha:.78},{i:at+2,item:line(at+2,nextPx,550),color:template.lyrics.nextColor,alpha:.58}].filter(row=>row.item.rows.length);
+  const rowHeight=(item:ReturnType<typeof layout>)=>item.rows.length*item.size*lineSpacing;
+  const stackHeight=(rows:ScreenRow[])=>rows.reduce((sum,row)=>sum+rowHeight(row.item),0)+Math.max(0,rows.length-1)*compactGap;
+  // Raise the normal reading position toward the center of the camera area.
+  // Long three-row blocks can use all of the space from the header to the dock.
+  const stableBottom=(rows:ScreenRow[])=>{const total=stackHeight(rows),first=rows[0];if(!first)return bottom;const preferred=h*.52-rowHeight(first.item)/2+total;return Math.min(bottom,Math.max(headerEnd+total,preferred));};
+  const targetRows=makeRows(index),oldRows=progress<1?makeRows(motion.previous):[];
+  let visibleRows=targetRows,stackBottom=stableBottom(targetRows);
+  if(oldRows.length&&progress<1){
+   const outgoing=oldRows.find(row=>row.i<index);
+   const entering=targetRows.find(row=>!oldRows.some(old=>old.i===row.i));
+   visibleRows=[
+    ...(outgoing?[{...outgoing,item:line(outgoing.i,lerp(currentPx,nextPx,progress),lerp(750,550,progress)),alpha:1-progress}]:[]),
+    ...targetRows.map(row=>{const old=oldRows.find(previous=>previous.i===row.i);return {...row,item:old&&row.i===index?line(row.i,lerp(nextPx,currentPx,progress),lerp(550,750,progress)):row.item,color:old?blendColor(old.color,row.color,progress):row.color,alpha:old?lerp(old.alpha,row.alpha,progress):row.alpha*progress};})
+   ].filter(row=>row.item.rows.length);
+   stackBottom=lerp(stableBottom(oldRows),stackBottom,progress)+(entering?(rowHeight(entering.item)+compactGap)*(1-progress):0);
+  }
+  let cursor=stackBottom;
+  const rows=[...visibleRows].reverse().map(row=>{cursor-=rowHeight(row.item);const positioned={...row,y:cursor};cursor-=compactGap;return positioned;}).reverse();
+  const top=Math.max(headerEnd,(rows[0]?.y??bottom)-compactGap),shadeStart=Math.max(0,top-margin);
   const shade=ctx.createLinearGradient(0,shadeStart,0,bottom+margin);shade.addColorStop(0,'rgba(0,0,0,0)');shade.addColorStop(.35,'rgba(0,0,0,.32)');shade.addColorStop(1,'rgba(0,0,0,.6)');ctx.fillStyle=shade;ctx.fillRect(0,shadeStart,w,Math.max(0,h-shadeStart));
   ctx.save();ctx.beginPath();ctx.rect(0,headerEnd,w,Math.max(0,bottom-headerEnd+1));ctx.clip();ctx.textAlign=template.lyrics.align;ctx.textBaseline='top';ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=Math.max(2,unit*.008);
-  const paintScreen=(row:typeof rows[number],y:number,alpha:number)=>{if(alpha<=0)return;ctx.globalAlpha=alpha;ctx.font=font(row.item.weight,row.item.size);ctx.fillStyle=row.color;for(const text of row.item.rows){ctx.fillText(text,x(template.lyrics.align),y,width);y+=row.item.size*1.1;}};
-  for(const row of old)if(!rows.some(r=>r.i===row.i))paintScreen(row,row.y-(currentPx+compactGap)*progress,row.alpha*(1-progress));
-  for(const row of rows){const before=old.find(r=>r.i===row.i);paintScreen(row,before?lerp(before.y,row.y,progress):row.y+(old.length?(nextPx+compactGap)*(1-progress):0),before?lerp(before.alpha,row.alpha,progress):row.alpha*(old.length?progress:1));}
+  for(const row of rows){if(row.alpha<=0)continue;ctx.globalAlpha=row.alpha;ctx.font=font(row.item.weight,row.item.size);ctx.fillStyle=row.color;let y=row.y;for(const text of row.item.rows){ctx.fillText(text,x(template.lyrics.align),y,width);y+=row.item.size*lineSpacing;}}
   ctx.restore();return true;
  }
  const height=(item:ReturnType<typeof layout>)=>item.rows.length*item.size*1.24;

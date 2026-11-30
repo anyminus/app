@@ -142,7 +142,7 @@ export function VideoKaraoke(props:Props){
  const cameraFacing=useRef<Facing>('user'),secondaryCamera=useRef<MediaStream|null>(null),pipPreview=useRef<HTMLVideoElement|null>(null),changingCamera=useRef(false),fixedCanvas=useRef<{width:number;height:number}|undefined>(undefined);
  const setPrimaryFacing=(value:Facing)=>{cameraFacing.current=value;setFacing(value)};
  function attachVideo(element:HTMLVideoElement|null,stream:MediaStream|null){if(element&&element.srcObject!==stream){element.srcObject=stream;if(stream)void element.play().catch(()=>{});}}
- function cameraLayout():CameraLayout{return {mirror:cameraFacing.current==='user',fixedSize:fixedCanvas.current,pip:secondaryCamera.current&&pipPreview.current?{video:pipPreview.current,mirror:cameraFacing.current==='environment'}:undefined};}
+ function cameraLayout():CameraLayout{return {mirror:true,fixedSize:fixedCanvas.current,pip:secondaryCamera.current&&pipPreview.current?{video:pipPreview.current,mirror:true}:undefined};}
  function primaryMask(){return cameraFacing.current==='user'?faceMask.current?.draw:undefined;}
  function detachSecondary(){secondaryCamera.current?.getTracks().forEach(t=>t.stop());secondaryCamera.current=null;attachVideo(pipPreview.current,null);setPipOn(false);}
  function watchPrimary(track:MediaStreamTrack,stream:MediaStream){track.addEventListener('ended',()=>{if(!mounted.current||camera.current!==stream||!stream.getTracks().includes(track)||(track.kind==='video'&&changingCamera.current))return;if(recorder.current)finish(trUi('Камера или микрофон отключились.'));else{cancel();setError(trUi('Камера или микрофон отключились.'));}},{once:true});}

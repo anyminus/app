@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.83 — non-overlapping live lyrics and mirrored video
+- Raise the live three-line reading area toward the center and lay out wrapped outgoing/current/upcoming lyrics in one sequential stack on every animation frame, preserving clearance. Keep the export lyric template intact. Mirror both primary and PiP camera layers in preview and recorded canvas, leaving titles, lyrics and watermark readable. Add wrapped-transition and mirrored dual-camera regression coverage.
+
 ## 0.7.82 — Telegram-native sound preset sharing
 - Use the existing Telegram Mini App start-parameter route as the primary sound preset URL in Mini App mode for display, copying, native sharing and share fallback. Hide the redundant secondary Telegram link there; retain browser sharing and its optional Telegram link. Preserve strict version/channel validation and recipient confirmation. Add Mini App share/copy and launch routing regression coverage.
 
