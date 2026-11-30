@@ -30,19 +30,19 @@ export class RemoteAudio {
  private nativeEngine(){return this.native??(this.native=new NativeMix(this.buffers,this.duration,this.offset))}
  routeSample():AudioRouteSample{const c=this.context,d=this.recordingDiagnostics();const raw=(c as (AudioContext&{sinkId?:unknown})|null)?.sinkId;const sinkKind=typeof raw==='string'?(raw===''||raw==='default'?'default':raw==='communications'?'communications':'non-default'):null;const session=currentAudioSession();return {mode:this.outputMode,profile:this.autoRouteCompatibility?'native':this.profile,session:session&&['auto','playback','play-and-record','ambient','transient','transient-solo'].includes(session)?session:null,contextState:c?.state??(this.nativeActive&&this.buffers.length===2?'closed':null),sampleRate:d.sampleRate??(this.nativeActive?this.buffers[0]?.sampleRate??null:null),baseMs:d.baseMs,outputMs:d.outputMs,sinkKind,playing:!!this.playing,native:this.nativeActive,pitch:this.semitones,requestedSpeed:this.rate,nativeRate:this.nativeActive?this.native?.playbackRate??null:null,nativePitchFactor:this.nativeActive?this.native?.pitchFactor??null:null};}
  get nativeUpdating(){return this.nativeActive&&!!this.native?.updating}
- prepareRecordingOutput(){if(this.usesNativeRoute&&!this.nativeCapture){this.pause();this.native?.dispose();this.native=null;this.nativeCapture=true;if(!this.context&&this.buffers.length===2){this.prepare('play-and-record');this.connectGains(this.context!);}}}
+ prepareRecordingOutput(){if(this.usesNativeRoute&&!this.nativeCapture){this.pause();this.native?.dispose();this.native=null;this.nativeCapture=true;}}
 
  private get latencyHint():AudioContextLatencyCategory{return 'playback'}
  private get sessionType(){return 'playback';}
  restorePlaybackSession(){if(this.nativeCapture){this.pause();this.nativeCapture=false;}playbackSession(this.sessionType);}
- private context:AudioContext|null=null;private capturing=false;private captureSession='play-and-record';private playEpoch=0;private buffers:AudioBuffer[]=[];private gains:GainNode[]=[];private output:GainNode|null=null;private sources:AudioBufferSourceNode[]=[];private offset=0;private start=0;private running=false;private levels=[100,15];private duration=0;private starting:Promise<void>|null=null;private needsRecovery=false;private semitones=0;private rate=1;private pitchNode:StretchNode|null=null;private pitchGate:GainNode|null=null;private pitchLatency=0;
+ private retiredOutput:Promise<void>=Promise.resolve();private context:AudioContext|null=null;private capturing=false;private captureSession='play-and-record';private playEpoch=0;private buffers:AudioBuffer[]=[];private gains:GainNode[]=[];private output:GainNode|null=null;private sources:AudioBufferSourceNode[]=[];private offset=0;private start=0;private running=false;private levels=[100,15];private duration=0;private starting:Promise<void>|null=null;private needsRecovery=false;private semitones=0;private rate=1;private pitchNode:StretchNode|null=null;private pitchGate:GainNode|null=null;private pitchLatency=0;
  get position(){if(this.nativeActive)return this.native?.position??this.offset;return Math.max(0,Math.min(this.duration,this.running&&this.context?this.offset+Math.max(0,this.context.currentTime-this.start)*this.rate:this.offset));}
  get length(){return this.duration;}
  get pitch(){return this.semitones;}
  get speed(){return this.rate;}
  // BufferSource speed also changes pitch. Counteract it in the shared live DSP.
  private compensatedPitch(semitones=this.semitones,rate=this.rate){return semitones-12*Math.log2(rate);}
- get pitchSupported(){return (this.usesNativeRoute&&typeof Worker!=='undefined'&&'preservesPitch' in HTMLMediaElement.prototype)||!!this.context?.audioWorklet&&typeof AudioWorkletNode!=='undefined';}
+ get pitchSupported(){return (this.usesNativeRoute&&typeof Worker!=='undefined'&&'preservesPitch' in HTMLMediaElement.prototype)||typeof AudioWorkletNode!=='undefined'&&(!!this.context?.audioWorklet||(!this.context&&typeof AudioContext!=='undefined'&&'audioWorklet' in AudioContext.prototype));}
  get playing(){if(this.nativeActive)return !!this.native?.playing;return this.running&&this.context?.state==='running';}
  get interrupted(){if(this.nativeActive)return !!this.native?.interrupted;return this.running&&this.context?.state!=='running';}
  prepare(sessionType=this.sessionType){if(this.context)return;playbackSession(sessionType);const sampleRate=sessionType==='play-and-record'?undefined:this.usesNativeRoute?48000:undefined;const ctx=new AudioContext({latencyHint:sessionType==='play-and-record'?'playback':this.latencyHint,...(sampleRate?{sampleRate}:{})});this.context=ctx;if(!this.nativeActive)void ctx.resume().catch(()=>{});}
@@ -106,6 +106,7 @@ export class RemoteAudio {
   if(value===this.semitones)return;
   if(this.nativeActive){const old=this.semitones;this.semitones=value;try{if(this.native)await this.native.configure(this.nativeParams())}catch(e){this.semitones=old;this.native?.pause();throw e}return;}
   if(this.starting)await this.starting;
+  if(!this.context&&this.buffers.length===2){this.semitones=value;return;}
   const ctx=this.context;if(!ctx||this.buffers.length!==2)throw Error(trUi('Аудио не загружено'));
   if(value===0&&this.rate===1){await this.restoreDryPlayback(0,1);return}
   if(this.pitchNode){
@@ -123,6 +124,7 @@ export class RemoteAudio {
   if(value===this.rate)return;
   if(this.nativeActive){this.native?.setSpeed(value);this.rate=value;return;}
   if(this.starting)await this.starting;
+  if(!this.context&&this.buffers.length===2){this.rate=value;return;}
   const ctx=this.context;if(!ctx||this.buffers.length!==2)throw Error(trUi('Аудио не загружено'));
   if(value===1&&this.semitones===0){await this.restoreDryPlayback(0,1);return}
   // Prepare the DSP before stopping dry playback, so failed setup leaves the
@@ -143,10 +145,40 @@ export class RemoteAudio {
  // A running state alone is not proof that WebKit's render clock is advancing.
  // Keep decoded stems and position. Only a confirmed clock stall advances the adaptive profile.
  markOutputStalled(allowLatencyChange=true,confirmedStall=false){if(this.nativeActive){this.pause();return false}this.pause();this.needsRecovery=true;if(allowLatencyChange&&!this.capturing&&!this.nativeCapture&&nextAudioProfile(this.outputMode,this.profile,confirmedStall)==='native'){this.routeCompatibility=true;this.needsRecovery=false;return true;}return false;}
- private rebuildOutput(sessionType=this.sessionType){this.pause();this.starting=null;const old=this.context;for(const gain of this.gains)try{gain.disconnect()}catch{}this.gains=[];this.clearPitch();this.output?.disconnect();this.output=null;this.context=null;if(old&&old.state!=='closed')void old.close().catch(()=>{});this.prepare(sessionType);this.connectGains(this.context!);this.needsRecovery=false;}
+ private retireOutput(){
+  this.pause();this.starting=null;const old=this.context;
+  for(const gain of this.gains)try{gain.disconnect()}catch{}
+  this.gains=[];this.clearPitch();this.output?.disconnect();this.output=null;this.context=null;
+  if(old&&old.state!=='closed'){const closing=old.close().catch(()=>{});this.retiredOutput=Promise.all([this.retiredOutput,closing]).then(()=>{});}
+  this.needsRecovery=false;
+ }
+ // Release the physical output after a take or native share sheet, without
+ // discarding decoded stems, song position, pitch, speed or mixer settings.
+ resetMediaOutput(){
+  if(this.capturing||this.nativeCapture||this.playing)return;
+  this.pause();this.native?.dispose();this.native=null;this.retireOutput();
+  playbackSession('auto');playbackSession(this.sessionType);
+ }
+ private async waitForRetiredOutput(){
+  let timer:number|undefined;try{await Promise.race([this.retiredOutput,new Promise<never>((_,reject)=>{timer=window.setTimeout(()=>reject(Error(trUi('Аудиовыход недоступен. Повторите запись.'))),3500)})]);}finally{clearTimeout(timer)}
+ }
+ private rebuildOutput(sessionType=this.sessionType){this.retireOutput();this.prepare(sessionType);this.connectGains(this.context!);}
+ private async ensureOutput(sessionType=this.sessionType){
+  await this.waitForRetiredOutput();
+  if(this.buffers.length!==2)throw Error(trUi('Аудио не загружено'));
+  if(!this.context){this.prepare(sessionType);this.connectGains(this.context!);}
+ }
+ private async verifyRenderClock(ctx:AudioContext){
+  const from=ctx.currentTime,deadline=performance.now()+1800;
+  while(this.context===ctx&&ctx.state==='running'&&!document.hidden&&performance.now()<deadline){
+   if(ctx.currentTime>from+.02)return;
+   await new Promise<void>(resolve=>window.setTimeout(resolve,40));
+  }
+  throw new OutputClockError(trUi('Аудиовыход недоступен. Повторите запись.'));
+ }
  private async waitForClock(ctx:AudioContext){const deadline=performance.now()+1800;while(this.context===ctx&&this.running){if(ctx.state==='running'&&ctx.currentTime>this.start+.02)return;if(performance.now()>=deadline)break;await new Promise<void>(resolve=>window.setTimeout(resolve,60))}if(this.context!==ctx||!this.running)return;throw new OutputClockError(trUi('Аудиовыход не запустился. Нажмите воспроизведение ещё раз.'));}
  async play(userInitiated=false,automaticRecovery=false){if(this.starting)return this.starting;
- if(this.nativeActive){if(this.buffers.length!==2)throw Error(trUi('Аудио не загружено'));const epoch=this.playEpoch;const task=(async()=>{const ctx=this.context;if(ctx){for(const gain of this.gains)gain.disconnect();this.gains=[];this.clearPitch();this.output?.disconnect();this.output=null;if(ctx.state!=='closed')await ctx.close();if(this.context===ctx)this.context=null;}if(epoch!==this.playEpoch||!this.nativeActive||this.buffers.length!==2)return;playbackSession('playback');await this.nativeEngine().play(this.nativeParams())})();this.starting=task;try{await task}finally{if(this.starting===task)this.starting=null}return;}if(!this.context||this.buffers.length!==2)throw Error(trUi('Аудио не загружено'));playbackSession(this.capturing?this.captureSession:this.sessionType);
+ if(this.nativeActive){if(this.buffers.length!==2)throw Error(trUi('Аудио не загружено'));const epoch=this.playEpoch;const task=(async()=>{const ctx=this.context;if(ctx){for(const gain of this.gains)gain.disconnect();this.gains=[];this.clearPitch();this.output?.disconnect();this.output=null;if(ctx.state!=='closed')await ctx.close();if(this.context===ctx)this.context=null;}if(epoch!==this.playEpoch||!this.nativeActive||this.buffers.length!==2)return;playbackSession('playback');await this.nativeEngine().play(this.nativeParams())})();this.starting=task;try{await task}finally{if(this.starting===task)this.starting=null}return;}if(this.buffers.length!==2)throw Error(trUi('Аудио не загружено'));if(!this.context)await this.ensureOutput();playbackSession(this.capturing?this.captureSession:this.sessionType);
  if((userInitiated||automaticRecovery)&&(this.needsRecovery||this.interrupted||String(this.context.state)==='interrupted')){if(this.capturing)throw Error(trUi('Аудиовыход прерван. Повторите запись.'));this.rebuildOutput();}
  const ctx=this.context!,epoch=this.playEpoch;
  const start=async()=>{let timeout:number|undefined;try{await Promise.race([ctx.resume(),new Promise<never>((_,reject)=>{timeout=window.setTimeout(()=>reject(Error(trUi('Браузер заблокировал звук. Нажмите воспроизведение ещё раз.'))),4000)})]);}finally{clearTimeout(timeout)}
@@ -170,18 +202,20 @@ export class RemoteAudio {
  // The camera permission can interrupt Safari's old playback context. Recover
  // synchronously on the explicit recording gesture, BEFORE attaching the mic.
  this.prepareRecordingOutput();
- if(!this.context)throw Error(trUi('Аудиовыход не готов к записи'));
  let activeHiFi:HiFiMode=hifi;
  if(hifi==='reset')playbackSession('auto');
  const session=hifi==='music'?'playback':hifi==='auto'&&currentAudioSession()!==null?'auto':'play-and-record';
  playbackSession(session);
  if((hifi==='auto'||hifi==='reset'||hifi==='music')&&currentAudioSession()!==session)activeHiFi='standard';
- if(this.needsRecovery||this.context.state!=='running'||hifi==='rebuild'||hifi==='auto'||hifi==='reset'||hifi==='music')this.rebuildOutput(session);
+ if(this.context&&(this.needsRecovery||this.context.state!=='running'||hifi==='rebuild'||hifi==='auto'||hifi==='reset'||hifi==='music'))this.retireOutput();
+ await this.ensureOutput(session);
+ if(!microphone.getAudioTracks().some(t=>t.readyState==='live'))throw Error(trUi('Микрофон отключён'));
  this.captureSession=session;
  const ctx=this.context!;let timeout:number|undefined;
  try{
   await Promise.race([ctx.resume(),new Promise<never>((_,reject)=>{timeout=window.setTimeout(()=>reject(Error(trUi('Safari не запустил звук. Нажмите Начать запись ещё раз.'))),4000)})]);
   if(this.context!==ctx||ctx.state!=='running')throw Error(trUi('Аудиовыход недоступен. Повторите запись.'));
+  await this.verifyRenderClock(ctx);
   if(this.semitones===0&&this.rate===1){if(this.pitchNode){this.pause();this.bypassPitch()}}
   if((this.semitones!==0||this.rate!==1)&&!this.pitchNode){const prepared=await this.createPitch(ctx,this.compensatedPitch());if(this.context!==ctx){prepared.node.disconnect();prepared.node.port.close();throw Error(trUi('Аудиовыход изменился'))}this.attachPitch(ctx,prepared.node,prepared.latency)}
   if(!microphone.getAudioTracks().some(t=>t.readyState==='live'))throw Error(trUi('Микрофон отключён'));

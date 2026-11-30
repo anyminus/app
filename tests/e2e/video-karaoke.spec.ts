@@ -313,20 +313,24 @@ test('system AEC applies fixed headroom only to the summed recording bus',async(
 });
 
 test('second iPhone take after sharing rebuilds audio output and finishes',async({page})=>{
+ test.setTimeout(60000);
  await page.addInitScript(()=>{
  Object.defineProperty(navigator,'platform',{configurable:true,value:'iPhone'});
+ localStorage.setItem('anyminus:prototype:smart-latency-v1','true');localStorage.setItem('anyminus:prototype:hifi-output-v1','standard');
  Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>true});Object.defineProperty(navigator,'share',{configurable:true,value:async()=>{}});
- const start=AudioBufferSourceNode.prototype.start;Reflect.set(window,'__takeContexts',[]);
- AudioBufferSourceNode.prototype.start=function(...args:Parameters<AudioBufferSourceNode['start']>){(Reflect.get(window,'__takeContexts') as BaseAudioContext[]).push(this.context);return start.apply(this,args)};
+ const start=AudioBufferSourceNode.prototype.start,close=AudioContext.prototype.close;Reflect.set(window,'__takeContexts',[]);Reflect.set(window,'__closingContexts',0);Reflect.set(window,'__startsDuringClose',0);Reflect.set(window,'__probes',0);
+ AudioContext.prototype.close=function(){Reflect.set(window,'__closingContexts',Number(Reflect.get(window,'__closingContexts'))+1);return new Promise<void>((resolve,reject)=>setTimeout(()=>{close.call(this).then(resolve,reject).finally(()=>Reflect.set(window,'__closingContexts',Number(Reflect.get(window,'__closingContexts'))-1));},250));};
+ AudioBufferSourceNode.prototype.start=function(...args:Parameters<AudioBufferSourceNode['start']>){(Reflect.get(window,'__takeContexts') as BaseAudioContext[]).push(this.context);if(Number(Reflect.get(window,'__closingContexts'))>0)Reflect.set(window,'__startsDuringClose',Number(Reflect.get(window,'__startsDuringClose'))+1);if(this.buffer&&this.buffer.duration<.5)Reflect.set(window,'__probes',Number(Reflect.get(window,'__probes'))+1);return start.apply(this,args)};
  });
  const api=await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
  for(let i=0;i<2;i++){
  await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeEnabled();
  await page.getByRole('button',{name:'Настройки звука',exact:true}).click();const overlay=page.getByRole('checkbox',{name:'Текст на видео'});if(await overlay.isEnabled())await overlay.uncheck();await page.getByRole('button',{name:'Закрыть настройки звука'}).click();
- await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible({timeout:15000});
  await page.waitForTimeout(1100);await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
- await page.getByRole('button',{name:'Поделиться',exact:true}).click();await expect(page.getByRole('button',{name:'Закрыть',exact:true})).toBeEnabled();await page.getByRole('button',{name:'Закрыть',exact:true}).click();
+ await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__closingContexts'))).toBe(0);await page.getByRole('button',{name:'Поделиться',exact:true}).click();await expect(page.getByRole('button',{name:'Закрыть',exact:true})).toBeEnabled();await page.getByRole('button',{name:'Закрыть',exact:true}).click();
  }
+ expect(await page.evaluate(()=>Reflect.get(window,'__startsDuringClose'))).toBe(0);expect(await page.evaluate(()=>Reflect.get(window,'__probes'))).toBe(4);
  expect(await page.evaluate(()=>{const contexts=Reflect.get(window,'__takeContexts') as BaseAudioContext[];return contexts.length>=6&&contexts[contexts.length-1]!==contexts[contexts.length-3];})).toBe(true);expect(api.media).toBe(2);
 });
 test('missing recorder stop event does not strand player and camera',async({page})=>{
