@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.56 — 2026-11-30
+- Keep the public React tree, catalog, navigation and active playback mounted during Telegram account hydration in browser and Mini App. Load profile in background, gate account writes until account storage is ready, show recoverable errors inside profile, and preserve intentional account-isolation resets on logout/switch. Keep a stable catalog callback across storage changes. Browser first login uses a same-origin OAuth popup when available, with origin/source/state-checked callback, existing PKCE, and same-tab redirect fallback when popups are unavailable. Preserve the active video account scope until recording mode ends. Add delayed profile hydration regression; CI and physical Safari/Telegram acceptance pending. No core or formal release changes.
+
 ## 0.7.55 — 2026-11-30
 - Remove the manual audible-stutter button from the karaoke player, including when diagnostics are enabled. Preserve automatic route detection, watchdog recovery, native CarPlay mode and local diagnostic reports. Audible glitches without observable browser evidence still require manual output-mode selection in settings. No backend changes.
 

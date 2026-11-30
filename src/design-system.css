@@ -262,3 +262,6 @@ body:not(.karaoke-open) .app.has-original-player:not(.is-player) .lyrics-notific
 .ds-settings-external-link{min-height:var(--am-touch-comfort);padding:var(--am-space-3) var(--am-space-4);border-radius:var(--am-radius-lg);color:var(--text);text-decoration:none;box-sizing:border-box}
 
 .route-diagnostics-settings{display:grid;gap:var(--am-space-2);min-width:0}.route-diagnostics-controls{margin-block:var(--am-space-2)}.route-diagnostics-report{width:100%;min-height:120px;max-height:36vh;box-sizing:border-box;resize:vertical;font:inherit;font-size:12px;color:inherit;background:transparent;border:1px solid currentColor;border-radius:8px;padding:8px}
+
+@keyframes anyminus-profile-fade{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.profile-avatar-photo{animation:none!important}}

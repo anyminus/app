@@ -67,6 +67,48 @@ function loadSdk(){
 }
 const PENDING='anyminus:telegram-oidc-pending';
 const CALLBACK='https://anyminus.github.io/app/';
+const POPUP_MARKER='anyminus:telegram-oidc-popup-v1';
+const POPUP_MESSAGE='anyminus:telegram-oidc-callback-v1';
+type PopupResult={code:string|null;state:string;error:string|null};
+function openLoginPopup():Window|null{
+ // A different callback origin cannot securely relay to this tab.
+ if(location.origin!==new URL(CALLBACK).origin)return null;
+ let popup:Window|null=null;
+ try{popup=window.open('about:blank','_blank','popup,width=480,height=680');if(!popup)return null;popup.sessionStorage.setItem(POPUP_MARKER,'1');return popup}catch{popup?.close();return null}
+}
+function relayPopupCallback(params:URLSearchParams):Promise<boolean>{
+ const state=params.get('state');
+ let marked=false;try{marked=sessionStorage.getItem(POPUP_MARKER)==='1';sessionStorage.removeItem(POPUP_MARKER)}catch{}
+ if(!marked||!window.opener||!state||location.origin!==new URL(CALLBACK).origin)return Promise.resolve(false);
+ return new Promise(resolve=>{
+  const opener=window.opener;
+  const finish=(ok:boolean)=>{clearTimeout(timer);window.removeEventListener('message',ack);resolve(ok)};
+  const ack=(event:MessageEvent)=>{if(event.origin===location.origin&&event.source===opener&&event.data?.type===POPUP_MESSAGE+'-ack'&&event.data.state===state)finish(true)};
+  const timer=window.setTimeout(()=>finish(false),1800);
+  window.addEventListener('message',ack);
+  try{opener.postMessage({type:POPUP_MESSAGE,state,code:params.get('code'),error:params.get('error')},location.origin)}catch{finish(false)}
+ });
+}
+function awaitPopup(popup:Window,url:string,pending:Pending,signal:AbortSignal):Promise<PopupResult|null>{
+ return new Promise((resolve,reject)=>{
+  let finished=false;
+  const finish=(result:PopupResult|null)=>{if(finished)return;finished=true;clearInterval(poll);clearTimeout(timer);window.removeEventListener('message',receive);signal.removeEventListener('abort',abort);resolve(result)};
+  const abort=()=>{try{popup.close()}catch{}finish(null)};
+  const receive=(event:MessageEvent)=>{
+   if(event.origin!==location.origin||event.source!==popup||event.data?.type!==POPUP_MESSAGE||event.data.state!==pending.state)return;
+   const code=event.data.code,error=event.data.error;
+   if(code!==null&&(typeof code!=='string'||!code||code.length>8192))return;
+   if(error!==null&&typeof error!=='string')return;
+   try{popup.postMessage({type:POPUP_MESSAGE+'-ack',state:pending.state},location.origin)}catch{}
+   finish({state:pending.state,code,error});
+  };
+  const timer=window.setTimeout(()=>finish(null),Math.max(0,pending.expires-Date.now()));
+  const poll=window.setInterval(()=>{if(popup.closed)finish(null)},400);
+  window.addEventListener('message',receive);signal.addEventListener('abort',abort,{once:true});
+  if(signal.aborted){abort();return}
+  try{popup.location.replace(url)}catch(e){finish(null);reject(e)}
+ });
+}
 type Pending={state:string;verifier:string;returnHash:string;returnPath?:string;expires:number};
 // Safari can open the OAuth return in another tab. Keep a short-lived,
 // same-origin transaction backup, never a persistent access token.
@@ -186,7 +228,10 @@ export function useTelegramAuth(){
   const params=new URLSearchParams(location.search);
   if(params.has('code')||params.has('error')||params.has('state')){
    if(callbackHandled.current)return;
-   callbackHandled.current=true;setMode('browser');forgetBrowserSession();forgetMiniSession();
+   callbackHandled.current=true;
+   void (async()=>{
+   if(await relayPopupCallback(params)){const clean=new URL(location.href);for(const key of ['code','state','error','error_description','iss','session_state'])clean.searchParams.delete(key);history.replaceState(history.state,'',clean.pathname+clean.search+clean.hash);window.close();return}
+   setMode('browser');forgetBrowserSession();forgetMiniSession();
    const code=params.get('code'),state=params.get('state');
    const pending=takePending(state);
    const clean=new URL(location.href);
@@ -207,6 +252,7 @@ export function useTelegramAuth(){
     if(path===PREVIEW_PATH&&location.pathname!==path){location.replace(path+returnHash);return}
    }catch(e){if(version===generation.current)setError(exchangeError(e))}
    finally{clearTimeout(timer);if(version===generation.current){setBusy(false);if(path!==PREVIEW_PATH||!ref.current||location.pathname===path)location.hash=returnHash}}})();
+   })();
    return;
   }
   if(callbackHandled.current)return;
@@ -265,14 +311,15 @@ export function useTelegramAuth(){
  async function login(trackId?:string){
   if(busy||mode==='checking')return;
   setError('');
-  if(mode==='browser'){browserRestoreBlocked.current=false;if(!ref.current&&await recover('browser'))return}
+  let popup=mode==='browser'&&!ref.current?openLoginPopup():null;
+  if(mode==='browser'){browserRestoreBlocked.current=false;if(!ref.current&&await recover('browser')){popup?.close();return}}
   const data=miniInitData();
-  if(ref.current&&await renew())return;
+  if(ref.current&&await renew()){popup?.close();return}
   if(!ref.current&&mode==='mini'){const saved=restoreMiniSession(data);if(saved){activate(saved,'mini',launchSignature(data)??undefined);void enroll(saved,'mini',launchSignature(data)??undefined);return}}
-  if(data){await authenticate(data);return}
+  if(data){popup?.close();await authenticate(data);return}
   if(mode==='mini'){setError(trUi('Telegram не подтвердил вход. Откройте мини-приложение заново.'));return}
   setBusy(true);const c=new AbortController();controller.current=c;const version=generation.current;
-  const timer=window.setTimeout(()=>c.abort(),15000);
+  let timer=window.setTimeout(()=>c.abort(),15000);
   try{
    const verifier=b64(crypto.getRandomValues(new Uint8Array(32)));
    const challenge=b64(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))));
@@ -281,9 +328,23 @@ export function useTelegramAuth(){
    const url=new URL(result.url);
    if(url.origin!=='https://oauth.telegram.org'||url.pathname!=='/auth'||url.username||url.password||url.hash||typeof result.state!=='string'||!result.state||url.searchParams.get('state')!==result.state||url.searchParams.get('code_challenge')!==challenge||url.searchParams.get('code_challenge_method')!=='S256'||url.searchParams.get('redirect_uri')!==CALLBACK||!Number.isFinite(result.expiresIn)||result.expiresIn<=0||result.expiresIn>600)throw Error(trUi('Некорректный ответ Telegram'));
    const pending:Pending={state:result.state,verifier,returnHash:trackId&&/^\d{1,20}$/.test(trackId)?'#/track/'+trackId:'#/profile',returnPath:returnPath(location.pathname),expires:Date.now()+result.expiresIn*1000};
-   persistPending(pending);location.assign(url.href);
+   persistPending(pending);
+   if(!popup){location.assign(url.href);return}
+   clearTimeout(timer);
+   const reply=await awaitPopup(popup,url.href,pending,c.signal);
+   // Safari/COOP may detach the opener: the normal callback and existing
+   // device-proof cross-tab recovery remain available; never force reload.
+   if(!reply||c.signal.aborted||version!==generation.current)return;
+   const verified=takePending(reply.state);
+   if(!verified||verified.expires<=Date.now()||!reply.code||reply.error)throw Error('OAuth callback rejected');
+   timer=window.setTimeout(()=>c.abort(),18000);
+   const response=await api.telegramExchange(reply.code,reply.state,verified.verifier,c.signal);
+   if(c.signal.aborted||version!==generation.current)return;
+   if(!validSession(response))throw Error(trUi('Некорректный ответ авторизации'));
+   const next={token:response.accessToken,expires:Date.now()+response.expiresIn*1000,name:typeof response.name==='string'?response.name.slice(0,100)||'Telegram':'Telegram',photoUrl:safeProfilePhoto(response.photoUrl)};
+   activate(next,'browser');void enroll(next,'browser');
   }catch(e){if(version===generation.current)setError(e instanceof Error&&'status' in e&&e.status===503?trUi('Вход через Telegram пока не настроен.'):trUi('Не удалось открыть вход через Telegram. Попробуйте ещё раз.'))}
-  finally{clearTimeout(timer);if(version===generation.current)setBusy(false)}
+  finally{clearTimeout(timer);if(popup&&!popup.closed){try{if(popup.location.href==='about:blank')popup.close()}catch{}}if(version===generation.current)setBusy(false)}
  }
  return {session,busy,error,mode,login,logout,getToken};
 }
