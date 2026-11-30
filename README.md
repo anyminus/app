@@ -13,3 +13,9 @@ npx remotion render src/index.jsx LiquidRibbon-Vertical out/LiquidRibbon-Vertica
 
 ## GitHub Actions
 Push to motion-design to start the rendering matrix. Download the per-composition artifacts from the Actions run page. No secrets, app deploy, release, or third-party AI video generation. Check Remotion license eligibility before commercial use. Copy only approved outputs or assets into production separately.
+
+## Public Motion Studio
+
+https://anyminus.github.io/app/motion/
+
+After all ten renders succeed, the publish job updates the generated-only motion-media branch atomically. The main Pages workflow then assembles the public gallery while retaining normal production CI gates. Every later production deployment includes the same persistent videos. No formal release is created. Do not merge this source branch into main.

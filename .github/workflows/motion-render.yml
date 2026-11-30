@@ -34,3 +34,46 @@ jobs:
           path: out/
           if-no-files-found: error
           retention-days: 30
+
+  publish:
+    name: Publish generated motion media
+    if: github.ref == 'refs/heads/motion-design'
+    needs: render
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: anyminus-*
+          path: rendered
+          merge-multiple: true
+      - name: Validate complete render and publish atomic snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for mode in LiquidRibbon SonicPulse LightFlow InfiniteWave CinematicReveal; do
+            for format in Vertical Wide; do
+              test -s "rendered/$mode-$format.mp4"
+              test -s "rendered/$mode-$format.png"
+            done
+          done
+          test "$(find rendered -maxdepth 1 -type f -name '*.mp4' | wc -l)" -eq 10
+          test "$(find rendered -maxdepth 1 -type f -name '*.png' | wc -l)" -eq 10
+          gh auth setup-git
+          snapshot="$(mktemp -d)"
+          git -C "$snapshot" init -b snapshot
+          git -C "$snapshot" remote add origin "https://github.com/$GH_REPO.git"
+          old="$(git -C "$snapshot" ls-remote --heads origin refs/heads/motion-media | cut -f1)"
+          cp rendered/*.mp4 rendered/*.png "$snapshot/"
+          printf '{"count":10,"source":"%s","run":"%s"}\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" > "$snapshot/manifest.json"
+          git -C "$snapshot" config user.name "github-actions[bot]"
+          git -C "$snapshot" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$snapshot" add .
+          git -C "$snapshot" commit -m "Generated motion assets / $GITHUB_RUN_ID"
+          # Only this generated branch is replaced; explicit lease protects concurrent writers.
+          git -C "$snapshot" push --force-with-lease="refs/heads/motion-media:$old" origin HEAD:refs/heads/motion-media
