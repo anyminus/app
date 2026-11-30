@@ -37,3 +37,16 @@ export function videoIntroCountdown(firstStartMs,positionSeconds,rate=1){
  const remaining=(firstStartMs/1000-Math.max(0,positionSeconds))/(Number.isFinite(rate)&&rate>0?rate:1);
  return remaining>0&&remaining<=3?Math.ceil(remaining):null;
 }
+
+/** Approximate TEXT-only scroll target. Centers are measured in the scrollport's content coordinates.
+ * Empty source lines are excluded by the caller; wrapped lines remain one source line.
+ * @param {readonly number[]} centers @param {number} position @param {number} duration
+ * @param {number} viewportHeight @param {number} maxScroll @param {boolean} [discrete]
+ */
+export function plainLyricScrollTarget(centers,position,duration,viewportHeight,maxScroll,discrete=false){
+ if(!centers.length||!Number.isFinite(position)||!Number.isFinite(duration)||duration<=0||!Number.isFinite(viewportHeight)||viewportHeight<=0||!Number.isFinite(maxScroll)||maxScroll<=0)return 0;
+ const progress=Math.max(0,Math.min(1,position/duration)),index=Math.min(centers.length-1,progress*centers.length);
+ const i=Math.floor(index),a=centers[i],b=centers[Math.min(i+1,centers.length-1)];
+ const center=discrete?a:a+(b-a)*(index-i);
+ return Number.isFinite(center)?Math.max(0,Math.min(maxScroll,center-viewportHeight/2)):0;
+}

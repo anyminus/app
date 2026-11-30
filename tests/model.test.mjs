@@ -297,3 +297,12 @@ test('recording presets validate exact versions and channels, round trip and Tel
 });
 
 test('artist suggestions keep relevance order and allow up to ten unique matches',()=>{const artists=Array.from({length:15},(_,i)=>({name:'Artist '+i,author_id:String(i+100)}));artists.push({name:'Artist',author_id:'999'});const matches=exactSearchArtists('Artist',[],artists);assert.equal(matches.length,10);assert.equal(matches[0].author_id,'999');assert.equal(new Set(matches.map(x=>x.author_id)).size,10);});
+
+import {plainLyricScrollTarget} from '../src/lyrics.mjs';
+test('untimed lyrics wait until estimated line reaches the visible center, then interpolate and clamp',()=>{
+ const centers=[20,60,100,140,180,220,260,300,340,380],target=p=>plainLyricScrollTarget(centers,p,100,200,200);
+ assert.equal(target(0),0);assert.equal(target(19),0);assert.equal(target(20),0);assert.equal(target(25),20);assert.equal(target(30),40);assert.equal(target(65),180);assert.equal(target(90),200);assert.equal(target(100),200);
+ assert.equal(plainLyricScrollTarget([20,80],50,100,200,0),0);assert.equal(plainLyricScrollTarget(centers,50,0,200,200),0);
+ assert.equal(plainLyricScrollTarget([20,80,200,220],37.5,100,200,150),40);assert.equal(plainLyricScrollTarget(centers,25,100,200,200,true),0);
+ let last=0;for(let i=0;i<=100;i++){const y=target(i);assert.ok(y>=last&&y<=200);last=y}
+});

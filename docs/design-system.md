@@ -161,3 +161,6 @@ SocialPublishActions uses equal-width secondary actions with minimum 44px target
 
 ### 0.7.64 — neutral playback contract
 Pitch 0 and speed 1× mean dry playback: detach stretch DSP and reconnect independent stem gains directly to the unchanged unity output, preserving position and playback state. Recording and its optional monitoring/voice effects remain separate. Native CarPlay retains existing 16-bit PCM and linear headroom, disables pitch preservation at unity element rate. No visual changes or snapshot reapproval; graph E2E and native rate checks added. CI/device acceptance pending.
+
+### 0.7.65 — approximate untimed lyric scrolling
+Reuse the original pre-wrap plain paragraph and typography; logical source line spans provide geometry without changing the text. No active-line color or inferred timestamps. Interpolate measured line centers using actual song time and duration, clamp scrollTop to zero until the estimate passes viewport center, and to the real bottom. Recompute on ResizeObserver/font load; follow audio clock, pause/seek/speed, preserve manual scrolling for five seconds before smooth catch-up during playback. Existing auto-scroll toggle and reduced motion honored. Separate interactive Storybook examples in both themes with behavior tests; no changes to approved screenshot references. CI/device acceptance pending.

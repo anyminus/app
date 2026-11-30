@@ -281,3 +281,6 @@ body:not(.karaoke-open) .app.has-original-player:not(.is-player) .lyrics-notific
 .video-result-actions>.ds-social-publish,.video-result-actions>.ds-social-open{grid-column:1/-1}
 .ds-social-publish>button,.video-result-actions .ds-social-publish>button{display:flex;align-items:center;justify-content:center;gap:var(--am-space-1);min-width:0;min-height:var(--am-touch);padding:var(--am-space-2) var(--am-space-1);font-size:var(--am-font-caption);line-height:1.2;overflow-wrap:anywhere;white-space:normal;color:var(--accent);background:var(--raised);border-radius:var(--am-radius-md)}
 .video-result-actions>.ds-social-open{min-height:var(--am-touch);justify-content:center}
+
+/* TEXT-only lyrics share the existing scrollport; prevent anchoring and competing CSS scroll animation. */
+.karaoke-lyrics.plain{overflow-anchor:none;scroll-behavior:auto}

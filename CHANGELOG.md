@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.65 — 2026-11-30
+- Approximate auto-scroll for untimed TEXT lyrics from song position / duration and the number of nonempty source lines. Measure actual line centers including wrapping; keep the first viewport stationary until the estimated line reaches its center, then interpolate smoothly and clamp at the bottom. Follow audio clock, tempo, pause, seek and viewport changes; manual scroll holds for five seconds and smoothly catches up during playback. Honor the existing auto-scroll setting and reduced motion. No inferred LRC, false active-line highlight, timing changes or video overlay changes. Storybook interactive examples, unit/E2E and interaction tests; existing screenshot references unchanged. CI #375 succeeded; new CI/device acceptance pending.
+
 ## 0.7.64 — 2026-11-30
 - Restore the original dry karaoke playback graph whenever pitch is zero and speed is 1×, including after live/paused adjustments: disconnect and close the stretch worklet and gate, reconnect the two independent stem gains directly to the unity mix output, preserve position/play state and existing recording taps. No EQ, compression, echo, reverb or normalization on ordinary playback. Native CarPlay retains its existing linear headroom/16-bit PCM compatibility format, but disables native pitch preservation at unity playback rate. No changes to recording processing or server files. Add live graph and native-rate regressions. CI #374 succeeded; new CI/device acceptance pending.
 

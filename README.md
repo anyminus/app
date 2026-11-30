@@ -208,3 +208,5 @@ Every published prototype must set `anyminusChannel` to `experimental` in packag
 See [Storybook and mandatory visual quality gate](docs/ui-quality.md) for local checks, review artifacts, baseline approvals and device verification limits.
 
 0.7.64 restores dry stem playback on neutral pitch/speed; native CarPlay compatibility still uses its existing PCM mix. See architecture for audio path details.
+
+0.7.65 adds approximate centered scrolling for untimed lyrics, controlled by the existing auto-scroll preference; no fabricated timing data.
