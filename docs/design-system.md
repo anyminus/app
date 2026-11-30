@@ -158,3 +158,6 @@ Owner-approved mandatory Storybook examples and automated checks for new compone
 
 ### 0.7.63 — social video handoff
 SocialPublishActions uses equal-width secondary actions with minimum 44px targets, localized group and button names, disabled during share. Instagram/TikTok use the same original File and Web Share invocation as generic share; no API can preselect a share target. Show explicit destination guidance and manual save/open links, not success claims. No server upload or encoding change. Storybook normal/disabled dark/light and E2E file identity/error/fallback. #373 exposed shorthand hex contrast parser and unsupported snapshot path token; fix both without changing thresholds, preserve explicit bootstrap policy.
+
+### 0.7.64 — neutral playback contract
+Pitch 0 and speed 1× mean dry playback: detach stretch DSP and reconnect independent stem gains directly to the unchanged unity output, preserving position and playback state. Recording and its optional monitoring/voice effects remain separate. Native CarPlay retains existing 16-bit PCM and linear headroom, disables pitch preservation at unity element rate. No visual changes or snapshot reapproval; graph E2E and native rate checks added. CI/device acceptance pending.

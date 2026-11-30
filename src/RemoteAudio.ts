@@ -81,6 +81,13 @@ export class RemoteAudio {
   this.pitchNode=node;this.pitchGate=gate;this.pitchLatency=latency;
  }
  private clearPitch(){this.pitchNode?.disconnect();this.pitchNode?.port.close();this.pitchGate?.disconnect();this.pitchNode=null;this.pitchGate=null;this.pitchLatency=0}
+ // Restore the actual dry graph, not an active processor set to zero semitones.
+ // Call only after pausing sources. Keep the output node and its recording taps intact.
+ private bypassPitch(){if(!this.pitchNode)return;for(const gain of this.gains){gain.disconnect();gain.connect(this.output!)}this.clearPitch()}
+ private async restoreDryPlayback(pitch:number,speed:number){
+  const resume=this.running;this.pause();this.bypassPitch();this.semitones=pitch;this.rate=speed;
+  if(resume&&this.offset<this.duration)await this.play();
+ }
  // Apply a validated link preset in one operation before the first source starts.
  async configureInitialPlayback(pitch:number,speed:number){
   if(!Number.isInteger(pitch)||pitch< -6||pitch>6||!Number.isFinite(speed)||speed<.5||speed>2)throw Error(trUi('Некорректные настройки ссылки'));
@@ -100,6 +107,7 @@ export class RemoteAudio {
   if(this.nativeActive){const old=this.semitones;this.semitones=value;try{if(this.native)await this.native.configure(this.nativeParams())}catch(e){this.semitones=old;this.native?.pause();throw e}return;}
   if(this.starting)await this.starting;
   const ctx=this.context;if(!ctx||this.buffers.length!==2)throw Error(trUi('Аудио не загружено'));
+  if(value===0&&this.rate===1){await this.restoreDryPlayback(0,1);return}
   if(this.pitchNode){
    await this.pitchNode.schedule({active:true,rate:1,semitones:this.compensatedPitch(value),output:ctx.currentTime+this.pitchLatency});
    if(this.context!==ctx)throw Error(trUi('Аудиовыход изменился'));this.semitones=value;return;
@@ -116,6 +124,7 @@ export class RemoteAudio {
   if(this.nativeActive){this.native?.setSpeed(value);this.rate=value;return;}
   if(this.starting)await this.starting;
   const ctx=this.context;if(!ctx||this.buffers.length!==2)throw Error(trUi('Аудио не загружено'));
+  if(value===1&&this.semitones===0){await this.restoreDryPlayback(0,1);return}
   // Prepare the DSP before stopping dry playback, so failed setup leaves the
   // current position, speed and audio unchanged.
   const epoch=this.playEpoch;const prepared=this.pitchNode?null:await this.createPitch(ctx,this.compensatedPitch(this.semitones,value));
@@ -146,6 +155,7 @@ export class RemoteAudio {
  if(this.running)return;if(this.offset>=this.duration)this.offset=0;
  
  if(this.context!==ctx||epoch!==this.playEpoch)return;
+ if(this.semitones===0&&this.rate===1)this.bypassPitch();
  if((this.semitones!==0||this.rate!==1)&&!this.pitchNode){const prepared=await this.createPitch(ctx,this.compensatedPitch());if(this.context!==ctx||epoch!==this.playEpoch){prepared.node.disconnect();prepared.node.port.close();if(epoch!==this.playEpoch)return;throw Error(trUi('Аудиовыход изменился'))}this.attachPitch(ctx,prepared.node,prepared.latency)}
  const inputStart=ctx.currentTime+.04;this.start=inputStart+this.pitchLatency;
  if(this.pitchGate){this.pitchGate.gain.cancelScheduledValues(ctx.currentTime);this.pitchGate.gain.setValueAtTime(0,ctx.currentTime);this.pitchGate.gain.setValueAtTime(1,this.start)}
@@ -172,6 +182,7 @@ export class RemoteAudio {
  try{
   await Promise.race([ctx.resume(),new Promise<never>((_,reject)=>{timeout=window.setTimeout(()=>reject(Error(trUi('Safari не запустил звук. Нажмите Начать запись ещё раз.'))),4000)})]);
   if(this.context!==ctx||ctx.state!=='running')throw Error(trUi('Аудиовыход недоступен. Повторите запись.'));
+  if(this.semitones===0&&this.rate===1){if(this.pitchNode){this.pause();this.bypassPitch()}}
   if((this.semitones!==0||this.rate!==1)&&!this.pitchNode){const prepared=await this.createPitch(ctx,this.compensatedPitch());if(this.context!==ctx){prepared.node.disconnect();prepared.node.port.close();throw Error(trUi('Аудиовыход изменился'))}this.attachPitch(ctx,prepared.node,prepared.latency)}
   if(!microphone.getAudioTracks().some(t=>t.readyState==='live'))throw Error(trUi('Микрофон отключён'));
  }catch(e){if(this.context===ctx)this.markOutputStalled();throw e}finally{clearTimeout(timeout)}

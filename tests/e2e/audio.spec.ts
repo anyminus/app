@@ -38,7 +38,7 @@ test('CarPlay Native uses ordinary local PCM audio with a closed Web Audio conte
  await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible({timeout:15000});
  const audio=page.locator('audio[data-native-mix]');await expect(audio).toHaveCount(1);
  const inspect=()=>audio.evaluate(async el=>{const a=el as HTMLAudioElement;const blob=await (await fetch(a.src)).blob();const h=new DataView(await blob.slice(0,44).arrayBuffer());return {src:a.src,channels:h.getUint16(22,true),rate:h.getUint32(24,true),playbackRate:a.playbackRate,preservesPitch:a.preservesPitch,stream:!!a.srcObject}});
- const initial=await inspect();expect(initial.channels).toBe(2);expect(initial.stream).toBe(false);expect(initial.src).toMatch(/^blob:/);
+ const initial=await inspect();expect(initial.channels).toBe(2);expect(initial.playbackRate).toBe(1);expect(initial.preservesPitch).toBe(false);expect(initial.stream).toBe(false);expect(initial.src).toMatch(/^blob:/);
  expect(await page.evaluate(()=>Reflect.get(window,'__nativeSession').type)).toBe('playback');expect(await page.evaluate(()=>Reflect.get(window,'__nativeContexts').every((c:AudioContext)=>c.state==='closed'))).toBe(true);
  await page.getByRole('button',{name:'Пауза',exact:true}).click();
  await page.getByRole('button',{name:'Приглушить: Голос артиста'}).click();await expect.poll(async()=>(await inspect()).src,{timeout:10000}).not.toBe(initial.src);
@@ -46,7 +46,7 @@ test('CarPlay Native uses ordinary local PCM audio with a closed Web Audio conte
  await expect.poll(async()=>{const v=await inspect();return v.playbackRate*v.rate/initial.rate}).toBeCloseTo(1,4);
  await page.getByRole('button',{name:'Увеличить скорость',exact:true}).click();await expect.poll(async()=>{const v=await inspect();return v.playbackRate*v.rate/initial.rate}).toBeCloseTo(1.1,4);
  await page.getByRole('button',{name:'Понизить тональность',exact:true}).click();await expect.poll(async()=>{const v=await inspect();return v.playbackRate*v.rate/initial.rate}).toBeCloseTo(1.1,4);
- expect((await inspect()).preservesPitch).toBe(true);expect(api.media).toBe(2);expect(api.enqueued).toBe(0);
+ expect((await inspect()).preservesPitch).toBe(true);await page.getByRole('button',{name:'Уменьшить скорость',exact:true}).click();await expect.poll(async()=> (await inspect()).playbackRate).toBe(1);expect((await inspect()).preservesPitch).toBe(false);expect(api.media).toBe(2);expect(api.enqueued).toBe(0);
 });
 
 test('CarPlay name activates native music without a question and diagnostics preserve privacy',async({page})=>{
@@ -89,4 +89,31 @@ test('auto mode does not expose manual stutter button with hidden route and norm
 test('legacy low-quality CarPlay preference migrates to high quality',async({page})=>{
  await page.addInitScript(()=>localStorage.setItem('anyminus:audio-output-mode','carplay'));
  await mockApi(page);await page.goto('/#/profile');await expect(page.getByRole('combobox',{name:'Режим аудиовыхода',exact:true})).toHaveValue('carplay-native-close');
+});
+
+test('original karaoke bypasses DSP at zero pitch and normal speed, including after changing both controls',async({page})=>{
+ await page.addInitScript(()=>{
+  localStorage.setItem('anyminus:audio-output-mode','standard');
+  const edges=new Map<AudioNode,Set<AudioNode>>(),sources:AudioBufferSourceNode[]=[];
+  const connect=AudioNode.prototype.connect,disconnect=AudioNode.prototype.disconnect,start=AudioBufferSourceNode.prototype.start;
+  AudioNode.prototype.connect=function(this:AudioNode,...args:unknown[]){const result=Reflect.apply(connect,this,args);if(args[0] instanceof AudioNode){if(!edges.has(this))edges.set(this,new Set());edges.get(this)!.add(args[0])}return result} as typeof connect;
+  AudioNode.prototype.disconnect=function(this:AudioNode,...args:unknown[]){const result=Reflect.apply(disconnect,this,args);if(args.length===0)edges.delete(this);else if(args[0] instanceof AudioNode)edges.get(this)?.delete(args[0]);return result} as typeof disconnect;
+  AudioBufferSourceNode.prototype.start=function(this:AudioBufferSourceNode,...args:Parameters<AudioBufferSourceNode['start']>){sources.push(this);return Reflect.apply(start,this,args)};
+  Reflect.set(window,'__dryGraph',()=>sources.slice(-2).map(source=>{
+   const paths:string[][]=[];function visit(node:AudioNode,path:string[],seen:Set<AudioNode>){if(seen.has(node))return;const next=[...path,node.constructor.name];if(node===node.context.destination){paths.push(next);return}const visited=new Set(seen).add(node);for(const child of edges.get(node)??[])visit(child,next,visited)}
+   visit(source,[],new Set());return {rate:source.playbackRate.value,paths};
+  }));
+ });
+ const api=await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();const pause=page.getByRole('button',{name:'Пауза',exact:true});await expect(pause).toBeVisible();
+ const graph=()=>page.evaluate(()=>Reflect.get(window,'__dryGraph')() as {rate:number;paths:string[][]}[]);
+ const dry=[{rate:1,paths:[['AudioBufferSourceNode','GainNode','GainNode','AudioDestinationNode']]},{rate:1,paths:[['AudioBufferSourceNode','GainNode','GainNode','AudioDestinationNode']]}];
+ await expect.poll(graph).toEqual(dry);
+ const pitchUp=page.getByRole('button',{name:'Повысить тональность',exact:true}),pitchDown=page.getByRole('button',{name:'Понизить тональность',exact:true}),speedUp=page.getByRole('button',{name:'Увеличить скорость',exact:true}),speedDown=page.getByRole('button',{name:'Уменьшить скорость',exact:true});
+ await pitchUp.click();await expect(page.getByLabel('Тональность в полутонах')).toHaveText('+1');await expect.poll(async()=> (await graph()).every(s=>s.paths.some(p=>p.includes('AudioWorkletNode')))).toBe(true);
+ await pitchDown.click();await expect(page.getByLabel('Тональность в полутонах')).toHaveText('0');await expect.poll(graph).toEqual(dry);await expect(pause).toBeVisible();
+ await speedUp.click();await expect(page.getByLabel('Скорость воспроизведения')).toHaveText('1.1×');
+ await pitchUp.click();await expect(page.getByLabel('Тональность в полутонах')).toHaveText('+1');
+ await speedDown.click();await expect(page.getByLabel('Скорость воспроизведения')).toHaveText('1.0×');await expect.poll(async()=> (await graph()).every(s=>s.paths.some(p=>p.includes('AudioWorkletNode')))).toBe(true);
+ await pause.click();await pitchDown.click();await expect(page.getByLabel('Тональность в полутонах')).toHaveText('0');await page.getByRole('button',{name:'Воспроизвести',exact:true}).click();await expect(pause).toBeVisible();await expect.poll(graph).toEqual(dry);
+ await speedUp.click();await expect(page.getByLabel('Скорость воспроизведения')).toHaveText('1.1×');await speedDown.click();await expect(page.getByLabel('Скорость воспроизведения')).toHaveText('1.0×');await expect.poll(graph).toEqual(dry);expect(api.media).toBe(2);
 });

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.64 — 2026-11-30
+- Restore the original dry karaoke playback graph whenever pitch is zero and speed is 1×, including after live/paused adjustments: disconnect and close the stretch worklet and gate, reconnect the two independent stem gains directly to the unity mix output, preserve position/play state and existing recording taps. No EQ, compression, echo, reverb or normalization on ordinary playback. Native CarPlay retains its existing linear headroom/16-bit PCM compatibility format, but disables native pitch preservation at unity playback rate. No changes to recording processing or server files. Add live graph and native-rate regressions. CI #374 succeeded; new CI/device acceptance pending.
+
 ## 0.7.63 — 2026-11-30
 - Add Instagram and TikTok buttons for completed video, using existing native file-share path with destination-specific guidance, manual save/open fallback and no automatic upload or publication. Keep recording, mastering, generic sharing and local file retention unchanged. Five locales, shared component, Storybook and file-sharing E2E coverage. Fix CI #373 contrast parser for shorthand hex (#fff) and use supported Playwright snapshot path token; 31 Storybook/state checks passed, five matrix checks failed on the parser, original E2E and previews passed. Bootstrap remains pending; no thresholds weakened.
 

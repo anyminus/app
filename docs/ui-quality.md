@@ -19,3 +19,5 @@ Real iOS Safari/Telegram and Android TalkBack/VoiceOver, large-text scaling (exi
 0.7.62: #372 had no jobs because the bootstrap expression contained a colon-space in an unquoted YAML scalar. Use folded YAML and the 0.7.62 bootstrap marker for the same initial owner-approved capture. All gates retained; first successful capture and comparison pending.
 
 0.7.63: CI #373 ran 36 checks; 31 passed and five locale matrix tests failed on shorthand #fff parsing in light theme. Expand shorthand and correct snapshot path using {testDir}; threshold remains 4.5. No approved baseline yet; owner-approved initial capture continues in 0.7.63.
+
+CI #374 (0.7.63) completed successfully, including initial visual baseline capture. 0.7.64 contains audio-only changes; it must compare to that baseline with no visual approval or bootstrap marker.

@@ -37,7 +37,7 @@ export class NativeMix {
   this.sampleRate=stems[0].sampleRate;
   this.frames=Math.min(...stems.map(s=>s.length),Math.floor(length*this.sampleRate));
   if(stems.length!==2||stems.some(s=>s.sampleRate!==this.sampleRate)||this.frames<1||this.frames*4>200*1024*1024)throw error();
-  this.at=position;const a=this.element;a.dataset.nativeMix='true';a.preload='auto';a.setAttribute('playsinline','');a.setAttribute('aria-hidden','true');a.style.display='none';a.preservesPitch=true;document.body.appendChild(a);
+  this.at=position;const a=this.element;a.dataset.nativeMix='true';a.preload='auto';a.setAttribute('playsinline','');a.setAttribute('aria-hidden','true');a.style.display='none';a.preservesPitch=false;document.body.appendChild(a);
  }
  get position(){return Math.max(0,Math.min(this.length,this.swapping||!this.url?this.at:this.element.ended?this.length:this.element.currentTime*this.factor));}
  get playing(){return this.wanted&&!this.failed&&(this.swapping||!this.element.paused);}
@@ -45,7 +45,7 @@ export class NativeMix {
  get updating(){return this.swapping;}
  get playbackRate(){return this.url?this.element.playbackRate:null;}
  get pitchFactor(){return this.url?this.factor:null;}
- private rate(speed=this.desired.speed){this.element.preservesPitch=true;this.element.playbackRate=nativePlaybackRate(speed,this.factor);}
+ private rate(speed=this.desired.speed){const rate=nativePlaybackRate(speed,this.factor);this.element.preservesPitch=rate!==1;this.element.playbackRate=rate;}
  setSpeed(speed:number){if(this.url&&!this.swapping)this.rate(speed);this.desired={...this.desired,speed};}
  schedule(p:Params){this.desired={...p};clearTimeout(this.timer);if(!this.url&&!this.pending)return;this.timer=window.setTimeout(()=>{void this.configure(this.desired).catch(()=>{if(!this.abort.signal.aborted){this.failed=true;this.element.pause()}})},180);}
  async configure(p:Params){

@@ -582,3 +582,5 @@ History, favorites and playlists revalidate cached non-ready track IDs on entry/
 0.7.59: ArtistRail uses compact ArtistCard and existing lazy artwork/ID navigation. Only the ranked suggestion cap changes from three to ten; no additional search API requests or backend changes.
 
 0.7.61: design verification is a build-time-only gate; Storybook fixtures, visual baselines, Playwright and axe do not enter the production player or send user data. Main/PR CI comparisons use only approved successful-main artifacts; see [UI quality](ui-quality.md).
+
+0.7.64: standard RemoteAudio neutral playback always bypasses Signalsmith, including transitions back to 0/1×. Disconnect worklet/gate and reconnect both gain nodes to the existing unity mix bus with sources paused, then resume if previously running. No extra stem fetch, recording taps/mastering unchanged. NativeMix remains a local 16-bit PCM stereo mix with linear headroom for CarPlay, not bit-perfect; disables preservesPitch at unity element rate. Device audio session/resampling remain platform-controlled.

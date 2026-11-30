@@ -206,3 +206,5 @@ Every published prototype must set `anyminusChannel` to `experimental` in packag
 
 ### UI quality (0.7.61)
 See [Storybook and mandatory visual quality gate](docs/ui-quality.md) for local checks, review artifacts, baseline approvals and device verification limits.
+
+0.7.64 restores dry stem playback on neutral pitch/speed; native CarPlay compatibility still uses its existing PCM mix. See architecture for audio path details.
