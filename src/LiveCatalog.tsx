@@ -115,8 +115,8 @@ export function LiveCatalog({onOriginal,originalPlaying,originalActive,onKaraoke
  const inInterlude=interludeRemaining!==null;
 
  const lyricRef=useRef<HTMLDivElement>(null);
- const plainScroll=playerReady&&!songEnded&&!lyrics.length&&!!plainLyrics&&autoScroll;
- usePlainLyricScroll({viewport:lyricRef,text:plainLyrics,enabled:plainScroll,duration:length,position,playing,seekRevision:videoSeekRevision.current,readPosition:()=>audio.current?.position??position});
+ const plainScroll=playerReady&&!songEnded&&!lyrics.length&&!!plainLyrics;
+ usePlainLyricScroll({viewport:lyricRef,text:plainLyrics,enabled:plainScroll,autoScroll,duration:length,position,playing,seekRevision:videoSeekRevision.current,readPosition:()=>audio.current?.position??position});
  const [focus,setFocus]=useState(()=>{try{return profileStorage.getItem('anyminus:karaoke-mixer-collapsed')==='true'}catch{return false}});
  function toggleMixerFocus(){const next=!focus;setFocus(next);try{profileStorage.setItem('anyminus:karaoke-mixer-collapsed',String(next))}catch{/* storage unavailable */}}
  const [videoTriggerHost,setVideoTriggerHost]=useState<HTMLDivElement|null>(null);

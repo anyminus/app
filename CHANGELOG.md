@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.77 — estimated untimed lyric position marker
+- Render a dashed accent line below the estimated current source row in normal playback and video preview/recording. The marker follows the same duration/line-count estimate as auto-scroll, including seeks and wrapped lyrics, even with auto-scroll disabled. Preserve scrolling and export behavior; add regression coverage.
+
 ## 0.7.76 — remove untimed lyrics edge fading
 - Restore the uniform translucent lyrics background without gradient or masking; retain padding, corner radius, panel spacing and scrolling.
 

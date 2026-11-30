@@ -658,3 +658,9 @@ html:has(.app[data-channel="experimental"])::after{content:"";position:fixed;top
 #video-sync-settings .video-capture-options .video-overlay-option label{flex:1;min-width:0}
 #video-sync-settings .recording-tech-info{display:grid;gap:3px;color:var(--muted);font-size:12px;padding:8px 12px;margin-bottom:10px;background:var(--raised);border-radius:10px}
 @media(max-width:350px){.karaoke-video-mode .karaoke-header{gap:4px}.karaoke-video-mode .karaoke-header .karaoke-video-trigger-host:not(:empty){gap:3px}.karaoke-video-mode .karaoke-heading h1{font-size:14px}}
+
+/* Estimated position for untimed lyrics: an in-flow-coordinate marker, not a fixed center guide. */
+.plain-lyrics{position:relative}
+.plain-lyric-position{position:absolute;inset-inline:0;height:0;border-top:2px dashed var(--accent,#c7b5ff);opacity:.9;pointer-events:none;z-index:1;transform:translateY(2px)}
+.plain-lyric-position[hidden]{display:none}
+.karaoke-video-mode .plain-lyric-position{border-color:#d0c0ff}

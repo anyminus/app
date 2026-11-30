@@ -755,7 +755,7 @@ test('share recording sound preset, confirm exact version, reject cancellation a
  await page.goto(link);await expect(dialog).toBeVisible();await dialog.getByRole('button',{name:'Да',exact:true}).click();await expect(dialog).toHaveCount(0);expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus.video.voice-effects.v1')!).echo)).toBe(27);
 });
 
-test('untimed video lyrics retain interior padding, clear edges and seek-driven scrolling',async({page})=>{
+test('untimed video lyrics retain interior padding, estimated marker, clear edges and seek-driven scrolling',async({page})=>{
  await page.addInitScript(()=>localStorage.setItem('anyminus:autoscroll','true'));
  await mockApi(page);
  const text=Array.from({length:40},(_,i)=>'Plain line '+(i+1)).join('\n');
@@ -772,7 +772,7 @@ test('untimed video lyrics retain interior padding, clear edges and seek-driven 
   await expect(lyrics).toHaveCSS('mask-image','none');await expect(lyrics).toHaveCSS('background-image','none');
   const panel=(await lyrics.boundingBox())!,header=(await page.locator('.karaoke-top').boundingBox())!,dock=(await page.locator('.karaoke-dock').boundingBox())!;expect(panel.y).toBeGreaterThanOrEqual(header.y+header.height+4);expect(panel.y+panel.height).toBeLessThanOrEqual(dock.y-6);
  }
- await seekTimeline(slider,4);await expect.poll(()=>lyrics.evaluate(el=>el.scrollTop)).toBeGreaterThan(100);
+ const marker=lyrics.locator('.plain-lyric-position');await expect(marker).toHaveAttribute('data-line','0');await expect(marker).toHaveCSS('border-top-style','dashed');await seekTimeline(slider,4);await expect.poll(()=>lyrics.evaluate(el=>el.scrollTop)).toBeGreaterThan(100);await expect.poll(async()=>Number(await marker.getAttribute('data-line'))).toBeGreaterThan(0);
  await slider.press('Home');await expect.poll(()=>lyrics.evaluate(el=>el.scrollTop)).toBe(0);
  await page.locator('.karaoke-header').getByRole('button',{name:'Закрыть',exact:true}).click();await expect(page.getByLabel('Предпросмотр камеры')).toHaveCount(0);
  await expect(lyrics).toHaveCSS('mask-image','none');
