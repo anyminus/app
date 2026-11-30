@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Owner decision (0.8.0, unreleased): place sound settings at the right edge of the video header, enlarge settings and camera icons from 22 to 26.4 CSS px (+20%) and their touch targets from 44 to 52.8 px; stack camera tools at the right. Move the close action to the right end of the bottom transport, aligned with the record button center, retaining share/favorite/seek/mixer and cancellation behavior. Storybook compact and default examples plus 320/390px E2E geometry checks. No change to audio, video export or semantic version; CI and physical iPhone acceptance pending.
+
 ## 0.8.0 — release consolidation
 - Consolidate 0.7.1–0.7.87 into the owner-approved production release: full-screen video, camera switching and supported PiP, dry stem playback, recording audio improvements, local file sharing, approximate lyric scrolling, Design System 2.0, seamless Telegram login and preset sharing. Publish Russian/English notes with original v1.2 brand logo and architecture link. Telegram Mini App is the sole promoted distribution channel; the underlying web host remains operational. App Store and dedicated CarPlay experiences are roadmap plans only. Wait for camera preview and seek readiness in intro countdown regression before asserting the initial position; preserve all countdown and lyric assertions. Release gated by CI and Pages. Stabilize the shared-position regression using a real timeline click after pause and confirmed reset, then individual keyboard steps to the exact 3.3-second position; all shared-link assertions remain unchanged.
 

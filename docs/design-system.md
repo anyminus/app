@@ -168,3 +168,8 @@ Pitch 0 and speed 1× mean dry playback: detach stretch DSP and reconnect indepe
 
 ### 0.7.65 — approximate untimed lyric scrolling
 Reuse the original pre-wrap plain paragraph and typography; logical source line spans provide geometry without changing the text. No active-line color or inferred timestamps. Interpolate measured line centers using actual song time and duration, clamp scrollTop to zero until the estimate passes viewport center, and to the real bottom. Recompute on ResizeObserver/font load; follow audio clock, pause/seek/speed, preserve manual scrolling for five seconds before smooth catch-up during playback. Existing auto-scroll toggle and reduced motion honored. Separate interactive Storybook examples in both themes with behavior tests; no changes to approved screenshot references. CI/device acceptance pending.
+
+
+## Recording controls — 0.8.0 Unreleased
+
+Owner decision (0.8.0, unreleased): place sound settings at the right edge of the video header, enlarge settings and camera icons from 22 to 26.4 CSS px (+20%) and their touch targets from 44 to 52.8 px; stack camera tools at the right. Move the close action to the right end of the bottom transport, aligned with the record button center, retaining share/favorite/seek/mixer and cancellation behavior. Storybook compact and default examples plus 320/390px E2E geometry checks. No change to audio, video export or semantic version; CI and physical iPhone acceptance pending.

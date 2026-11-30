@@ -176,3 +176,8 @@ History, favorites and playlists revalidate cached non-ready track IDs on entry/
 
 ### 0.7.65 — автопрокрутка TEXT
 - [~] Позиция / длительность × число непустых исходных строк; измерить центры с учётом переносов, интерполировать соседние, вычесть половину высоты видимой области и ограничить 0..maxScroll. Старт без движения, конец без лишнего пустого места. Истинный аудиочас, пауза, перемотка, скорость, resize/сворачивание микшера; ручная прокрутка удерживает управление 5 секунд и затем плавно возвращается при воспроизведении. Настройка автопрокрутки и reduced motion соблюдаются; пустые строки сохранены, не создаём LRC или ложное выделение. Storybook Player/Untimed lyrics dark/light, интерактивные проверки без обновления существующего эталона, unit/E2E. CI #375 success, новый CI и устройство pending.
+
+
+## Видеозапись — расположение управляющих кнопок (0.8.0, Unreleased)
+
+Owner decision (0.8.0, unreleased): place sound settings at the right edge of the video header, enlarge settings and camera icons from 22 to 26.4 CSS px (+20%) and their touch targets from 44 to 52.8 px; stack camera tools at the right. Move the close action to the right end of the bottom transport, aligned with the record button center, retaining share/favorite/seek/mixer and cancellation behavior. Storybook compact and default examples plus 320/390px E2E geometry checks. No change to audio, video export or semantic version; CI and physical iPhone acceptance pending.
