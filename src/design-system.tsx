@@ -1,6 +1,6 @@
 import {useLayoutEffect,useRef} from 'react';
 import type {ComponentPropsWithoutRef,FormEventHandler,KeyboardEvent,ReactNode,Ref} from 'react';
-import {Search,X,LoaderCircle,Check,UserRound,ChevronRight,ExternalLink} from 'lucide-react';
+import {Search,X,LoaderCircle,Check,UserRound,ChevronRight,ExternalLink,Instagram,Music2} from 'lucide-react';
 export function SettingsGroup({title,children}:{title:string;children:ReactNode}){
  return <section className="ds-settings-group"><h2 className="ds-section-label">{title}</h2><div className="ds-settings-surface">{children}</div></section>
 }
@@ -116,4 +116,9 @@ export function PlaylistSummary({title,subtitle,icon,eyebrow,action}:{title:stri
 /** Public documentation link: native anchor preserves normal browser navigation. */
 export function SettingsExternalLink({icon,label,href}:{icon:ReactNode;label:string;href:string}){
  return <a className="setting-row ds-settings-link ds-settings-external-link" href={href} target="_blank" rel="noopener noreferrer"><span className="ds-settings-icon" aria-hidden="true">{icon}</span><span className="ds-settings-copy">{label}</span><ExternalLink size={18} aria-hidden="true"/></a>
+}
+
+export type SocialPlatform='Instagram'|'TikTok';
+export function SocialPublishActions({label,instagramLabel,tiktokLabel,disabled,onPublish}:{label:string;instagramLabel:string;tiktokLabel:string;disabled?:boolean;onPublish:(platform:SocialPlatform)=>void}){
+ return <div className="ds-social-publish" role="group" aria-label={label}><Button variant="secondary" disabled={disabled} aria-label={instagramLabel} onClick={()=>onPublish('Instagram')}><Instagram size={17} aria-hidden="true"/>Instagram</Button><Button variant="secondary" disabled={disabled} aria-label={tiktokLabel} onClick={()=>onPublish('TikTok')}><Music2 size={17} aria-hidden="true"/>TikTok</Button></div>
 }

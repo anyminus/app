@@ -176,6 +176,12 @@ test('native Apple recording prefers MP4 and shares only the actual file with ma
  const payload=await page.evaluate(()=>Reflect.get(window,'__shareData') as {keys:string[];name:string;type:string;size:number});
  expect(payload.keys).toEqual(['files']);expect(payload.type).toBe('video/mp4');expect(payload.name).toMatch(/^AnyMinus-\d+\.mp4$/);expect(payload.name.endsWith(payload.type.split('/')[1])).toBe(true);expect(payload.size).toBeGreaterThan(1000);
  await page.evaluate(()=>Reflect.get(window,'__rejectShare')());await expect(page.getByText('Не удалось передать файл. Сохраните видео и прикрепите его в мессенджере.')).toBeVisible();await expect(save).toBeVisible();await expect(page.getByRole('button',{name:'Поделиться',exact:true})).toBeEnabled();
+ const instagram=page.getByRole('button',{name:'Опубликовать в Instagram'}),tiktok=page.getByRole('button',{name:'Опубликовать в TikTok'});
+ await instagram.click();await expect(tiktok).toBeDisabled();await expect(page.getByText(/Выберите Instagram в системном меню/)).toBeVisible();
+ expect(await page.evaluate(()=>Reflect.get(window,'__shareData'))).toEqual(payload);
+ await page.evaluate(()=>Reflect.get(window,'__rejectShare')());await expect(page.getByRole('link',{name:'Открыть Instagram'})).toHaveAttribute('href','https://www.instagram.com/');await expect(save).toBeVisible();await expect(tiktok).toBeEnabled();
+ await tiktok.click();await expect(instagram).toBeDisabled();expect(await page.evaluate(()=>Reflect.get(window,'__shareData'))).toEqual(payload);await page.evaluate(()=>Reflect.get(window,'__rejectShare')());await expect(page.getByRole('link',{name:'Открыть TikTok'})).toHaveAttribute('href','https://www.tiktok.com/upload');
+ await page.evaluate(()=>Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>false}));await tiktok.click();await expect(page.getByText('Сохраните видео, откройте TikTok и выберите файл для публикации.',{exact:true})).toBeVisible();await expect(save).toBeVisible();
 });
 
 test('iPhone without MP4 support never opens camera or falls back to WebM',async({page})=>{

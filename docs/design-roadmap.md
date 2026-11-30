@@ -167,3 +167,6 @@ History, favorites and playlists revalidate cached non-ready track IDs on entry/
 - [~] Матрица реального приложения (профиль/поиск) 5 языков × 2 темы × 4 ширины = 40 сочетаний; контроль переполнения, доступных имён/ARIA, размеров основных кнопок, контрастности токенов, клавиатуры и модальных состояний. Точечный axe-core, не полное WCAG соответствие. VoiceOver/TalkBack, масштабирование текста, другие экраны, физические устройства и адаптивная контрастность по обложке остаются отдельными задачами. Инструкция: docs/ui-quality.md.
 
 0.7.62: #372 had no jobs because the bootstrap expression contained a colon-space in an unquoted YAML scalar. Use folded YAML and the 0.7.62 bootstrap marker for the same initial owner-approved capture. All gates retained; first successful capture and comparison pending.
+
+### 0.7.63 — публикация готового видео
+- [~] Instagram/TikTok: два общих элемента SocialPublishActions 44px, пять языков, передача оригинального File только по нажатию через Web Share, выбор приложения пользователем. При недоступности или ошибке — сохранить и открыть соцсеть отдельной ссылкой; не обещать автоматическую публикацию. Видео остаётся локальным, обработка и прежние действия сохранены. Storybook/реестр/E2E. #373: 31 визуальный сценарий прошёл, 5 матриц упали из-за #fff; исправлен парсер и путь эталона, bootstrap 0.7.63, CI/устройства pending.

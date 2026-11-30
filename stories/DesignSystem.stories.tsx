@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {HeadphoneSurvey} from '../src/HeadphoneSurvey';
 import type {Meta,StoryObj} from '@storybook/react';
-import {SettingsGroup,NavigationItem,Button,IconButton,ScreenHeader,SearchField,Switch,Slider,SettingsRow,BottomSheet,StepperPanel,CaptureAction,RecordingBadge,DialogHeading,LoadingState,ErrorState,EmptyState,Notice,Toast,TrackRowLayout,ArtistCard,ArtistRail,TrackSkeleton,SettingsDisclosure,SettingsLink,ProfileSummary,PlaylistSummary,SettingsExternalLink} from '../src/design-system';
+import {SettingsGroup,NavigationItem,Button,IconButton,ScreenHeader,SearchField,Switch,Slider,SettingsRow,BottomSheet,StepperPanel,CaptureAction,RecordingBadge,DialogHeading,LoadingState,ErrorState,EmptyState,Notice,Toast,TrackRowLayout,ArtistCard,ArtistRail,TrackSkeleton,SettingsDisclosure,SettingsLink,ProfileSummary,PlaylistSummary,SettingsExternalLink,SocialPublishActions,type SocialPlatform} from '../src/design-system';
 import {House,Search,Heart,UserRound,ArrowLeft,Share2,History,Settings as SettingsIcon,Sun,ListMusic,Plus,Trash2,Bell,Network} from 'lucide-react';
 const meta={title:'Design System/Settings and navigation',component:SettingsGroup,decorators:[Story=><div className="app dark" style={{width:360,minHeight:0,padding:16}}><Story/></div>]} satisfies Meta<typeof SettingsGroup>;
 export default meta;
@@ -50,3 +50,7 @@ export const CompactArtistRailLight:StoryObj<typeof meta>={...CompactArtistRail,
 
 export const RecordingActive:StoryObj<typeof meta>={args:{title:'Active recording',children:<div style={{position:'relative',height:100,background:'var(--raised)',borderRadius:12}}><RecordingBadge/></div>}};
 export const ToastVisible:StoryObj<typeof meta>={args:{title:'Toast notification',children:<><p>Confirmation message</p><Toast>Settings saved</Toast></>}};
+
+function SocialPublishExample(){const [target,setTarget]=useState<SocialPlatform|null>(null);return <><SocialPublishActions label="Publish video" instagramLabel="Publish to Instagram" tiktokLabel="Publish to TikTok" onPublish={setTarget}/>{target&&<p role="status">Choose {target} in the share menu or save the file.</p>}<SocialPublishActions label="Sharing in progress" instagramLabel="Publish to Instagram" tiktokLabel="Publish to TikTok" disabled onPublish={()=>{}}/></>}
+export const VideoSocialPublish:StoryObj<typeof meta>={args:{title:'Publish recording',children:<SocialPublishExample/>}};
+export const VideoSocialPublishLight:StoryObj<typeof meta>={...VideoSocialPublish,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};

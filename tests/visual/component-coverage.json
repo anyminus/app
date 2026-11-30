@@ -27,6 +27,7 @@
     "SettingsLink": "ProfileScreen",
     "ProfileSummary": "ProfileScreen",
     "PlaylistSummary": "PlaylistScreen",
-    "SettingsExternalLink": "ProfileScreen"
+    "SettingsExternalLink": "ProfileScreen",
+    "SocialPublishActions": "VideoSocialPublish"
   }
 }

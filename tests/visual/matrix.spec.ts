@@ -12,7 +12,7 @@ async function geometry(page:Page,width:number){
 }
 async function contrast(page:Page){
  const pairs=await page.locator('.app').evaluate(el=>{
- const s=getComputedStyle(el);const lum=(value:string)=>{const h=value.trim().replace('#','');const rgb=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]};
+ const s=getComputedStyle(el);const lum=(value:string)=>{let h=value.trim().replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');const rgb=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]};
  return [['--text','--base'],['--text','--card'],['--muted','--card'],['--muted','--raised'],['--accent','--base'],['--accent','--raised'],['--on','--accent']].map(([fg,bg])=>{const a=lum(s.getPropertyValue(fg)),b=lum(s.getPropertyValue(bg));return {fg,bg,ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)}});
  });for(const p of pairs)expect(p.ratio,p.fg+' on '+p.bg).toBeGreaterThanOrEqual(4.5);
 }

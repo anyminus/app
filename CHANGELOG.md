@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.63 — 2026-11-30
+- Add Instagram and TikTok buttons for completed video, using existing native file-share path with destination-specific guidance, manual save/open fallback and no automatic upload or publication. Keep recording, mastering, generic sharing and local file retention unchanged. Five locales, shared component, Storybook and file-sharing E2E coverage. Fix CI #373 contrast parser for shorthand hex (#fff) and use supported Playwright snapshot path token; 31 Storybook/state checks passed, five matrix checks failed on the parser, original E2E and previews passed. Bootstrap remains pending; no thresholds weakened.
+
 ## 0.7.62 — 2026-11-30
 - Fix CI #372 workflow parsing: use a folded YAML scalar for the bootstrap expression containing colon-space. Continue the initial approved reference capture in 0.7.62; no quality checks disabled or thresholds changed.
 
