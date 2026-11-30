@@ -35,8 +35,8 @@ else
   fi
 fi
 if validate "$site/motion/media"; then
-  printf '{"count":10}\n' > "$site/motion/media/manifest.json"
-  echo "Motion gallery: 10 renders assembled."
+  # Expose only complete MP4/PNG pairs; older snapshots stay compatible.
+  node -e 'const fs=require("fs"),p=process.argv[1];const items=fs.readdirSync(p).filter(x=>x.endsWith(".mp4")&&fs.existsSync(p+"/"+x.slice(0,-4)+".png")).map(x=>x.slice(0,-4)).sort();fs.writeFileSync(p+"/manifest.json",JSON.stringify({count:items.length,items}));console.log("Motion gallery: "+items.length+" renders assembled.");' "$site/motion/media"
 else
   echo "::warning::Motion renders unavailable; gallery shell published without videos."
 fi
