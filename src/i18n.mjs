@@ -1,6 +1,15 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+"Сменить камеру":["Flip camera","Kamera wechseln","Cambiar cámara","Εναλλαγή κάμερας"],
+"Картинка в картинке":["Picture in picture","Bild im Bild","Imagen en imagen","Εικόνα σε εικόνα"],
+"Вторая камера":["Second camera","Zweite Kamera","Segunda cámara","Δεύτερη κάμερα"],
+"Две камеры одновременно недоступны в браузере iPhone/iPad.":["Two cameras at once are unavailable in the iPhone/iPad browser.","Zwei Kameras gleichzeitig sind im iPhone/iPad-Browser nicht verfügbar.","El navegador del iPhone/iPad no admite dos cámaras a la vez.","Δύο κάμερες ταυτόχρονα δεν είναι διαθέσιμες στο πρόγραμμα περιήγησης iPhone/iPad."],
+"Две камеры одновременно недоступны на этом устройстве.":["Two cameras at once are unavailable on this device.","Zwei Kameras gleichzeitig sind auf diesem Gerät nicht verfügbar.","Este dispositivo no admite dos cámaras a la vez.","Δύο κάμερες ταυτόχρονα δεν είναι διαθέσιμες σε αυτή τη συσκευή."],
+"Не удалось переключить камеру.":["Could not switch camera.","Kamerawechsel fehlgeschlagen.","No se pudo cambiar la cámara.","Αποτυχία αλλαγής κάμερας."],
+"Камера отключилась. Запись сохранена.":["Camera disconnected. Recording saved.","Kamera getrennt. Aufnahme gespeichert.","Cámara desconectada. Grabación guardada.","Η κάμερα αποσυνδέθηκε. Η εγγραφή αποθηκεύτηκε."],
+"Камера отключилась. Повторите запись.":["Camera disconnected. Try recording again.","Kamera getrennt. Aufnahme wiederholen.","Cámara desconectada. Vuelve a grabar.","Η κάμερα αποσυνδέθηκε. Δοκιμάστε ξανά."],
+"Вторая камера отключилась.":["Second camera disconnected.","Zweite Kamera getrennt.","Segunda cámara desconectada.","Η δεύτερη κάμερα αποσυνδέθηκε."],
 "Поделиться настройками звука":["Share sound settings","Toneinstellungen teilen","Compartir ajustes de sonido","Κοινοποίηση ρυθμίσεων ήχου"],
 "Получатель сможет применить настройки только в той же версии приложения.":["The recipient can apply settings only in the same app version.","Der Empfänger kann die Einstellungen nur in derselben App-Version anwenden.","El destinatario solo puede aplicar los ajustes en la misma versión.","Ο παραλήπτης μπορεί να εφαρμόσει τις ρυθμίσεις μόνο στην ίδια έκδοση."],
 "Ссылка на настройки звука":["Sound settings link","Link zu Toneinstellungen","Enlace de ajustes de sonido","Σύνδεσμος ρυθμίσεων ήχου"],

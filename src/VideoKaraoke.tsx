@@ -5,7 +5,7 @@ import {HeadphoneSurvey} from './HeadphoneSurvey';
 import {t as trUi} from './i18n.mjs';
 import {createPortal} from 'react-dom';
 import {useEffect,useImperativeHandle,useLayoutEffect,useRef,useState,type RefObject,type Ref,type CSSProperties} from 'react';
-import {Video,Download,X,Share2,Settings,Play,Music2,MicVocal} from 'lucide-react';
+import {Video,Download,X,Share2,Settings,Play,Music2,MicVocal,SwitchCamera,PictureInPicture2} from 'lucide-react';
 import {readAccountRecording,useRecordingAccount,readGuestMonitor,saveGuestMonitor,readGuestVideoOptions,saveGuestVideoOptions} from './recordingAccount';
 import {readAudioOutputMode,isCarPlayMode} from './audioOutputMode';
 import {RemoteAudio,playbackSession} from './RemoteAudio';
@@ -14,7 +14,7 @@ import {loadMastering,saveMastering,loadMasterTarget,saveMasterTarget,masterReco
 import {loadSmartLatency,saveSmartLatency} from './smartLatency';
 import {loadSmartVocal,saveSmartVocal,type SmartVocalSettings,type SmartVocalReading} from './smartVocal';
 import {loadSync,saveSync,loadMonitorBoost,saveMonitorBoost,resolveDelay,usesCarPlayEstimate,boundedDelay,delayedClock,loadRecordingLevels,saveRecordingLevels,boundedLevel,loadVoiceEffects,saveVoiceEffects,boundedVoiceEffects,defaultVoiceEffects,type VoiceEffects,type RecordingLevels,type SyncSettings,type SyncMode,type AudioDiagnostics,type ClockSample} from './recordingSync';
-import {drawKaraokeFrame,overlaySupported,resetVideoMotion,type TimedLine} from './videoOverlay';
+import {drawKaraokeFrame,overlaySupported,resetVideoMotion,type TimedLine,type CameraLayout} from './videoOverlay';
 import {createFaceMask,type FaceMask,type MaskStatus} from './faceMask';
 import {startStemCapture,type StemKind} from './recordingStems';
 import {bleedModes,loadBleedMode,saveBleedMode,micPreferences,type BleedMode} from './musicBleed';
@@ -25,6 +25,8 @@ type Phase='idle'|'permission'|'preview'|'starting'|'recording'|'finishing'|'res
 export type VideoTransport={toggle:()=>void};
 export type VideoControlState={phase:Phase;blocked:boolean};
 type Props={accountToken?:string|null;triggerHost:HTMLDivElement|null;ref:Ref<VideoTransport>;onTransportReady:(ready:boolean)=>void;onRecordControl:(state:VideoControlState)=>void;audio:RefObject<RemoteAudio|null>;lyrics:readonly TimedLine[];seekRevision:RefObject<number>;playing:boolean;title:string;artist:string;disabled:boolean;onMode:(active:boolean)=>void;onPrepare:()=>Promise<void>;onStart:()=>Promise<boolean|undefined>;onStop:()=>void};
+type Facing='user'|'environment';
+const opposite=(facing:Facing):Facing=>facing==='user'?'environment':'user';
 type CaptureProfile={fps:number;width:number;height:number;bitrate:number};
 const standardProfile:CaptureProfile={fps:30,width:1280,height:720,bitrate:2800000};
 const mp4=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4'];
@@ -84,7 +86,7 @@ function startRecorder(stream:MediaStream,overlay:boolean,profile:CaptureProfile
 export function VideoKaraoke(props:Props){
  const [cameraRatio,setCameraRatio]=useState(16/9);
  const frameStyle={'--camera-ratio':cameraRatio} as CSSProperties;
- function updateCameraRatio(video:HTMLVideoElement){if(video.videoWidth>0&&video.videoHeight>0)setCameraRatio(video.videoWidth/video.videoHeight);}
+ function updateCameraRatio(video:HTMLVideoElement){if(canvasStream.current)return;if(video.videoWidth>0&&video.videoHeight>0)setCameraRatio(video.videoWidth/video.videoHeight);}
  const [phase,setPhase]=useState<Phase>('idle'),[error,setError]=useState(''),[result,setResult]=useState<{url:string;file:File}|null>(null);
  const [viewOpen,setViewOpen]=useState(false);
  const [surveyOpen,setSurveyOpen]=useState(false);
@@ -136,6 +138,49 @@ export function VideoKaraoke(props:Props){
  useEffect(()=>{if(phase!=='preview')return;refreshDiagnostics();const refresh=()=>refreshDiagnostics();const timer=window.setInterval(refresh,1000);navigator.mediaDevices?.addEventListener?.('devicechange',refresh);return()=>{clearInterval(timer);navigator.mediaDevices?.removeEventListener?.('devicechange',refresh);};},[phase]);
  useEffect(()=>{let live=true;setOutputName(trUi('Не определён браузером'));const id=diagnostics?.sinkId;if(id&&syncOpen){void navigator.mediaDevices?.enumerateDevices?.().then(devices=>{if(live)setOutputName(devices.find(device=>device.kind==='audiooutput'&&device.deviceId===id)?.label||trUi('Системное устройство'));}).catch(()=>{});}return()=>{live=false};},[diagnostics?.sinkId,syncOpen]);
  const videoOnlyPreview=useRef<MediaStream|null>(null);
+ const [facing,setFacing]=useState<Facing>('user'),[pipOn,setPipOn]=useState(false),[cameraChanging,setCameraChanging]=useState(false);
+ const cameraFacing=useRef<Facing>('user'),secondaryCamera=useRef<MediaStream|null>(null),pipPreview=useRef<HTMLVideoElement|null>(null),changingCamera=useRef(false),fixedCanvas=useRef<{width:number;height:number}|undefined>(undefined);
+ const setPrimaryFacing=(value:Facing)=>{cameraFacing.current=value;setFacing(value)};
+ function attachVideo(element:HTMLVideoElement|null,stream:MediaStream|null){if(element&&element.srcObject!==stream){element.srcObject=stream;if(stream)void element.play().catch(()=>{});}}
+ function cameraLayout():CameraLayout{return {mirror:cameraFacing.current==='user',fixedSize:fixedCanvas.current,pip:secondaryCamera.current&&pipPreview.current?{video:pipPreview.current,mirror:cameraFacing.current==='environment'}:undefined};}
+ function primaryMask(){return cameraFacing.current==='user'?faceMask.current?.draw:undefined;}
+ function detachSecondary(){secondaryCamera.current?.getTracks().forEach(t=>t.stop());secondaryCamera.current=null;attachVideo(pipPreview.current,null);setPipOn(false);}
+ function watchPrimary(track:MediaStreamTrack,stream:MediaStream){track.addEventListener('ended',()=>{if(!mounted.current||camera.current!==stream||!stream.getTracks().includes(track)||(track.kind==='video'&&changingCamera.current))return;if(recorder.current)finish(trUi('Камера или микрофон отключились.'));else{cancel();setError(trUi('Камера или микрофон отключились.'));}},{once:true});}
+ async function requestFacing(value:Facing){const requested=requestedProfile();const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{exact:value},width:{ideal:requested.width},height:{ideal:requested.height},frameRate:{ideal:requested.fps,max:requested.fps}}});const track=stream.getVideoTracks()[0];if(!track||track.readyState!=='live'||(track.getSettings().facingMode&&track.getSettings().facingMode!==value)){stream.getTracks().forEach(t=>t.stop());throw Error('Camera facing unavailable');}return stream;}
+ function installPrimary(stream:MediaStream,next:MediaStream,value:Facing){const track=next.getVideoTracks()[0];for(const old of stream.getVideoTracks())stream.removeTrack(old);stream.addTrack(track);watchPrimary(track,stream);videoOnlyPreview.current=new MediaStream([track]);setPrimaryFacing(value);attachVideo(preview.current,videoOnlyPreview.current);}
+ async function waitCameraFrame(video:HTMLVideoElement|null,track:MediaStreamTrack,valid:()=>boolean){const deadline=performance.now()+2200;while(valid()&&performance.now()<deadline){if(track.readyState!=='live')return false;if(!track.muted&&video&&video.readyState>=2&&video.videoWidth>0&&video.videoHeight>0)return true;await new Promise<void>(resolve=>window.setTimeout(resolve,60));}return false;}
+ async function recoverPrimary(stream:MediaStream,value:Facing,valid:()=>boolean){if(!valid())return;try{for(const t of stream.getVideoTracks()){stream.removeTrack(t);t.stop();}const recovered=await requestFacing(value);if(!valid()){recovered.getTracks().forEach(t=>t.stop());return;}installPrimary(stream,recovered,value);if(!await waitCameraFrame(preview.current,recovered.getVideoTracks()[0],valid))throw Error('No recovered frame');}catch{if(!valid())return;if(recorder.current)finish(trUi('Камера отключилась. Запись сохранена.'));else{cancel();setError(trUi('Камера отключилась. Повторите запись.'));}}}
+ async function flipCamera(){
+  const stream=camera.current;if(!stream||changingCamera.current||!(phase==='preview'||phase==='recording'))return;
+  const id=generation.current,valid=()=>mounted.current&&generation.current===id&&camera.current===stream&&!finalizing.current&&!document.hidden,oldFacing=cameraFacing.current,nextFacing=opposite(oldFacing);
+  changingCamera.current=true;setCameraChanging(true);setError('');
+  try{
+   if(secondaryCamera.current){const old=stream.getVideoTracks()[0],next=secondaryCamera.current;const nextTrack=next.getVideoTracks()[0];if(!old||!nextTrack||nextTrack.readyState!=='live')throw Error('Secondary camera unavailable');
+    secondaryCamera.current=new MediaStream([old]);installPrimary(stream,next,nextFacing);attachVideo(pipPreview.current,secondaryCamera.current);
+   }else{
+    for(const t of stream.getVideoTracks()){stream.removeTrack(t);t.stop();}
+    const next=await requestFacing(nextFacing);if(!valid()){next.getTracks().forEach(t=>t.stop());return;}installPrimary(stream,next,nextFacing);
+    if(!await waitCameraFrame(preview.current,next.getVideoTracks()[0],valid))throw Error('Camera frame unavailable');
+   }
+  }catch{if(!valid())return;detachSecondary();await recoverPrimary(stream,oldFacing,valid);if(valid()&&!finalizing.current)setError(trUi('Не удалось переключить камеру.'));}
+  finally{if(camera.current===stream){changingCamera.current=false;setCameraChanging(false);}}
+ }
+ async function toggleDualCamera(){
+  const stream=camera.current;if(!stream||changingCamera.current||!(phase==='preview'||phase==='recording'))return;
+  if(secondaryCamera.current){detachSecondary();return;}
+  // WebKit on iPhone/iPad cannot reliably keep two capture devices active.
+  // Never probe the second camera there during a live recording: it may end the first track.
+  if(appleMobile()){setError(trUi('Две камеры одновременно недоступны в браузере iPhone/iPad.'));return;}
+  const id=generation.current,value=cameraFacing.current,primary=stream.getVideoTracks()[0],valid=()=>mounted.current&&generation.current===id&&camera.current===stream&&!finalizing.current&&!document.hidden;
+  changingCamera.current=true;setCameraChanging(true);setError('');
+  try{
+   const next=await requestFacing(opposite(value));if(!valid()){next.getTracks().forEach(t=>t.stop());return;}const track=next.getVideoTracks()[0];
+   if(primary?.getSettings().deviceId&&primary.getSettings().deviceId===track.getSettings().deviceId){next.getTracks().forEach(t=>t.stop());throw Error('Same camera');}
+   secondaryCamera.current=next;attachVideo(pipPreview.current,next);setPipOn(true);
+   if(!await waitCameraFrame(pipPreview.current,track,valid)||!primary||primary.readyState!=='live'||primary.muted)throw Error('Dual camera unavailable');
+  }catch{if(!valid())return;detachSecondary();if(!primary||primary.readyState!=='live'||primary.muted)await recoverPrimary(stream,value,valid);if(valid()&&!finalizing.current)setError(trUi('Две камеры одновременно недоступны на этом устройстве.'));}
+  finally{if(camera.current===stream){changingCamera.current=false;setCameraChanging(false);}}
+ }
  const [sharing,setSharing]=useState(false),[shareHint,setShareHint]=useState(''),[socialTarget,setSocialTarget]=useState<SocialPlatform|null>(null);const shareBusy=useRef(false),shareAttempt=useRef(0);
  const [maskEnabled,setMaskEnabled]=useState(()=>accountInitial?.maskEnabled??readGuestVideoOptions().maskEnabled),[maskStatus,setMaskStatus]=useState<MaskStatus>('loading');
  const maskLabel=maskStatus==='loading'?'Загрузка маски…':maskStatus==='searching'?'Маска: поиск лица…':maskStatus==='eyes'?'Маска: глаза найдены':maskStatus==='face'?'Маска: лицо найдено (приближённо)':'Маска недоступна. Запись без маски.';
@@ -154,8 +199,8 @@ export function VideoKaraoke(props:Props){
  const latest=useRef(props);latest.current=props;
  const mounted=useRef(false),generation=useRef(0),camera=useRef<MediaStream|null>(null),preview=useRef<HTMLVideoElement|null>(null),recorder=useRef<MediaRecorder|null>(null),mix=useRef<Awaited<ReturnType<RemoteAudio['createRecordingMix']>>|null>(null),url=useRef(''),chunks=useRef<Blob[]>([]),bytes=useRef(0),stopReason=useRef(''),starting=useRef(false);
  const account=useRecordingAccount(props.accountToken,value=>{if(phase!=='idle'&&phase!=='permission'&&phase!=='preview')return;setMaskEnabled(value.maskEnabled);setIncludeLyrics(value.includeLyrics);setLevels(value.levels);setVoiceEffects(value.effects);setMonitorBoost(value.monitorBoost);setSyncSettings(value[syncField]);setSmart(value.smart);setSmartLatency(value.smartLatency);setHiFi(musicSessionOverride()?'music':value.hifi);setMastering(value.mastering);setVocalMonitorVolume(value.vocalMonitorVolume);setVocalMonitorPreferred(value.vocalMonitorPreferred);});
- function releaseCanvas(){resetVideoMotion(canvas.current);resetVideoMotion(displayCanvas.current);canvasStream.current?.getTracks().forEach(t=>t.stop());canvasStream.current=null;}
- function release(){if(mounted.current)setVocalMonitor(false);clearTimeout(tailTimer.current);tailTimer.current=undefined;clockHistory.current=[];recordDelay.current=0;releaseCanvas();const hadMix=!!mix.current;mix.current?.close();mix.current=null;const stream=camera.current;camera.current=null;videoOnlyPreview.current=null;if(preview.current)preview.current.srcObject=null;stream?.getTracks().forEach(t=>t.stop());const audio=latest.current.audio.current;if(audio)audio.restorePlaybackSession();else playbackSession();if((hadMix||stream)&&appleMobile())audio?.markOutputStalled(false);}
+ function releaseCanvas(){fixedCanvas.current=undefined;resetVideoMotion(canvas.current);resetVideoMotion(displayCanvas.current);canvasStream.current?.getTracks().forEach(t=>t.stop());canvasStream.current=null;}
+ function release(){if(mounted.current)setVocalMonitor(false);clearTimeout(tailTimer.current);tailTimer.current=undefined;clockHistory.current=[];recordDelay.current=0;releaseCanvas();const hadMix=!!mix.current;mix.current?.close();mix.current=null;const stream=camera.current;camera.current=null;videoOnlyPreview.current=null;secondaryCamera.current?.getTracks().forEach(t=>t.stop());secondaryCamera.current=null;attachVideo(pipPreview.current,null);changingCamera.current=false;if(mounted.current){setPipOn(false);setCameraChanging(false);}if(preview.current)preview.current.srcObject=null;stream?.getTracks().forEach(t=>t.stop());const audio=latest.current.audio.current;if(audio)audio.restorePlaybackSession();else playbackSession();if((hadMix||stream)&&appleMobile())audio?.markOutputStalled(false);}
  function closeViewer(){previewResult.current?.pause();setViewOpen(false);}
  useEffect(()=>{if(!viewOpen)return;const dialog=viewer.current;if(!dialog)return;dialog.showModal();return()=>{previewResult.current?.pause();if(dialog.open)dialog.close();viewButton.current?.focus();};},[viewOpen]);
  function clearResult(){clearStems();masterAbort.current?.abort();masterAbort.current=null;setMasterProgress(null);setMasterStats(null);setMasterMessage('');closeViewer();shareAttempt.current++;shareBusy.current=false;setSharing(false);setShareHint('');setSocialTarget(null);if(url.current)URL.revokeObjectURL(url.current);url.current='';setResult(null);}
@@ -187,20 +232,21 @@ export function VideoKaraoke(props:Props){
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;clearStems();masterAbort.current?.abort();masterAbort.current=null;generation.current++;clearTimeout(finishTimer.current);clearTimeout(tailTimer.current);const r=recorder.current;recorder.current=null;if(r){r.ondataavailable=null;r.onstop=null;r.onerror=null;try{if(r.state!=='inactive')r.stop();}catch{}}release();if(url.current)URL.revokeObjectURL(url.current);}},[]);
  useImperativeHandle(props.ref,()=>({toggle:()=>{if(phase==='preview')void start();else if(phase==='recording')finish();}}));
  useLayoutEffect(()=>{latest.current.onTransportReady(phase==='preview'||phase==='recording');},[phase]);
- useLayoutEffect(()=>{latest.current.onRecordControl({phase,blocked:phase==='preview'?account.status==='loading':phase!=='recording'});},[phase,account.status]);
+ useLayoutEffect(()=>{latest.current.onRecordControl({phase,blocked:phase==='preview'?account.status==='loading'||cameraChanging:phase!=='recording'});},[phase,account.status,cameraChanging]);
  useEffect(()=>{const video=preview.current,stream=videoOnlyPreview.current;if(video&&stream&&video.srcObject!==stream){video.srcObject=stream;void video.play().catch(()=>{});}},[phase]);
  useEffect(()=>{if(phase==='recording'&&!props.playing)finish();},[phase,props.playing]);
+ useEffect(()=>{if(!pipOn||!(phase==='preview'||phase==='recording'))return;let invalidSince=0;const timer=window.setInterval(()=>{if(changingCamera.current)return;const track=secondaryCamera.current?.getVideoTracks()[0];if(track?.readyState==='live'&&!track.muted){invalidSince=0;return;}if(!invalidSince)invalidSince=performance.now();if(performance.now()-invalidSince>1000){detachSecondary();setError(trUi('Вторая камера отключилась.'));}},300);return()=>clearInterval(timer);},[pipOn,phase]);
  useEffect(()=>{
   if(!showOverlay||!(phase==='preview'||phase==='starting'||phase==='recording'||phase==='finishing')){resetVideoMotion(canvas.current);return;}
   let raf=0,nextFrame=0,nextDisplay=0;const period=1000/profile.current.fps;const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
   // Keep an absolute cadence instead of accumulating rAF quantization error.
-  function tick(now:number){if(now+1>=nextFrame){nextFrame=nextFrame===0?now+period:nextFrame+Math.max(1,Math.floor((now+1-nextFrame)/period)+1)*period;const cv=canvas.current,vid=preview.current,p=latest.current;if(cv&&vid)try{const sample=delayedClock(clockHistory.current,{time:now,position:p.audio.current?.position??0,revision:p.seekRevision.current},phase==='preview'?0:recordDelay.current);drawKaraokeFrame(cv,vid,visibleLyrics(p,phase==='preview'),sample.position,{title:p.title,artist:p.artist},undefined,sample.revision,now,(p.playing||phase==='finishing')&&!reduced.matches,p.audio.current?.speed??1,faceMask.current?.draw);const screen=displayCanvas.current;if(screen&&now>=nextDisplay){nextDisplay=now+(phase==='preview'?period:1000/15);const box=screen.getBoundingClientRect(),root=screen.closest('.karaoke-screen'),top=root?.querySelector('.karaoke-top')?.getBoundingClientRect(),dock=root?.querySelector('.karaoke-dock')?.getBoundingClientRect();if(box.width>0&&box.height>0)drawKaraokeFrame(screen,vid,p.lyrics,p.audio.current?.position??0,{title:p.title,artist:p.artist},undefined,p.seekRevision.current,now,(p.playing||phase==='finishing')&&!reduced.matches,p.audio.current?.speed??1,faceMask.current?.draw,{width:box.width,height:box.height,top:Math.max(0,(top?.bottom??box.top)-box.top),bottom:Math.max(0,box.bottom-(dock?.top??box.bottom))});}}catch{/* temporary missing camera frame */}}raf=requestAnimationFrame(tick);}
+  function tick(now:number){if(now+1>=nextFrame){nextFrame=nextFrame===0?now+period:nextFrame+Math.max(1,Math.floor((now+1-nextFrame)/period)+1)*period;const cv=canvas.current,vid=preview.current,p=latest.current;if(cv&&vid)try{const sample=delayedClock(clockHistory.current,{time:now,position:p.audio.current?.position??0,revision:p.seekRevision.current},phase==='preview'?0:recordDelay.current);drawKaraokeFrame(cv,vid,visibleLyrics(p,phase==='preview'),sample.position,{title:p.title,artist:p.artist},undefined,sample.revision,now,(p.playing||phase==='finishing')&&!reduced.matches,p.audio.current?.speed??1,primaryMask(),undefined,cameraLayout());const screen=displayCanvas.current;if(screen&&now>=nextDisplay){nextDisplay=now+(phase==='preview'?period:1000/15);const box=screen.getBoundingClientRect(),root=screen.closest('.karaoke-screen'),top=root?.querySelector('.karaoke-top')?.getBoundingClientRect(),dock=root?.querySelector('.karaoke-dock')?.getBoundingClientRect();if(box.width>0&&box.height>0)drawKaraokeFrame(screen,vid,p.lyrics,p.audio.current?.position??0,{title:p.title,artist:p.artist},undefined,p.seekRevision.current,now,(p.playing||phase==='finishing')&&!reduced.matches,p.audio.current?.speed??1,primaryMask(),{width:box.width,height:box.height,top:Math.max(0,(top?.bottom??box.top)-box.top),bottom:Math.max(0,box.bottom-(dock?.top??box.bottom))},cameraLayout());}}catch{/* temporary missing camera frame */}}raf=requestAnimationFrame(tick);}
   raf=requestAnimationFrame(tick);return()=>cancelAnimationFrame(raf);
  },[showOverlay,phase,includeLyrics]);
  useEffect(()=>{const hidden=()=>{if(!document.hidden)return;setSurveyOpen(false);if(recorder.current)finish(trUi('Запись остановлена: приложение свернули.'));else if(camera.current){cancel();setError(trUi('Камера отключена: приложение свернули.'));}};document.addEventListener('visibilitychange',hidden);return()=>document.removeEventListener('visibilitychange',hidden);},[]);
  async function enable(){
   setError('');setMicProcessingWarning(false);setBleedWarning('');setSyncOpen(false);setDiagnostics(null);setAppliedDelay(0);clearResult();if(!supported){setError(trUi('Ваш телефон или браузер не поддерживает видеокараоке. Откройте AnyMinus в актуальном Chrome или Safari.'));return;}
-  const id=++generation.current;setCameraRatio(16/9);setPhase('permission');props.onMode(true);
+  const id=++generation.current;setPrimaryFacing('user');setCameraRatio(16/9);setPhase('permission');props.onMode(true);
   try{await props.onPrepare();if(!mounted.current||generation.current!==id)return;playbackSession(hifi==='auto'||hifi==='reset'||hifi==='music'?'auto':'play-and-record');
    let stream:MediaStream;const requested=requestedProfile();
    // Music capture rather than voice-call processing. These are preferences;
@@ -209,9 +255,9 @@ export function VideoKaraoke(props:Props){
    try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'user'},width:{ideal:requested.width},height:{ideal:requested.height},frameRate:{ideal:requested.fps,max:requested.fps}},audio:audioConstraints});}
    catch(e){if(!(e instanceof DOMException)||!['OverconstrainedError','NotSupportedError','TypeError'].includes(e.name))throw e;if(!mounted.current||generation.current!==id)return;stream=await navigator.mediaDevices.getUserMedia({video:true,audio:audioConstraints});}
    if(!stream.getVideoTracks().some(t=>t.readyState==='live')||!stream.getAudioTracks().some(t=>t.readyState==='live')){stream.getTracks().forEach(t=>t.stop());throw new DOMException('Camera or microphone unavailable','NotFoundError');}
-   if(!mounted.current||generation.current!==id||document.hidden){stream.getTracks().forEach(t=>t.stop());if(mounted.current&&generation.current===id)cancel();return;}camera.current=stream;profile.current=cameraProfile(stream.getVideoTracks()[0],requested);
+   if(!mounted.current||generation.current!==id||document.hidden){stream.getTracks().forEach(t=>t.stop());if(mounted.current&&generation.current===id)cancel();return;}camera.current=stream;const actualFacing=stream.getVideoTracks()[0].getSettings().facingMode;setPrimaryFacing(actualFacing==='environment'?'environment':'user');profile.current=cameraProfile(stream.getVideoTracks()[0],requested);
    videoOnlyPreview.current=new MediaStream(stream.getVideoTracks());
-   for(const t of stream.getTracks())t.addEventListener('ended',()=>{if(!mounted.current||camera.current!==stream)return;if(recorder.current)finish(trUi('Камера или микрофон отключились.'));else{cancel();setError(trUi('Камера или микрофон отключились.'));}},{once:true});
+   for(const t of stream.getTracks())watchPrimary(t,stream);
    const processing=await verifyMicrophone(stream.getAudioTracks().find(t=>t.readyState==='live')!,bleedMode);
    if(!mounted.current||generation.current!==id||camera.current!==stream)return;
    setMicProcessingWarning(processing);setPhase('preview');
@@ -220,7 +266,7 @@ export function VideoKaraoke(props:Props){
    else if(name==='NotAllowedError'||name==='SecurityError')setError(trUi('Разрешите доступ к камере и микрофону.'));else if(name==='NotReadableError'||name==='AbortError')setError(trUi('Камера или микрофон заняты либо недоступны. Закройте другие приложения и повторите.'));else setError(trUi('Не удалось включить камеру или микрофон. Попробуйте открыть сайт в Chrome или Safari.'));}
  }
  async function start(){
-  if(account.status==='loading'||props.disabled||!camera.current||!props.audio.current||recorder.current||starting.current)return;starting.current=true;masterTake.current=mastering;masterTargetTake.current=masterTarget;const id=generation.current;const source=camera.current;recordLyrics.current=includeLyrics&&canIncludeLyrics;setError('');setPhase('starting');chunks.current=[];bytes.current=0;stopReason.current='';
+  if(changingCamera.current||account.status==='loading'||props.disabled||!camera.current||!props.audio.current||recorder.current||starting.current)return;starting.current=true;masterTake.current=mastering;masterTargetTake.current=masterTarget;const id=generation.current;const source=camera.current;recordLyrics.current=includeLyrics&&canIncludeLyrics;setError('');setPhase('starting');chunks.current=[];bytes.current=0;stopReason.current='';
   try{
    if(apple&&captureUsed.current)props.audio.current.markOutputStalled(false);
    const track=source.getAudioTracks().find(t=>t.readyState==='live');if(!track)throw Error(trUi('Микрофон отключён'));
@@ -240,13 +286,13 @@ export function VideoKaraoke(props:Props){
     if(!cv||!vid)throw Error(trUi('Предпросмотр камеры недоступен.'));
     // Permission resolution is not proof that a decoded camera frame exists.
     const deadline=performance.now()+2500;
-    while(!drawKaraokeFrame(cv,vid,visibleLyrics(latest.current,false),props.audio.current?.position??0,{title:latest.current.title,artist:latest.current.artist},undefined,latest.current.seekRevision.current,performance.now(),false,props.audio.current?.speed??1,faceMask.current?.draw)){
+    while(!drawKaraokeFrame(cv,vid,visibleLyrics(latest.current,false),props.audio.current?.position??0,{title:latest.current.title,artist:latest.current.artist},undefined,latest.current.seekRevision.current,performance.now(),false,props.audio.current?.speed??1,primaryMask(),undefined,cameraLayout())){
      if(!mounted.current||generation.current!==id||camera.current!==source)return;
      if(performance.now()>=deadline)throw Error(trUi('Камера не передала первый кадр. Повторите запуск записи.'));
      await new Promise<void>(resolve=>window.setTimeout(resolve,50));
     }
     if(!mounted.current||generation.current!==id||camera.current!==source)return;
-    try{canvasStream.current=cv.captureStream(profile.current.fps);videoTracks=canvasStream.current.getVideoTracks();if(!videoTracks.some(t=>t.readyState==='live'))throw Error('Canvas track unavailable');drawKaraokeFrame(cv,vid,visibleLyrics(latest.current,false),props.audio.current?.position??0,{title:latest.current.title,artist:latest.current.artist},undefined,latest.current.seekRevision.current,performance.now(),false,props.audio.current?.speed??1,faceMask.current?.draw);}
+    try{fixedCanvas.current={width:cv.width,height:cv.height};canvasStream.current=cv.captureStream(profile.current.fps);videoTracks=canvasStream.current.getVideoTracks();if(!videoTracks.some(t=>t.readyState==='live'))throw Error('Canvas track unavailable');drawKaraokeFrame(cv,vid,visibleLyrics(latest.current,false),props.audio.current?.position??0,{title:latest.current.title,artist:latest.current.artist},undefined,latest.current.seekRevision.current,performance.now(),false,props.audio.current?.speed??1,primaryMask(),undefined,cameraLayout());}
     catch{releaseCanvas();throw Error(trUi('Не удалось создать видеопоток с оформлением. Повторите запись.'));}
     for(const track of videoTracks)track.addEventListener('ended',()=>{if(mounted.current&&recorder.current?.state==='recording')finish(trUi('Видеопоток с текстом прерван.'));},{once:true});
    }
@@ -278,7 +324,7 @@ export function VideoKaraoke(props:Props){
   {phase==='idle'&&<>{props.triggerHost&&createPortal(<><button className="video-karaoke-trigger" type="button" aria-label={trUi("Записать видео")} title={trUi("Записать видео")} disabled={props.disabled||!supported} onClick={()=>{if(showHeadphoneSurvey)setSurveyOpen(true);else if(!latest.current.disabled&&supported&&!document.hidden)void enable()}}><Video size={22} aria-hidden="true"/><span className="video-trigger-label">{trUi("Записать видео")}</span></button></>,props.triggerHost)}{!supported&&!error&&<p className="video-karaoke-error" role="status">{missingMP4?trUi('В этом браузере iPhone/iPad недоступна запись MP4. Видеокараоке отключено.'):missingCanvas?trUi('Браузер не поддерживает запись видео с оформлением.'):trUi('Ваш телефон или браузер не поддерживает видеокараоке. Попробуйте Chrome или Safari.')}</p>}</>}
  {props.triggerHost&&(active||phase==='permission')&&createPortal(<>{(phase==='preview'||phase==='recording')&&<button type="button" className="icon-button video-mode-settings" aria-label={trUi("Настройки звука")} title={trUi("Настройки звука")} aria-expanded={syncOpen} aria-controls="video-sync-settings" onClick={()=>{refreshDiagnostics();setSyncOpen(o=>!o)}}><Settings size={22} aria-hidden="true"/></button>}<button type="button" className="icon-button video-mode-close" aria-label={trUi('Закрыть')} title={trUi('Закрыть')} disabled={phase==='finishing'} onClick={cancel}><X size={24} aria-hidden="true"/></button></>,props.triggerHost)}
  {phase==='permission'&&<div className="video-karaoke-actions"><span role="status">{trUi("Разрешите камеру и микрофон…")}</span></div>}
-  {active&&<div className="video-karaoke-panel video-capture-panel" style={frameStyle}><div className="video-karaoke-preview" style={frameStyle}><video ref={preview} autoPlay muted playsInline onLoadedMetadata={e=>updateCameraRatio(e.currentTarget)} onResize={e=>updateCameraRatio(e.currentTarget)} aria-label={trUi("Предпросмотр камеры")}/><canvas ref={canvas} className={showOverlay?'video-overlay visible':'video-overlay'} aria-hidden="true"/><canvas ref={displayCanvas} className="fullscreen-video-display" aria-label={trUi("Текст в видео")}/></div><div className={'video-karaoke-actions video-capture-actions video-capture-'+phase}>
+  {active&&<div className="video-karaoke-panel video-capture-panel" style={frameStyle}><div className="video-karaoke-preview" style={frameStyle}><video ref={preview} data-camera-facing={facing} autoPlay muted playsInline onLoadedMetadata={e=>updateCameraRatio(e.currentTarget)} onResize={e=>updateCameraRatio(e.currentTarget)} aria-label={trUi("Предпросмотр камеры")}/><canvas ref={canvas} className={showOverlay?'video-overlay visible':'video-overlay'} aria-hidden="true"/><canvas ref={displayCanvas} className="fullscreen-video-display" aria-label={trUi("Текст в видео")}/></div><div className="video-camera-tools"><div className={'video-pip-window'+(pipOn?' is-visible':'')} aria-hidden={!pipOn}><video ref={pipPreview} data-camera-facing={opposite(facing)} autoPlay muted playsInline aria-label={trUi('Вторая камера')}/></div>{(phase==='preview'||phase==='recording')&&<div className="video-camera-toolbar"><button type="button" className="icon-button video-camera-tool" aria-label={trUi('Сменить камеру')} title={trUi('Сменить камеру')} disabled={cameraChanging} onClick={()=>void flipCamera()}><SwitchCamera size={22} aria-hidden="true"/></button><button type="button" className="icon-button video-camera-tool" aria-label={trUi('Картинка в картинке')} title={trUi('Картинка в картинке')} aria-pressed={pipOn} disabled={cameraChanging} onClick={()=>void toggleDualCamera()}><PictureInPicture2 size={22} aria-hidden="true"/></button></div>}</div><div className={'video-karaoke-actions video-capture-actions video-capture-'+phase}>
    {phase==='recording'?<RecordingBadge/>:phase==='finishing'?<><span role="status">{trUi("Сохраняем видео…")}</span><CaptureAction onClick={()=>{const r=recorder.current;if(r){try{if(r.state!=='inactive')r.stop();}catch{}complete(r,true)}}}>{trUi("Завершить принудительно")}</CaptureAction></>:phase==='starting'?<span role="status">{trUi(latencyState==='measuring'?'Измеряем задержку. Дождитесь двух сигналов.':'Запуск…')}</span>:null}
   </div></div>}
   {(phase==='preview'||phase==='recording')&&syncOpen&&<dialog ref={settingsDialog} tabIndex={-1} className="video-settings-dialog" aria-label={trUi('Настройки звука')} onCancel={e=>{e.preventDefault();setSyncOpen(false)}} onClick={e=>{if(e.target===e.currentTarget)setSyncOpen(false)}}><section id="video-sync-settings" className="video-sync-settings audio-settings-v2" aria-label={trUi("Настройки звука видеозаписи")}>

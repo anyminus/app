@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.81 — camera flip and dual-camera PiP
+- Add compact camera-switch and dual-camera controls below the recording header. PiP uses a second live camera in the upper-left; flip swaps primary and inset views. Composite the inset into the exported video and keep canvas dimensions constant during recording. Mirror only selfie video. Keep the existing microphone and audio graph; request video-only when switching. Recover single-camera mode if dual acquisition fails, and avoid unsafe simultaneous capture on iPhone/iPad WebKit. Add simulated dual-camera recording coverage.
+
 ## 0.7.80 — smooth untimed lyrics guide and centered start
 - Make the estimated dashed guide 1px thick at 40% opacity. Interpolate its position continuously between measured lyric rows, keeping the existing duration/line-count scroll calculation and reduced-motion behavior. Center the first logical line at zero scroll in normal and video playback, recalculating on viewport and font changes. Preserve manual scroll, seeks, panel padding and export behavior. Update browser and Storybook regression coverage.
 

@@ -789,3 +789,27 @@ test('video mode preserves the shared mixer visibility preference in both direct
  await expect(panel).toBeVisible();await hide.click();await expect(panel).toHaveCount(0);await enter();await expect(panel).toHaveCount(0);await expect(show).toHaveAttribute('aria-expanded','false');
  await show.click();await expect(panel).toBeVisible();await exit();await expect(panel).toBeVisible();await enter();await expect(panel).toBeVisible();await hide.click();await exit();await expect(panel).toHaveCount(0);await enter();await expect(panel).toHaveCount(0);await exit();await page.reload();await expect(show).toBeVisible();await expect(panel).toHaveCount(0);
 });
+
+test('camera switch and dual PiP preserve microphone and canvas recording stream',async({page})=>{
+ await page.addInitScript(()=>{
+  const gum=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices),draw=CanvasRenderingContext2D.prototype.drawImage;
+  Reflect.set(window,'__dualDraws',0);Reflect.set(window,'__dualMic',null);
+  navigator.mediaDevices.getUserMedia=async constraints=>{
+   if(constraints?.audio===false&&typeof constraints.video==='object'&&typeof constraints.video.facingMode==='object'&&'exact' in constraints.video.facingMode){
+    const facing=String(constraints.video.facingMode.exact),canvas=document.createElement('canvas');canvas.width=640;canvas.height=480;const ctx=canvas.getContext('2d')!;const paint=()=>{ctx.fillStyle=facing==='user'?'#5577cc':'#cc7755';ctx.fillRect(0,0,640,480)};paint();const stream=canvas.captureStream(15),track=stream.getVideoTracks()[0],settings=track.getSettings.bind(track);Object.defineProperty(track,'getSettings',{value:()=>({...settings(),facingMode:facing,deviceId:'fake-'+facing})});const timer=setInterval(()=>{if(track.readyState==='ended'){clearInterval(timer);return;}paint();},65);return stream;
+   }
+   const stream=await gum(constraints);if(constraints?.audio)Reflect.set(window,'__dualMic',stream.getAudioTracks()[0]);return stream;
+  };
+  CanvasRenderingContext2D.prototype.drawImage=function(...args:Parameters<CanvasRenderingContext2D['drawImage']>){if(this.canvas.classList.contains('video-overlay')&&args[0] instanceof HTMLVideoElement&&args[0].closest('.video-pip-window'))Reflect.set(window,'__dualDraws',Number(Reflect.get(window,'__dualDraws'))+1);return Reflect.apply(draw,this,args);};
+ });
+ await mockApi(page);await page.setViewportSize({width:390,height:844});await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();
+ await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();
+ const start=page.getByRole('button',{name:'Начать запись',exact:true}),flip=page.getByRole('button',{name:'Сменить камеру'}),dual=page.getByRole('button',{name:'Картинка в картинке'}),primary=page.getByLabel('Предпросмотр камеры'),pip=page.locator('.video-pip-window video'),cv=page.locator('canvas.video-overlay');
+ await expect(start).toBeEnabled();await flip.click();await expect(primary).toHaveAttribute('data-camera-facing','environment');await expect(start).toBeEnabled();
+ await dual.click();await expect(dual).toHaveAttribute('aria-pressed','true');await expect(pip).toBeVisible();await expect(pip).toHaveAttribute('data-camera-facing','user');await expect(start).toBeEnabled();
+ const box=(await pip.boundingBox())!,header=(await page.locator('.karaoke-header').boundingBox())!;expect(box.x).toBeLessThan(30);expect(box.y).toBeGreaterThanOrEqual(header.y+header.height-2);
+ await flip.click();await expect(primary).toHaveAttribute('data-camera-facing','user');await expect(pip).toHaveAttribute('data-camera-facing','environment');
+ await start.click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();const size=await cv.evaluate(el=>({w:(el as HTMLCanvasElement).width,h:(el as HTMLCanvasElement).height}));await expect.poll(()=>page.evaluate(()=>Number(Reflect.get(window,'__dualDraws')))).toBeGreaterThan(0);
+ await flip.click();await expect(primary).toHaveAttribute('data-camera-facing','environment');await expect(pip).toHaveAttribute('data-camera-facing','user');await expect(page.getByText('● REC',{exact:true})).toBeVisible();expect(await cv.evaluate(el=>({w:(el as HTMLCanvasElement).width,h:(el as HTMLCanvasElement).height}))).toEqual(size);
+ await dual.click();await expect(dual).toHaveAttribute('aria-pressed','false');await expect(pip).toBeHidden();expect(await page.evaluate(()=>((Reflect.get(window,'__dualMic') as MediaStreamTrack).readyState))).toBe('live');await page.waitForTimeout(500);await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
+});

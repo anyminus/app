@@ -665,3 +665,15 @@ html:has(.app[data-channel="experimental"])::after{content:"";position:fixed;top
 .plain-lyric-position{position:absolute;inset-inline:0;height:0;border-top:1px dashed var(--accent,#c7b5ff);opacity:.4;pointer-events:none;z-index:1;transform:translateY(2px)}
 .plain-lyric-position[hidden]{display:none}
 .karaoke-video-mode .plain-lyric-position{border-color:#d0c0ff}
+
+/* Camera tools follow the camera-first layout; PiP is a real second live view, not OS window PiP. */
+.karaoke-screen:has(.video-capture-panel) .video-karaoke-preview video[data-camera-facing="environment"],.video-pip-window video[data-camera-facing="environment"]{transform:none}
+.video-camera-tools{position:relative;z-index:2;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0;margin:3px 0}
+.video-camera-toolbar{display:flex;gap:6px;margin-left:auto;flex:none}
+.video-camera-toolbar .video-camera-tool{display:grid;place-items:center;min-width:44px;min-height:44px;width:44px;height:44px;border-radius:50%;background:#10101980;color:#fff;padding:0;touch-action:manipulation}
+.video-camera-toolbar .video-camera-tool[aria-pressed=true]{background:#d0c0ff;color:#201731}
+.video-pip-window{display:none;width:clamp(78px,27vw,122px);aspect-ratio:5/6;border-radius:14px;overflow:hidden;border:1px solid #ffffff99;background:#101019;box-shadow:0 2px 12px #0005;flex:none;pointer-events:none}
+.video-pip-window.is-visible{display:block}
+.video-pip-window video{display:block;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.video-camera-tools:not(:has(.video-camera-toolbar)):not(:has(.is-visible)){display:none}
+@media(max-height:600px){.video-pip-window{width:78px}}
