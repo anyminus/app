@@ -2,6 +2,10 @@
 
 Baseline: `design_v0` at 4480ff42e6219875a0e408e96ff178fa47d18a5d (0.7.6). Implementation continues in main within 0.7.x, starting with cumulative development version 0.7.7. The premature 0.8.0/0.8.1 build labels are historical only; no formal GitHub Release or transition to 0.8.0 until explicit owner approval.
 
+## Mandatory visual sources and Storybook-first development
+
+The owner requires all brand graphics to follow the current Brandbook and Media Kit; see [brand asset policy](brand-assets.md). Do not replace UI design tokens with media-kit colors automatically. Every new or changed component, screen, state, layout or interaction must have a corresponding Storybook story or updated existing story before production integration. Use shared components and semantic tokens; cover relevant themes, mobile widths, locales and states (including loading/empty/error where applicable), accessibility and interactions. Run `npm run build-storybook`, `npm run test:ui-contract`, relevant `npm run test:visual` and application E2E tests. See [published Storybook](https://anyminus.github.io/app/storybook/). Exceptions require explicit owner approval; pure logic/docs changes are exempt.
+
 ## Principles
 
 Keep the lavender brand and dark/light palette. Borrow clear hierarchy and grouped lists from Apple HIG and selected-state indicators and semantic tokens from Material Design 3. Keep visual effects inexpensive during audio and camera use. Preserve native Telegram controls.
