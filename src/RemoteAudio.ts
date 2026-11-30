@@ -166,7 +166,7 @@ export class RemoteAudio {
  private async ensureOutput(sessionType=this.sessionType){
   await this.waitForRetiredOutput();
   if(this.buffers.length!==2)throw Error(trUi('Аудио не загружено'));
-  if(!this.context){this.prepare(sessionType);this.connectGains(this.context!);}
+  if(!this.context){this.prepare(sessionType);this.connectGains(this.context!);this.needsRecovery=false;}
  }
  private async verifyRenderClock(ctx:AudioContext){
   const from=ctx.currentTime,deadline=performance.now()+1800;

@@ -1,7 +1,7 @@
 # Changelog
 
 ## 0.7.86 — release recording audio route before repeat takes
-- Retire iOS recording output after each take; reset playback session after native file sharing/saving, stop and unload stale result media on close. Wait for old AudioContext closure before rebuilding a recording output and verify its render clock before acoustic calibration. Keep decoded stems, position, pitch, tempo and mixer settings. Restore playback lazily. Add repeat-take regression with delayed context close and two calibration probes per take.
+- Retire iOS recording output after each take; reset playback session after native file sharing/saving, stop and unload stale result media on close. Wait for old AudioContext closure before rebuilding a recording output and verify its render clock before acoustic calibration. Keep decoded stems, position, pitch, tempo and mixer settings. Restore playback lazily. Add repeat-take regression with delayed context close and two calibration probes per take. A freshly created output clears the stale recovery flag; the test verifies the two probes share a fresh context per take.
 
 ## 0.7.85 — hide unsupported dual-camera controls
 - Hide the PiP control on iPhone/iPad and when fewer than two video inputs are exposed after permission. Recheck device availability on device changes; hide PiP after a failed concurrent capture without interrupting the normal camera. Do not proactively request a second camera. Preserve single-camera switching. Add browser regression coverage.
