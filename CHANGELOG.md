@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.76 — remove untimed lyrics edge fading
+- Restore the uniform translucent lyrics background without gradient or masking; retain padding, corner radius, panel spacing and scrolling.
+
 ## 0.7.75 — feathered untimed video lyrics
 - Add 24px vertical and responsive 14–16px horizontal padding, separate the lyrics panel from header and transport, and feather its translucent edges. Keep the central text sharp and retain manual and seek-driven scrolling. Only untimed lyrics in video mode are affected; no recording/export changes.
 
