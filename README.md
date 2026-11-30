@@ -106,6 +106,10 @@ History, favorites and playlists revalidate cached non-ready track IDs on entry/
 0.7.34: CI 46243190747 passed shard 1 and 98 tests in shard 2, including both orientation checks and mirrored recording. The only failing test was the stalled Web Audio clock recovery after creating karaoke, timing out on finding a search result before testing audio. Make the test await the verified authenticated profile, enter search through navigation, and submit the exact fixture title. Preserve the existing creation, stalled-clock, explicit-play, context-rebuild and no-extra-media/enqueue assertions. No production audio or auth changes. New CI/Pages and physical-device acceptance pending.
 
 
+### 0.7.57 — optional headphone survey
+
+The pre-capture headphone question is hidden by default in the browser and Telegram Mini App. Set `VITE_HEADPHONE_SURVEY=true` at build time to restore it (use the same flag for the E2E run). The ordinary camera preview, capture permissions, and audio processing are unchanged.
+
 ### 0.7.35 — headphone survey
 
 0.7.35: on each Record video entry, show the shared BottomSheet with the self-reported headphone question and equal Yes/No actions before preparing capture or requesting media. Both answers continue the existing camera preview flow unchanged. Escape/close/backdrop cancels the question without capture. No answer persistence, network collection, route inference, or audio/DSP changes; headphone safety remains independent. Preserve playback until the normal preparation begins, 5 locales, dark/light themes and compact touch targets. Adapt all video/face-mask entry regressions and add explicit both-answer/cancel/permission-order coverage plus Storybook examples. Prior 0.7.34 CI 46244328315 succeeded; new CI/Pages and physical-device acceptance pending.
