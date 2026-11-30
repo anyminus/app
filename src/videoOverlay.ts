@@ -86,6 +86,25 @@ export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement
   const text=lines[i]?.text??'',px=Math.max(1,Math.round(size)),bold=Math.round(weight/50)*50;
   return cached(layouts,JSON.stringify([text,width,px,bold,template.fontFamily]),()=>layout(ctx,text,width,px,bold,template.fontFamily));
  };
+ if(display){
+  // The live stage shows current + two upcoming lyrics. Export retains the original two-line template.
+  const available=bottom-headerEnd,fit=Math.min(1,Math.max(.4,available/(activeSize*3.8+nextSize*3.6)));
+  const currentPx=Math.max(1,Math.round(activeSize*fit)),nextPx=Math.max(1,Math.round(nextSize*fit)),compactGap=Math.max(2,Math.round(unit*.009));
+  const countdown=index<0?videoIntroCountdown(lines[0]?.startMs,seconds,rate):null;
+  const current=(i:number)=>i===index&&countdown!==null?cached(layouts,JSON.stringify(['screen-countdown',countdown,width,currentPx]),()=>layout(ctx,String(countdown),width,currentPx,750,template.fontFamily)):line(i,currentPx,750);
+  const makeRows=(at:number)=>[{i:at,item:current(at),color:template.lyrics.currentColor,alpha:1},{i:at+1,item:line(at+1,nextPx,550),color:template.lyrics.nextColor,alpha:.78},{i:at+2,item:line(at+2,nextPx,550),color:template.lyrics.nextColor,alpha:.58}].filter(row=>row.item.rows.length);
+  const rowHeight=(item:ReturnType<typeof layout>)=>item.rows.length*item.size*1.1;
+  const place=(rows:ReturnType<typeof makeRows>)=>{let y=bottom;return [...rows].reverse().map(row=>{const height=rowHeight(row.item);y-=height;const positioned={...row,y};y-=compactGap;return positioned;}).reverse()};
+  const rows=place(makeRows(index)),old=progress<1?place(makeRows(motion.previous)):[];
+  const top=Math.max(headerEnd,Math.min(rows[0]?.y??bottom,old[0]?.y??bottom)-compactGap);
+  const shadeStart=Math.max(0,top-margin);
+  const shade=ctx.createLinearGradient(0,shadeStart,0,bottom+margin);shade.addColorStop(0,'rgba(0,0,0,0)');shade.addColorStop(.35,'rgba(0,0,0,.32)');shade.addColorStop(1,'rgba(0,0,0,.6)');ctx.fillStyle=shade;ctx.fillRect(0,shadeStart,w,Math.max(0,h-shadeStart));
+  ctx.save();ctx.beginPath();ctx.rect(0,headerEnd,w,Math.max(0,bottom-headerEnd+1));ctx.clip();ctx.textAlign=template.lyrics.align;ctx.textBaseline='top';ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=Math.max(2,unit*.008);
+  const paintScreen=(row:typeof rows[number],y:number,alpha:number)=>{if(alpha<=0)return;ctx.globalAlpha=alpha;ctx.font=font(row.item.weight,row.item.size);ctx.fillStyle=row.color;for(const text of row.item.rows){ctx.fillText(text,x(template.lyrics.align),y,width);y+=row.item.size*1.1;}};
+  for(const row of old)if(!rows.some(r=>r.i===row.i))paintScreen(row,row.y-(currentPx+compactGap)*progress,row.alpha*(1-progress));
+  for(const row of rows){const before=old.find(r=>r.i===row.i);paintScreen(row,before?lerp(before.y,row.y,progress):row.y+(old.length?(nextPx+compactGap)*(1-progress):0),before?lerp(before.alpha,row.alpha,progress):row.alpha*(old.length?progress:1));}
+  ctx.restore();return true;
+ }
  const height=(item:ReturnType<typeof layout>)=>item.rows.length*item.size*1.24;
  // Compact drum spacing for single lines; preserve clearance for wrapped rows.
  const nominalStep=(activeSize+nextSize)*1.24+gap;

@@ -636,3 +636,20 @@ html:has(.app[data-channel="experimental"])::after{content:"";position:fixed;top
 .karaoke-top:has(.video-capture-panel) .video-capture-preview>.video-capture-hint{grid-column:1/-1;grid-row:2;font-size:11px;line-height:1.2}
 .karaoke-screen:has(.video-capture-panel) .video-capture-actions:not(.video-capture-preview)>span{grid-column:1/-1}
 @media(max-width:350px){.karaoke-top:has(.video-capture-panel) .video-capture-preview{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:3px 4px}.karaoke-top:has(.video-capture-panel) .video-capture-preview>button{font-size:11px;padding-inline:4px}}
+
+/* Camera-first recording interface. Keep Telegram system controls separate from app controls. */
+.karaoke-video-mode .karaoke-header{gap:8px;padding:4px 0 5px;min-height:48px;align-items:center}
+.karaoke-video-mode .karaoke-header .karaoke-cover{flex:none;width:36px;height:36px}
+.karaoke-video-mode .karaoke-heading{flex:1;min-width:0;text-shadow:0 1px 5px #000a}
+.karaoke-video-mode .karaoke-header .karaoke-video-trigger-host:not(:empty),html[data-telegram-fullscreen] .karaoke-video-mode .karaoke-header .karaoke-video-trigger-host:not(:empty){position:static;inset:auto;left:auto;top:auto;transform:none;max-width:none;width:auto;height:auto;display:flex;gap:6px;margin-left:auto;flex:none}
+.karaoke-video-mode .karaoke-header .video-mode-settings,.karaoke-video-mode .karaoke-header .video-mode-close{width:44px;height:44px;min-width:44px;min-height:44px;padding:0;display:grid;place-items:center;color:#fff;background:#10101980;border-radius:50%;flex:none;touch-action:manipulation}
+.karaoke-screen:has(.video-capture-panel) .video-capture-actions{display:flex;flex-direction:row;justify-content:flex-start;align-items:center;padding:0;gap:6px;background:transparent;border-radius:0;min-height:0}
+.karaoke-screen:has(.video-capture-panel) .video-capture-preview:empty{display:none}
+.karaoke-screen:has(.video-capture-panel) .video-capture-recording .video-karaoke-rec{position:static;transform:none;font-size:11px;padding:4px 8px;border-radius:20px;align-self:center;background:#c92036;color:white}
+.karaoke-screen:has(.video-capture-panel) .video-capture-starting,.karaoke-screen:has(.video-capture-panel) .video-capture-finishing{background:#10101999;padding:5px 8px;border-radius:10px;flex-wrap:wrap}
+.karaoke-screen:has(.video-capture-panel) .video-mask-status:not(.video-mask-warning){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0;margin:0;white-space:nowrap}
+#video-sync-settings .video-capture-options{display:grid;gap:6px;padding:9px 12px;background:var(--raised);border-radius:12px;margin:0 0 10px}
+#video-sync-settings .video-capture-options .video-overlay-option{display:flex;gap:8px;min-height:36px;font-size:13px}
+#video-sync-settings .video-capture-options .video-overlay-option label{flex:1;min-width:0}
+#video-sync-settings .recording-tech-info{display:grid;gap:3px;color:var(--muted);font-size:12px;padding:8px 12px;margin-bottom:10px;background:var(--raised);border-radius:10px}
+@media(max-width:350px){.karaoke-video-mode .karaoke-header{gap:4px}.karaoke-video-mode .karaoke-header .karaoke-video-trigger-host:not(:empty){gap:3px}.karaoke-video-mode .karaoke-heading h1{font-size:14px}}

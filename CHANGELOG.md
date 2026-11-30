@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.72 — camera-first recording interface
+- Replace the floating recording control panel with a gear and close icon in the safe-area-aware header, a compact REC badge and existing central recording transport. Move video options and recording diagnostics into settings. Live canvas shows current and two upcoming lyrics with compact spacing; exported video template/audio unchanged. Update browser regressions.
+
 ## 0.7.71 — wait for recording preparation
 - Give the central record control accurate accessible names during camera permission, startup and finalization; reserve Start recording for preview. Browser tests wait for enabled transport and verified microphone/video-only stream instead of visibility alone. No audio, recording or layout changes.
 
