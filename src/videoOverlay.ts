@@ -28,18 +28,25 @@ const labelsByCanvas=new WeakMap<HTMLCanvasElement,Map<string,string>>();
 function cached<K,V>(cache:Map<K,V>,key:K,compute:()=>V){const hit=cache.get(key);if(hit!==undefined)return hit;const value=compute();if(cache.size>=256){const first=cache.keys().next();if(!first.done)cache.delete(first.value);}cache.set(key,value);return value;}
 export function resetVideoMotion(canvas:HTMLCanvasElement|null){if(canvas){motionByCanvas.delete(canvas);layoutsByCanvas.delete(canvas);labelsByCanvas.delete(canvas);}}
 function blendColor(a:string,b:string,t:number){if(!/^#[0-9a-f]{6}$/i.test(a)||!/^#[0-9a-f]{6}$/i.test(b))return t<.5?a:b;const x=parseInt(a.slice(1),16),y=parseInt(b.slice(1),16);return 'rgb('+[16,8,0].map(shift=>Math.round(((x>>shift)&255)*(1-t)+((y>>shift)&255)*t)).join(',')+')';}
-export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement,lines:readonly TimedLine[],seconds:number,metadata:VideoMetadata,template:VideoTemplate=classicVideoTemplate,revision=0,now=performance.now(),animate=true,rate=1,mask?:(ctx:CanvasRenderingContext2D,video:HTMLVideoElement,w:number,h:number,now:number)=>void){
+export type DisplayViewport={width:number;height:number;top:number;bottom:number};
+export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement,lines:readonly TimedLine[],seconds:number,metadata:VideoMetadata,template:VideoTemplate=classicVideoTemplate,revision=0,now=performance.now(),animate=true,rate=1,mask?:(ctx:CanvasRenderingContext2D,video:HTMLVideoElement,w:number,h:number,now:number)=>void,display?:DisplayViewport){
  if(video.readyState<2||!video.videoWidth||!video.videoHeight)return false;
- const scale=Math.min(1,1280/Math.max(video.videoWidth,video.videoHeight));
- const w=Math.max(2,Math.round(video.videoWidth*scale/2)*2),h=Math.max(2,Math.round(video.videoHeight*scale/2)*2);
+ const sourceWidth=display?.width||video.videoWidth,sourceHeight=display?.height||video.videoHeight;
+ const scale=Math.min(1,1280/Math.max(sourceWidth,sourceHeight));
+ const w=Math.max(2,Math.round(sourceWidth*scale/2)*2),h=Math.max(2,Math.round(sourceHeight*scale/2)*2);
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;resetVideoMotion(canvas);}
  const context=canvas.getContext('2d');if(!context)return false;const ctx:CanvasRenderingContext2D=context;
  // Mirror only the camera layer. The mask uses reflected eye coordinates;
  // titles, lyrics and watermark are drawn in the original coordinate space.
- ctx.save();
- try{ctx.translate(w,0);ctx.scale(-1,1);ctx.drawImage(video,0,0,w,h);}
- finally{ctx.restore();}
- mask?.(ctx,video,w,h,now);
+ const cover=display?Math.max(w/video.videoWidth,h/video.videoHeight):0;
+ const cameraW=display?video.videoWidth*cover:w,cameraH=display?video.videoHeight*cover:h;
+ const cameraX=(w-cameraW)/2,cameraY=(h-cameraH)/2;
+ if(display){ctx.clearRect(0,0,w,h);}else{
+  ctx.save();
+  try{ctx.translate(cameraX+cameraW,cameraY);ctx.scale(-1,1);ctx.drawImage(video,0,0,cameraW,cameraH);}
+  finally{ctx.restore();}
+ }
+ if(mask){ctx.save();try{ctx.translate(cameraX,cameraY);mask(ctx,video,cameraW,cameraH,now);}finally{ctx.restore();}}
  let index=-1;for(let i=0;i<lines.length&&lines[i].startMs<=seconds*1000;i++)index=i;
  let motion=motionByCanvas.get(canvas);
  const duration=Math.max(0,template.lyrics.transitionMs);
@@ -62,11 +69,14 @@ export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement
  }
  const titleSize=Math.max(1,Math.round(unit*template.header.titleSize)),artistSize=Math.max(1,Math.round(unit*template.header.artistSize)),markSize=Math.max(1,Math.round(unit*template.watermark.size));
  const headerTop=Math.max(margin,h*template.header.safeTop);
- const headerEnd=headerTop+titleSize*1.25+artistSize*1.25+gap+margin;
+ const headerEnd=display?Math.max(margin,display.top*h/sourceHeight):headerTop+titleSize*1.25+artistSize*1.25+gap+margin;
+ if(!display){
  const headerShade=ctx.createLinearGradient(0,0,0,headerEnd+margin);headerShade.addColorStop(0,'rgba(0,0,0,'+template.header.shadeOpacity+')');headerShade.addColorStop(Math.min(.8,headerTop/(headerEnd+margin)),'rgba(0,0,0,'+template.header.shadeOpacity+')');headerShade.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=headerShade;ctx.fillRect(0,0,w,headerEnd+margin);
  singleLine(metadata.title,titleSize,750,template.header.titleColor,template.header.align,headerTop);
  singleLine(metadata.artist,artistSize,500,template.header.artistColor,template.header.align,headerTop+titleSize*1.25+gap/2);
- const markY=h-margin-markSize*1.2,bottom=Math.min(markY-gap,h*(1-template.lyrics.safeBottom));
+ }
+ const markY=display?h-Math.max(0,display.bottom)*h/sourceHeight-margin:h-margin-markSize*1.2,bottom=display?markY-gap:Math.min(markY-gap,h*(1-template.lyrics.safeBottom));
+ if(display&&(!lines.length||bottom<headerEnd+gap))return true;
  // Branding is independent of lyrics. With no timed rows, shade only the
  // watermark area instead of dimming the lower half of the camera image.
  if(!lines.length){const shade=ctx.createLinearGradient(0,Math.max(0,markY-margin*2),0,h);shade.addColorStop(0,'rgba(0,0,0,0)');shade.addColorStop(1,'rgba(0,0,0,.55)');ctx.fillStyle=shade;ctx.fillRect(0,Math.max(0,markY-margin*2),w,h);singleLine(template.watermark.text,markSize,650,template.watermark.color,template.watermark.align,markY);return true;}
@@ -113,6 +123,6 @@ export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement
   paint(nextLine,template.lyrics.nextColor,nextCenter,template.lyrics.nextOpacity);
  }
  ctx.restore();
- singleLine(template.watermark.text,markSize,650,template.watermark.color,template.watermark.align,markY);
+ if(!display)singleLine(template.watermark.text,markSize,650,template.watermark.color,template.watermark.align,markY);
  return true;
 }

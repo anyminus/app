@@ -210,3 +210,6 @@ See [Storybook and mandatory visual quality gate](docs/ui-quality.md) for local 
 0.7.64 restores dry stem playback on neutral pitch/speed; native CarPlay compatibility still uses its existing PCM mix. See architecture for audio path details.
 
 0.7.65 adds approximate centered scrolling for untimed lyrics, controlled by the existing auto-scroll preference; no fabricated timing data.
+
+### Fullscreen video karaoke
+The recording player shows a full-viewport native camera preview with a separate transparent live lyric canvas above the controls. The recording canvas retains its original source aspect ratio and independent timing, branding and overlay preferences. Untimed lyrics retain the plain-text auto-scroll view. Audio settings, transport and mixer remain available as before; the mixer starts open in video mode. Normal playback retains its existing layout.

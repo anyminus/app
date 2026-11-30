@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.66 — fullscreen video karaoke
+- Promote only the tested fullscreen video player from prototype/fullscreen-video: native camera backdrop, separate live lyric canvas, accessible transport and open mixer, preserved recording settings and source-aspect export. Untimed lyrics retain the existing scrollable text view. No audio processing, authentication, sharing, or channel changes.
+
 ## 0.7.65 — 2026-11-30
 - Approximate auto-scroll for untimed TEXT lyrics from song position / duration and the number of nonempty source lines. Measure actual line centers including wrapping; keep the first viewport stationary until the estimated line reaches its center, then interpolate smoothly and clamp at the bottom. Follow audio clock, tempo, pause, seek and viewport changes; manual scroll holds for five seconds and smoothly catches up during playback. Honor the existing auto-scroll setting and reduced motion. No inferred LRC, false active-line highlight, timing changes or video overlay changes. Storybook interactive examples, unit/E2E and interaction tests; existing screenshot references unchanged. CI #375 succeeded; new CI/device acceptance pending.
 
