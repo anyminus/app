@@ -1,7 +1,7 @@
-name: Prototype CI and Pages
+name: Production CI and Pages
 on:
   push:
-    branches: [main, 'prototype/**']
+    branches: [main]
   pull_request:
   workflow_dispatch:
     inputs:

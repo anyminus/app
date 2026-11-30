@@ -18,13 +18,13 @@ test('fullscreen video capture keeps controls above camera and exports a file',a
  await expect(camera).toBeVisible();
  await expect(page.locator('.karaoke-lyrics')).toBeHidden();await expect(page.locator('.fullscreen-video-display')).toBeVisible();await expect(page.getByRole('region',{name:'Микшер',exact:true})).toBeVisible();
  await page.getByRole('slider',{name:'Позиция песни'}).press('Home');await expect.poll(()=>page.evaluate(()=> (Reflect.get(window,'__screenLyrics') as {text:string;bottom:number;dock:number}[]).some(row=>row.text==='Fullscreen verse'&&row.bottom<=row.dock))).toBe(true);
- const panel=page.locator('.video-capture-panel'),start=page.getByRole('button',{name:'Начать запись',exact:true}),settings=page.getByRole('button',{name:'Настройки звука',exact:true}),cancel=page.getByRole('button',{name:'Отмена',exact:true});await expect(start).toHaveClass(/ds-capture-action/);await expect(settings).toHaveClass(/ds-capture-action/);
+ const panel=page.locator('.video-capture-panel'),start=page.getByRole('button',{name:'Начать запись',exact:true}),settings=page.getByRole('button',{name:'Настройки звука',exact:true}),cancel=page.locator('.karaoke-header').getByRole('button',{name:'Закрыть',exact:true});await expect(start).toHaveClass(/video-record-main/);await expect(page.locator('.video-capture-actions').getByRole('button',{name:'Начать запись',exact:true})).toHaveCount(0);await expect(page.locator('.video-capture-actions').getByRole('button',{name:'Отмена',exact:true})).toHaveCount(0);await expect(settings).toHaveClass(/ds-capture-action/);
  for(const width of [390,320]){
   await page.setViewportSize({width,height:844});const a=(await start.boundingBox())!,b=(await settings.boundingBox())!,p=(await panel.boundingBox())!,d=(await cancel.boundingBox())!;
-  const cam=(await camera.boundingBox())!,dock=(await page.locator('.karaoke-dock').boundingBox())!;expect(cam.width).toBeCloseTo(width,0);expect(cam.height).toBeCloseTo(844,0);expect(Math.abs(a.y-b.y)).toBeLessThanOrEqual(1);expect(b.x).toBeGreaterThanOrEqual(a.x+a.width-1);expect(d.y+d.height).toBeLessThanOrEqual(dock.y);expect(p.x+p.width).toBeLessThanOrEqual(width);expect(dock.y+dock.height).toBeLessThanOrEqual(844);
+  const cam=(await camera.boundingBox())!,dock=(await page.locator('.karaoke-dock').boundingBox())!;expect(cam.width).toBeCloseTo(width,0);expect(cam.height).toBeCloseTo(844,0);const canvas=(await page.locator('.fullscreen-video-display').boundingBox())!;expect(canvas.x).toBeCloseTo(0,0);expect(canvas.y).toBeCloseTo(0,0);expect(canvas.width).toBeCloseTo(width,0);expect(canvas.height).toBeCloseTo(844,0);expect(a.y).toBeGreaterThanOrEqual(dock.y);expect(b.y+b.height).toBeLessThanOrEqual(dock.y);expect(d.x+d.width).toBeGreaterThan(width-25);expect(d.y+d.height).toBeLessThanOrEqual(b.y+1);expect(p.x+p.width).toBeLessThanOrEqual(width);expect(dock.y+dock.height).toBeLessThanOrEqual(844);
  }
  await page.setViewportSize({width:390,height:844});
- const play=page.getByRole('button',{name:'Воспроизвести',exact:true});await expect(play).toBeEnabled();await play.click();
+ await expect(start).toBeEnabled();await start.click();
  await expect(page.getByText('● REC',{exact:true})).toBeVisible();
  await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled();
  await page.waitForTimeout(1300);
@@ -54,11 +54,11 @@ test('video recording recovers after initial audio start fails',async({page})=>{
  await expect(page.getByRole('alert')).toContainText('Автовоспроизведение заблокировано');
  await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();
  await expect(page.getByLabel('Предпросмотр камеры')).toBeVisible();
- await expect(page.getByRole('button',{name:'Воспроизвести',exact:true})).toBeEnabled();
+ await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeEnabled();
  await page.getByRole('button',{name:'Начать запись',exact:true}).click();
  await expect(page.getByText('● REC',{exact:true})).toBeVisible();
  await page.waitForTimeout(1200);
- await page.getByRole('button',{name:'Пауза',exact:true}).click();
+ await page.getByRole('button',{name:'Остановить',exact:true}).click();
  await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
  expect(api.media).toBe(2);expect(api.enqueued).toBe(0);
 });
@@ -368,7 +368,7 @@ test('fullscreen preview covers viewport while export canvas preserves camera as
  await expect(video).toHaveCSS('object-fit','cover');
  const portrait=await frame.boundingBox();expect(portrait!.height).toBeCloseTo(844,0);expect(portrait!.width).toBeCloseTo(390,0);
  await setDimensions(1280,720);await expect.poll(async()=>Math.abs(await ratio()-16/9)).toBeLessThan(.02);
- await page.getByRole('button',{name:'Отмена',exact:true}).click();
+ await page.locator('.karaoke-header').getByRole('button',{name:'Закрыть',exact:true}).click();
  await expect(frame).toHaveCount(0);
 });
 
@@ -704,7 +704,7 @@ test('default video entry bypasses the optional headphone question and opens cam
  await expect(page.getByLabel('Предпросмотр камеры')).toBeVisible();
  await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeVisible();
  await expect(page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'})).toHaveCount(0);
- await page.getByRole('button',{name:'Отмена',exact:true}).click();
+ await page.locator('.karaoke-header').getByRole('button',{name:'Закрыть',exact:true}).click();
  await expect(page.getByLabel('Предпросмотр камеры')).toHaveCount(0);
 });
 
@@ -727,7 +727,7 @@ test('headphone survey asks before camera permission and both answers preserve o
  for(const [index,answer] of ['Да','Нет'].entries()){
   await trigger.click();await expect(survey).toBeVisible();expect(await calls()).toBe(index);
   await survey.getByRole('button',{name:answer,exact:true}).click();await expect(survey).toHaveCount(0);await expect(camera).toBeVisible();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeVisible();expect(await calls()).toBe(index+1);
-  await page.getByRole('button',{name:'Отмена',exact:true}).click();await expect(camera).toHaveCount(0);
+  await page.locator('.karaoke-header').getByRole('button',{name:'Закрыть',exact:true}).click();await expect(camera).toHaveCount(0);
  }
 });
 

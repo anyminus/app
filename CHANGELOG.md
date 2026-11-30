@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.67 — compact full-screen recording controls
+- Start and stop recording using the single red central transport button; close video mode with the header X. Keep sound settings and text/mask switches in a compact top panel. The native camera and transparent live canvas fill the viewport, while export keeps the original dimensions. Retire preview deployments.
+
 ## 0.7.66 — fullscreen video karaoke
 - Promote only the tested fullscreen video player from prototype/fullscreen-video: native camera backdrop, separate live lyric canvas, accessible transport and open mixer, preserved recording settings and source-aspect export. Untimed lyrics retain the existing scrollable text view. No audio processing, authentication, sharing, or channel changes.
 
