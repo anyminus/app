@@ -52,12 +52,7 @@ elif [[ -n "$reference" ]]; then
     echo 'Owner-approved one-time capture: four missing Storybook snapshots for dfbde069; existing references unchanged.' >> "$GITHUB_STEP_SUMMARY"
     manifest=$(mktemp)
     find visual-baselines -type f -name '*.png' -print0 | sort -z | xargs -0 sha256sum > "$manifest"
-    npm run test:visual -- --grep 'Storybook (VideoCaptureLayout(Compact)?|CanvasLyricMotion(Compact)?)
-else
-  echo 'No approved visual reference. Use the explicit main workflow_dispatch baseline approval after reviewing design.' >&2
-  exit 1
-fi
- --update-snapshots=missing
+    npm run test:visual -- --grep 'Storybook (VideoCaptureLayout(Compact)?|CanvasLyricMotion(Compact)?)$' --update-snapshots=missing
     sha256sum --check "$manifest"
     rm -f "$manifest"
     for file in "${approved_missing[@]}"; do
