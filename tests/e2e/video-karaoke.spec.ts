@@ -543,6 +543,7 @@ test('optional listening boost stays outside recording mix and restores normal o
 test('recorded canvas counts down 3 2 1 before the first timed lyric and not afterwards',async({page})=>{
  await page.addInitScript(()=>{
   localStorage.setItem('anyminus.video.sync.v1',JSON.stringify({mode:'off',manualMs:150}));
+  localStorage.setItem('anyminus:prototype:smart-latency-v1','false');
   const fill=CanvasRenderingContext2D.prototype.fillText,start=MediaRecorder.prototype.start,capture=HTMLCanvasElement.prototype.captureStream;
   Reflect.set(window,'__introCanvasTrack',null);Reflect.set(window,'__introRecording',false);Reflect.set(window,'__introFrames',[]);
   HTMLCanvasElement.prototype.captureStream=function(rate?:number){const stream=capture.call(this,rate);if(this.classList.contains('video-overlay'))Reflect.set(window,'__introCanvasTrack',stream.getVideoTracks()[0]);return stream;};
@@ -558,7 +559,8 @@ test('recorded canvas counts down 3 2 1 before the first timed lyric and not aft
  await expect.poll(async()=> (await frames()).includes('2'),{timeout:3000}).toBe(true);
  await expect.poll(async()=> (await frames()).includes('1'),{timeout:3000}).toBe(true);
  const sequence=(await frames()).filter(v=>['3','2','1'].includes(v));expect([...new Set(sequence)]).toEqual(['3','2','1']);
- await expect.poll(async()=>Number(await page.getByRole('slider',{name:'Позиция песни'}).inputValue()),{timeout:3000}).toBeGreaterThanOrEqual(5);
+ await expect.poll(async()=> (await frames()).includes('Alpha'),{timeout:4000}).toBe(true);
+ await expect.poll(async()=>Number(await page.getByRole('slider',{name:'Позиция песни'}).inputValue()),{timeout:3000}).toBeGreaterThan(5.2);
  await page.evaluate(()=>{(Reflect.get(window,'__introFrames') as string[]).length=0;});
  await expect.poll(async()=> (await frames()).includes('Alpha')).toBe(true);expect((await frames()).some(v=>['3','2','1'].includes(v))).toBe(false);
  await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();

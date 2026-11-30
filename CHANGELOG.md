@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.79 — stabilize lyric marker and countdown checks
+- Exercise a real seek with auto-scroll off and assert actual transport movement before checking the estimated line. Isolate the uncompensated countdown test from automatic latency measurement and wait for the first lyric before checking that countdown digits no longer appear. No runtime changes.
+
 ## 0.7.78 — shared mixer visibility in video mode
 - Use the existing persisted mixer visibility preference in both normal playback and video recording. Entering or leaving the camera never changes it; manual toggles work identically in either mode. Add regression coverage for both directions and reload. No recording or audio processing changes.
 
