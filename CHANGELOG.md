@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.69 — validate retirement workflow syntax
+- Quote the one-time branch retirement condition as a YAML block scalar. No runtime changes.
+
 ## 0.7.68 — retire experimental branch refs
 - One-time, explicitly scoped retirement of prototype and isolated iOS audio lab branch refs. Keep production, design archive and incident branch. No runtime changes.
 

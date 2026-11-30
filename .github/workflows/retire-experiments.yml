@@ -6,7 +6,8 @@ permissions:
   contents: read
 jobs:
   retire:
-    if: github.repository == 'anyminus/app' && github.event.head_commit.message == 'chore: retire experimental branch refs (0.7.68)'
+    if: >-
+      ${{ github.repository == 'anyminus/app' && github.event.head_commit.message == 'chore: retire experimental branch refs (0.7.69)' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
