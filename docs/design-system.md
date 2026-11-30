@@ -153,3 +153,5 @@ Owner decision: use ArtistRail with the compact ArtistCard variant, one non-wrap
 
 ### 0.7.61 — UI quality gate
 Owner-approved mandatory Storybook examples and automated checks for new components. Shared exports must be registered, every exported story captured; explicit baseline approvals only, failed runs cannot replace reference. Storybook viewport/controls/a11y tools and screenshot reports; profile/search matrix of five languages, two themes and four widths (40 combinations), palette contrast >=4.5, selected axe rules, keyboard/focus and touch geometry. Existing functionality and tests remain. See [UI quality](ui-quality.md). Baseline bootstrap and next-run comparison pending; actual device assistive tech and full audit still open.
+
+0.7.62: #372 had no jobs because the bootstrap expression contained a colon-space in an unquoted YAML scalar. Use folded YAML and the 0.7.62 bootstrap marker for the same initial owner-approved capture. All gates retained; first successful capture and comparison pending.

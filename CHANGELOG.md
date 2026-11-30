@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.62 — 2026-11-30
+- Fix CI #372 workflow parsing: use a folded YAML scalar for the bootstrap expression containing colon-space. Continue the initial approved reference capture in 0.7.62; no quality checks disabled or thresholds changed.
+
 ## 0.7.61 — 2026-11-30
 - Introduce mandatory shared UI Storybook coverage, visual screenshot regression gate with approved baseline capture, Actions review artifacts, viewport and accessibility addons, 40-combination profile/search language/theme/layout matrix, keyboard state screenshots, palette contrast and targeted axe checks. Preserve existing E2E and release policy. Initial baseline capture and subsequent comparison pending; physical devices remain separate.
 

@@ -15,3 +15,5 @@ Run npm install, npm run build, npm run build-storybook, npx playwright install 
 
 ## Remaining
 Real iOS Safari/Telegram and Android TalkBack/VoiceOver, large-text scaling (existing zoom lock), complete screen-by-screen accessibility, legacy CSS migration, dynamic artwork contrast, and physical audio/video performance are separate tasks. Storybook and Chromium cannot replace them. Initial reference capture and the first subsequent comparison are distinct verification milestones.
+
+0.7.62: #372 had no jobs because the bootstrap expression contained a colon-space in an unquoted YAML scalar. Use folded YAML and the 0.7.62 bootstrap marker for the same initial owner-approved capture. All gates retained; first successful capture and comparison pending.
