@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.75 — feathered untimed video lyrics
+- Add 24px vertical and responsive 14–16px horizontal padding, separate the lyrics panel from header and transport, and feather its translucent edges. Keep the central text sharp and retain manual and seek-driven scrolling. Only untimed lyrics in video mode are affected; no recording/export changes.
+
 ## 0.7.74 — Telegram player header clearance
 - Keep the video-recording entry inside the song header, below Telegram's native close/menu strip. Reserve a minimum portrait-phone top inset while SDK safe-area values are unavailable; leave ordinary browser layout unchanged. Add responsive and missing-inset regression coverage.
 

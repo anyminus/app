@@ -622,7 +622,10 @@ html:has(.app[data-channel="experimental"])::after{content:"";position:fixed;top
 
 /* No second camera rasterization: native video supplies the live background. */
 .fullscreen-video-display{background:transparent}
-.karaoke-screen.karaoke-video-plain:has(.video-capture-panel) .karaoke-lyrics{display:block;position:relative;grid-row:2;grid-column:1;z-index:1;color:#fff;background:#10101985;border-radius:12px;padding:8px 12px}
+.karaoke-screen.karaoke-video-plain:has(.video-capture-panel) .karaoke-lyrics{display:block;position:relative;grid-row:2;grid-column:1;z-index:1;color:#fff;background:#10101985;border-radius:16px;padding:8px 12px}
+ /* Untimed video lyrics: feather the panel edges without blurring the live camera or central text. Padding is inside the scrollport so the first and last lines clear the fade. */
+.karaoke-screen.karaoke-video-plain:has(.video-capture-panel) .karaoke-lyrics.plain{padding:24px 16px;margin-block:6px 8px;background:linear-gradient(to right,transparent 0,#10101980 12px,#10101980 calc(100% - 12px),transparent 100%);border-radius:16px;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 18px,#000 calc(100% - 18px),transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 18px,#000 calc(100% - 18px),transparent 100%);scroll-padding-block:24px}
+@media(max-width:350px){.karaoke-screen.karaoke-video-plain:has(.video-capture-panel) .karaoke-lyrics.plain{padding-inline:14px}}
 .karaoke-screen.karaoke-video-plain:has(.video-capture-panel) .karaoke-lyrics .metadata{color:#eee}
 
 /* Full-viewport recording stage: safe-area padding belongs to controls only. */
