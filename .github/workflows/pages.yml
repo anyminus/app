@@ -10,8 +10,14 @@ on:
         type: boolean
         default: false
         required: true
+      approve_visual_baseline:
+        description: 'Approve intentional visual changes and capture a new baseline on main'
+        type: boolean
+        default: false
+        required: true
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: pages-${{ github.ref }}
   cancel-in-progress: false
@@ -72,6 +78,30 @@ jobs:
         run: npm run test:e2e -- --fully-parallel --workers=2 --shard=${{ matrix.shard }}/2
       - run: npm run build-storybook
         if: matrix.shard == 1
+      - name: Enforce Storybook coverage for shared UI components
+        if: matrix.shard == 1
+        run: npm run test:ui-contract
+      - name: Visual regression, responsive matrix and accessibility
+        if: matrix.shard == 1 && (github.ref == 'refs/heads/main' || github.base_ref == 'main')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VISUAL_BOOTSTRAP: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' && contains(github.event.head_commit.message, 'Visual-Baseline-Bootstrap: 0.7.61') }}
+          VISUAL_APPROVED: ${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.approve_visual_baseline == true }}
+        run: bash scripts/visual-baseline.sh
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.shard == 1
+        with:
+          name: visual-review
+          path: |
+            test-results/visual
+            playwright-report/visual
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: success() && matrix.shard == 1 && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: visual-baseline-v1
+          path: visual-baselines
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: matrix.shard == 1 && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:

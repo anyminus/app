@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.61 — 2026-11-30
+- Introduce mandatory shared UI Storybook coverage, visual screenshot regression gate with approved baseline capture, Actions review artifacts, viewport and accessibility addons, 40-combination profile/search language/theme/layout matrix, keyboard state screenshots, palette contrast and targeted axe checks. Preserve existing E2E and release policy. Initial baseline capture and subsequent comparison pending; physical devices remain separate.
+
 ## 0.7.60 — fix build-channel CI
 - Load package JSON using node:fs in Playwright, compatible with Node 22; validate actual configured channel so the test also works in future prototypes. No production behavior changes.
 
