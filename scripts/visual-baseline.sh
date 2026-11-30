@@ -52,7 +52,9 @@ elif [[ -n "$reference" ]]; then
     echo 'Owner-approved one-time capture: four missing Storybook snapshots for dfbde069; existing references unchanged.' >> "$GITHUB_STEP_SUMMARY"
     manifest=$(mktemp)
     find visual-baselines -type f -name '*.png' -print0 | sort -z | xargs -0 sha256sum > "$manifest"
-    npm run test:visual -- --grep 'Storybook (VideoCaptureLayout(Compact)?|CanvasLyricMotion(Compact)?)$' --update-snapshots=missing
+    # Playwright 1.51.1 treats missing snapshots as failures even after writing them.
+    # All four files are absent and this filter selects only the approved stories.
+    npm run test:visual -- --grep 'Storybook (VideoCaptureLayout(Compact)?|CanvasLyricMotion(Compact)?)$' --update-snapshots
     sha256sum --check "$manifest"
     rm -f "$manifest"
     for file in "${approved_missing[@]}"; do
