@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.73 — preserve camera mask warnings
+- Match the face-mask error status enum in the compact recording interface.
+
 ## 0.7.72 — camera-first recording interface
 - Replace the floating recording control panel with a gear and close icon in the safe-area-aware header, a compact REC badge and existing central recording transport. Move video options and recording diagnostics into settings. Live canvas shows current and two upcoming lyrics with compact spacing; exported video template/audio unchanged. Update browser regressions.
 
