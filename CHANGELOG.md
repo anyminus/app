@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Owner decision (0.8.0 Unreleased): live fullscreen video canvas shows at most three logical lyric lines (plus independent intro countdown). Match ordinary karaoke active/adjacent 100%, distant 75%. Stable wrap at full size, continuously interpolate positions and glyph scale, fade outgoing completely before fading in new third line. 480ms motion, 420ms color, display up to 60fps independently of unchanged recording frame rate. Keep bottom anchor, seek/reduced-motion snap, exported video template and audio unchanged. Deterministic Storybook motion phase preview, compact/light and normal, interaction coverage and existing E2E clearance. CI and physical iPhone acceptance pending.
 - Owner decision (0.8.0, unreleased): place sound settings at the right edge of the video header, enlarge settings and camera icons from 22 to 26.4 CSS px (+20%) and their touch targets from 44 to 52.8 px; stack camera tools at the right. Move the close action to the right end of the bottom transport, aligned with the record button center, retaining share/favorite/seek/mixer and cancellation behavior. Storybook compact and default examples plus 320/390px E2E geometry checks. No change to audio, video export or semantic version; CI and physical iPhone acceptance pending.
 
 ## 0.8.0 — release consolidation

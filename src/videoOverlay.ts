@@ -56,7 +56,7 @@ export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement
  if(mask){ctx.save();try{ctx.translate(cameraX,cameraY);mask(ctx,video,cameraW,cameraH,now);}finally{ctx.restore();}}
  let index=-1;for(let i=0;i<lines.length&&lines[i].startMs<=seconds*1000;i++)index=i;
  let motion=motionByCanvas.get(canvas);
- const duration=Math.max(0,template.lyrics.transitionMs);
+ const duration=Math.max(0,display?480:template.lyrics.transitionMs);
  if(!motion||motion.lines!==lines||motion.revision!==revision||seconds<motion.seconds-.05||seconds-motion.seconds>Math.max(.25,(now-motion.now)/1000*2.5+.15)||!animate||duration===0){
   motion={lines,index,previous:index,started:now,revision,seconds,now};motionByCanvas.set(canvas,motion);
  }else if(motion.index!==index){motion.previous=index===0&&lines[0]?.startMs>3000?index:index===motion.index+1?motion.index:index;motion.index=index;motion.started=now;}
@@ -108,36 +108,41 @@ export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement
   return cached(layouts,JSON.stringify([text,width,px,bold,template.fontFamily]),()=>layout(ctx,text,width,px,bold,template.fontFamily));
  };
  if(display){
-  // Lay out a single ordered stack, including the outgoing line, on every frame.
-  // Reserve actual wrapped-row height; separately interpolated Y positions can collide.
-  const available=bottom-headerEnd,compactGap=Math.max(2,Math.round(unit*.009)),lineSpacing=1.18;
-  const intro=index<0, reserveCountdown=intro&&(lines[0]?.startMs??0)>3000;
-  const fit=Math.min(1,Math.max(.05,(available-(reserveCountdown?3:2)*compactGap)/((2*(activeSize+2*nextSize)+(reserveCountdown?activeSize:0))*lineSpacing)));
-  const currentPx=Math.max(1,Math.round(activeSize*fit)),nextPx=Math.max(1,Math.round(nextSize*fit));
-  const countdown=index<0?videoIntroCountdown(lines[0]?.startMs,seconds,rate):null;
-  const countdownItem=countdown===null?null:cached(layouts,JSON.stringify(['screen-countdown',countdown,width,currentPx]),()=>layout(ctx,String(countdown),width,currentPx,750,template.fontFamily));
-  type ScreenRow={i:number;item:ReturnType<typeof layout>;color:string;alpha:number};
-  const makeRows=(at:number):ScreenRow[]=>{
-   const first=Math.max(0,at),singing=at>=0;
-   return [{i:first,item:line(first,currentPx,singing?750:550),color:singing?template.lyrics.currentColor:template.lyrics.nextColor,alpha:singing?1:.9},{i:first+1,item:line(first+1,nextPx,550),color:template.lyrics.nextColor,alpha:.78},{i:first+2,item:line(first+2,nextPx,550),color:template.lyrics.nextColor,alpha:.58}].filter(row=>row.item.rows.length);
-  };
-  const rowHeight=(item:ReturnType<typeof layout>)=>item.rows.length*item.size*lineSpacing;
-  // Anchor the entire lyric stack just above the transport. Long wrapped
-  // lines grow upward, never downward into the controls. The countdown is
-  // independent of the three upcoming lyrics, so the first three stay visible.
-  const targetRows=makeRows(index),oldRows=progress<1&&motion.previous>=0?makeRows(motion.previous):[];
-  let visibleRows=targetRows;
-  const stackBottom=bottom;
-  if(oldRows.length&&progress<1){
-   const outgoing=oldRows.find(row=>row.i<index);
+  // Match the main player's typography: active and adjacent at 100%, distant at 75%.
+  // Freeze wraps at the full-size layout, then scale glyphs continuously; changing
+  // wrapping mid-transition caused jumps. Outgoing and entering never coexist.
+  const available=bottom-headerEnd,compactGap=Math.max(2,unit*.009),lineSpacing=1.25;
+  const intro=index<0,reserveCountdown=intro&&(lines[0]?.startMs??0)>3000;
+  const fit=Math.min(1,Math.max(.05,(available-(reserveCountdown?3:2)*compactGap)/((2*2.75+(reserveCountdown?1:0))*activeSize*lineSpacing)));
+  const currentPx=Math.max(1,activeSize*fit);
+  const countdown=intro?videoIntroCountdown(lines[0]?.startMs,seconds,rate):null;
+  type ScreenRow={i:number;item:ReturnType<typeof layout>;color:string;alpha:number;space:number};
+  const scaled=(i:number,ratio:number,weight:number)=>{const base=line(i,currentPx,750);return {...base,size:base.size*ratio,weight};};
+  const row=(i:number,ratio:number,weight:number,color:string,alpha:number,space=1):ScreenRow=>({i,item:scaled(i,ratio,weight),color,alpha,space});
+  const first=Math.max(0,index);
+  const nextColor=template.lyrics.nextColor,activeColor=template.lyrics.currentColor;
+  // Same temporal easing family as the DOM karaoke: continuous scale/position
+  // over 480ms, color/opacity over 420ms. Keep at most three lyric rows visible.
+  const ease=(n:number)=>1-Math.pow(1-Math.min(1,Math.max(0,n)),3);
+  const transitioning=progress<1&&motion.previous>=0&&index===motion.previous+1;
+  let visibleRows:ScreenRow[];
+  if(transitioning){
+   const move=ease(elapsed),fade=ease((now-motion.started)/420);
+   const outgoing=1-ease(elapsed*2),entering=ease((elapsed-.5)*2);
    visibleRows=[
-    ...(outgoing?[{...outgoing,item:line(outgoing.i,lerp(currentPx,nextPx,progress),lerp(750,550,progress)),alpha:1-progress}]:[]),
-    ...targetRows.map(row=>{const old=oldRows.find(previous=>previous.i===row.i);return {...row,item:old&&row.i===index?line(row.i,lerp(nextPx,currentPx,progress),lerp(550,750,progress)):row.item,color:old?blendColor(old.color,row.color,progress):row.color,alpha:old?lerp(old.alpha,row.alpha,progress):row.alpha*progress};})
-   ].filter(row=>row.item.rows.length);
-  }
-  if(countdownItem)visibleRows=[{i:-1,item:countdownItem,color:template.lyrics.currentColor,alpha:1},...visibleRows];
-  let cursor=stackBottom;
-  const rows=[...visibleRows].reverse().map(row=>{cursor-=rowHeight(row.item);const positioned={...row,y:cursor};cursor-=compactGap;return positioned;}).reverse();
+    row(index-1,1,750,blendColor(activeColor,nextColor,fade),outgoing),
+    row(index,1,lerp(550,750,move),blendColor(nextColor,activeColor,fade),lerp(.88,1,fade)),
+    row(index+1,lerp(.75,1,move),550,nextColor,lerp(.68,.88,fade)),
+    row(index+2,.75,550,nextColor,.68*entering,move)
+   ];
+  }else visibleRows=[
+   row(first,1,intro?550:750,intro?nextColor:activeColor,intro?.9:1),
+   row(first+1,1,550,nextColor,.88),
+   row(first+2,.75,550,nextColor,.68)
+  ];
+  if(countdown!==null){const item=cached(layouts,JSON.stringify(['screen-countdown',countdown,width,currentPx]),()=>layout(ctx,String(countdown),width,Math.round(currentPx),750,template.fontFamily));visibleRows.unshift({i:-1,item,color:activeColor,alpha:1,space:1});}
+  let cursor=bottom;
+  const rows=visibleRows.filter(row=>row.item.rows.length).reverse().map(row=>{const height=row.item.rows.length*row.item.size*lineSpacing;cursor-=height*row.space;const positioned={...row,y:cursor};cursor-=compactGap*row.space;return positioned;}).reverse();
   const top=Math.max(headerEnd,(rows[0]?.y??bottom)-compactGap),shadeStart=Math.max(0,top-margin);
   const shade=ctx.createLinearGradient(0,shadeStart,0,bottom+margin);shade.addColorStop(0,'rgba(0,0,0,0)');shade.addColorStop(.35,'rgba(0,0,0,.32)');shade.addColorStop(1,'rgba(0,0,0,.6)');ctx.fillStyle=shade;ctx.fillRect(0,shadeStart,w,Math.max(0,h-shadeStart));
   ctx.save();ctx.beginPath();ctx.rect(0,headerEnd,w,Math.max(0,bottom-headerEnd+1));ctx.clip();ctx.textAlign=template.lyrics.align;ctx.textBaseline='top';ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=Math.max(2,unit*.008);

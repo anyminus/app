@@ -28,3 +28,15 @@ test('recording survey open state',async({page})=>{
  await open(page,'RecordingHeadphoneSurvey');await page.getByRole('button',{name:'Record video'}).click();await expect(page.getByRole('dialog')).toBeVisible();
  await expect(page).toHaveScreenshot('headphone-survey-open.png',{fullPage:true});
 });
+
+test('canvas lyric motion uses three lines and smoothly fades the outgoing line',async({page})=>{
+ await page.addInitScript(()=>{const fill=CanvasRenderingContext2D.prototype.fillText,clear=CanvasRenderingContext2D.prototype.clearRect;const rows:{text:string;size:number;alpha:number}[]=[];Reflect.set(window,'__storyLyricRows',rows);CanvasRenderingContext2D.prototype.clearRect=function(...args:Parameters<CanvasRenderingContext2D['clearRect']>){if(this.canvas.getAttribute('aria-label')==='Lyric animation preview')rows.length=0;return clear.apply(this,args);};CanvasRenderingContext2D.prototype.fillText=function(...args:Parameters<CanvasRenderingContext2D['fillText']>){if(this.canvas.getAttribute('aria-label')==='Lyric animation preview')rows.push({text:args[0],size:Number(this.font.match(/([0-9.]+)px/)?.[1]),alpha:this.globalAlpha});return fill.apply(this,args);};});
+ await open(page,'CanvasLyricMotion');
+ const slider=page.getByRole('slider',{name:'Transition phase'});
+ const sample=()=>page.evaluate(()=>Reflect.get(window,'__storyLyricRows') as {text:string;size:number;alpha:number}[]);
+ await expect.poll(async()=>(await sample()).length).toBeGreaterThan(2);
+ const start=await sample();const one=start.find(r=>r.text.startsWith('First'))!,two=start.find(r=>r.text.startsWith('Second'))!,three=start.find(r=>r.text.startsWith('Third'))!;expect(one.size).toBeCloseTo(two.size,0);expect(three.size/two.size).toBeCloseTo(.75,1);
+ await slider.fill('80');await expect.poll(async()=>(await sample()).find(r=>r.text.startsWith('First'))?.alpha??0).toBeGreaterThan(0);expect((await sample()).find(r=>r.text.startsWith('First'))!.alpha).toBeLessThan(1);expect((await sample()).some(r=>r.text.startsWith('Fourth'))).toBe(false);
+ await slider.fill('360');await expect.poll(async()=>(await sample()).some(r=>r.text.startsWith('Fourth'))).toBe(true);expect((await sample()).some(r=>r.text.startsWith('First'))).toBe(false);
+ await slider.fill('480');await expect.poll(async()=>(await sample()).find(r=>r.text.startsWith('Second'))?.alpha).toBe(1);
+});
