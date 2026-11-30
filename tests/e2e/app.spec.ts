@@ -137,7 +137,7 @@ test('cold shared link downloads both stems without relying on browser cookies',
  expect(playback).toBe(1);expect(requested.sort()).toEqual(['instrumental','vocals']);expect(api.media).toBe(2);expect(api.enqueued).toBe(0);
 });
 
-test('production channel has no experimental marker and manifest matches build',async({page,request})=>{await mockApi(page);await page.goto('/#/home');await expect(page.locator('.app')).toHaveAttribute('data-channel','production');await expect(page.locator('.experimental-label')).toHaveCount(0);const manifest=await (await request.get('/version.json')).json();expect(manifest.channel).toBe('production');expect(manifest.version).toBe(appVersion)});
+test('build channel marker and manifest match package',async({page,request})=>{await mockApi(page);await page.goto('/#/home');await expect(page.locator('.app')).toHaveAttribute('data-channel',pkg.anyminusChannel);const marker=page.locator('.experimental-label');if(pkg.anyminusChannel==='experimental')await expect(marker).toHaveText('EXP');else await expect(marker).toHaveCount(0);const manifest=await (await request.get('/version.json')).json();expect(manifest.channel).toBe(pkg.anyminusChannel);expect(manifest.version).toBe(appVersion)});
 
 
 test('Mini App shares Telegram deep links and opens public tracks from startapp',async({page})=>{

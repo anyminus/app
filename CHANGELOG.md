@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.60 — fix build-channel CI
+- Load package JSON using node:fs in Playwright, compatible with Node 22; validate actual configured channel so the test also works in future prototypes. No production behavior changes.
+
 ## 0.7.59 — 2026-11-30
 - Compact search artist suggestions into one native horizontal row of circular 48px portraits and up to two lines of names. Remove repeated Artist labels and chevrons from compact cards only; keep full accessible names and ID navigation. Increase presentation cap from three to ten existing ranked matches; no additional search requests or relevance changes. Storybook and E2E cover overflow, touch targets, portraits, song placement and navigation. CI/device acceptance pending.
 

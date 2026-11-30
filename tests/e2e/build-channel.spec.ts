@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
-import {anyminusChannel} from '../../package.json';
+import {readFileSync} from 'node:fs';
+const {anyminusChannel}=JSON.parse(readFileSync(new URL('../../package.json',import.meta.url),'utf8')) as {anyminusChannel:string};
 import {mockApi} from './fixture';
 test('build channel marker follows the application into karaoke',async({page})=>{
  await mockApi(page);await page.goto('/');const experimental=anyminusChannel==='experimental';
