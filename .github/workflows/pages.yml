@@ -3,6 +3,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_run:
+    workflows: ['Anyminus Motion / Remotion']
+    branches: [motion-design]
+    types: [completed]
   workflow_dispatch:
     inputs:
       publish_release:
@@ -23,6 +27,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     name: build / E2E shard ${{ matrix.shard }}/2
     runs-on: ubuntu-24.04
     strategy:
@@ -115,7 +120,7 @@ jobs:
           name: preview-build
           path: dist
   previews:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -141,6 +146,10 @@ jobs:
     needs: [build, previews]
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: gallery-src
       - uses: actions/download-artifact@v4
         with:
           name: production-build
@@ -155,6 +164,11 @@ jobs:
           test ! -e site/prototype
           test -d previews/prototype
           cp -a previews/prototype site/prototype
+      - name: Include Motion Studio (optional, never replaces production)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: bash gallery-src/scripts/assemble-motion-gallery.sh site
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
