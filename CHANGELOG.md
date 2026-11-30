@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.70 — production-only cleanup
+- Verified retirement of all five experimental branch refs, remove the completed one-time deletion workflow. No runtime changes.
+
 ## 0.7.69 — validate retirement workflow syntax
 - Quote the one-time branch retirement condition as a YAML block scalar. No runtime changes.
 
