@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.78 — shared mixer visibility in video mode
+- Use the existing persisted mixer visibility preference in both normal playback and video recording. Entering or leaving the camera never changes it; manual toggles work identically in either mode. Add regression coverage for both directions and reload. No recording or audio processing changes.
+
 ## 0.7.77 — estimated untimed lyric position marker
 - Render a dashed accent line below the estimated current source row in normal playback and video preview/recording. The marker follows the same duration/line-count estimate as auto-scroll, including seeks and wrapped lyrics, even with auto-scroll disabled. Preserve scrolling and export behavior; add regression coverage.
 

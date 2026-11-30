@@ -777,3 +777,12 @@ test('untimed video lyrics retain interior padding, estimated marker, clear edge
  await page.locator('.karaoke-header').getByRole('button',{name:'Закрыть',exact:true}).click();await expect(page.getByLabel('Предпросмотр камеры')).toHaveCount(0);
  await expect(lyrics).toHaveCSS('mask-image','none');
 });
+
+test('video mode preserves the shared mixer visibility preference in both directions',async({page})=>{
+ await mockApi(page);await page.setViewportSize({width:390,height:844});await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();
+ const panel=page.locator('.karaoke-mix-tools'),show=page.getByRole('button',{name:'Показать микшер',exact:true}),hide=page.getByRole('button',{name:'Свернуть микшер',exact:true}),record=page.getByRole('button',{name:'Начать запись',exact:true});
+ const enter=async()=>{await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await expect(record).toBeEnabled()};
+ const exit=async()=>{await page.locator('.karaoke-header').getByRole('button',{name:'Закрыть',exact:true}).click();await expect(page.getByLabel('Предпросмотр камеры')).toHaveCount(0)};
+ await expect(panel).toBeVisible();await hide.click();await expect(panel).toHaveCount(0);await enter();await expect(panel).toHaveCount(0);await expect(show).toHaveAttribute('aria-expanded','false');
+ await show.click();await expect(panel).toBeVisible();await exit();await expect(panel).toBeVisible();await enter();await expect(panel).toBeVisible();await hide.click();await exit();await expect(panel).toHaveCount(0);await enter();await expect(panel).toHaveCount(0);await exit();await page.reload();await expect(show).toBeVisible();await expect(panel).toHaveCount(0);
+});
