@@ -813,3 +813,21 @@ test('camera switch and dual PiP preserve microphone and canvas recording stream
  await flip.click();await expect(primary).toHaveAttribute('data-camera-facing','environment');await expect(pip).toHaveAttribute('data-camera-facing','user');await expect(page.getByText('● REC',{exact:true})).toBeVisible();expect(await cv.evaluate(el=>({w:(el as HTMLCanvasElement).width,h:(el as HTMLCanvasElement).height}))).toEqual(size);
  await dual.click();await expect(dual).toHaveAttribute('aria-pressed','false');await expect(pip).toBeHidden();expect(await page.evaluate(()=>((Reflect.get(window,'__dualMic') as MediaStreamTrack).readyState))).toBe('live');await page.waitForTimeout(500);await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
 });
+
+test('Mini App recording presets share and copy only Telegram launch links',async({page})=>{
+ await mockApi(page);await page.addInitScript(()=>{
+  Object.defineProperty(window,'Telegram',{configurable:true,value:{WebApp:{platform:'ios',initData:'',isFullscreen:true,safeAreaInset:{top:48},contentSafeAreaInset:{top:44},ready(){},expand(){}}}});
+  Object.defineProperty(navigator,'share',{configurable:true,value:async (value:ShareData)=>Reflect.set(window,'__presetShared',value.url)});
+  Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async (value:string)=>Reflect.set(window,'__presetCopied',value)}});
+ });
+ await page.goto('/');await expect(page.locator('html')).toHaveAttribute('data-telegram-fullscreen','');await page.getByRole('button',{name:'Test song one',exact:true}).click();
+ await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeEnabled();await page.getByRole('button',{name:'Настройки звука',exact:true}).click();
+ await page.getByRole('button',{name:'Поделиться настройками звука',exact:true}).click();
+ const input=page.getByRole('textbox',{name:'Ссылка на настройки звука',exact:true}),link=await input.inputValue(),url=new URL(link);
+ expect(url.origin).toBe('https://t.me');expect(url.pathname).toBe('/anyminusbot');expect(url.searchParams.get('mode')).toBe('fullscreen');expect(url.searchParams.get('startapp')).toMatch(/^rp1_[A-Za-z0-9_-]+$/);
+ await expect(page.getByRole('textbox',{name:'Ссылка на настройки для Telegram',exact:true})).toHaveCount(0);
+ await page.getByRole('button',{name:'Поделиться',exact:true}).click();await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__presetShared'))).toBe(link);
+ await page.getByRole('button',{name:'Копировать ссылку',exact:true}).click();await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__presetCopied'))).toBe(link);
+ await page.goto('/?tgWebAppStartParam='+url.searchParams.get('startapp'));const dialog=page.getByRole('dialog',{name:'Применить настройки звука?'});await expect(dialog).toBeVisible();await expect(dialog.getByRole('button',{name:'Да',exact:true})).toBeVisible();await dialog.getByRole('button',{name:'Нет',exact:true}).click();await expect(dialog).toHaveCount(0);
+});

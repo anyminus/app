@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react';
 import {Button,BottomSheet} from './design-system';
 import {t as trUi} from './i18n.mjs';
+import {miniAppRecordingPresetUrl} from './miniAppLinks.mjs';
 import {anyminusChannel} from '../package.json';
 import {encodeRecordingPreset,readRecordingPresetHash,compatibleRecordingPreset,recordingPresetPath} from './recordingPresetModel.mjs';
 import {readAccountRecording,queueRecordingPatch,saveGuestMonitor,type RecordingAudioProfile} from './recordingAccount';
@@ -14,14 +15,17 @@ import {Share2,Copy} from 'lucide-react';
 type Values={levels:RecordingLevels;effects:VoiceEffects;sync:SyncSettings;carplaySync:SyncSettings;monitorBoost:boolean;smart:SmartVocalSettings;smartLatency:boolean;hifi:HiFiMode;mastering:boolean;masterTarget:number;bleed:BleedMode;vocalMonitorVolume:number;vocalMonitorPreferred:boolean};
 type Preset=Values&{version:string;channel:string};
 const version=__ANYMINUS_VERSION__;
-export function RecordingPresetShare({values,disabled}:{values:Values;disabled:boolean}){
+export function RecordingPresetShare({values,disabled,telegramMode}:{values:Values;disabled:boolean;telegramMode:'checking'|'mini'|'browser'}){
  const [open,setOpen]=useState(false),[status,setStatus]=useState('');
  let payload='';try{payload=encodeRecordingPreset({...values,version,channel:anyminusChannel})}catch{}
- const url=payload?new URL(location.pathname+'#'+recordingPresetPath(payload),location.origin).href:'';
- const telegram=payload&&anyminusChannel==='production'?'https://t.me/anyminusbot?startapp='+payload+'&mode=fullscreen':'';
+ const browserUrl=payload?new URL(location.pathname+'#'+recordingPresetPath(payload),location.origin).href:'';
+ const telegram=payload&&anyminusChannel==='production'?miniAppRecordingPresetUrl(payload)??'':'';
+ const mini=telegramMode==='mini';
+ // In Telegram every primary action must carry the Mini App deep link, never the web URL.
+ const url=mini?telegram:browserUrl;
  async function copy(value:string){try{await navigator.clipboard.writeText(value);setStatus(trUi('Ссылка скопирована'))}catch{setStatus(trUi('Не удалось скопировать ссылку. Выделите её вручную.'))}}
  async function share(){if(!navigator.share){await copy(url);return}try{await navigator.share({title:trUi('Настройки звука видеозаписи'),url})}catch(e){if(!(e instanceof DOMException&&e.name==='AbortError'))await copy(url)}}
- return <div className="audio-setting-item"><Button variant="secondary" disabled={disabled||!payload} onClick={()=>{setOpen(v=>!v);setStatus('')}} aria-expanded={open}><Share2 size={18}/>{trUi('Поделиться настройками звука')}</Button>{open&&<div className="audio-advanced-body"><p>{trUi('Получатель сможет применить настройки только в той же версии приложения.')}</p><p className="metadata">v{version}</p><input className="share-link" aria-label={trUi('Ссылка на настройки звука')} value={url} readOnly onFocus={e=>e.currentTarget.select()}/><Button variant="primary" onClick={()=>void share()}><Share2 size={18}/>{trUi('Поделиться')}</Button><Button variant="secondary" onClick={()=>void copy(url)}><Copy size={18}/>{trUi('Копировать ссылку')}</Button>{telegram&&<><input className="share-link" aria-label={trUi('Ссылка на настройки для Telegram')} value={telegram} readOnly onFocus={e=>e.currentTarget.select()}/><Button variant="secondary" onClick={()=>void copy(telegram)}><Copy size={18}/>{trUi('Копировать ссылку для Telegram')}</Button></>}<p role="status">{status}</p></div>}</div>
+ return <div className="audio-setting-item"><Button variant="secondary" disabled={disabled||!url} onClick={()=>{setOpen(v=>!v);setStatus('')}} aria-expanded={open}><Share2 size={18}/>{trUi('Поделиться настройками звука')}</Button>{open&&<div className="audio-advanced-body"><p>{trUi('Получатель сможет применить настройки только в той же версии приложения.')}</p><p className="metadata">v{version}</p><input className="share-link" aria-label={trUi('Ссылка на настройки звука')} value={url} readOnly onFocus={e=>e.currentTarget.select()}/><Button variant="primary" onClick={()=>void share()}><Share2 size={18}/>{trUi('Поделиться')}</Button><Button variant="secondary" onClick={()=>void copy(url)}><Copy size={18}/>{trUi('Копировать ссылку')}</Button>{!mini&&telegram&&<><input className="share-link" aria-label={trUi('Ссылка на настройки для Telegram')} value={telegram} readOnly onFocus={e=>e.currentTarget.select()}/><Button variant="secondary" onClick={()=>void copy(telegram)}><Copy size={18}/>{trUi('Копировать ссылку для Telegram')}</Button></>}<p role="status">{status}</p></div>}</div>
 }
 function applyPreset(p:Preset,token:string|null){
  const patch:Partial<RecordingAudioProfile>={levels:p.levels,effects:p.effects,sync:p.sync,carplaySync:p.carplaySync,monitorBoost:p.monitorBoost,smart:p.smart,smartLatency:p.smartLatency,hifi:p.hifi==='music'?'standard':p.hifi,mastering:p.mastering,vocalMonitorVolume:p.vocalMonitorVolume,vocalMonitorPreferred:p.vocalMonitorPreferred};

@@ -3,6 +3,8 @@ import {decodeRecordingPreset,recordingPresetPath} from './recordingPresetModel.
 import {sharedTrackPath,validateSharedPlayback,validateSharedTime} from './sharedPlayback.mjs';
 const idPattern=/^\d{1,20}$/;
 const prefix='am1_';
+/** @param {string} payload @returns {string|null} */
+export function miniAppRecordingPresetUrl(payload){return decodeRecordingPreset(payload)?'https://t.me/anyminusbot?startapp='+payload+'&mode=fullscreen':null;}
 /** Encode only public navigation data, never a session, user ID or private data. @param {string} path @returns {string|null} */
 export function miniAppShareUrl(path){
  const route=parseRoute('#'+path);
