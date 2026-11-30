@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.85 — hide unsupported dual-camera controls
+- Hide the PiP control on iPhone/iPad and when fewer than two video inputs are exposed after permission. Recheck device availability on device changes; hide PiP after a failed concurrent capture without interrupting the normal camera. Do not proactively request a second camera. Preserve single-camera switching. Add browser regression coverage.
+
 ## 0.7.84 — local Mini App file saving and selfie-only mirroring
 - In Telegram, all three recording save buttons hand the original local File to the system share/save sheet (or the available local save picker), never navigate to media Blob URLs. Handle cancellation and unavailable APIs without uploading recordings. Keep ordinary browser download links. Mirror only the selfie camera, including in PiP; rear camera retains natural orientation. Add three-file Mini App and camera orientation regression coverage.
 

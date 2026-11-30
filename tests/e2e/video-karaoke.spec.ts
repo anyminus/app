@@ -166,13 +166,14 @@ test('Android camera constraints fallback preserves branded canvas recording',as
 test('native Apple recording prefers MP4 and shares only the actual file with manual fallback',async({page})=>{
  await page.addInitScript(()=>{
  Object.defineProperty(navigator,'platform',{configurable:true,value:'iPhone'});
+ navigator.mediaDevices.enumerateDevices=async()=>['user','environment'].map(facing=>({kind:'videoinput',deviceId:facing,groupId:facing,label:facing,toJSON(){return {}}}));
  const supports=MediaRecorder.isTypeSupported.bind(MediaRecorder);Reflect.set(window,'__codecAttempts',[]);
  MediaRecorder.isTypeSupported=(type:string)=>{(Reflect.get(window,'__codecAttempts') as string[]).push(type);return supports(type);};
  Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>true});
  Object.defineProperty(navigator,'share',{configurable:true,value:(data:ShareData)=>{const file=data.files?.[0];Reflect.set(window,'__shareData',{keys:Object.keys(data),name:file?.name,type:file?.type,size:file?.size});return new Promise<void>((_,reject)=>{Reflect.set(window,'__rejectShare',()=>reject(new DOMException('Test failure','DataError')));});}});
  });
  await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
- await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeEnabled();await page.getByRole('button',{name:'Настройки звука',exact:true}).click();const overlay=page.getByRole('checkbox',{name:'Текст на видео'});if(await overlay.isEnabled())await overlay.uncheck();await page.getByRole('button',{name:'Закрыть настройки звука'}).click();
+ await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeEnabled();await expect(page.getByRole('button',{name:'Картинка в картинке'})).toHaveCount(0);await expect(page.getByRole('button',{name:'Сменить камеру'})).toBeVisible();await page.getByRole('button',{name:'Настройки звука',exact:true}).click();const overlay=page.getByRole('checkbox',{name:'Текст на видео'});if(await overlay.isEnabled())await overlay.uncheck();await page.getByRole('button',{name:'Закрыть настройки звука'}).click();
  await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();
  expect((await page.evaluate(()=>Reflect.get(window,'__codecAttempts') as string[])).every(type=>(type.startsWith('video/mp4')||type.startsWith('audio/mp4')))).toBe(true);
  await page.waitForTimeout(1100);await page.getByRole('button',{name:'Остановить',exact:true}).click();const save=page.getByRole('link',{name:'Сохранить видео'});await expect(save).toBeVisible();
@@ -794,6 +795,7 @@ test('camera switch and dual PiP preserve microphone and canvas recording stream
  await page.addInitScript(()=>{
   const gum=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices),draw=CanvasRenderingContext2D.prototype.drawImage;
   Reflect.set(window,'__dualDraws',0);Reflect.set(window,'__dualMic',null);
+  navigator.mediaDevices.enumerateDevices=async()=>['user','environment'].map(facing=>({kind:'videoinput',deviceId:'fake-'+facing,groupId:'fake-'+facing,label:facing,toJSON(){return {}}}));
   navigator.mediaDevices.getUserMedia=async constraints=>{
    if(constraints?.audio===false&&typeof constraints.video==='object'&&typeof constraints.video.facingMode==='object'&&'exact' in constraints.video.facingMode){
     const facing=String(constraints.video.facingMode.exact),canvas=document.createElement('canvas');canvas.width=640;canvas.height=480;const ctx=canvas.getContext('2d')!;const paint=()=>{ctx.fillStyle=facing==='user'?'#5577cc':'#cc7755';ctx.fillRect(0,0,640,480)};paint();const stream=canvas.captureStream(15),track=stream.getVideoTracks()[0],settings=track.getSettings.bind(track);Object.defineProperty(track,'getSettings',{value:()=>({...settings(),facingMode:facing,deviceId:'fake-'+facing})});const timer=setInterval(()=>{if(track.readyState==='ended'){clearInterval(timer);return;}paint();},65);return stream;
@@ -871,4 +873,21 @@ test('Mini App saves video and both audio stems as original local files without 
  expect(files).toHaveLength(3);expect(files[0].type).toMatch(/^video\//);expect(files[1].name).toMatch(/-music\./);expect(files[2].name).toMatch(/-voice\./);for(const file of files){expect(file.size).toBeGreaterThan(0);expect(file.keys).toEqual(['files']);}
  await page.evaluate(()=>Reflect.set(window,'__cancelSave',true));await save.click();await expect(save).toBeEnabled();expect(page.url()).toBe(before);
  await page.evaluate(()=>{Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>false});Reflect.deleteProperty(window,'showSaveFilePicker');Object.defineProperty(window,'showSaveFilePicker',{configurable:true,value:undefined})});await music.click();await expect(page.getByText('Сохранение файлов недоступно в этой версии Telegram. Обновите Telegram и повторите.',{exact:true})).toBeVisible();expect(page.url()).toBe(before);
+});
+
+test('PiP is hidden with one camera or after concurrent capture is rejected',async({page})=>{
+ await page.addInitScript(()=>{
+  const gum=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+  Reflect.set(window,'__cameraCount',1);Reflect.set(window,'__dualRequests',0);
+  navigator.mediaDevices.enumerateDevices=async()=>Array.from({length:Number(Reflect.get(window,'__cameraCount'))},(_,i)=>({kind:'videoinput',deviceId:'camera'+i,groupId:'camera'+i,label:'Camera '+i,toJSON(){return {}}}));
+  navigator.mediaDevices.getUserMedia=async constraints=>{if(constraints?.audio===false){Reflect.set(window,'__dualRequests',Number(Reflect.get(window,'__dualRequests'))+1);throw new DOMException('Concurrent capture unavailable','NotReadableError');}return gum(constraints);};
+ });
+ await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();
+ await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();
+ const start=page.getByRole('button',{name:'Начать запись',exact:true}),dual=page.getByRole('button',{name:'Картинка в картинке'}),flip=page.getByRole('button',{name:'Сменить камеру'});
+ await expect(start).toBeEnabled();await expect(flip).toBeVisible();await expect(dual).toHaveCount(0);
+ await page.evaluate(()=>{Reflect.set(window,'__cameraCount',2);navigator.mediaDevices.dispatchEvent(new Event('devicechange'));});
+ await expect(dual).toBeVisible();expect(await page.evaluate(()=>Reflect.get(window,'__dualRequests'))).toBe(0);
+ await dual.click();await expect(dual).toHaveCount(0);await expect(start).toBeEnabled();await expect(flip).toBeVisible();
+ expect(await page.evaluate(()=>Reflect.get(window,'__dualRequests'))).toBe(1);await expect(page.getByLabel('Предпросмотр камеры')).toBeVisible();
 });
