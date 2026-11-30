@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.8.0 — release consolidation
+- Consolidate 0.7.1–0.7.87 into the owner-approved production release: full-screen video, camera switching and supported PiP, dry stem playback, recording audio improvements, local file sharing, approximate lyric scrolling, Design System 2.0, seamless Telegram login and preset sharing. Publish Russian/English notes with original v1.2 brand logo and architecture link. Telegram Mini App is the sole promoted distribution channel; the underlying web host remains operational. App Store and dedicated CarPlay experiences are roadmap plans only. Wait for camera preview and seek readiness in intro countdown regression before asserting the initial position; preserve all countdown and lyric assertions. Release gated by CI and Pages.
+
 ## 0.7.87 — lower live lyrics and preserve intro countdown
 - Anchor the three live lyric rows just above the transport; long wrapped rows extend upward without overlapping. Show the first three available lyrics throughout the intro, with a separate 3–2–1 countdown above them in the final three seconds. Keep saved video composition and audio unchanged. Add regression assertions for initial rows, countdown and dock clearance.
 
