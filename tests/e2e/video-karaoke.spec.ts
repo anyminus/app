@@ -800,7 +800,7 @@ test('camera switch and dual PiP preserve microphone and canvas recording stream
    }
    const stream=await gum(constraints);if(constraints?.audio)Reflect.set(window,'__dualMic',stream.getAudioTracks()[0]);return stream;
   };
-  CanvasRenderingContext2D.prototype.drawImage=function(...args:Parameters<CanvasRenderingContext2D['drawImage']>){if(this.canvas.classList.contains('video-overlay')&&args[0] instanceof HTMLVideoElement){if(this.getTransform().a!==-1)Reflect.set(window,'__dualMirrorError',true);if(args[0].closest('.video-pip-window'))Reflect.set(window,'__dualDraws',Number(Reflect.get(window,'__dualDraws'))+1);}return Reflect.apply(draw,this,args);};
+  CanvasRenderingContext2D.prototype.drawImage=function(...args:Parameters<CanvasRenderingContext2D['drawImage']>){if(this.canvas.classList.contains('video-overlay')&&args[0] instanceof HTMLVideoElement){const expected=args[0].dataset.cameraFacing==='environment'?1:-1;if(this.getTransform().a!==expected)Reflect.set(window,'__dualMirrorError',true);if(args[0].closest('.video-pip-window'))Reflect.set(window,'__dualDraws',Number(Reflect.get(window,'__dualDraws'))+1);}return Reflect.apply(draw,this,args);};
  });
  await mockApi(page);await page.setViewportSize({width:390,height:844});await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();
  await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();
@@ -811,7 +811,7 @@ test('camera switch and dual PiP preserve microphone and canvas recording stream
  await flip.click();await expect(primary).toHaveAttribute('data-camera-facing','user');await expect(pip).toHaveAttribute('data-camera-facing','environment');
  await start.click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();const size=await cv.evaluate(el=>({w:(el as HTMLCanvasElement).width,h:(el as HTMLCanvasElement).height}));await expect.poll(()=>page.evaluate(()=>Number(Reflect.get(window,'__dualDraws')))).toBeGreaterThan(0);
  await flip.click();await expect(primary).toHaveAttribute('data-camera-facing','environment');await expect(pip).toHaveAttribute('data-camera-facing','user');await expect(page.getByText('● REC',{exact:true})).toBeVisible();expect(await cv.evaluate(el=>({w:(el as HTMLCanvasElement).width,h:(el as HTMLCanvasElement).height}))).toEqual(size);
- await dual.click();await expect(dual).toHaveAttribute('aria-pressed','false');await expect(pip).toBeHidden();await expect(primary).toHaveCSS('transform','matrix(-1, 0, 0, 1, 0, 0)');expect(await page.evaluate(()=>Boolean(Reflect.get(window,'__dualMirrorError')))).toBe(false);expect(await page.evaluate(()=>((Reflect.get(window,'__dualMic') as MediaStreamTrack).readyState))).toBe('live');await page.waitForTimeout(500);await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
+ await dual.click();await expect(dual).toHaveAttribute('aria-pressed','false');await expect(pip).toBeHidden();await expect(primary).toHaveCSS('transform','none');expect(await page.evaluate(()=>Boolean(Reflect.get(window,'__dualMirrorError')))).toBe(false);expect(await page.evaluate(()=>((Reflect.get(window,'__dualMic') as MediaStreamTrack).readyState))).toBe('live');await page.waitForTimeout(500);await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
 });
 
 test('Mini App recording presets share and copy only Telegram launch links',async({page})=>{
@@ -852,4 +852,23 @@ test('fullscreen lyric stack stays separated during wrapped-line transitions and
  const height=await page.locator('.fullscreen-video-display').evaluate(el=>(el as HTMLCanvasElement).height);
  expect(all.some(frame=>frame.length>=5&&frame[0].y<height*.56)).toBe(true);
  await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
+});
+
+test('Mini App saves video and both audio stems as original local files without media navigation',async({page})=>{
+ await mockApi(page);await page.addInitScript(()=>{
+  Object.defineProperty(window,'Telegram',{configurable:true,value:{WebApp:{platform:'ios',initData:'',isFullscreen:true,safeAreaInset:{top:48},contentSafeAreaInset:{top:44},ready(){},expand(){}}}});
+  Reflect.set(window,'__savedRecordingFiles',[]);
+  Object.defineProperty(navigator,'canShare',{configurable:true,value:(data:ShareData)=>data.files?.length===1&&data.files[0] instanceof File});
+  Object.defineProperty(navigator,'share',{configurable:true,value:async(data:ShareData)=>{const file=data.files?.[0];(Reflect.get(window,'__savedRecordingFiles') as unknown[]).push({name:file?.name,type:file?.type,size:file?.size,keys:Object.keys(data)});if(Reflect.get(window,'__cancelSave'))throw new DOMException('Cancelled','AbortError');}});
+ });
+ await page.goto('/');await expect(page.locator('html')).toHaveAttribute('data-telegram-fullscreen','');await page.getByRole('button',{name:'Test song one',exact:true}).click();
+ await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();
+ await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();await page.waitForTimeout(1200);await page.getByRole('button',{name:'Остановить',exact:true}).click();
+ const before=page.url(),save=page.getByRole('button',{name:'Сохранить видео',exact:true}),music=page.getByRole('button',{name:'Скачать музыку',exact:true}),voice=page.getByRole('button',{name:'Скачать вокал',exact:true});
+ await expect(save).toBeEnabled();await expect(music).toBeEnabled();await expect(voice).toBeEnabled();
+ for(const button of [save,music,voice]){await button.click();await expect(button).toBeEnabled();expect(page.url()).toBe(before);}
+ const files=await page.evaluate(()=>Reflect.get(window,'__savedRecordingFiles') as {name:string;type:string;size:number;keys:string[]}[]);
+ expect(files).toHaveLength(3);expect(files[0].type).toMatch(/^video\//);expect(files[1].name).toMatch(/-music\./);expect(files[2].name).toMatch(/-voice\./);for(const file of files){expect(file.size).toBeGreaterThan(0);expect(file.keys).toEqual(['files']);}
+ await page.evaluate(()=>Reflect.set(window,'__cancelSave',true));await save.click();await expect(save).toBeEnabled();expect(page.url()).toBe(before);
+ await page.evaluate(()=>{Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>false});Reflect.deleteProperty(window,'showSaveFilePicker');Object.defineProperty(window,'showSaveFilePicker',{configurable:true,value:undefined})});await music.click();await expect(page.getByText('Сохранение файлов недоступно в этой версии Telegram. Обновите Telegram и повторите.',{exact:true})).toBeVisible();expect(page.url()).toBe(before);
 });

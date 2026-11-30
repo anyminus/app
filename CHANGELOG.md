@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.84 — local Mini App file saving and selfie-only mirroring
+- In Telegram, all three recording save buttons hand the original local File to the system share/save sheet (or the available local save picker), never navigate to media Blob URLs. Handle cancellation and unavailable APIs without uploading recordings. Keep ordinary browser download links. Mirror only the selfie camera, including in PiP; rear camera retains natural orientation. Add three-file Mini App and camera orientation regression coverage.
+
 ## 0.7.83 — non-overlapping live lyrics and mirrored video
 - Raise the live three-line reading area toward the center and lay out wrapped outgoing/current/upcoming lyrics in one sequential stack on every animation frame, preserving clearance. Keep the export lyric template intact. Mirror both primary and PiP camera layers in preview and recorded canvas, leaving titles, lyrics and watermark readable. Add wrapped-transition and mirrored dual-camera regression coverage.
 
