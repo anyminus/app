@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.87 — lower live lyrics and preserve intro countdown
+- Anchor the three live lyric rows just above the transport; long wrapped rows extend upward without overlapping. Show the first three available lyrics throughout the intro, with a separate 3–2–1 countdown above them in the final three seconds. Keep saved video composition and audio unchanged. Add regression assertions for initial rows, countdown and dock clearance.
+
 ## 0.7.86 — release recording audio route before repeat takes
 - Retire iOS recording output after each take; reset playback session after native file sharing/saving, stop and unload stale result media on close. Wait for old AudioContext closure before rebuilding a recording output and verify its render clock before acoustic calibration. Keep decoded stems, position, pitch, tempo and mixer settings. Restore playback lazily. Add repeat-take regression with delayed context close and two calibration probes per take. A freshly created output clears the stale recovery flag; the test verifies the two probes share a fresh context per take.
 
