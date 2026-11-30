@@ -1,0 +1,53 @@
+name: One-time retirement of experimental branches
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  retire:
+    if: github.repository == 'anyminus/app' && github.event.head_commit.message == 'chore: retire experimental branch refs (0.7.68)'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: true
+      - name: Delete only the explicitly retired branch heads
+        shell: bash
+        run: |
+          set -euo pipefail
+          leases=()
+          deletes=()
+          while read -r branch expected; do
+            ref="refs/heads/$branch"
+            actual=$(git ls-remote --heads origin "$ref" | cut -f1)
+            if [[ -z "$actual" ]]; then continue; fi
+            if [[ "$actual" != "$expected" ]]; then
+              echo "Branch changed since retirement approval: $branch" >&2
+              exit 1
+            fi
+            leases+=("--force-with-lease=$ref:$expected")
+            deletes+=(":$ref")
+          done <<'RETIRED'
+          ios-audio-lab 7b45b59d68c95c2ef4d7badae3f88c303b1aa201
+          prototype/face-masks 8536769b68da4e878570a48200c9ef01a8f462fd
+          prototype/fullscreen-video 693c89989d5153e1400ba6d762efd9b32d0765c8
+          prototype/native-capture e87799b1373119028690136625818a5a9aebec6d
+          prototype/smart-vocal-mix e83760885b04bd022f7708ab1d1f102aa1cb8c1e
+          RETIRED
+          if (( ${#deletes[@]} )); then
+            git push --atomic "${leases[@]}" origin "${deletes[@]}"
+          fi
+          while read -r branch expected; do
+            test -z "$(git ls-remote --heads origin "refs/heads/$branch")"
+          done <<'RETIRED'
+          ios-audio-lab 7b45b59d68c95c2ef4d7badae3f88c303b1aa201
+          prototype/face-masks 8536769b68da4e878570a48200c9ef01a8f462fd
+          prototype/fullscreen-video 693c89989d5153e1400ba6d762efd9b32d0765c8
+          prototype/native-capture e87799b1373119028690136625818a5a9aebec6d
+          prototype/smart-vocal-mix e83760885b04bd022f7708ab1d1f102aa1cb8c1e
+          RETIRED
+          echo "Requested experimental branch refs retired."

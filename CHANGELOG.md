@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.68 — retire experimental branch refs
+- One-time, explicitly scoped retirement of prototype and isolated iOS audio lab branch refs. Keep production, design archive and incident branch. No runtime changes.
+
 ## 0.7.67 — compact full-screen recording controls
 - Start and stop recording using the single red central transport button; close video mode with the header X. Keep sound settings and text/mask switches in a compact top panel. The native camera and transparent live canvas fill the viewport, while export keeps the original dimensions. Retire preview deployments.
 
