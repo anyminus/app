@@ -198,3 +198,6 @@ Default guest voice echo and karaoke preset 18% (previously saved effects unchan
 ### 0.7.55 — player cleanup
 
 Remove the manual audible-stutter button from the karaoke player, including when diagnostics are enabled. Preserve automatic route detection, watchdog recovery, native CarPlay mode and local diagnostic reports. Audible glitches without observable browser evidence still require manual output-mode selection in settings. No backend changes.
+
+### Experimental build identity
+Every published prototype must set `anyminusChannel` to `experimental` in package.json and retain the shared amber top stripe and EXP version label. The preview publisher validates these source markers before building. Production uses `production` and displays neither marker. New prototypes should inherit this implementation.

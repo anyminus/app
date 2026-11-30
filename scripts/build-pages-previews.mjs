@@ -18,6 +18,9 @@ try{
  for(const branch of branches){
   const work=join(scratch,branch.split('/')[1]);
   execFileSync('git',['clone','--depth','1','--single-branch','--branch',branch,'https://github.com/anyminus/app.git',work],{stdio:'inherit'});
+  const pkg=JSON.parse(readFileSync(join(work,'package.json'),'utf8'));
+  const app=readFileSync(join(work,'src/App.tsx'),'utf8'),css=readFileSync(join(work,'src/styles.css'),'utf8');
+  if(pkg.anyminusChannel!=='experimental'||!app.includes('experimental-label')||!css.includes('html:has(.app[data-channel="experimental"])::after'))throw Error('Preview must identify itself as experimental: '+branch);
   for(const args of [['install','--no-audit','--no-fund'],['test'],['run','build']])execFileSync('npm',args,{cwd:work,stdio:'inherit'});
   if(!existsSync(join(work,'dist','index.html')))throw Error('No preview index: '+branch);
   cpSync(join(work,'dist'),join(root,branch),{recursive:true});

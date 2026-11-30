@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.58 — shared experimental build identity
+- Experimental builds use a 4px amber stripe above all application screens, including karaoke, and an EXP label beside the version. Production does not render either marker. Validate preview channel and marker before publishing.
+
 ## 0.7.57 — 2026-11-30
 - Hide the optional headphone question before video capture by default in web and Telegram Mini App. Record video goes directly to the existing camera preview; recording, permissions and audio processing are unchanged. Retain the BottomSheet, translations and both-answer behavior behind the build flag `VITE_HEADPHONE_SURVEY=true`. Update video and face-mask regressions for the default path and preserve optional survey coverage. CI and device acceptance pending; no core or formal release changes.
 
