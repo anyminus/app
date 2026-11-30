@@ -21,3 +21,7 @@ Real iOS Safari/Telegram and Android TalkBack/VoiceOver, large-text scaling (exi
 0.7.63: CI #373 ran 36 checks; 31 passed and five locale matrix tests failed on shorthand #fff parsing in light theme. Expand shorthand and correct snapshot path using {testDir}; threshold remains 4.5. No approved baseline yet; owner-approved initial capture continues in 0.7.63.
 
 CI #374 (0.7.63) completed successfully, including initial visual baseline capture. 0.7.64 contains audio-only changes; it must compare to that baseline with no visual approval or bootstrap marker.
+
+
+## Owner-approved one-time missing snapshots (2026-11-30)
+Runs #411 and #412 failed only because four new stories had no reference PNGs; #412's lyric-motion interaction passed. The owner explicitly approved the four new Storybook references and requested deployment without release. Because the available GitHub connector cannot dispatch a workflow with inputs, a narrow one-time main-push capture is authorized for the exact UI/test/configuration trees of dfbde069. Only the four named missing screenshots may be captured, only when all four are absent from the last successful main baseline. Verify existing PNG hashes unchanged, then run the entire visual comparison suite normally. No failed-run artifact becomes a reference, no tolerance changes, no release authorization. Future visual changes still require explicit owner approval via the normal workflow_dispatch. CI status pending.

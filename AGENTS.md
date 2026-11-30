@@ -39,3 +39,6 @@ Every new or substantially changed UI component must have a real Storybook examp
 
 ## Dry karaoke playback (owner requirement 0.7.64)
 At pitch 0 and speed 1×, standard playback must be source → independent user gain → unity mix bus → destination, with no connected pitch/stretch worklet, EQ, limiter, compressor, reverb, echo or normalization. Return to that graph when controls return to neutral, preserving position and playback state. Effects for video/microphone are separate and must not leak into ordinary playback. Native CarPlay compatibility remains an explicit exception to bit-perfect reproduction (linear headroom and 16-bit PCM; no new processing), with pitch preservation disabled at unity element rate. Do not change native compatibility or recording mastering without separate evidence and device validation.
+
+
+Owner-approved exception (2026-11-30): for the four missing Storybook snapshots of dfbde069 only, scripts/visual-baseline.sh permits a source-tree-locked main-push capture, verifies existing PNG hashes unchanged and then runs full comparison. This records the owner's explicit approval already given for these four snapshots; no automatic approval of subsequent changes, no release permission. See docs/ui-quality.md.
