@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {HeadphoneSurvey} from '../src/HeadphoneSurvey';
 import type {Meta,StoryObj} from '@storybook/react';
-import {SettingsGroup,NavigationItem,Button,IconButton,ScreenHeader,SearchField,Switch,Slider,SettingsRow,BottomSheet,StepperPanel,CaptureAction,RecordingBadge,DialogHeading,LoadingState,ErrorState,EmptyState,Notice,TrackRowLayout,ArtistCard,TrackSkeleton,SettingsDisclosure,SettingsLink,ProfileSummary,PlaylistSummary,SettingsExternalLink} from '../src/design-system';
+import {SettingsGroup,NavigationItem,Button,IconButton,ScreenHeader,SearchField,Switch,Slider,SettingsRow,BottomSheet,StepperPanel,CaptureAction,RecordingBadge,DialogHeading,LoadingState,ErrorState,EmptyState,Notice,TrackRowLayout,ArtistCard,ArtistRail,TrackSkeleton,SettingsDisclosure,SettingsLink,ProfileSummary,PlaylistSummary,SettingsExternalLink} from '../src/design-system';
 import {House,Search,Heart,UserRound,ArrowLeft,Share2,History,Settings as SettingsIcon,Sun,ListMusic,Plus,Trash2,Bell,Network} from 'lucide-react';
 const meta={title:'Design System/Settings and navigation',component:SettingsGroup,decorators:[Story=><div className="app dark" style={{width:360,minHeight:0,padding:16}}><Story/></div>]} satisfies Meta<typeof SettingsGroup>;
 export default meta;
@@ -44,3 +44,6 @@ export const NotificationScreen:StoryObj<typeof meta>={args:{title:'Notification
 function HeadphoneSurveyExample(){const [open,setOpen]=useState(false);return <><Button onClick={()=>setOpen(true)}>Record video</Button>{open&&<HeadphoneSurvey onClose={()=>setOpen(false)} onAnswer={()=>setOpen(false)}/>}</>}
 export const RecordingHeadphoneSurvey:StoryObj<typeof meta>={args:{title:'Recording',children:<HeadphoneSurveyExample/>}};
 export const RecordingHeadphoneSurveyLight:StoryObj<typeof meta>={...RecordingHeadphoneSurvey,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};
+
+export const CompactArtistRail:StoryObj<typeof meta>={args:{title:'Search artist suggestions',children:<><ArtistRail label="Artists">{['Artist one','Artist with a very long name','Юлия Коган','Artist four','Artist five','Artist six'].map(name=><ArtistCard key={name} name={name} label={'Open '+name} subtitle="Artist" variant="compact" onClick={()=>{}}/>)}</ArtistRail><TrackRowLayout artwork={<div className="artwork"/>} actions={<IconButton label="Favorite"><Heart/></IconButton>}><button className="track-title">Song result</button><span className="metadata">Artist name</span></TrackRowLayout></>}};
+export const CompactArtistRailLight:StoryObj<typeof meta>={...CompactArtistRail,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};

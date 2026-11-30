@@ -41,6 +41,6 @@ export function exactSearchArtists(query,tracks,artists=[]){
   if(track.artistCredits?.length)for(const credit of track.artistCredits)add(credit);
   else if(!fallback&&norm(track.artist)===target)fallback={name:track.artist};
  }
- const ranked=[...verified.values()].sort((a,b)=>b.rank-a.rank).slice(0,3).map(x=>x.artist);
+ const ranked=[...verified.values()].sort((a,b)=>b.rank-a.rank).slice(0,10).map(x=>x.artist);
  return ranked.length?ranked:fallback?[fallback]:[];
 }

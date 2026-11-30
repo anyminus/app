@@ -295,3 +295,5 @@ test('recording presets validate exact versions and channels, round trip and Tel
  assert.equal(miniAppStartPath(encoded),recordingPresetPath(encoded));assert.equal(compatibleRecordingPreset(p,p.version,p.channel),true);assert.equal(compatibleRecordingPreset(p,'0.7.54+350.2',p.channel),false);assert.equal(compatibleRecordingPreset(p,p.version,'experimental'),false);assert.equal(compatibleRecordingPreset(p,'0.7.54',p.channel),false);
  assert.throws(()=>encodeRecordingPreset({...p,effects:{...p.effects,echo:101}}));assert.throws(()=>encodeRecordingPreset({...p,bleed:'both'}));assert.equal(decodeRecordingPreset('rp1_bad'),null);assert.equal(decodeRecordingPreset('rp1_'+'x'.repeat(513)),null);
 });
+
+test('artist suggestions keep relevance order and allow up to ten unique matches',()=>{const artists=Array.from({length:15},(_,i)=>({name:'Artist '+i,author_id:String(i+100)}));artists.push({name:'Artist',author_id:'999'});const matches=exactSearchArtists('Artist',[],artists);assert.equal(matches.length,10);assert.equal(matches[0].author_id,'999');assert.equal(new Set(matches.map(x=>x.author_id)).size,10);});

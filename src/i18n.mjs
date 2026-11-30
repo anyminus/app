@@ -235,6 +235,7 @@ const dictionary={
  "Гость": ["Guest","Gast","Invitado","Επισκέπτης"],
  "Назад": ["Back","Zurück","Atrás","Πίσω"],
  "Артист": ["Artist","Künstler","Artista","Καλλιτέχνης"],
+ "Артисты": ["Artists","Künstler","Artistas","Καλλιτέχνες"],
  "Песня": ["Song","Song","Canción","Τραγούδι"],
  "Песни": ["Songs","Songs","Canciones","Τραγούδια"],
  "Песни ·": ["Songs ·","Songs ·","Canciones ·","Τραγούδια ·"],

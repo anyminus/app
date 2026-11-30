@@ -201,3 +201,5 @@ Remove the manual audible-stutter button from the karaoke player, including when
 
 ### Experimental build identity
 Every published prototype must set `anyminusChannel` to `experimental` in package.json and retain the shared amber top stripe and EXP version label. The preview publisher validates these source markers before building. Production uses `production` and displays neither marker. New prototypes should inherit this implementation.
+
+0.7.59 presents search artists in a compact horizontal portrait rail with up to ten existing ranked matches.

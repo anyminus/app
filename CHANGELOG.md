@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.59 — 2026-11-30
+- Compact search artist suggestions into one native horizontal row of circular 48px portraits and up to two lines of names. Remove repeated Artist labels and chevrons from compact cards only; keep full accessible names and ID navigation. Increase presentation cap from three to ten existing ranked matches; no additional search requests or relevance changes. Storybook and E2E cover overflow, touch targets, portraits, song placement and navigation. CI/device acceptance pending.
+
 ## 0.7.58 — shared experimental build identity
 - Experimental builds use a 4px amber stripe above all application screens, including karaoke, and an EXP label beside the version. Production does not render either marker. Validate preview channel and marker before publishing.
 

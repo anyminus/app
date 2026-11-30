@@ -58,3 +58,18 @@ test('initial catalog skeleton is decorative and clears when songs arrive',async
  try{await page.emulateMedia({reducedMotion:'reduce'});await page.goto('/#/search');await page.getByRole('textbox',{name:'Поиск песни'}).fill('Loaded song');const skeleton=page.locator('.ds-track-skeleton');await expect(skeleton).toBeVisible();await expect(skeleton.locator('.ds-skeleton-art').first()).toHaveCSS('animation-name','none');await expect(skeleton.getByRole('button')).toHaveCount(0);await expect(page.locator('.track-row')).toHaveCount(0);}finally{release()}
  await expect(page.getByRole('button',{name:'Loaded song',exact:true})).toBeVisible();await expect(page.locator('.ds-track-skeleton')).toHaveCount(0);await expect(page.locator('.track-row.ds-track-row')).toHaveCount(1);
 });
+
+test('artist suggestions form one compact horizontally scrollable row above songs',async({page})=>{
+ await mockApi(page);await page.setViewportSize({width:320,height:664});
+ const artists=Array.from({length:8},(_,i)=>({author_id:String(710+i),name:'Artist '+i+' very long name'}));
+ const items=[{providerTrackId:'501',title:'First search song',artist:'Other name',durationMs:8000,providerLyricsFormat:'LRC'}];
+ await page.route(/^https:\/\/[^/]+\/demo\/search\?/,r=>r.fulfill({json:{items,artists,nextCursor:null},headers:{'Access-Control-Allow-Origin':'*'}}));
+ await page.goto('/#/search');const input=page.getByRole('textbox',{name:'Поиск песни'});await input.fill('Artist');
+ const rail=page.getByRole('region',{name:'Артисты',exact:true}),scroller=rail.locator('.ds-artist-rail-scroll'),cards=rail.getByRole('button');
+ await expect(cards).toHaveCount(8);await expect(input).toBeFocused();await expect(page.getByRole('button',{name:'First search song',exact:true})).toBeVisible();
+ const geometry=await cards.evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect(),p=el.querySelector('.search-artist-icon')!.getBoundingClientRect();return {y:r.y,height:r.height,width:r.width,portrait:p.width,portraitHeight:p.height}}));
+ expect(geometry.every(x=>Math.abs(x.y-geometry[0].y)<1&&x.height>=44&&x.height<=96&&x.width>=44&&x.portrait===48&&x.portraitHeight===48)).toBe(true);
+ expect(await scroller.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+ const b=(await rail.boundingBox())!,song=(await page.locator('.search-track-list .track-row').first().boundingBox())!;expect(b.height).toBeLessThanOrEqual(124);expect(b.y+b.height).toBeLessThanOrEqual(song.y+1);
+ await scroller.evaluate(el=>el.scrollLeft=el.scrollWidth);await expect(cards.last()).toBeInViewport();await cards.last().click();await expect(page).toHaveURL(/author_id=717$/);
+});
