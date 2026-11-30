@@ -686,11 +686,12 @@ test('camera layer is mirrored in preview and recording while text stays readabl
  await page.addInitScript(()=>{
   const draw=CanvasRenderingContext2D.prototype.drawImage,fill=CanvasRenderingContext2D.prototype.fillText,capture=HTMLCanvasElement.prototype.captureStream,start=MediaRecorder.prototype.start;
   let track:MediaStreamTrack|null=null,recording=false;
-  const samples={previewCamera:0,recordCamera:0,previewText:0,recordText:0,incorrect:0};Reflect.set(window,'__mirrorSamples',samples);
+  const samples={previewCamera:0,recordCamera:0,previewText:0,recordText:0,previewLogo:0,recordLogo:0,incorrect:0};Reflect.set(window,'__mirrorSamples',samples);
   HTMLCanvasElement.prototype.captureStream=function(rate?:number){const stream=capture.call(this,rate);if(this.classList.contains('video-overlay'))track=stream.getVideoTracks()[0];return stream;};
   MediaRecorder.prototype.start=function(...args:Parameters<MediaRecorder['start']>){if(this.stream.getVideoTracks()[0]===track)recording=true;return start.apply(this,args);};
   CanvasRenderingContext2D.prototype.drawImage=function(...args:Parameters<CanvasRenderingContext2D['drawImage']>){
    if(this.canvas.classList.contains('video-overlay')&&args[0] instanceof HTMLVideoElement){const t=this.getTransform();if(t.a===-1&&t.d===1&&t.e===this.canvas.width&&t.f===0)samples[recording?'recordCamera':'previewCamera']++;else samples.incorrect++;}
+   if(this.canvas.classList.contains('video-overlay')&&args[0] instanceof HTMLImageElement&&args[0].src.includes('v0.8.0-logo')){const t=this.getTransform();if(t.a===1&&t.d===1&&t.e===0&&t.f===0)samples[recording?'recordLogo':'previewLogo']++;else samples.incorrect++;}
    return Reflect.apply(draw,this,args);
   };
   CanvasRenderingContext2D.prototype.fillText=function(...args:Parameters<CanvasRenderingContext2D['fillText']>){
@@ -700,10 +701,10 @@ test('camera layer is mirrored in preview and recording while text stays readabl
  });
  await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
  await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await expect(page.getByLabel('Предпросмотр камеры')).toBeVisible();
- const stats=()=>page.evaluate(()=>Reflect.get(window,'__mirrorSamples') as {previewCamera:number;recordCamera:number;previewText:number;recordText:number;incorrect:number});
- await expect.poll(async()=>(await stats()).previewCamera).toBeGreaterThan(1);await expect.poll(async()=>(await stats()).previewText).toBeGreaterThan(1);
+ const stats=()=>page.evaluate(()=>Reflect.get(window,'__mirrorSamples') as {previewCamera:number;recordCamera:number;previewText:number;recordText:number;previewLogo:number;recordLogo:number;incorrect:number});
+ await expect.poll(async()=>(await stats()).previewCamera).toBeGreaterThan(1);await expect.poll(async()=>(await stats()).previewText).toBeGreaterThan(1);await expect.poll(async()=>(await stats()).previewLogo).toBeGreaterThan(1);
  await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();
- await expect.poll(async()=>(await stats()).recordCamera).toBeGreaterThan(1);await expect.poll(async()=>(await stats()).recordText).toBeGreaterThan(1);expect((await stats()).incorrect).toBe(0);
+ await expect.poll(async()=>(await stats()).recordCamera).toBeGreaterThan(1);await expect.poll(async()=>(await stats()).recordText).toBeGreaterThan(1);await expect.poll(async()=>(await stats()).recordLogo).toBeGreaterThan(1);expect((await stats()).incorrect).toBe(0);
  await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
 });
 

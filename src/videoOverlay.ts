@@ -1,5 +1,10 @@
 import {videoIntroCountdown} from './lyrics.mjs';
 import {classicVideoTemplate,type VideoTemplate} from './videoTemplate';
+import watermarkLogoUrl from '../docs/releases/assets/v0.8.0-logo.svg';
+
+// Vite serves the same original media-kit SVG locally; decode once, not per frame.
+const watermarkLogo=typeof Image==='undefined'?null:new Image();
+if(watermarkLogo)watermarkLogo.src=watermarkLogoUrl;
 export type VideoMetadata={title:string;artist:string};
 export type TimedLine={text:string;startMs:number;endMs:number|null};
 
@@ -32,6 +37,7 @@ export type CameraLayout={mirror:boolean;fixedSize?:{width:number;height:number}
 export type DisplayViewport={width:number;height:number;top:number;bottom:number};
 export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement,lines:readonly TimedLine[],seconds:number,metadata:VideoMetadata,template:VideoTemplate=classicVideoTemplate,revision=0,now=performance.now(),animate=true,rate=1,mask?:(ctx:CanvasRenderingContext2D,video:HTMLVideoElement,w:number,h:number,now:number)=>void,display?:DisplayViewport,cameras?:CameraLayout){
  if(video.readyState<2||!video.videoWidth||!video.videoHeight)return false;
+ if(!display&&watermarkLogo&&!watermarkLogo.complete)return false;
  const sourceWidth=display?.width||cameras?.fixedSize?.width||video.videoWidth,sourceHeight=display?.height||cameras?.fixedSize?.height||video.videoHeight;
  const scale=Math.min(1,1280/Math.max(sourceWidth,sourceHeight));
  const w=Math.max(2,Math.round(sourceWidth*scale/2)*2),h=Math.max(2,Math.round(sourceHeight*scale/2)*2);
@@ -69,6 +75,19 @@ export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement
   if(value)ctx.fillText(value,x(align),y,width);
  }
  const titleSize=Math.max(1,Math.round(unit*template.header.titleSize)),artistSize=Math.max(1,Math.round(unit*template.header.artistSize)),markSize=Math.max(1,Math.round(unit*template.watermark.size));
+ function paintWatermark(y:number){
+  const mark=template.watermark;
+  if(!watermarkLogo?.naturalWidth||!watermarkLogo.naturalHeight){singleLine(mark.text,markSize,650,mark.color,mark.align,y);return;}
+  ctx.save();
+  try{
+   ctx.font=font(650,markSize);ctx.textAlign='left';ctx.textBaseline='top';ctx.fillStyle=mark.color;
+   const logoH=markSize*1.05,logoW=logoH*watermarkLogo.naturalWidth/watermarkLogo.naturalHeight,logoGap=Math.max(2,markSize*.28);
+   const textW=Math.min(ctx.measureText(mark.text).width,Math.max(1,width-logoW-logoGap)),groupW=logoW+logoGap+textW;
+   const left=mark.align==='right'?w-margin-groupW:mark.align==='center'?(w-groupW)/2:margin;
+   ctx.drawImage(watermarkLogo,left,y+(markSize-logoH)/2,logoW,logoH);
+   ctx.fillText(mark.text,left+logoW+logoGap,y,textW);
+  }finally{ctx.restore();}
+ }
  const headerTop=Math.max(margin,h*template.header.safeTop);
  const headerEnd=display?Math.max(margin,display.top*h/sourceHeight):headerTop+titleSize*1.25+artistSize*1.25+gap+margin;
  if(!display){
@@ -81,7 +100,7 @@ export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement
  if(display&&(!lines.length||bottom<headerEnd+gap))return true;
  // Branding is independent of lyrics. With no timed rows, shade only the
  // watermark area instead of dimming the lower half of the camera image.
- if(!lines.length){const shade=ctx.createLinearGradient(0,Math.max(0,markY-margin*2),0,h);shade.addColorStop(0,'rgba(0,0,0,0)');shade.addColorStop(1,'rgba(0,0,0,.55)');ctx.fillStyle=shade;ctx.fillRect(0,Math.max(0,markY-margin*2),w,h);singleLine(template.watermark.text,markSize,650,template.watermark.color,template.watermark.align,markY);return true;}
+ if(!lines.length){const shade=ctx.createLinearGradient(0,Math.max(0,markY-margin*2),0,h);shade.addColorStop(0,'rgba(0,0,0,0)');shade.addColorStop(1,'rgba(0,0,0,.55)');ctx.fillStyle=shade;ctx.fillRect(0,Math.max(0,markY-margin*2),w,h);paintWatermark(markY);return true;}
  const activeSize=Math.max(1,Math.round(unit*template.lyrics.currentSize)),nextSize=Math.max(1,Math.round(unit*template.lyrics.nextSize));
  const lerp=(a:number,b:number,t:number)=>a+(b-a)*t;
  const line=(i:number,size:number,weight:number)=>{
@@ -162,6 +181,6 @@ export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement
   paint(nextLine,template.lyrics.nextColor,nextCenter,template.lyrics.nextOpacity);
  }
  ctx.restore();
- if(!display)singleLine(template.watermark.text,markSize,650,template.watermark.color,template.watermark.align,markY);
+ if(!display)paintWatermark(markY);
  return true;
 }

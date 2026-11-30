@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/releases/assets/v0.8.0-logo.svg" alt="AnyMinus Karaoke" width="160">
+</p>
+
 # ANYMINUS · App
 
 Мобильное караоке-приложение. Каталог, поиск, статус, дорожки и текст загружаются через API. Адрес задаётся при сборке через `VITE_DEMO_API_ORIGIN` (GitHub Actions: `DEMO_API_ORIGIN`); предусмотрен публичный адрес по умолчанию. Нет переключения на тестовый каталог.
