@@ -126,7 +126,7 @@ test('opening camera retains playing position and recording resumes both stems f
  const slider=page.getByRole('slider',{name:'Позиция песни'});const position=async()=>Number(await slider.inputValue());
  await expect.poll(position).toBeGreaterThan(1.5);
  const before=await position();await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();
- await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeVisible();await expect(slider).toBeEnabled();
+ await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeEnabled();await expect(slider).toBeEnabled();
  const held=await position();expect(held).toBeGreaterThanOrEqual(before-.15);expect(held).toBeLessThan(before+1.5);
  await page.waitForTimeout(400);expect(await position()).toBe(held);
  const overlay=page.getByRole('checkbox',{name:'Текст на видео'});if(await overlay.isEnabled())await overlay.uncheck();
@@ -172,7 +172,7 @@ test('native Apple recording prefers MP4 and shares only the actual file with ma
  Object.defineProperty(navigator,'share',{configurable:true,value:(data:ShareData)=>{const file=data.files?.[0];Reflect.set(window,'__shareData',{keys:Object.keys(data),name:file?.name,type:file?.type,size:file?.size});return new Promise<void>((_,reject)=>{Reflect.set(window,'__rejectShare',()=>reject(new DOMException('Test failure','DataError')));});}});
  });
  await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
- await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeVisible();const overlay=page.getByRole('checkbox',{name:'Текст на видео'});if(await overlay.isEnabled())await overlay.uncheck();
+ await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeEnabled();const overlay=page.getByRole('checkbox',{name:'Текст на видео'});if(await overlay.isEnabled())await overlay.uncheck();
  await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();
  expect((await page.evaluate(()=>Reflect.get(window,'__codecAttempts') as string[])).every(type=>(type.startsWith('video/mp4')||type.startsWith('audio/mp4')))).toBe(true);
  await page.waitForTimeout(1100);await page.getByRole('button',{name:'Остановить',exact:true}).click();const save=page.getByRole('link',{name:'Сохранить видео'});await expect(save).toBeVisible();
@@ -197,7 +197,7 @@ test('iPhone without MP4 support never opens camera or falls back to WebM',async
 test('iPhone failed MP4 encoder never tries WebM or default encoding',async({page})=>{
  await page.addInitScript(()=>{Object.defineProperty(navigator,'platform',{configurable:true,value:'iPhone'});const Native=MediaRecorder;Reflect.set(window,'__attemptedFormats',[]);class RejectMP4 extends Native{static isTypeSupported(){return true;}constructor(stream:MediaStream,options?:MediaRecorderOptions){(Reflect.get(window,'__attemptedFormats') as string[]).push(options?.mimeType??'default');throw new DOMException('Test encoder unavailable','NotSupportedError');}}Object.defineProperty(window,'MediaRecorder',{configurable:true,value:RejectMP4});});
  await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
- await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeVisible();const overlay=page.getByRole('checkbox',{name:'Текст на видео'});if(await overlay.isEnabled())await overlay.uncheck();
+ await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeEnabled();const overlay=page.getByRole('checkbox',{name:'Текст на видео'});if(await overlay.isEnabled())await overlay.uncheck();
  await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText(/не удалось запустить запись MP4/)).toBeVisible();await expect(page.getByRole('button',{name:/Записать видео/})).toBeDisabled();await expect(page.getByRole('button',{name:'Воспроизвести',exact:true})).toBeEnabled();
  const attempts=await page.evaluate(()=>Reflect.get(window,'__attemptedFormats') as string[]);expect(attempts.length).toBeGreaterThan(0);expect(attempts.every(type=>type.startsWith('video/mp4'))).toBe(true);
 });
@@ -211,7 +211,7 @@ test('video mixer changes live stem gain without restarting the recording',async
   AudioParam.prototype.setTargetAtTime=function(...args:Parameters<AudioParam['setTargetAtTime']>){(Reflect.get(window,'__mixerGainChanges') as number[]).push(args[0]);return target.apply(this,args)};
  });
  const api=await mockApi(page);await page.setViewportSize({width:390,height:844});await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
- await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeEnabled();
  const mixer=page.getByRole('region',{name:'Микшер',exact:true}),open=page.getByRole('button',{name:'Показать микшер',exact:true}),close=page.getByRole('button',{name:'Свернуть микшер',exact:true});
  await expect(mixer).toBeVisible();await close.click();await expect(mixer).toHaveCount(0);await open.click();await expect(mixer).toBeVisible();await expect(close).toHaveAttribute('aria-expanded','true');
  const music=mixer.getByRole('slider',{name:'Музыка',exact:true}),vocals=mixer.getByRole('slider',{name:'Голос артиста',exact:true});
@@ -259,7 +259,7 @@ test('video pitch and tempo use a continuous recording audio bus',async({page})=
   AudioBufferSourceNode.prototype.start=function(...args:Parameters<AudioBufferSourceNode['start']>){(Reflect.get(window,'__pitchVideoRates') as number[]).push(this.playbackRate.value);return sourceStart.apply(this,args)};
  });
  const api=await mockApi(page);await page.setViewportSize({width:390,height:844});await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
- await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeEnabled();
  await expect(page.getByRole('button',{name:'Свернуть микшер',exact:true})).toBeVisible();const pitch=page.getByLabel('Тональность в полутонах'),speed=page.getByLabel('Скорость воспроизведения'),slider=page.getByRole('slider',{name:'Позиция песни'});
  await expect(pitch).toHaveText('0');await expect(speed).toHaveText('1.0×');await slider.press('Home');await expect(slider).toHaveValue('0');
  const overlay=page.getByRole('checkbox',{name:'Текст на видео'});if(await overlay.isEnabled())await overlay.uncheck();
@@ -285,7 +285,7 @@ test('karaoke microphone requests music-friendly audio and recording has indepen
  AudioNode.prototype.connect=function(this:AudioNode,...args:unknown[]){const result=Reflect.apply(connect,this,args);const dest=args[0];if(dest instanceof AudioNode)(Reflect.get(window,'__recordingGraph') as [AudioNode,AudioNode][]).push([this,dest]);return result} as typeof connect;
  });
  await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
- await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeEnabled();
  const constraints={echoCancellation:false,noiseSuppression:false,autoGainControl:false};expect(await page.evaluate(()=>Reflect.get(window,'__micConstraints'))).toEqual([constraints,constraints]);
  await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();
  const graph=await page.evaluate(()=>{const edges=Reflect.get(window,'__recordingGraph') as [AudioNode,AudioNode][];const master=edges.find(([from,to])=>from instanceof DynamicsCompressorNode&&from.threshold.value===-1.5&&to instanceof MediaStreamAudioDestinationNode)?.[0];const inputs=edges.filter(([,to])=>to===master);const sources=inputs.map(([from])=>from);const upstream=sources.map(source=>edges.filter(([,to])=>to===source).map(([from])=>from));return {inputs:sources.length,gains:sources.map(s=>s instanceof GainNode?s.gain.value:0).sort(),independent:upstream.length===2&&upstream.every(a=>a.length===1&&a[0] instanceof DynamicsCompressorNode)&&upstream[0][0]!==upstream[1][0]};});
@@ -303,7 +303,7 @@ test('system AEC applies fixed headroom only to the summed recording bus',async(
  AudioNode.prototype.connect=function(this:AudioNode,...args:unknown[]){const result=Reflect.apply(connect,this,args);const dest=args[0];if(dest instanceof AudioNode)(Reflect.get(window,'__recordingGraph') as [AudioNode,AudioNode][]).push([this,dest]);return result} as typeof connect;
  });
  await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
- await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeEnabled();
  const constraints={echoCancellation:true,noiseSuppression:false,autoGainControl:false};expect(await page.evaluate(()=>Reflect.get(window,'__micConstraints'))).toEqual([constraints,constraints]);
  await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();
  const graph=await page.evaluate(()=>{const edges=Reflect.get(window,'__recordingGraph') as [AudioNode,AudioNode][];const master=edges.find(([from,to])=>from instanceof DynamicsCompressorNode&&from.threshold.value===-1.5&&to instanceof MediaStreamAudioDestinationNode)?.[0];const finalInputs=edges.filter(([,to])=>to===master);const headroom=finalInputs[0]?.[0];const inputs=edges.filter(([,to])=>to===headroom);const sources=inputs.map(([from])=>from);const upstream=sources.map(source=>edges.filter(([,to])=>to===source).map(([from])=>from));return {finalInputs:finalInputs.length,headroom:headroom instanceof GainNode?headroom.gain.value:null,separateStems:sources.every(s=>edges.some(([from,to])=>from===s&&to instanceof MediaStreamAudioDestinationNode)),inputs:sources.length,gains:sources.map(s=>s instanceof GainNode?s.gain.value:0).sort(),independent:upstream.length===2&&upstream.every(a=>a.length===1&&a[0] instanceof DynamicsCompressorNode)&&upstream[0][0]!==upstream[1][0]};});
@@ -320,7 +320,7 @@ test('second iPhone take after sharing rebuilds audio output and finishes',async
  });
  const api=await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
  for(let i=0;i<2;i++){
- await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeEnabled();
  const overlay=page.getByRole('checkbox',{name:'Текст на видео'});if(await overlay.isEnabled())await overlay.uncheck();
  await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();
  await page.waitForTimeout(1100);await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
@@ -348,7 +348,7 @@ test('Android recording adapts to camera frame rate and conservative device budg
  await mockApi(page);
  await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/lyrics$/,r=>r.fulfill({json:{state:'available',format:'LRC',timing:'line',lines:[{text:'Adaptive line',startMs:0,endMs:7900,startOrigin:'source'}]},headers:{'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true'}}));
  await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Adaptive line',exact:true})).toBeVisible();
- await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeEnabled();
  expect(await page.evaluate(()=>Reflect.get(window,'__adaptiveRequest'))).toMatchObject({width:{ideal:960},height:{ideal:540},frameRate:{ideal:24,max:24}});
  await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();
  expect(await page.evaluate(()=>Reflect.get(window,'__adaptiveRate'))).toBe(15);
@@ -385,9 +385,9 @@ test('microphone processing is verified and preview contains only the camera tra
  await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
  const speaker=()=>page.evaluate(()=>{const nodes=Reflect.get(window,'__speakerNodes') as GainNode[];return nodes.map(n=>n.gain.value)});
  expect(await speaker()).toEqual([1]);
- await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeVisible();
- expect(await page.evaluate(()=>Reflect.get(window,'__rawMicApplied'))).toEqual([{echoCancellation:{exact:false}}]);
- expect(await page.getByLabel('Предпросмотр камеры').evaluate(el=>((el as HTMLVideoElement).srcObject as MediaStream).getAudioTracks().length)).toBe(0);
+ await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeEnabled();
+ await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__rawMicApplied'))).toEqual([{echoCancellation:{exact:false}}]);
+ await expect.poll(()=>page.getByLabel('Предпросмотр камеры').evaluate(el=>((el as HTMLVideoElement).srcObject as MediaStream|null)?.getAudioTracks().length??-1)).toBe(0);
  await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();expect(await speaker()).toEqual([1]);
  await page.waitForTimeout(1100);await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
 });
@@ -401,7 +401,7 @@ test('video sync settings use browser estimates, persist manual mode and delay o
  AudioNode.prototype.connect=function(this:AudioNode,...args:unknown[]){const result=Reflect.apply(connect,this,args);if(args[0] instanceof AudioNode)(Reflect.get(window,'__syncEdges') as [AudioNode,AudioNode][]).push([this,args[0]]);return result} as typeof connect;
  });
  await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
- await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeEnabled();
  await page.getByRole('button',{name:'Настройки звука',exact:true}).click();const panel=page.getByRole('region',{name:'Настройки звука видеозаписи'});await expect(panel).toBeVisible();
  await page.locator('.audio-advanced>summary').press('Enter');await expect(panel.locator('output')).toHaveText('180 мс');await panel.locator('.video-sync-diagnostics summary').click({position:{x:4,y:10}});await expect(panel.getByText('Test microphone',{exact:true})).toBeVisible();await panel.locator('.video-sync-diagnostics summary').click({position:{x:4,y:10}});
  await panel.getByRole('button',{name:'Выкл.',exact:true}).click();await expect(panel.locator('output')).toHaveText('0 мс');
@@ -412,7 +412,7 @@ test('video sync settings use browser estimates, persist manual mode and delay o
  const graph=await page.evaluate(()=>{const edges=Reflect.get(window,'__syncEdges') as [AudioNode,AudioNode][];const link=edges.find(([,to])=>to instanceof DelayNode);if(!link)return null;const [bus,delay]=link;return {delay:(delay as DelayNode).delayTime.value,unity:(bus as GainNode).gain.value,speaker:edges.some(([from,to])=>from===bus&&to===bus.context.destination),toLimiter:edges.some(([from,to])=>from===delay&&to instanceof DynamicsCompressorNode),directSpeaker:edges.some(([from,to])=>from===delay&&to===delay.context.destination)};});
  expect(graph).not.toBeNull();expect(graph!.delay).toBeCloseTo(.2,3);expect(graph).toMatchObject({unity:1,speaker:true,toLimiter:true,directSpeaker:false});
  await page.waitForTimeout(1100);await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
- await page.getByRole('button',{name:'Закрыть',exact:true}).click();await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeVisible();await page.getByRole('button',{name:'Настройки звука',exact:true}).click();await page.locator('.audio-advanced>summary').press('Enter');await expect(panel.locator('output')).toHaveText('200 мс');await expect(panel.getByRole('button',{name:'Вручную',exact:true})).toHaveAttribute('aria-pressed','true');
+ await page.getByRole('button',{name:'Закрыть',exact:true}).click();await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeEnabled();await page.getByRole('button',{name:'Настройки звука',exact:true}).click();await page.locator('.audio-advanced>summary').press('Enter');await expect(panel.locator('output')).toHaveText('200 мс');await expect(panel.getByRole('button',{name:'Вручную',exact:true})).toHaveAttribute('aria-pressed','true');
 });
 
 test('compensated canvas clock delays seek boundaries without interpolating across them',()=>{
@@ -702,7 +702,7 @@ test('default video entry bypasses the optional headphone question and opens cam
  await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
  await page.getByRole('button',{name:/Записать видео/}).click();
  await expect(page.getByLabel('Предпросмотр камеры')).toBeVisible();
- await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeEnabled();
  await expect(page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'})).toHaveCount(0);
  await page.locator('.karaoke-header').getByRole('button',{name:'Закрыть',exact:true}).click();
  await expect(page.getByLabel('Предпросмотр камеры')).toHaveCount(0);
@@ -726,7 +726,7 @@ test('headphone survey asks before camera permission and both answers preserve o
  await page.keyboard.press('Escape');await expect(survey).toHaveCount(0);expect(await calls()).toBe(0);
  for(const [index,answer] of ['Да','Нет'].entries()){
   await trigger.click();await expect(survey).toBeVisible();expect(await calls()).toBe(index);
-  await survey.getByRole('button',{name:answer,exact:true}).click();await expect(survey).toHaveCount(0);await expect(camera).toBeVisible();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeVisible();expect(await calls()).toBe(index+1);
+  await survey.getByRole('button',{name:answer,exact:true}).click();await expect(survey).toHaveCount(0);await expect(camera).toBeVisible();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeEnabled();expect(await calls()).toBe(index+1);
   await page.locator('.karaoke-header').getByRole('button',{name:'Закрыть',exact:true}).click();await expect(camera).toHaveCount(0);
  }
 });

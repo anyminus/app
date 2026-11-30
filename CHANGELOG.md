@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.71 — wait for recording preparation
+- Give the central record control accurate accessible names during camera permission, startup and finalization; reserve Start recording for preview. Browser tests wait for enabled transport and verified microphone/video-only stream instead of visibility alone. No audio, recording or layout changes.
+
 ## 0.7.70 — production-only cleanup
 - Verified retirement of all five experimental branch refs, remove the completed one-time deletion workflow. No runtime changes.
 
