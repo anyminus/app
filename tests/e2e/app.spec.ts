@@ -182,11 +182,11 @@ test('shared empty favorites state offers the existing search action',async({pag
 
 test('guest can see support but must sign in before opening chat',async({page})=>{
  await mockApi(page);await page.goto('/#/profile');
- const support=page.getByRole('button',{name:'Поддержка',exact:true});await expect(support).toBeVisible();await support.click();
+ const support=page.getByRole('button',{name:'Написать в поддержку',exact:true});await expect(support).toBeVisible();await support.click();
  const sheet=page.getByRole('dialog',{name:'Необходима авторизация'});await expect(sheet).toBeVisible();await expect(sheet).toContainText('Для обращения в поддержку войдите через Telegram.');await expect(sheet.getByRole('button',{name:'Войти через Telegram',exact:true})).toBeVisible();await sheet.getByRole('button',{name:'Отмена',exact:true}).click();await expect(support).toBeVisible();await expect(page).toHaveURL(/#\/profile$/);
 });
 test('verified account can open the public support bot link',async({page})=>{
  await mockApi(page,'accepted');await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();
- await page.evaluate(()=>{const app=(window as unknown as {Telegram:{WebApp:{openTelegramLink?:(url:string)=>void}}}).Telegram.WebApp;app.openTelegramLink=(url:string)=>{Reflect.set(window,'__supportLink',url)}});
- await page.getByRole('button',{name:'Поддержка',exact:true}).click();await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__supportLink'))).toBe('https://t.me/anyminusbot?start=support');
+ await page.evaluate(()=>{const app=(window as unknown as {Telegram:{WebApp:{openTelegramLink?:(url:string)=>void;close?:()=>void}}}).Telegram.WebApp;const calls:string[]=[];Reflect.set(window,'__supportCalls',calls);app.openTelegramLink=(url:string)=>{calls.push(url)};app.close=()=>{calls.push('close')}});
+ await page.getByRole('button',{name:'Написать в поддержку',exact:true}).click();await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__supportCalls'))).toEqual(['https://t.me/anyminusbot?start=support','close']);
 });

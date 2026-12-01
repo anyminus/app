@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Rename profile support action to Contact support and explicitly close the Mini App after opening the same bot's chat with Telegram SDK. Keep guest sign-in and server authorization; E2E verifies native calls and order. Real device confirmation and new visual reference comparison pending. No release or audio changes.
 - Owner-approved refresh of six Storybook references following #429; exact source and successful-reference lock, all other snapshots immutable, full visual comparison retained. No release or version change. CI pending.
 - CI correction: explicitly type nullable ancestor traversal in pull-refresh (TS2322); retry Chromium/dependency installation up to three times on transient runner network failures without skipping gates. Retain all E2E and visual checks; visual baseline changes still require explicit owner approval. No version or release change.
 - Add deliberate top-edge pull-to-refresh on regular pages; disable on karaoke/recording and dialogs, preserve edge-back and local session. Fix lyrics request E2E navigation from full-screen player. Storybook and E2E added; visual reference review and live device test pending. No release.

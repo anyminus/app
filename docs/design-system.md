@@ -222,3 +222,6 @@ Reuse the song action and profile SettingsLink/list. Show Request lyrics for con
 
 ## Pull to refresh
 A deliberate downward single-touch drag from scroll position zero on regular content shows a localized status pill. Release after 128 CSS px raw movement (64 px resisted distance) reloads the same route. Short, horizontal, multi-touch and blocked gestures do not refresh. Track/player/prepare routes, video, dialogs, landscape guard and form/slider/mini-player targets are excluded. Native overscroll refresh is suppressed where supported. Storybook PullRefresh and E2E cover the indicator and route exclusions; physical iOS Telegram verification pending.
+
+### Support chat transition
+Label the profile action Contact support, in all five locales. After an authorized tap, call the native openTelegramLink followed by close to reveal the bot chat; keep web navigation fallback and guest authentication unchanged. The native SDK mock verifies order; actual iOS behavior and visual approval remain pending.

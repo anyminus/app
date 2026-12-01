@@ -211,3 +211,5 @@ The owner approved a dark app-matched base (#101019, existing .app --base) with 
 - [~] Заявка доступна только при подтверждённом отсутствии текста (готовая песня либо SDK NONE). Гость проходит Telegram-вход. Список в профиле, отмена, облачная синхронизация по существующему ключу. Никакого фонового опроса или обещания текущей доставки уведомлений. Будущая обработка заявок и уведомления — отдельная задача. CI/визуальная проверка ожидаются.
 
 - [~] Pull-to-refresh on non-player screens; intentional threshold, no reload in karaoke/video, existing edge-back preserved. Storybook + E2E; CI/device checks pending.
+
+- [~] Уточнение поддержки: подпись «Написать в поддержку», явное закрытие Telegram Mini App после вызова openTelegramLink для перехода к чату того же бота (Telegram 7.0+). Гостевой диалог и серверная авторизация без изменений. E2E проверяет порядок native-вызовов; реальное устройство и визуальная сверка ожидаются.

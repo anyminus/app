@@ -41,7 +41,13 @@ export function miniAppStartPath(value){
 /** Public support entry. No account data or credentials in the link. */
 export const supportChatUrl='https://t.me/anyminusbot?start=support';
 export function openSupportChat(){
- const native=/** @type {Window & {Telegram?:{WebApp?:{openTelegramLink?:(url:string)=>void}}}} */(window).Telegram?.WebApp;
- if(native?.openTelegramLink){try{native.openTelegramLink(supportChatUrl);return;}catch{}}
+ const native=/** @type {Window & {Telegram?:{WebApp?:{openTelegramLink?:(url:string)=>void,close?:()=>void}}}} */(window).Telegram?.WebApp;
+ if(native?.openTelegramLink){
+  try{native.openTelegramLink(supportChatUrl)}catch{window.location.assign(supportChatUrl);return}
+  // Telegram 7.0+ leaves the Mini App open after openTelegramLink.
+  // Explicitly dismiss it so the same bot chat is visible.
+  try{native.close?.()}catch{/* Link has already been passed to Telegram. */}
+  return;
+ }
  window.location.assign(supportChatUrl);
 }
