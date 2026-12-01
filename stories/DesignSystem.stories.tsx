@@ -1,4 +1,5 @@
 import {useLayoutEffect,useRef,useState} from 'react';
+import {SongEndPanel} from '../src/SongEndPanel';
 import {ProfileIdentityEditor} from '../src/ProfileIdentityEditor';
 import {LyricsRequestAction} from '../src/LyricsRequestAction';
 import {ShareLinkField} from '../src/ShareLinkField';
@@ -86,3 +87,6 @@ export const ShareLinkTargets:StoryObj<typeof meta>={args:{title:'Public share l
 export const ProfileSettings:StoryObj<typeof meta>={args:{title:'Separate app settings',children:<div className="ds-profile ds-app-settings"><ScreenHeader title="Settings" primary/><SettingsGroup title="Appearance"><SettingsRow>Language<select aria-label="Language"><option>English</option></select></SettingsRow><SettingsLink icon={<Sun/>} label="Change theme" value="Dark" onClick={()=>{}}/></SettingsGroup><SettingsGroup title="Lyrics"><SettingsRow>Font size<Slider aria-label="Font size" min="24" max="40" defaultValue="32"/></SettingsRow></SettingsGroup><SettingsDisclosure title="Storage" group="storage" className="ds-storage-disclosure"><section className="stem-cache-settings"><p>Audio cache · 120 / 300 MB</p><progress aria-label="Audio cache" max={300} value={120}/><Button variant="secondary">Clear cache</Button></section></SettingsDisclosure></div>}};
 
 export const ProfileIdentityEditing:StoryObj<typeof meta>={args:{title:'Profile personalization',children:<ProfileIdentityEditor name="Singer" identity={{username:'Singer_42',avatar:null}} onClose={()=>{}} onSave={async()=>{}}/>}};
+
+export const SongFinished:StoryObj<typeof meta>={args:{title:'Song finished',children:<div style={{display:'grid',placeItems:'center',minHeight:340}}><SongEndPanel artist="Artist name" onReplay={()=>{}} onArtist={()=>{}} onSearch={()=>{}}/></div>}};
+export const SongFinishedLight:StoryObj<typeof meta>={...SongFinished,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};

@@ -132,7 +132,7 @@ test('tempo controls keep pitch, change source clock and both stem rates, and pr
  for(const size of [{width:320,height:568},{width:667,height:375}]){await page.setViewportSize(size);await expect(panel).toBeInViewport({ratio:.95})}
 });
 
-test('song ending offers artist navigation and playback can be rewound',async({page})=>{await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await page.getByRole('button',{name:'Пауза',exact:true}).click();const slider=page.getByRole('slider',{name:'Позиция песни'});await slider.press('End');const ending=page.getByRole('heading',{name:'Выбрать другую песню исполнителя'});await expect(ending).toBeVisible();await slider.press('Home');await expect(ending).toHaveCount(0);await slider.press('End');await expect(ending).toBeVisible();await page.locator('.karaoke-end-panel button').first().click();await expect(page).toHaveURL(/#\/artist\//);});
+test('song ending offers artist navigation and playback can be rewound',async({page})=>{await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await page.getByRole('button',{name:'Пауза',exact:true}).click();const slider=page.getByRole('slider',{name:'Позиция песни'});await slider.press('End');const ending=page.getByRole('heading',{name:'Выбрать другую песню исполнителя'});await expect(ending).toBeVisible();await slider.press('Home');await expect(ending).toHaveCount(0);await slider.press('End');await expect(ending).toBeVisible();await page.locator('.karaoke-end-panel .karaoke-end-artist').first().click();await expect(page).toHaveURL(/#\/artist\//);});
 
 
 test('song ending opens global search without restarting playback',async({page})=>{await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await page.getByRole('button',{name:'Пауза',exact:true}).click();await page.getByRole('slider',{name:'Позиция песни'}).press('End');await page.getByRole('button',{name:'Перейти в глобальный поиск',exact:true}).click();await expect(page).toHaveURL(/#\/search$/);await expect(page.getByRole('textbox',{name:'Поиск песни'})).toHaveValue('');await expect(page.locator('.karaoke-end-panel')).toHaveCount(0)});
@@ -272,4 +272,14 @@ test('untimed lyrics respect disabled auto-scroll and preserve blank lines',asyn
  const text=Array.from({length:35},(_,i)=>'Plain line '+i).join('\n\n');
  await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/lyrics$/,r=>r.fulfill({json:{state:'available',format:'TEXT',timing:'none',text,lines:[]},headers:{'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true'}}));
  await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await page.getByRole('button',{name:'Пауза',exact:true}).click();const lyrics=page.locator('.karaoke-lyrics.plain');await expect(lyrics.locator('[data-plain-line]')).toHaveCount(35);expect(await lyrics.locator('.plain-lyrics').textContent()).toBe(text);const slider=page.getByRole('slider',{name:'Позиция песни'});await expect(slider).toBeEnabled();await slider.press('Home');await expect(slider).toHaveValue('0');const marker=lyrics.locator('.plain-lyric-position');await expect(marker).toHaveAttribute('data-line','0');const box=(await slider.boundingBox())!;await slider.click({position:{x:box.width*.6,y:box.height/2}});await expect.poll(async()=>Number(await slider.inputValue())).toBeGreaterThan(2);await expect.poll(async()=>Number(await marker.getAttribute('data-line'))).toBeGreaterThan(0);expect(await lyrics.evaluate(el=>el.scrollTop)).toBe(0);
+});
+
+test('song end hides recording entry and sing again starts from the beginning with existing media',async({page})=>{
+ const mock=await mockApi(page);await page.setViewportSize({width:390,height:844});await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();
+ await page.getByRole('button',{name:'Пауза',exact:true}).click();
+ const slider=page.getByRole('slider',{name:'Позиция песни'}),record=page.getByRole('button',{name:'Записать видео',exact:true}),again=page.getByRole('button',{name:'Спеть песню заново',exact:true});
+ await expect(record).toBeVisible();await expect(again).toHaveCount(0);await slider.press('End');
+ await expect(again).toBeVisible();await expect(record).toHaveCount(0);
+ await again.click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();await expect(again).toHaveCount(0);await expect(record).toBeVisible();
+ await expect.poll(async()=>Number(await slider.inputValue())).toBeLessThan(3);expect(mock.media).toBe(2);
 });

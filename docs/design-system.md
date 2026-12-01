@@ -256,3 +256,6 @@ Theme value text inherits the settings row's font size, matching its label while
 
 ## Simplified transport
 The app's karaoke and video capture transport has no fixed ±10-second skip buttons. Keep the primary playback/record action centered, share/favorite on the left, mixer and capture close on the right, and the continuous seek slider. Original audio already follows this policy. Preserve timed lyric tap-to-seek and native recording start/stop behavior. Update both video capture Storybook states and seek regression tests.
+
+## Finished-song state
+The finished-song panel uses one primary replay action and secondary artist/search actions. Hide the idle video recording entry when the song is finished; restore it after playback restarts or the listener seeks away from the end. Preserve an active recording's controls and result lifecycle. Replay uses the existing playback path, without reloading media or resetting playback preferences. SongFinished and SongFinishedLight stories cover the panel.

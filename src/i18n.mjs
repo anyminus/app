@@ -410,6 +410,7 @@ const dictionary={
  "Полноэкранный текст": ["Fullscreen lyrics","Vollbild-Liedtext","Letra a pantalla completa","Στίχοι σε πλήρη οθόνη"],
  "Уточняем название и исполнителя…": ["Finding song and artist…","Song und Künstler werden ermittelt…","Buscando canción y artista…","Αναζήτηση τίτλου και καλλιτέχνη…"],
  "Нажмите на любую строку, чтобы перейти к ней": ["Tap any line to jump to it","Tippe auf eine Zeile, um dorthin zu springen","Toca cualquier línea para saltar a ella","Πατήστε οποιονδήποτε στίχο για να μεταβείτε σε αυτόν"],
+ "Спеть песню заново": ["Sing this song again","Song noch einmal singen","Cantar otra vez","Τραγουδήστε ξανά"],
  "Песня закончилась": ["Song finished","Song beendet","Canción terminada","Το τραγούδι τελείωσε"],
  "Выбрать другую песню исполнителя": ["Choose another song by this artist","Anderen Song des Künstlers wählen","Elegir otra canción del artista","Επιλέξτε άλλο τραγούδι του καλλιτέχνη"],
  "Перейти в глобальный поиск": ["Go to search","Zur Suche","Ir a buscar","Μετάβαση στη γενική αναζήτηση"],

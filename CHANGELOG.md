@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Hide video recording entry after song completion; add a primary sing-again action that reuses the loaded audio and current settings. Keep artist/search navigation and active capture controls. Add both-theme Storybook and E2E coverage.
+
 - Remove ten-second skip buttons from the karaoke and video recording transport. Keep the centered primary action, timeline and other player tools; update help text, Storybook and seek tests.
 
 - Add account profile photo selection, local crop/compression, optional unique username, conflict feedback and authenticated identity refresh. Storybook and E2E coverage; physical multi-device acceptance pending.

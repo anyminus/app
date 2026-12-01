@@ -19,6 +19,7 @@ async function open(page:Page,name:string){
 }
 for(const name of stories)test('Storybook '+name,async({page})=>{
  await open(page,name);
+ if(name==='SongFinished'||name==='SongFinishedLight'){await expect(page.locator('.karaoke-end-replay')).toBeVisible();await expect(page.locator('.karaoke-end-artist')).toBeVisible();await expect(page.locator('.karaoke-end-search')).toBeVisible();await expect(page.locator('.video-karaoke-trigger')).toHaveCount(0);}
  if(name==='VideoCaptureLayout'||name==='VideoCaptureLayoutCompact'){await expect(page.getByRole('button',{name:/^(Back|Forward) ten seconds$/})).toHaveCount(0);await expect(page.locator('.karaoke-transport .play-main')).toHaveCount(1);}
  if(name==='PullRefresh'){await expect(page.locator('.ds-pull-refresh')).toHaveCount(0);await expect(page.getByRole('heading',{name:'Catalog',exact:true})).toHaveCount(1);}
  if(name==='TelegramNativeBackHeader'){await expect(page.getByRole('button',{name:'Back',exact:true})).toHaveCount(0);await expect(page.getByRole('heading',{name:'Settings',exact:true})).toHaveCount(1);await expect(page.getByRole('heading',{name:'Song title',exact:true})).toHaveCount(1);}
