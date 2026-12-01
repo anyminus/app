@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add an explicit track-only LRC comparison preview with local JSON import and two timed lyric variants on the existing audio timeline; normal catalog state unchanged. Storybook and parser tests; deployment/device acceptance pending.
+
 - Standardize labelled button content insets through shared design tokens; align the finished-song artist name and arrow, support wrapping and check symmetric padding in Storybook and E2E.
 
 - Hide video recording entry after song completion; add a primary sing-again action that reuses the loaded audio and current settings. Keep artist/search navigation and active capture controls. Add both-theme Storybook and E2E coverage.
