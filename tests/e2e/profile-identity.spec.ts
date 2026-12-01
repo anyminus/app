@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test';import {mockApi} from './fixture';
+import {test,expect} from '@playwright/test';import {mockApi,createMockProfileState} from './fixture';
 test('profile identity persists and rejects a taken username',async({page})=>{
  await mockApi(page,'accepted');await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();
  const edit=page.getByRole('button',{name:'Редактировать профиль',exact:true});await edit.click();
@@ -55,4 +55,36 @@ test('Safari-style JPEG metadata is stripped before saving the avatar',async({pa
  const raw=Buffer.from(sent.slice(23),'base64');let offset=2;
  while(offset+3<raw.length){expect(raw[offset++]).toBe(255);while(raw[offset]===255)offset++;const marker=raw[offset++];if(marker===218)break;expect([225,237,254]).not.toContain(marker);offset+=raw.readUInt16BE(offset)}
  await expect(page.getByText('@Exif_test',{exact:true})).toBeVisible();
+});
+
+test('two isolated browser contexts share identity and do not overwrite untouched profile fields',async({browser})=>{
+ const shared=createMockProfileState(),a=await browser.newContext(),b=await browser.newContext();
+ try{
+  const first=await a.newPage(),second=await b.newPage();
+  await mockApi(first,'accepted',false,undefined,undefined,shared);
+  await mockApi(second,'accepted',false,undefined,undefined,shared);
+  const open=async(page:typeof first)=>{
+   await page.getByRole('button',{name:'Редактировать профиль',exact:true}).click();
+   const dialog=page.getByRole('dialog',{name:'Редактировать профиль'});
+   await expect(dialog.getByRole('textbox',{name:'Username'})).toBeVisible();return dialog;
+  };
+  await first.goto('/#/profile');await expect(first.getByText('Telegram · вход подтверждён')).toBeVisible();
+  let dialog=await open(first);await dialog.getByLabel('Имя',{exact:true}).fill('Shared singer');await dialog.getByRole('textbox',{name:'Username'}).fill('Shared_singer');
+  await dialog.getByLabel('Выбрать фото',{exact:true}).setInputFiles({name:'avatar.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGOcppHCgA0wYRUdtBIA54YBMulAnr4AAAAASUVORK5CYII=','base64')});
+  await first.getByRole('button',{name:'Использовать фото'}).click();await dialog.getByRole('button',{name:'Сохранить',exact:true}).click();
+  await expect(first.getByText('@Shared_singer',{exact:true})).toBeVisible();await expect.poll(()=>shared.values['anyminus:name']).toBe(JSON.stringify('Shared singer'));
+  const savedAvatar=shared.identity.avatar;expect(savedAvatar).toMatch(/^data:image\/jpeg;base64,/);
+  await second.goto('/#/profile');await expect(second.getByText('@Shared_singer',{exact:true})).toBeVisible();await expect(second.locator('.ds-profile-summary .profile-avatar-photo')).toHaveAttribute('src',savedAvatar!);
+  const stale=await open(second);await expect(stale.getByLabel('Имя',{exact:true})).toHaveValue('Shared singer');
+  dialog=await open(first);await dialog.getByLabel('Имя',{exact:true}).fill('Updated singer');await dialog.getByRole('button',{name:'Сохранить',exact:true}).click();
+  await expect.poll(()=>shared.values['anyminus:name']).toBe(JSON.stringify('Updated singer'));
+  await second.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect(second.getByText('Updated singer',{exact:true})).toBeVisible();
+  await stale.getByRole('textbox',{name:'Username'}).fill('Shared_updated');await stale.getByRole('button',{name:'Сохранить',exact:true}).click();
+  await expect(second.getByText('@Shared_updated',{exact:true})).toBeVisible();expect(shared.identity.avatar).toBe(savedAvatar);expect(shared.values['anyminus:name']).toBe(JSON.stringify('Updated singer'));
+  await first.evaluate(()=>window.dispatchEvent(new Event('focus')));await expect(first.getByText('@Shared_updated',{exact:true})).toBeVisible();
+  await second.getByRole('button',{name:'Выйти из аккаунта',exact:true}).click();await second.getByRole('dialog',{name:'Выйти из аккаунта'}).getByRole('button',{name:'Выйти',exact:true}).click();
+  await expect(second.getByText('@Shared_updated',{exact:true})).toHaveCount(0);await expect(second.locator('.ds-profile-summary .profile-avatar-photo')).toHaveCount(0);
+  await second.getByRole('button',{name:'Повторить',exact:true}).click();await expect(second.getByText('@Shared_updated',{exact:true})).toBeVisible();await expect(second.getByText('Updated singer',{exact:true})).toBeVisible();await expect(second.locator('.ds-profile-summary .profile-avatar-photo')).toHaveAttribute('src',savedAvatar!);
+ }finally{await Promise.all([a.close(),b.close()])}
 });

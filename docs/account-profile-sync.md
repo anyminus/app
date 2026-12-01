@@ -57,3 +57,6 @@ The authenticated profile editor saves only changed username/avatar fields throu
 Photo selection opens a local circular crop step. Pan and pinch adjust the square source rectangle without encoding on every movement. Use photo encodes the preview to the existing JPEG limits; Cancel leaves the previous draft intact. No identity API write occurs before the profile Save action.
 
 Canvas JPEG encoding removes EXIF, application-specific private metadata and comments before local preview/confirmation and upload, preserving color interpretation and image coding segments. Safari-style injected metadata is covered in regression tests. Profile errors distinguish HTTP 400, 401, 409, 429, 503 and network failures without exposing tokens or image data. Physical iOS verification remains required.
+
+## Multi-device acceptance
+The editor compares against the values at opening; untouched name, username and photo are not written back. An account exit cancels outstanding identity requests. Two independent browser contexts exercise save, foreground refresh, concurrent changes to different fields, logout and re-login with shared test state. Real device acceptance: change name/photo/username on device A, reopen profile on B, verify the same values; sign out and back in on B, verify restored values. Do not equate mocked E2E with live device acceptance.

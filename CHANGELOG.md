@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Preserve untouched profile fields during concurrent editing, cancel outstanding identity requests on account exit and test independent sessions and re-login.
+
 - Strip browser-generated private JPEG metadata before avatar upload and show actionable profile save errors. Add Safari-style metadata regression tests.
 
 - Keep short conjunctions/prepositions with the following word in displayed artist and track names; preserve raw catalog metadata and navigation. Add visual and unit regression checks.
