@@ -340,3 +340,10 @@ test('all public share URLs are context-bound and never fall back to web in Mini
 });
 
 test('continuous eligible playback clock stall is detected within 720 ms after warmup',()=>{const w=createOutputWatchdog();for(let n=0;n<=1600;n+=80)assert.equal(w.sample(n/1000,n),false);let detected=0;for(let n=1680;n<=2320;n+=80)if(w.sample(1.6,n)){detected=n;break}assert.equal(detected,2320)});
+
+import {normalizeUsername,parseProfileIdentity,avatarCrop} from '../src/profileIdentity.mjs';
+import {createDemoApi as identityDemoApi} from '../src/api.mjs';
+test('identity usernames preserve case and reject invalid input',()=>{assert.equal(normalizeUsername(' @Singer_42 '),'Singer_42');for(const v of ['four','@bad-name','тестовый','a'.repeat(33),null])assert.equal(normalizeUsername(v),null);});
+test('identity response allows explicit removal and rejects external avatar',()=>{assert.deepEqual(parseProfileIdentity({username:null,avatar:null}),{username:null,avatar:null});assert.throws(()=>parseProfileIdentity({username:'Singer',avatar:'https://example.test/a.jpg'}));assert.throws(()=>parseProfileIdentity({username:'Singer'}));});
+test('square avatar crop stays inside source image',()=>{assert.deepEqual(avatarCrop(800,400),{sx:200,sy:0,side:400});assert.deepEqual(avatarCrop(800,400,2,1,1),{sx:600,sy:200,side:200});assert.throws(()=>avatarCrop(0,400));});
+test('identity API uses authenticated partial patches and does not send guest requests',async()=>{const calls=[];const a=identityDemoApi('https://example.test',async(url,options)=>{calls.push({url,options});return new Response(JSON.stringify({username:'Singer',avatar:null}),{status:200,headers:{'Content-Type':'application/json'}})});await a.profileIdentity('verified',null);await a.profileIdentity('verified',{avatar:null});assert.equal(calls[0].url,'https://example.test/v1/profile/identity');assert.equal(calls[0].options.method,'GET');assert.equal(calls[0].options.headers.Authorization,'Bearer verified');assert.equal(calls[1].options.method,'POST');assert.deepEqual(JSON.parse(calls[1].options.body),{avatar:null});assert.throws(()=>a.profileIdentity('',null));assert.equal(calls.length,2);});
