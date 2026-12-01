@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Opt in to server-verified generated line timing when loading stored lyrics. Validate the entire source text/order and aligned provenance before using timestamps; retain plain-text fallback. Existing source LRC and current audio session behavior unchanged.
+
 - Accessibility pass: shared capture/feedback styles, larger compact targets, device-local interface text sizing and adaptive artwork scrim. Add geometry, contrast and large-text regressions; physical assistive technology acceptance pending.
 
 - Automatically load both LRC variants in the explicit A/B test route, remove local import, retain compact switching without seeking or reloading the audio.

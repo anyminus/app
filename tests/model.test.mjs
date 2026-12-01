@@ -360,3 +360,12 @@ test('artwork scrim adapts to light/dark artwork and protects the text palette o
   assert.equal(coverScrim(light,pixels(worst)),fallback);
  }
 });
+
+test('generated alignment validates complete source order and falls back without invented timestamps',()=>{
+ const p={state:'available',format:'LRC',source:'yandex',timing:'line',timingOrigin:'aligned',reviewRequired:true,modelRevision:'a'.repeat(40),sourceBaseHash:'b'.repeat(64),text:'Первый\n\nПрипев\nПрипев',lines:[{text:'Первый',startMs:100,endMs:null,startOrigin:'aligned'},{text:'Припев',startMs:200,endMs:null,startOrigin:'aligned'},{text:'Припев',startMs:300,endMs:null,startOrigin:'aligned'}]};
+ assert.equal(normalizeStoredLyrics(p,1000).lines.length,3);
+ for(const bad of [{...p,reviewRequired:false},{...p,modelRevision:'unknown'},{...p,lines:p.lines.slice(0,2)},{...p,lines:[...p.lines].reverse()},{...p,lines:[{...p.lines[0],text:'wrong'},...p.lines.slice(1)]}]){
+  const r=normalizeStoredLyrics(bad,1000);assert.equal(r.lines.length,0);assert.equal(r.text,p.text);
+ }
+ assert.equal(normalizeStoredLyrics({...p,timingOrigin:undefined},1000).lines.length,0);
+});
