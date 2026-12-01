@@ -280,15 +280,15 @@ function AppContent({telegram,query,setQuery}:{telegram:ReturnType<typeof useTel
  const searchArtists=route.page==='search'&&!catalog.loading&&!catalog.error?exactSearchArtists(query,catalog.items,catalog.artists):[];
  const scrollKey=JSON.stringify([route.page==='live'?'home':route.page,route.id,route.author_id??'',route.page==='search'?query.trim():'',route.page==='artist'?artistTab:'',route.page==='favorites'?favoriteTab:'']);
  const saveRouteScroll=useRouteScroll(edgeRoot,scrollKey,!trackPage);
- const nativeBack=useTelegramBack(telegram.mode,!['home','live','search','favorites','profile','playlists'].includes(route.page),scrollKey,()=>{
+ const nativeBack=useTelegramBack(telegram.mode,!['home','live','search','favorites','profile','playlists'].includes(route.page),location.hash,()=>{
   const root=edgeRoot.current;if(!root||landscapeBlocked)return;
   // Dismiss existing modal controls before navigating to another route.
   const sheet=Array.from(root.querySelectorAll<HTMLElement>('.ds-bottom-sheet')).at(-1);
   if(sheet){sheet.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));return}
   const dialog=Array.from(root.querySelectorAll<HTMLDialogElement>('dialog[open]')).at(-1);
-  if(dialog){dialog.dispatchEvent(new Event('cancel',{cancelable:true}));return}
+  if(dialog){dialog.dispatchEvent(new Event('cancel',{bubbles:true,cancelable:true}));return}
   // Preserve local recordings and permission/capture/export work.
-  if(root.querySelector('[data-video-back-protected="true"]')){notify(trUi('Сначала завершите запись или сохраните видео.'));return}
+  if(root.querySelector('[data-video-back-protected="true"]')){notify(trUi('Сначала завершите запись и закройте окно результата.'));return}
   back();
  });
  const edgeEnabled=!landscapeBlocked&&!['home','live','search','favorites','profile'].includes(route.page);

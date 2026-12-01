@@ -20,27 +20,26 @@ test('edge swipe exits karaoke via existing back route',async({page})=>{
  await swipe(page,180,0,12,'.karaoke-screen');await expect(page).toHaveURL(/#\/home/);
 });
 
-async function mockNativeBack(page:Page,legacy=false){
- await page.addInitScript(legacy=>{let callback:(()=>void)|undefined;let visible=false;
-  const button={get isVisible(){return visible},show(){visible=true},hide(){visible=false},onClick(fn:()=>void){callback=fn},offClick(fn:()=>void){if(callback===fn)callback=undefined}};
-  Object.defineProperty(window,'__testNativeBack',{value:{get visible(){return visible},press(){callback?.()}}});
-  Object.defineProperty(window,'Telegram',{configurable:true,value:{WebApp:{initData:'user='+encodeURIComponent(JSON.stringify({id:42,first_name:'Test Telegram'}))+'&hash=test-only',ready(){},isVersionAtLeast(v:string){return v==='6.1'?!legacy:true},BackButton:button}}});
- },legacy);
-}
 async function nativeVisible(page:Page){return page.evaluate(()=>Reflect.get(window,'__testNativeBack').visible as boolean)}
 async function pressNativeBack(page:Page){await page.evaluate(()=>Reflect.get(window,'__testNativeBack').press())}
 test('Telegram native back follows the existing tab stack and restores close at root',async({page})=>{
- await mockApi(page,'accepted');await mockNativeBack(page);
+ await mockApi(page,'accepted',false,undefined,'supported');
  await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();await expect.poll(()=>nativeVisible(page)).toBe(false);
  await page.getByRole('button',{name:'Заявки на тексты',exact:true}).click();await expect.poll(()=>nativeVisible(page)).toBe(true);await expect(page.getByRole('button',{name:'Назад',exact:true})).toHaveCount(0);
  await pressNativeBack(page);await expect(page).toHaveURL(/#\/profile$/);await expect.poll(()=>nativeVisible(page)).toBe(false);
  await page.getByRole('navigation').getByRole('button',{name:'Главная',exact:true}).click();await page.getByRole('button',{name:'Test song one',exact:true}).click();
  await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();await expect.poll(()=>nativeVisible(page)).toBe(true);await expect(page.getByRole('button',{name:'Назад',exact:true})).toHaveCount(0);
- await page.getByRole('button',{name:'Поделиться песней',exact:true}).click();await expect(page.getByRole('dialog')).toBeVisible();await pressNativeBack(page);await expect(page.getByRole('dialog')).toHaveCount(0);await expect(page).toHaveURL(/#\/track\/101/);
+ await page.getByRole('button',{name:'Поделиться песней',exact:true}).click();await expect(page.getByRole('dialog',{name:'Поделиться песней'})).toBeVisible();await pressNativeBack(page);await expect(page.getByRole('dialog')).toHaveCount(0);await expect(page).toHaveURL(/#\/track\/101/);
  await pressNativeBack(page);await expect(page).toHaveURL(/#\/home$/);await expect.poll(()=>nativeVisible(page)).toBe(false);
 });
 test('legacy Telegram keeps the app back arrow',async({page})=>{
- await mockApi(page,'accepted');await mockNativeBack(page,true);await page.goto('/#/lyrics-notifications');
+ await mockApi(page,'accepted',false,undefined,'legacy');await page.goto('/#/lyrics-notifications');
+ await expect(page.getByText('Пока пусто.',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Назад',exact:true})).toBeVisible();await expect.poll(()=>nativeVisible(page)).toBe(false);
+ await page.getByRole('button',{name:'Назад',exact:true}).click();await expect(page).toHaveURL(/#\/profile$/);
+});
+
+test('Telegram keeps the in-page arrow if native setup throws',async({page})=>{
+ await mockApi(page,'accepted',false,undefined,'throws');await page.goto('/#/lyrics-notifications');
  await expect(page.getByText('Пока пусто.',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Назад',exact:true})).toBeVisible();await expect.poll(()=>nativeVisible(page)).toBe(false);
  await page.getByRole('button',{name:'Назад',exact:true}).click();await expect(page).toHaveURL(/#\/profile$/);
 });
