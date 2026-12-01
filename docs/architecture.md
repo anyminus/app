@@ -589,3 +589,7 @@ History, favorites and playlists revalidate cached non-ready track IDs on entry/
 
 ## 0.8.0 release consolidation
 Full-screen video camera preview and separate transparent lyric display canvas; export canvas retains its own template. Camera switching preserves microphone and export dimensions; selfie-only mirroring and capability-gated concurrent PiP. Recording file sharing remains local. Telegram Mini App is the sole promoted distribution channel, hosted by the existing Pages runtime. See the [interactive architecture](https://anyminus.github.io/app/architecture/) and [0.8.0 notes](releases/v0.8.0.md). Dedicated App Store and Apple CarPlay experiences are future roadmap items, not shipped native products.
+
+## Поддержка пользователей (2026-12-01)
+
+[Руководство по поддержке](support.md): личный чат [@anyminusbot](https://t.me/anyminusbot?start=support), облачный обработчик, состояние обращения и закрытый Telegram-форум с темой на каждое обращение. Ответ команды возвращается в личный чат через бота. Клиентский переход реализован в отдельной ветке, публикация кнопки и сквозная доставка требуют проверки. Не передавать диагностику и учётные данные автоматически. Ограничения антиспама и хранения описаны в руководстве.

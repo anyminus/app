@@ -24,6 +24,10 @@ npm run storybook
 
 https://anyminus.github.io/app/ · https://anyminus.github.io/app/storybook/
 
+### Поддержка
+
+Вопросы и сообщения об ошибках: [личный чат @anyminusbot](https://t.me/anyminusbot?start=support). [Как работает поддержка и статус доступности](docs/support.md). Кнопка в профиле подготовлена в отдельной ветке, публикация ещё не подтверждена.
+
 ### Temporary DEV creation policy (0.4.1)
 Telegram login remains optional while real-browser acceptance is pending. Explicit creation uses a server-issued signed demo session for guests or the verified Telegram session when available. No creation on navigation or login. The server flag and frontend gate must be enabled together only after owner approval.
 

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Document the Telegram support workflow, privacy boundaries, operator commands, known anti-spam and delivery limitations, and pending frontend publication. Add the support component to the public architecture atlas and link to the support guide. Documentation only; no backend configuration, version bump or release.
 - Apply approved icon presentation v1.3: app dark base and violet corner glows across launcher assets, native background layers, home wordmark and Storybook. Keep official v1.2 logo geometry and application version. No release; CI/device acceptance pending.
 - Disable native Telegram vertical content-swipe minimization via official SDK (7.7+); retain explicit native controls, header gestures, ordinary scrolling and older client fallback. SDK behavior E2E added; no visual changes or new release. CI/device acceptance pending.
 - Document the paused Telegram Serverless experiment; no further cloud deployment before access and owner instruction.
