@@ -49,6 +49,7 @@ function nativeNavigation(){
  * @returns {'mini'|'browser'|'checking'}
  */
 export function appShareTarget(mode,href,native=nativeNavigation()){
+ try{if(typeof window!=='undefined'&&window.sessionStorage.getItem('anyminus:telegram-mini-context-v1')==='1')return 'mini'}catch{}
  if(mode==='mini'||native?.initData||native?.isFullscreen===true||(native?.platform&&native.platform!=='unknown'))return 'mini';
  try{
   const url=new URL(href),hash=new URLSearchParams(url.hash.slice(1));

@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+- Disable pull-to-refresh on every app route; use native Telegram back controls exclusively for in-page button navigation, including SDK initialization/failure, retain browser back and swipe gestures. Eliminate duplicate page titles and redundant Mini App settings Done navigation. Update Storybook and regressions.
 - Align compact navigation regression test with separated profile/settings; keep all touch-target and navigation geometry checks. #442 had one outdated four-settings-groups assertion, while both builds and all other E2E tests passed.
 - Compact profile with clickable statistics, settings and sign-out icons, confirmed sign-out, editable account name; move appearance, lyrics and cache to separate settings, hide technical audio diagnostics behind explicit debug query. Reduce continuous playback watchdog threshold to 640ms after 400ms warmup. Avatar upload and unique username pending backend work. CI pending; no release.
 - Unify public share link generation for songs, artists and recording presets; Telegram context (including late SDK evidence) only emits startapp links, never web fallback. Browser keeps web URLs, invalid/unknown targets disable send/copy; preserve settings/time and version matching. Add Storybook and E2E tests; correct #440 long-list swipe mock to keep song detail rather than start playback. CI/device pending; no release.

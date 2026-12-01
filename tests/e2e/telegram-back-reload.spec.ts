@@ -1,0 +1,23 @@
+import {test,expect} from '@playwright/test';
+import {mockApi} from './fixture';
+
+test('Mini App retains native back after reload without launch data or auth session, even with late SDK',async({page})=>{
+ await mockApi(page,'accepted',false,undefined,'delayed');
+ await page.setViewportSize({width:390,height:844});
+ await page.goto('/#/profile');
+ await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();
+ await page.getByRole('button',{name:'Настройки',exact:true}).click();
+ await expect(page).toHaveURL(/#\/settings$/);
+ await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__testNativeBack').visible)).toBe(true);
+ // Simulate reload after the SPA consumed Telegram's initial launch fragment
+ // and the independent verified session is absent. Only the UI marker survives.
+ await page.evaluate(()=>{sessionStorage.removeItem('anyminus:telegram-mini-session-v1');});
+ await page.reload();
+ await expect(page).toHaveURL(/#\/settings$/);
+ await expect(page.getByRole('heading',{name:'Настройки',exact:true})).toHaveCount(1);
+ await expect(page.getByRole('button',{name:'Назад',exact:true})).toHaveCount(0);
+ await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__testNativeBack').visible)).toBe(true);
+ await page.evaluate(()=>Reflect.get(window,'__testNativeBack').press());
+ await expect(page).toHaveURL(/#\/profile$/);
+ await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__testNativeBack').visible)).toBe(false);
+});

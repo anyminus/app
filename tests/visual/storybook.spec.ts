@@ -19,9 +19,8 @@ async function open(page:Page,name:string){
 }
 for(const name of stories)test('Storybook '+name,async({page})=>{
  await open(page,name);
- if(name==='PullRefresh'){
-  const spinner=page.locator('.ds-pull-refresh');await expect(spinner).toBeVisible();await expect(spinner).toHaveAttribute('aria-label',/\S/);await expect(spinner).toHaveText('');await expect(spinner.locator('svg line')).toHaveCount(12);
- }
+ if(name==='PullRefresh'){await expect(page.locator('.ds-pull-refresh')).toHaveCount(0);await expect(page.getByRole('heading',{name:'Catalog',exact:true})).toHaveCount(1);}
+ if(name==='TelegramNativeBackHeader'){await expect(page.getByRole('button',{name:'Back',exact:true})).toHaveCount(0);await expect(page.getByRole('heading',{name:'Settings',exact:true})).toHaveCount(1);await expect(page.getByRole('heading',{name:'Song title',exact:true})).toHaveCount(1);}
  if(name==='AppIconsV13'){
   const icons=page.locator('#storybook-root img.ds-app-brand-icon');
   await expect(icons).toHaveCount(5);

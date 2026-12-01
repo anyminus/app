@@ -32,18 +32,29 @@ test('Telegram native back follows the existing tab stack and restores close at 
  await page.getByRole('button',{name:'Поделиться песней',exact:true}).click();await expect(page.getByRole('dialog',{name:'Поделиться песней'})).toBeVisible();await pressNativeBack(page);await expect(page.getByRole('dialog')).toHaveCount(0);await expect(page).toHaveURL(/#\/track\/101/);
  await pressNativeBack(page);await expect(page).toHaveURL(/#\/home$/);await expect.poll(()=>nativeVisible(page)).toBe(false);
 });
-test('legacy Telegram keeps the app back arrow',async({page})=>{
- await mockApi(page,'accepted',false,undefined,'legacy');await page.goto('/#/lyrics-notifications');
- await expect(page.getByText('Пока пусто.',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Назад',exact:true})).toBeVisible();await expect.poll(()=>nativeVisible(page)).toBe(false);
- await page.getByRole('button',{name:'Назад',exact:true}).click();await expect(page).toHaveURL(/#\/profile$/);
+for(const sdk of ['legacy','throws'] as const)test('Telegram never shows an in-page back arrow when native SDK is '+sdk,async({page})=>{
+ await mockApi(page,'accepted',false,undefined,sdk);await page.goto('/#/lyrics-notifications');
+ await expect(page.getByText('Пока пусто.',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:/^Назад(?: к плейлистам)?$/})).toHaveCount(0);await expect.poll(()=>nativeVisible(page)).toBe(false);
+ await page.getByRole('navigation').getByRole('button',{name:'Профиль',exact:true}).click();
+ await expect(page).toHaveURL(/#\\/profile$/);
 });
-
-test('Telegram keeps the in-page arrow if native setup throws',async({page})=>{
- await mockApi(page,'accepted',false,undefined,'throws');await page.goto('/#/lyrics-notifications');
- await expect(page.getByText('Пока пусто.',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Назад',exact:true})).toBeVisible();await expect.poll(()=>nativeVisible(page)).toBe(false);
- await page.getByRole('button',{name:'Назад',exact:true}).click();await expect(page).toHaveURL(/#\/profile$/);
+test('Mini App settings and nested profile routes have one title and native-only back',async({page})=>{
+ await mockApi(page,'accepted',false,undefined,'supported');await page.setViewportSize({width:390,height:844});
+ await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();
+ for(const [button,route,title] of [['Настройки','settings','Настройки'],['Открыть спетые песни','history','Недавно пели'],['Заявки на тексты','lyrics-notifications','Заявки на тексты']]){
+  await page.getByRole('button',{name:button,exact:true}).click();await expect(page).toHaveURL(new RegExp('#/'+route+'$'));await expect.poll(()=>nativeVisible(page)).toBe(true);
+  await expect(page.locator('.content h1')).toHaveCount(1);await expect(page.getByRole('heading',{name:title,exact:true})).toHaveCount(1);await expect(page.locator('.content').getByText(title,{exact:true})).toHaveCount(1);
+  await expect(page.getByRole('button',{name:/^Назад(?: к плейлистам)?$/})).toHaveCount(0);
+  if(route==='settings')await expect(page.getByRole('button',{name:'Готово',exact:true})).toHaveCount(0);
+  await pressNativeBack(page);await expect(page).toHaveURL(/#\\/profile$/);
+ }
 });
-
+test('browser settings preserve back navigation with a single title',async({page})=>{
+ await mockApi(page);await page.goto('/#/profile');await page.getByRole('button',{name:'Настройки',exact:true}).click();
+ await expect(page.locator('.content h1')).toHaveCount(1);await expect(page.locator('.content').getByText('Настройки',{exact:true})).toHaveCount(1);
+ await expect(page.getByRole('button',{name:'Назад',exact:true})).toBeVisible();await page.getByRole('button',{name:'Назад',exact:true}).click();await expect(page).toHaveURL(/#\\/profile$/);
+});
 
 test('long previous list remains visible during the edge gesture',async({page})=>{
  await mockApi(page);await page.setViewportSize({width:390,height:844});

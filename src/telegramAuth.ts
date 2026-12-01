@@ -29,7 +29,13 @@ function expandMiniApp(){
 }
  type Mode='checking'|'mini'|'browser';
  // The launch context only controls presentation. Permissions always require server verification.
- function miniLaunch(){const app=webApp();if(miniInitData())return true;const params=new URLSearchParams(location.hash.slice(1));const query=new URLSearchParams(location.search);return params.has('tgWebAppData')||query.has('tgWebAppData')||Boolean(app?.platform&&app.platform!=='unknown')||hasMiniSession()}
+ const MINI_CONTEXT='anyminus:telegram-mini-context-v1';
+ function miniLaunch(){
+  const app=webApp(),params=new URLSearchParams(location.hash.slice(1)),query=new URLSearchParams(location.search);
+  const detected=!!miniInitData()||app?.isFullscreen===true||Boolean(app?.platform&&app.platform!=='unknown')||[params,query].some(p=>p.has('tgWebAppData')||p.has('tgWebAppPlatform')||p.has('tgWebAppStartParam'))||hasMiniSession();
+  // Presentation only; survives reload/logout in this tab, never grants authentication.
+  try{if(detected)sessionStorage.setItem(MINI_CONTEXT,'1');return detected||sessionStorage.getItem(MINI_CONTEXT)==='1'}catch{return detected}
+ }
  const SESSION='anyminus:telegram-browser-session-v1';
  const MINI_SESSION='anyminus:telegram-mini-session-v1';
  const DEVICE_EVENT='anyminus:telegram-browser-device-event-v1';
@@ -234,7 +240,7 @@ export function useTelegramAuth(){
    callbackHandled.current=true;
    void (async()=>{
    if(await relayPopupCallback(params)){const clean=new URL(location.href);for(const key of ['code','state','error','error_description','iss','session_state'])clean.searchParams.delete(key);history.replaceState(history.state,'',clean.pathname+clean.search+clean.hash);window.close();return}
-   setMode('browser');forgetBrowserSession();forgetMiniSession();
+   setMode('browser');try{sessionStorage.removeItem(MINI_CONTEXT)}catch{}forgetBrowserSession();forgetMiniSession();
    const code=params.get('code'),state=params.get('state');
    const pending=takePending(state);
    const clean=new URL(location.href);

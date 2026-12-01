@@ -288,11 +288,6 @@ body:not(.karaoke-open) .app.has-original-player:not(.is-player) .lyrics-notific
 
 /* Native browser refresh must not bypass the karaoke exclusion. */
 html,body{overscroll-behavior-y:none}
-.ds-pull-refresh{position:fixed;z-index:45;top:calc(max(env(safe-area-inset-top),var(--am-tg-safe-top,0px) + var(--am-tg-content-top,0px)) + 12px);left:50%;transform:translate(-50%,var(--pull-distance,0px));opacity:var(--pull-opacity,1);display:grid;place-items:center;width:28px;height:28px;pointer-events:none;color:var(--muted);background:transparent}
-.ds-pull-refresh svg{display:block;transform-origin:center}
-.ds-pull-refresh.refreshing svg{animation:ds-pull-spin .9s steps(12,end) infinite}
-@keyframes ds-pull-spin{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){.ds-pull-refresh.refreshing svg{animation:none}}
 .ds-lyrics-request{display:grid;justify-items:center;gap:4px;max-width:100%;margin:8px auto}
 .ds-lyrics-request-status{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--accent);font-size:var(--am-font-caption);font-weight:600;line-height:1.35}
 .ds-lyrics-request-cancel{min-height:44px;padding:8px 14px;color:var(--muted);font-size:var(--am-font-caption);font-weight:500;max-width:100%;overflow-wrap:anywhere}
@@ -302,3 +297,6 @@ html,body{overscroll-behavior-y:none}
 
 /* Compact profile and separate settings */
 .ds-profile-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}.ds-profile-heading h1,.ds-settings-title{font-size:var(--am-font-title);letter-spacing:-.04em}.ds-profile-actions{display:flex;gap:4px;flex-shrink:0}.ds-profile-actions .icon-button{width:44px;height:44px;color:var(--muted)}.ds-profile-summary .stats>.ds-stat-action{display:grid;flex:1;min-width:0;min-height:44px;grid-template-columns:24px minmax(0,1fr);align-items:center;gap:var(--am-space-1) var(--am-space-2);text-align:left;padding:4px 0;border-radius:8px;background:transparent}.ds-profile-summary .stats>.ds-stat-action+.ds-stat-action{border-left:1px solid var(--border);padding-left:var(--am-space-3)}.ds-profile-summary .stats>.ds-stat-action>span:last-child{grid-column:2;overflow-wrap:anywhere}.ds-profile-account>.ds-button{width:100%;margin-top:8px}.ds-profile-menu{display:grid;gap:8px}.ds-profile-menu>.setting-row{min-height:var(--am-touch-comfort);border-radius:var(--am-radius-lg);background:var(--card)}.ds-profile-name-label{display:grid;gap:8px}.ds-profile-name-label input{width:100%;min-height:44px;color:var(--text);background:var(--base);border:1px solid var(--border);border-radius:12px;padding:12px}.ds-storage-disclosure{background:var(--card);border-radius:var(--am-radius-lg);overflow:hidden}.ds-storage-disclosure>summary{cursor:pointer;min-height:48px;padding:14px 16px;font-weight:600}.ds-storage-disclosure>.stem-cache-settings{padding:0 16px 16px}.ds-app-settings .ds-settings-title{margin:0}
+
+/* Single page title with browser back controls; Mini App uses the standalone title. */
+.screen-header>.ds-page-header-title{min-width:0;font-size:var(--am-font-section);letter-spacing:-.03em;text-align:center;overflow-wrap:anywhere}

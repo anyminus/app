@@ -18,8 +18,9 @@ type IconButtonProps=Omit<ComponentPropsWithoutRef<'button'>,'aria-label'>&{labe
 export function IconButton({label,active,type='button',className='',children,...props}:IconButtonProps){
  return <button {...props} type={type} className={'icon-button'+(active?' active':'')+(className?' '+className:'')} aria-label={label} title={label} aria-pressed={active}>{children}</button>
 }
-export function ScreenHeader({title,leading,trailing}:{title:string;leading?:ReactNode;trailing?:ReactNode}){
- return <header className="screen-header">{leading??<span className="header-space" aria-hidden="true"/>}<strong>{title}</strong>{trailing??<span className="header-space" aria-hidden="true"/>}</header>
+export function ScreenHeader({title,leading,trailing,primary=false}:{title:string;leading?:ReactNode;trailing?:ReactNode;primary?:boolean}){
+ if(primary&&!leading&&!trailing)return <h1 className="ds-settings-title">{title}</h1>;
+ return <header className="screen-header">{leading??<span className="header-space" aria-hidden="true"/>}{title&&(primary?<h1 className="ds-page-header-title">{title}</h1>:<strong>{title}</strong>)}{trailing??<span className="header-space" aria-hidden="true"/>}</header>
 }
 export function SearchField({inputRef,label,placeholder,value,onChange,onClear,clearLabel,maxLength=200,autoFocus=false}:{inputRef?:Ref<HTMLInputElement>;label:string;placeholder:string;value:string;onChange:(value:string)=>void;onClear:()=>void;clearLabel:string;maxLength?:number;autoFocus?:boolean}){
  return <div className="search-field ds-search-field"><Search size={22} aria-hidden="true"/><input ref={inputRef} autoFocus={autoFocus} aria-label={label} placeholder={placeholder} value={value} maxLength={maxLength} onChange={e=>onChange(e.target.value)}/>{value&&<IconButton label={clearLabel} onClick={onClear}><X aria-hidden="true"/></IconButton>}</div>
