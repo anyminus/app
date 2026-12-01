@@ -36,3 +36,8 @@ Owner approved icon v1.3 on 2026-12-01. One new missing AppIconsV13 screenshot m
 
 
 Run #418: application and Storybook build, UI contract and both E2E shards passed; new AppIconsV13 capture timed out because the hand-built URL does not follow Storybook's numeric export-name ID conversion. Resolve unique actual IDs from the built Storybook index.json for every story, preserving snapshot filenames and all existing assertions; require all five icon images loaded before its capture. Update only the tests-tree hash of the existing owner-approved one-story source lock. No baseline replacement or tolerance change. Mapping examples checked; real CI pending.
+
+
+## Owner-approved profile support snapshots (2026-12-01)
+
+Run #420 failed only three visual comparisons (ProfileScreen, ProfileCompactLight, ProfileTablet): the intentional Support row increases profile height by 72 px. Owner explicitly approved updating exactly these three references. Capture from the same locked UI and test source trees against successful main run #419; verify all other PNG names and hashes unchanged before and after the full visual suite. The PR may verify this scoped capture, but only a successful main workflow publishes a trusted reference. No failed-run reference, tolerance change, main merge, deployment or release authorized by this visual approval. Backend live integration and real Telegram staff reply remain separate gates. CI pending.

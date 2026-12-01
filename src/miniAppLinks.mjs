@@ -37,3 +37,11 @@ export function miniAppStartPath(value){
  }catch{}
  return null;
 }
+
+/** Open the public support bot deep link; no account or diagnostic data is attached. */
+export const supportChatUrl='https://t.me/anyminusbot?start=support';
+export function openSupportChat(){
+ const native=/** @type {Window & {Telegram?:{WebApp?:{openTelegramLink?:(url:string)=>void}}}} */(window).Telegram?.WebApp;
+ if(native?.openTelegramLink){try{native.openTelegramLink(supportChatUrl);return;}catch{}}
+ window.location.assign(supportChatUrl);
+}
