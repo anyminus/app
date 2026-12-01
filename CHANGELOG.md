@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Match the light/dark theme value font size to the settings label; retain muted color and cover both themes in regression tests.
+
 - Disable pull-to-refresh on every app route; use native Telegram back controls exclusively for in-page button navigation, including SDK initialization/failure, retain browser back and swipe gestures. Eliminate duplicate page titles and redundant Mini App settings Done navigation. Update Storybook and regressions.
 - Align compact navigation regression test with separated profile/settings; keep all touch-target and navigation geometry checks. #442 had one outdated four-settings-groups assertion, while both builds and all other E2E tests passed.
 - Compact profile with clickable statistics, settings and sign-out icons, confirmed sign-out, editable account name; move appearance, lyrics and cache to separate settings, hide technical audio diagnostics behind explicit debug query. Reduce continuous playback watchdog threshold to 640ms after 400ms warmup. Avatar upload and unique username pending backend work. CI pending; no release.

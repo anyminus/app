@@ -216,7 +216,7 @@ body:not(.karaoke-open) .app.has-original-player:not(.is-player) .lyrics-notific
 .ds-settings-icon{width:32px;height:32px;flex:0 0 32px;border-radius:var(--am-radius-sm);display:flex;align-items:center;justify-content:center;padding:0;line-height:0;background:var(--raised);color:var(--accent)}
 .ds-settings-link .ds-settings-icon>svg{width:20px;height:20px;display:block;margin:0;flex:none}
 .ds-settings-copy{flex:1;min-width:0;text-align:left}
-.ds-settings-value{font-size:var(--am-font-caption);color:var(--muted);max-width:40%;text-align:right}
+.ds-settings-value{font-size:inherit;color:var(--muted);max-width:40%;text-align:right}
 .ds-settings-link>svg:last-child{flex:none;margin-left:0;color:var(--muted)}
 .ds-profile .language-setting select{max-width:55%;min-height:var(--am-touch)}
 .ds-profile .audio-output-settings .language-setting{display:grid;grid-template-columns:1fr;gap:var(--am-space-2)}

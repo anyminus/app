@@ -107,3 +107,17 @@ test('official app icon is loaded in the home wordmark and platform manifest',as
  expect((await icon.boundingBox())!.width).toBe(28);
  const res=await page.request.get(new URL('./manifest.webmanifest',page.url()).href);expect(res.ok()).toBe(true);expect((await res.json()).background_color).toBe('#101019');
 });
+
+test('theme value uses the same font size as its label in both themes',async({page})=>{
+ await mockApi(page);await page.setViewportSize({width:320,height:664});await page.goto('/#/settings');
+ const row=page.getByRole('button',{name:'Сменить тему',exact:true});
+ const label=row.locator('.ds-settings-copy'),value=row.locator('.ds-settings-value');
+ await expect(row).toBeVisible();
+ for(const theme of ['Тёмная','Светлая']){
+  await expect(value).toHaveText(theme);
+  const size=await label.evaluate(el=>getComputedStyle(el).fontSize);
+  await expect(value).toHaveCSS('font-size',size);
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await row.click();
+ }
+});
