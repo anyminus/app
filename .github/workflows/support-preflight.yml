@@ -1,0 +1,64 @@
+name: Support activation preflight
+on:
+  push:
+    branches: [feature/telegram-support]
+    paths: ['.github/workflows/support-preflight.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inventory:
+    if: github.ref == 'refs/heads/feature/telegram-support'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Read-only Telegram and Cloudflare inventory
+        env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: d5130dd15ac614db69259aaadd78851e
+          OWNER_IDS: ${{ secrets.SUPPORT_OWNER_IDS }}
+          WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, json, urllib.request, urllib.parse
+          def request(url, headers={}):
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=12) as res:
+                      return json.load(res)
+              except Exception:
+                  return None
+          token = os.environ.get('BOT_TOKEN')
+          cf = os.environ.get('CF_TOKEN')
+          print('Support owner configuration:', 'present' if os.environ.get('OWNER_IDS') else 'missing')
+          print('Webhook secret configuration:', 'present' if os.environ.get('WEBHOOK_SECRET') else 'missing')
+          if token:
+              api = 'https://api.telegram.org/bot' + token + '/'
+              me = request(api + 'getMe')
+              print('Telegram credentials:', 'verified AnyMinus bot' if me and me.get('ok') and me.get('result', {}).get('username', '').lower() == 'anyminusbot' else 'unverified or different bot')
+              info = request(api + 'getWebhookInfo') if me and me.get('ok') else None
+              if info and info.get('ok'):
+                  result = info['result']
+                  url = result.get('url', '')
+                  hostname = urllib.parse.urlsplit(url).hostname or ''
+                  print('Webhook:', 'configured' if url else 'not configured')
+                  print('Webhook target:', 'demo worker' if hostname.startswith('anyminus-demo-search-dev.') and hostname.endswith('.workers.dev') else 'support worker' if hostname.startswith('anyminus-support.') and hostname.endswith('.workers.dev') else 'other Cloudflare worker' if hostname.endswith('.workers.dev') else 'custom or other target' if url else 'none')
+                  print('Webhook pending updates:', int(result.get('pending_update_count', 0)))
+              else:
+                  print('Webhook: inventory unavailable')
+          else:
+              print('Telegram credentials: missing')
+          if cf:
+              base = 'https://api.cloudflare.com/client/v4/accounts/' + os.environ['CF_ACCOUNT'] + '/workers/scripts'
+              scripts = request(base, {'Authorization': 'Bearer ' + cf})
+              if scripts and scripts.get('success'):
+                  names = {x.get('id', '') for x in scripts.get('result', [])}
+                  print('Cloudflare Worker inventory: verified')
+                  for name in ['anyminus-demo-search-dev', 'anyminus-control-api', 'anyminus-support']:
+                      print(name + ':', 'present' if name in names else 'not found in response')
+              else:
+                  print('Cloudflare Worker inventory: unavailable or insufficient scope')
+          else:
+              print('Cloudflare credentials: missing')
+          PY
