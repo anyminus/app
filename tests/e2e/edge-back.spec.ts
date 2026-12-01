@@ -37,7 +37,7 @@ for(const sdk of ['legacy','throws'] as const)test('Telegram never shows an in-p
  await expect(page.getByText('Пока пусто.',{exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:/^Назад(?: к плейлистам)?$/})).toHaveCount(0);await expect.poll(()=>nativeVisible(page)).toBe(false);
  await page.getByRole('navigation').getByRole('button',{name:'Профиль',exact:true}).click();
- await expect(page).toHaveURL(/#\\/profile$/);
+ await expect(page).toHaveURL(/#\/profile$/);
 });
 test('Mini App settings and nested profile routes have one title and native-only back',async({page})=>{
  await mockApi(page,'accepted',false,undefined,'supported');await page.setViewportSize({width:390,height:844});
@@ -47,13 +47,13 @@ test('Mini App settings and nested profile routes have one title and native-only
   await expect(page.locator('.content h1')).toHaveCount(1);await expect(page.getByRole('heading',{name:title,exact:true})).toHaveCount(1);await expect(page.locator('.content').getByText(title,{exact:true})).toHaveCount(1);
   await expect(page.getByRole('button',{name:/^Назад(?: к плейлистам)?$/})).toHaveCount(0);
   if(route==='settings')await expect(page.getByRole('button',{name:'Готово',exact:true})).toHaveCount(0);
-  await pressNativeBack(page);await expect(page).toHaveURL(/#\\/profile$/);
+  await pressNativeBack(page);await expect(page).toHaveURL(/#\/profile$/);
  }
 });
 test('browser settings preserve back navigation with a single title',async({page})=>{
  await mockApi(page);await page.goto('/#/profile');await page.getByRole('button',{name:'Настройки',exact:true}).click();
  await expect(page.locator('.content h1')).toHaveCount(1);await expect(page.locator('.content').getByText('Настройки',{exact:true})).toHaveCount(1);
- await expect(page.getByRole('button',{name:'Назад',exact:true})).toBeVisible();await page.getByRole('button',{name:'Назад',exact:true}).click();await expect(page).toHaveURL(/#\\/profile$/);
+ await expect(page.getByRole('button',{name:'Назад',exact:true})).toBeVisible();await page.getByRole('button',{name:'Назад',exact:true}).click();await expect(page).toHaveURL(/#\/profile$/);
 });
 
 test('long previous list remains visible during the edge gesture',async({page})=>{
