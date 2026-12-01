@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Add a compact profile request-list link below the saved lyrics request status; localized and covered by E2E. No polling, audio or release changes.
 - Replace the pull-refresh pill with a muted 12-ray spinner without visible text; simplify saved lyrics requests to a check/status and separate cancellation. Shared component, Storybook and E2E updated; visual approval and device verification pending. No release.
 - Audit Mini App navigation: native external HTTPS links for architecture and Instagram/TikTok without dismissing local recordings, preserve browser anchors; separate authenticated support chat and legacy SDK close behavior; copy fallback on failed song/artist sharing. Add unit and architecture E2E tests. No additional visual change or release; CI/device verification pending.
 - Rename profile support action to Contact support and explicitly close the Mini App after opening the same bot's chat with Telegram SDK. Keep guest sign-in and server authorization; E2E verifies native calls and order. Real device confirmation and new visual reference comparison pending. No release or audio changes.

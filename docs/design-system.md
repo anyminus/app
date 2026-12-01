@@ -231,3 +231,5 @@ Classify links: internal hash routes remain in-app; external HTTPS web destinati
 
 ### Compact refresh and saved lyrics request
 The owner requested a muted 12-ray 28px spinner without visible text or pill; preserve accessible status labels and reduced motion. A saved lyrics request is a non-button status with a check, plus a separate cancel action; reuse the same component in ready and uncreated songs. Storybook covers both states and the spinner; visual comparison and physical acceptance pending.
+
+Saved lyrics request includes a localized, accessible link-style action to the profile's request list, without external navigation. E2E verifies the actual route.

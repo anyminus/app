@@ -7,6 +7,7 @@ const dictionary={
  "Мои заказы":["My orders","Meine Aufträge","Mis solicitudes","Οι παραγγελίες μου"],
  "Заявки на тексты":["Lyrics requests","Liedtext-Anfragen","Solicitudes de letras","Αιτήματα στίχων"],
  "Запросить текст":["Request lyrics","Liedtext anfragen","Solicitar letra","Αίτημα στίχων"],
+ "Все заявки на тексты — в профиле":["All lyrics requests are in your profile","Alle Liedtextanfragen im Profil","Todas las solicitudes de letras están en tu perfil","Όλα τα αιτήματα στίχων στο προφίλ σου"],
  "Заявка сохранена":["Request saved","Anfrage gespeichert","Solicitud guardada","Το αίτημα αποθηκεύτηκε"],
  "Заявка сохранена · отменить":["Request saved · cancel","Anfrage gespeichert · stornieren","Solicitud guardada · cancelar","Το αίτημα αποθηκεύτηκε · ακύρωση"],
  "Отменить заявку":["Cancel request","Anfrage stornieren","Cancelar solicitud","Ακύρωση αιτήματος"],

@@ -69,7 +69,7 @@ export const CanvasLyricMotionCompact:StoryObj<typeof meta>={args:{title:'Canvas
 
 export const AppIconsV13:StoryObj<typeof meta>={args:{title:'Official app icon · v1.3',children:<div style={{display:'grid',gap:12,padding:12}}><div className="logo"><AppBrandIcon size={28}/> ANYMINUS</div><div style={{display:'flex',alignItems:'center',gap:12}}><AppBrandIcon size={32}/><AppBrandIcon size={64}/><AppBrandIcon size={128}/></div><div style={{display:'flex',alignItems:'center',gap:12,background:'#f8f7fc',color:'#1b1727',padding:12,borderRadius:12}}><AppBrandIcon size={28}/> Light interface</div><p style={{fontSize:12}}>Base #101019 · violet corner glow · official v1.2 mark</p></div>}};
 
-function LyricsRequestExample(){const [requested,setRequested]=useState(false);return <div className="karaoke-lyrics-empty"><p className="metadata">Lyrics are unavailable.</p><LyricsRequestAction requested={requested} onToggle={()=>setRequested(v=>!v)}/><LyricsRequestAction requested={true} onToggle={()=>setRequested(false)}/></div>}
+function LyricsRequestExample(){const [requested,setRequested]=useState(false);return <div className="karaoke-lyrics-empty"><p className="metadata">Lyrics are unavailable.</p><LyricsRequestAction requested={requested} onToggle={()=>setRequested(v=>!v)} onOpenRequests={()=>{}}/><LyricsRequestAction requested={true} onToggle={()=>setRequested(false)} onOpenRequests={()=>{}}/></div>}
 export const LyricsRequest:StoryObj<typeof meta>={args:{title:'Missing lyrics',children:<LyricsRequestExample/>}};
 export const LyricsRequestLight:StoryObj<typeof meta>={...LyricsRequest,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};
 

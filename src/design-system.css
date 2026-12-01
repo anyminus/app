@@ -296,3 +296,5 @@ html,body{overscroll-behavior-y:none}
 .ds-lyrics-request-status{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--accent);font-size:var(--am-font-caption);font-weight:600;line-height:1.35}
 .ds-lyrics-request-cancel{min-height:44px;padding:8px 14px;color:var(--muted);font-size:var(--am-font-caption);font-weight:500;max-width:100%;overflow-wrap:anywhere}
 
+
+.ds-lyrics-request-profile{min-height:44px;padding:8px 12px;color:var(--muted);font-size:var(--am-font-caption);line-height:1.35;text-decoration:underline;text-underline-offset:3px;max-width:100%;overflow-wrap:anywhere}
