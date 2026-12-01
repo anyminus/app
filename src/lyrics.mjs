@@ -5,7 +5,7 @@ export function normalizeStoredLyrics(payload,durationMs){
  if(payload.state==='available'&&payload.format==='LRC'&&payload.timingOrigin==='aligned'){
   const text=typeof payload.text==='string'?payload.text.trim():'';
   const fallback={state:payload.state,lines:[],text};
-  if(payload.source!=='yandex'||payload.timing!=='line'||payload.reviewRequired!==true||!text||!/^\x5ba-f0-9\x5d{40}$/.test(payload.modelRevision??'')||!/^\x5ba-f0-9\x5d{64}$/.test(payload.sourceBaseHash??''))return fallback;
+  if(payload.source!=='yandex'||payload.timing!=='line'||payload.reviewRequired!==true||!text||!/^[a-f0-9]{40}$/.test(payload.modelRevision??'')||!/^[a-f0-9]{64}$/.test(payload.sourceBaseHash??''))return fallback;
   const source=payload.text.split(/\r\n|\n|\r/u).filter(l=>l.trim());
   if(source.length<1||source.length>1000||source.length!==payload.lines.length)return fallback;
   let previous=-1;
