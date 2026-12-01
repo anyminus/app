@@ -19,6 +19,9 @@ async function open(page:Page,name:string){
 }
 for(const name of stories)test('Storybook '+name,async({page})=>{
  await open(page,name);
+ const actionButtons=page.locator('#storybook-root button:is(.primary,.secondary,.danger-button)');
+ for(const button of await actionButtons.all()){if(await button.isVisible()){const inset=await button.evaluate(el=>{const s=getComputedStyle(el);return [parseFloat(s.paddingLeft),parseFloat(s.paddingRight)]});expect(inset[0],name+' left button padding').toBeGreaterThanOrEqual(12);expect(inset[1],name+' right button padding').toBeGreaterThanOrEqual(12);expect(inset[0],name+' symmetric button padding').toBeCloseTo(inset[1],1)}}
+
  if(name==='SongFinished'||name==='SongFinishedLight'){await expect(page.locator('.karaoke-end-replay')).toBeVisible();await expect(page.locator('.karaoke-end-artist')).toBeVisible();await expect(page.locator('.karaoke-end-search')).toBeVisible();await expect(page.locator('.video-karaoke-trigger')).toHaveCount(0);}
  if(name==='VideoCaptureLayout'||name==='VideoCaptureLayoutCompact'){await expect(page.getByRole('button',{name:/^(Back|Forward) ten seconds$/})).toHaveCount(0);await expect(page.locator('.karaoke-transport .play-main')).toHaveCount(1);}
  if(name==='PullRefresh'){await expect(page.locator('.ds-pull-refresh')).toHaveCount(0);await expect(page.getByRole('heading',{name:'Catalog',exact:true})).toHaveCount(1);}
