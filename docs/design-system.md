@@ -200,3 +200,8 @@ Owner decision (0.8.0 Unreleased): live fullscreen video canvas shows at most th
 Экспорт: `npm run icons:generate` автоматически перед dev/build; публичные ресурсы в `public/icons/generated/`. `npm run icons:native` создаёт отдельные ресурсы в `generated-icons/`, не включает их в веб-бандл. Для точного растра предоставленной чёрной иконки: `npm run icons:native -- --master /path/to/AnyMinus-iOS-icon-1024.png`. По умолчанию PNG технически рендерится из официального SVG и не гарантирует попиксельное совпадение исходного PNG. Не активировать optional monochrome без согласования. Нативные проекты, системные аватары и магазины не публикуются автоматически; веб-хост остаётся технической основой Mini App.
 
 Проверено локально: генератор Node 22 + sharp 0.34.1, 109 PNG, ICO/ICNS, читаемость и безопасные зоны. CI/Pages и реальные iOS/Android сборки ещё не подтверждены.
+
+
+## Telegram native gesture policy — 0.8.0 Unreleased
+
+Owner decision (2026-12-01, 0.8.0 Unreleased): disable Telegram native content-area vertical swipe minimization globally on Mini App initialization using WebApp.disableVerticalSwipes() (Bot API 7.7+, feature/version guard and safe fallback). Preserve normal content scrolling, horizontal back gesture, full-screen handling, native header/minimize/close controls, browser behavior and authentication. Telegram explicitly retains header swipe control; no CSS/touch interception. No visual component or Storybook snapshot change; SDK behavior E2E covers supported/legacy/throwing clients. Existing Storybook visual comparisons remain required. Real iPhone/Android acceptance pending.

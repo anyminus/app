@@ -16,3 +16,17 @@ test('Mini App keeps the home tree and catalog mounted during delayed profile hy
   expect(api.requests.filter(r=>r.includes('/demo/catalog')).length).toBe(before);
  }finally{unblock()}
 });
+
+for(const gestureVersion of ['supported','legacy','throws'] as const){
+ test('Mini App content swipe policy: '+gestureVersion,async({page})=>{
+  await mockApi(page,'accepted',false,gestureVersion);
+  await page.goto('/#/profile');
+  await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();
+  const calls=await page.evaluate(()=>Reflect.get(window,'__nativeGestureCalls') as string[]);
+  expect(calls).toContain('expand');
+  if(gestureVersion==='legacy')expect(calls).not.toContain('disableVerticalSwipes');
+  else{expect(calls).toContain('disableVerticalSwipes');expect(calls.indexOf('disableVerticalSwipes')).toBeLessThan(calls.indexOf('expand'));}
+  await page.getByRole('navigation').getByRole('button',{name:'Главная',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Test song one',exact:true})).toBeVisible();
+ });
+}

@@ -191,3 +191,8 @@ Owner decision (0.8.0 Unreleased): live fullscreen video canvas shows at most th
 ## App Icons v1.2 — 0.8.0 Unreleased
 
 Добавлены платформенные метаданные и автоматический экспорт из официального SVG. См. раздел App Icons в design-system.md. Интерфейс, аудио и версия не изменены. Локальная генерация и safe zones проверены; CI/устройства pending.
+
+
+## Telegram — защита от случайного сворачивания (0.8.0 Unreleased)
+
+Owner decision (2026-12-01, 0.8.0 Unreleased): disable Telegram native content-area vertical swipe minimization globally on Mini App initialization using WebApp.disableVerticalSwipes() (Bot API 7.7+, feature/version guard and safe fallback). Preserve normal content scrolling, horizontal back gesture, full-screen handling, native header/minimize/close controls, browser behavior and authentication. Telegram explicitly retains header swipe control; no CSS/touch interception. No visual component or Storybook snapshot change; SDK behavior E2E covers supported/legacy/throwing clients. Existing Storybook visual comparisons remain required. Real iPhone/Android acceptance pending.

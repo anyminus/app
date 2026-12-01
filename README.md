@@ -234,3 +234,7 @@ PiP controls are hidden on iPhone/iPad and devices exposing fewer than two camer
 
 ## AnyMinus 0.8.0
 [Открыть Telegram Mini App](https://t.me/anyminusbot?startapp&mode=fullscreen) · [Описание релиза](docs/releases/v0.8.0.md) · [Интерактивная архитектура](https://anyminus.github.io/app/architecture/). Telegram Mini App — единственный продвигаемый канал распространения; веб-хост остаётся технической основой. В планах ближайших релизов — отдельное приложение для App Store и отдельная интеграция Apple CarPlay, с учётом требований Apple. Публикация 0.8.0 выполняется только после CI и Pages.
+
+
+## Telegram Cloud (эксперимент, на паузе)
+Отдельная [ветка experiment/telegram-serverless](https://github.com/anyminus/app/tree/experiment/telegram-serverless) для размещения Mini App на серверах Telegram. Сборка прошла; доступ Telegram Serverless ещё не одобрен. Эксперимент приостановлен по решению владельца. Подробности: [статус и условия возобновления](docs/pages-previews.md#telegram-serverless-experiment--paused-2026-12-01). Production и действующий URL бота не меняются.

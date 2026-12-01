@@ -3,7 +3,7 @@ import {t as trUi} from './i18n.mjs';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {api} from './catalog';
 import {base64url,telegramSubject,readDevice,saveDevice,deleteDevice,deviceProof,type DeviceMode,type DeviceSession} from './telegramDevice';
-type WebApp={initData?:string;platform?:string;ready?:()=>void;expand?:()=>void;requestFullscreen?:()=>void;isVersionAtLeast?:(version:string)=>boolean;isFullscreen?:boolean;safeAreaInset?:{top?:number;bottom?:number};contentSafeAreaInset?:{top?:number;bottom?:number};onEvent?:(name:string,callback:()=>void)=>void;offEvent?:(name:string,callback:()=>void)=>void;openTelegramLink?:(url:string)=>void};
+type WebApp={initData?:string;platform?:string;ready?:()=>void;expand?:()=>void;disableVerticalSwipes?:()=>void;requestFullscreen?:()=>void;isVersionAtLeast?:(version:string)=>boolean;isFullscreen?:boolean;safeAreaInset?:{top?:number;bottom?:number};contentSafeAreaInset?:{top?:number;bottom?:number};onEvent?:(name:string,callback:()=>void)=>void;offEvent?:(name:string,callback:()=>void)=>void;openTelegramLink?:(url:string)=>void};
 type TelegramWindow=Window & {Telegram?:{WebApp?:WebApp}};
 type Session={token:string;expires:number;name:string;photoUrl?:string};
 function safeProfilePhoto(value:unknown):string|undefined{if(typeof value!=='string'||value.length>2048)return;try{const u=new URL(value);if(u.protocol==='https:'&&!u.username&&!u.password&&!u.hash)return u.href}catch{}}
@@ -21,6 +21,9 @@ function routeMiniLaunch(data:string){
 // Normalize the bot profile and menu-button launch modes.
 function expandMiniApp(){
  const app=webApp();if(!app)return;
+ // Reserve content-area vertical gestures for scrolling and player controls.
+ // Telegram still owns its native header and explicit minimize/close controls.
+ try{if(app.isVersionAtLeast?.('7.7')!==false)app.disableVerticalSwipes?.()}catch{/* older clients retain native gestures */}
  try{app.expand?.()}catch{/* native client may already be expanded */}
  try{if(!app.isFullscreen&&app.requestFullscreen&&app.isVersionAtLeast?.('8.0')!==false)app.requestFullscreen()}catch{/* older clients retain their maximum expanded sheet */}
 }
