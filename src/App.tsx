@@ -124,6 +124,7 @@ function AppContent({telegram,query,setQuery}:{telegram:ReturnType<typeof useTel
  const [editingFavorites,setEditingFavorites]=useState(false),[favoriteTab,setFavoriteTab]=useState<'songs'|'playlists'>('songs'),[playlistMode,setPlaylistMode]=useState(()=>{try{return sessionStorage.getItem('anyminus:playlist-mode')==='1'}catch{return false}});
  const [includePlayback,setIncludePlayback]=useState(false);const [includeTime,setIncludeTime]=useState(false);
  const [share,setShare]=useState<Entity|null>(null),[toast,setToast]=useState(''),[lookupError,setLookupError]=useState(''),[lookupRetry,setLookupRetry]=useState(0);const tabHistory=useRef(createTabHistory(location.hash)),backPreviews=useRef(createBackPreviews()),profileTaps=useRef({count:0,startedAt:0}),toastTimer=useRef(0);
+ useEffect(()=>{backPreviews.current.clear()},[telegram.session?.token,theme,language]);
  const pendingLaunch=useRef<{id:string;audio:RemoteAudio|null}|null>(null);
  const takeLaunch=useCallback((id:string)=>{const request=pendingLaunch.current;if(!request||request.id!==id)return null;pendingLaunch.current=null;return request},[]);
  function clearLaunch(){pendingLaunch.current?.audio?.dispose();pendingLaunch.current=null}

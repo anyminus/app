@@ -20,8 +20,9 @@ export function useEdgeBack(root:RefObject<HTMLDivElement|null>,enabled:boolean,
   function moveSurface(surface:HTMLElement,x:number){animation=surface;surface.classList.add('edge-back-surface');surface.style.setProperty('--edge-back-x',x+'px');app!.setAttribute('data-edge-dragging','true')}
   function settle(commit:boolean){
    const d=drag;drag=null;if(!d?.active){clear();return}
-   const surface=d.surface;const duration=reduce()?0:180;
-   surface.classList.add('edge-back-settling');moveSurface(surface,commit?d.width:0);
+   const surface=d.surface;const duration=reduce()||!preview?0:180;
+   // A cold deep link has no previous viewport; don't expose a blank panel.
+   if(preview){surface.classList.add('edge-back-settling');moveSurface(surface,commit?d.width:0)}
    suppressUntil=performance.now()+duration+250;
    timer=window.setTimeout(()=>{const navigate=commit&&location.hash===d.hash&&!isBlocked();clear();if(navigate)latest.current()},duration);
   }
@@ -50,7 +51,7 @@ export function useEdgeBack(root:RefObject<HTMLDivElement|null>,enabled:boolean,
     d.active=true;preview=previewFactory.current?.(app!)??null;
    }
    if(!e.cancelable){settle(false);return}
-   e.preventDefault();d.dx=Math.max(0,Math.min(d.width,dx));moveSurface(d.surface,d.dx);
+   e.preventDefault();d.dx=Math.max(0,Math.min(d.width,dx));if(preview)moveSurface(d.surface,d.dx);
   }
   function end(e:TouchEvent){
    const d=drag;if(!d||!Array.from(e.changedTouches).some(t=>t.identifier===d.id))return;

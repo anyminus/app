@@ -144,7 +144,8 @@ body:not(.karaoke-open) .app.has-original-player:not(.is-player) .lyrics-notific
 
 /* Inert previous-screen preview. No live media, event handlers or duplicate IDs. */
 .ds-back-preview{position:fixed;top:0;height:100dvh;overflow:hidden;z-index:0;background:var(--base);pointer-events:none;user-select:none}
-.ds-back-preview>.content{width:100%;min-height:100dvh}
+.ds-back-preview>.content.ds-back-preview-stage{position:absolute;inset:0;display:block;width:100%;height:100%;min-height:0;padding:0!important;gap:0;overflow:hidden}
+.ds-back-preview-query{display:block;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .app[data-edge-dragging=true]>.content.edge-back-surface{position:relative;z-index:1}
 /* Wider tablets retain the centered shell; the karaoke player keeps its own layout. */
 @media(min-width:768px) and (orientation:portrait){

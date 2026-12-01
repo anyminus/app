@@ -43,3 +43,23 @@ test('Telegram keeps the in-page arrow if native setup throws',async({page})=>{
  await expect(page.getByText('Пока пусто.',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Назад',exact:true})).toBeVisible();await expect.poll(()=>nativeVisible(page)).toBe(false);
  await page.getByRole('button',{name:'Назад',exact:true}).click();await expect(page).toHaveURL(/#\/profile$/);
 });
+
+
+test('long previous list remains visible during the edge gesture',async({page})=>{
+ await mockApi(page);await page.setViewportSize({width:390,height:844});
+ const headers={'Access-Control-Allow-Origin':'*'};
+ await page.route(/\/demo\/search(?:\?|$)/,r=>r.fulfill({json:{items:Array.from({length:80},(_,i)=>({providerTrackId:String(2000+i),title:'Long result '+i,artist:'Test artist',durationMs:8000,providerLyricsFormat:'TEXT'})),nextCursor:null},headers}));
+ await page.goto('/#/search');await page.getByRole('textbox',{name:'Поиск песни'}).fill('Long result');
+ const row=page.getByRole('button',{name:'Long result 24',exact:true});await expect(row).toBeVisible();await row.scrollIntoViewIfNeeded();
+ await expect.poll(()=>page.locator('.content *').count()).toBeGreaterThan(450);
+ await page.evaluate(()=>{const row=Array.from(document.querySelectorAll('.track-title')).find(e=>e.textContent==='Long result 24');if(row)window.scrollBy(0,row.getBoundingClientRect().top-300)});
+ const oldY=await row.evaluate(el=>el.getBoundingClientRect().top);
+ await row.click();await expect(page).toHaveURL(/#\/track\/2024$/);
+ await page.evaluate(()=>{const target=document.querySelector('.app > .content')!;const y=target.getBoundingClientRect().top+200;const touch=(x:number)=>new Touch({identifier:9,target,clientX:x,clientY:y});for(const [type,x] of [['touchstart',12],['touchmove',190]] as const){const t=touch(x);target.dispatchEvent(new TouchEvent(type,{bubbles:true,cancelable:true,touches:[t],targetTouches:[t],changedTouches:[t]}))}});
+ const preview=page.locator('.ds-back-preview');
+ await expect(preview).toBeVisible();await expect(preview).toHaveAttribute('aria-hidden','true');
+ const previous=preview.getByText('Long result 24',{exact:true});await expect(previous).toBeVisible();expect(Math.abs(await previous.evaluate(el=>el.getBoundingClientRect().top)-oldY)).toBeLessThan(12);
+ await expect(preview.locator('audio,video,canvas,input,[id]')).toHaveCount(0);
+ await page.evaluate(()=>{const target=document.querySelector('.app > .content')!;const t=new Touch({identifier:9,target,clientX:190,clientY:target.getBoundingClientRect().top+200});target.dispatchEvent(new TouchEvent('touchend',{bubbles:true,cancelable:true,changedTouches:[t]}))});
+ await expect(page).toHaveURL(/#\/search$/);await expect(preview).toHaveCount(0);
+});

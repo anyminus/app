@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Replace the whole-page 450-element swipe-back preview cutoff with a bounded visible-viewport snapshot for long lists, preserving scroll geometry and safe public covers. No blank sliding background when a previous snapshot is unavailable. Storybook and E2E updated; CI/device verification pending. No release.
 - Use Telegram native BackButton for nested Mini App pages, restore native close on tab roots, and suppress duplicate page arrows only after successful native setup. Preserve browser/legacy navigation, modal dismissal and local video capture/results. Storybook/E2E added; device verification pending. No release.
 - Apply owner-delegated intentional Storybook reference updates for source 0.x only, with named main-push Visual-Update trailer, unchanged other snapshot hashes and full visual rerun. Major >=1 automatically restores explicit approval. Capture the three intentionally changed lyrics/refresh stories from #436; no release or version change. CI pending.
 - Add a compact profile request-list link below the saved lyrics request status; localized and covered by E2E. No polling, audio or release changes.
