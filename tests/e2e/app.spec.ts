@@ -199,3 +199,33 @@ test('Mini App external architecture link opens natively without closing the app
  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__externalCalls'))).toEqual(['https://anyminus.github.io/app/architecture/']);
  await expect(page).toHaveURL(/#\/profile$/);await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();
 });
+
+
+test('guest Mini App copies and sends only Telegram links, including artist and playback position',async({page})=>{
+ await mockApi(page,'rejected');
+ await page.addInitScript(()=>{
+  Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async(value:string)=>{Reflect.set(window,'__linkCopied',value)}}});
+  Object.defineProperty(navigator,'share',{configurable:true,value:async(value:ShareData)=>{Reflect.set(window,'__linkSent',value.url)}});
+ });
+ await page.goto('/#/track/101');await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled();
+ const share=page.getByRole('button',{name:'Поделиться песней',exact:true});await share.click();
+ const link=page.getByRole('textbox',{name:'Ссылка для отправки'});await expect(link).toHaveValue('https://t.me/anyminusbot?startapp=track_101&mode=fullscreen');
+ await page.getByRole('checkbox',{name:/Передать настройки воспроизведения/}).check();
+ await page.getByRole('checkbox',{name:/Передать таймкод песни/}).check();
+ await expect(link).toHaveValue(/^https:\/\/t\.me\/anyminusbot\?startapp=am1_/);
+ const withOptions=await link.inputValue();await page.getByRole('button',{name:'Копировать ссылку',exact:true}).click();
+ await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__linkCopied'))).toBe(withOptions);
+ await share.click();const plain=await link.inputValue();await page.getByRole('button',{name:'Отправить…',exact:true}).click();
+ await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__linkSent'))).toBe(plain);
+ await page.goto('/#/artist/Test%20artist');await page.getByRole('button',{name:'Поделиться артистом',exact:true}).click();
+ await expect(link).toHaveValue(/^https:\/\/t\.me\/anyminusbot\?startapp=am1_/);
+ const artist=await link.inputValue();await page.getByRole('button',{name:'Отправить…',exact:true}).click();
+ await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__linkSent'))).toBe(artist);
+});
+test('late Telegram SDK context overrides browser mode for share URLs',async({page})=>{
+ await mockApi(page);await page.goto('/#/profile');await expect(page.getByRole('button',{name:'Войти через Telegram',exact:true})).toBeVisible();
+ await page.evaluate(()=>Object.defineProperty(window,'Telegram',{configurable:true,value:{WebApp:{platform:'ios',initData:''}}}));
+ await page.goto('/#/track/101');await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled();
+ await page.getByRole('button',{name:'Поделиться песней',exact:true}).click();
+ await expect(page.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue('https://t.me/anyminusbot?startapp=track_101&mode=fullscreen');
+});

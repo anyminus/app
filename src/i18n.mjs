@@ -357,6 +357,7 @@ const dictionary={
  "Громкость аудиодорожек, тональность и скорость": ["Stem volumes, pitch and speed","Spurlautstärke, Tonhöhe und Tempo","Volumen de pistas, tono y velocidad","Ένταση μουσικής και φωνής, τόνος και ταχύτητα"],
  "Передать таймкод песни": ["Include song position","Songposition teilen","Incluir posición de la canción","Συμπερίληψη θέσης τραγουδιού"],
  "Начать воспроизведение с": ["Start playback at","Wiedergabe starten bei","Empezar reproducción en","Έναρξη αναπαραγωγής από"],
+ "Не удалось подготовить ссылку.": ["Could not prepare the link.","Link konnte nicht erstellt werden.","No se pudo preparar el enlace.","Δεν ήταν δυνατή η δημιουργία του συνδέσμου."],
  "Ссылка для отправки": ["Share link","Link zum Teilen","Enlace para compartir","Σύνδεσμος κοινοποίησης"],
  "Копировать ссылку": ["Copy link","Link kopieren","Copiar enlace","Αντιγραφή συνδέσμου"],
  "Отправить…": ["Send…","Senden…","Enviar…","Αποστολή…"],

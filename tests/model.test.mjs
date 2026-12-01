@@ -176,7 +176,7 @@ test('mastering loudness is independent of PCM chunk boundaries and stereo polar
 import {buildVersion} from '../src/build-version.mjs';
 test('build version increments across runs and attempts, rejects malformed metadata',()=>{assert.equal(buildVersion('0.6.3','125','1'),'0.6.3+125.1');assert.equal(buildVersion('0.6.3','125','2'),'0.6.3+125.2');assert.equal(buildVersion('0.6.3',undefined,undefined),'0.6.3');assert.equal(buildVersion('0.6.3','bad','1'),'0.6.3');const m=version=>({schemaVersion:1,version});assert.equal(publishedUpgrade('0.6.3+125.1',m('0.6.3+126.1')),'0.6.3+126.1');assert.equal(publishedUpgrade('0.6.3+125.1',m('0.6.3+125.2')),'0.6.3+125.2');assert.equal(publishedUpgrade('0.6.3+126.1',m('0.6.3+125.2')),null);assert.equal(publishedUpgrade('0.6.3+126.1',m('0.6.3')),null);assert.equal(publishedUpgrade('0.6.3+126.1',m('0.6.4')),'0.6.4')});
 
-import {miniAppShareUrl,miniAppStartPath,tryOpenExternalInMiniApp,tryOpenSupportChat,supportChatUrl} from '../src/miniAppLinks.mjs';
+import {appShareUrl,appShareTarget,miniAppShareUrl,miniAppStartPath,tryOpenExternalInMiniApp,tryOpenSupportChat,supportChatUrl} from '../src/miniAppLinks.mjs';
 test('Telegram Mini App share links keep public routes and optional playback settings',()=>{
  const preset={music:80,vocals:25,musicMuted:false,vocalsMuted:true,pitch:-2,speed:1.2};
  for(const path of [sharedTrackPath('123'),sharedTrackPath('123',preset),sharedTrackPath('123',null,39),sharedTrackPath('123',preset,0),artistPath('Дельфин','42'),artistPath('Океан Ельзи')]){
@@ -318,4 +318,23 @@ test('native Telegram navigation separates external sites from bot chat and brow
  assert.equal(tryOpenSupportChat('mini',sdk),true);assert.deepEqual(calls,[['telegram',supportChatUrl],['close']]);calls.length=0;
  assert.equal(tryOpenSupportChat('mini',{...sdk,isVersionAtLeast:()=>false}),true);assert.deepEqual(calls,[['telegram',supportChatUrl]]);calls.length=0;
  assert.equal(tryOpenSupportChat('browser',sdk),false);assert.equal(tryOpenSupportChat('mini',{...sdk,openTelegramLink(){throw Error('unsupported')}}),false);assert.equal(tryOpenSupportChat('mini',{}),false);assert.deepEqual(calls,[]);
+});
+
+
+test('all public share URLs are context-bound and never fall back to web in Mini App',()=>{
+ const href='https://anyminus.github.io/app/?private=discard#/home';
+ const settings={music:85,vocals:20,musicMuted:false,vocalsMuted:false,pitch:-2,speed:1.2};
+ for(const path of [sharedTrackPath('345680'),sharedTrackPath('345680',settings,21),artistPath('Михаил Круг','42')]){
+  const browser=appShareUrl(path,'browser',href,{});assert.equal(browser,'https://anyminus.github.io/app/#'+path);
+  for(const [mode,sdk] of [['mini',{}],['checking',{platform:'ios'}],['browser',{initData:'presentation-only'}],['browser',{isFullscreen:true}]]){
+   const url=new URL(appShareUrl(path,mode,href,sdk));assert.equal(url.origin,'https://t.me');assert.equal(miniAppStartPath(url.searchParams.get('startapp')),path);
+  }
+  assert.equal(appShareUrl(path,'checking',href,{}),null);
+  assert.equal(appShareTarget('browser',href,{platform:'unknown',initData:''}),'browser');
+  assert.match(appShareUrl(path,'browser',href.replace('?private=discard','?tgWebAppStartParam=track_345680'),{}),/^https:\/\/t\.me\//);
+ }
+ assert.equal(appShareUrl(artistPath('я'.repeat(500)),'mini',href,{}),null);
+ assert.equal(appShareUrl('/profile','mini',href,{}),null);
+ assert.equal(appShareUrl('/track/invalid','mini',href,{}),null);
+ assert.equal(appShareUrl('/recording-preset?data=invalid','mini',href,{}),null);
 });

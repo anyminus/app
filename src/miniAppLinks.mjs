@@ -38,11 +38,44 @@ export function miniAppStartPath(value){
  return null;
 }
 
-/** @typedef {{openTelegramLink?:(url:string)=>void,openLink?:(url:string)=>void,close?:()=>void,isVersionAtLeast?:(version:string)=>boolean}} NativeNavigation */
+/** @typedef {{initData?:string,platform?:string,isFullscreen?:boolean,openTelegramLink?:(url:string)=>void,openLink?:(url:string)=>void,close?:()=>void,isVersionAtLeast?:(version:string)=>boolean}} NativeNavigation */
 /** @returns {NativeNavigation|undefined} */
 function nativeNavigation(){
  return typeof window==='undefined'?undefined:/** @type {Window & {Telegram?:{WebApp?:NativeNavigation}}} */(window).Telegram?.WebApp;
 }
+/** Resolve sharing context independently of account authorization.
+ * A late SDK or Telegram launch marker must never be treated as a browser.
+ * @param {string} mode @param {string} href @param {NativeNavigation|undefined} native
+ * @returns {'mini'|'browser'|'checking'}
+ */
+export function appShareTarget(mode,href,native=nativeNavigation()){
+ if(mode==='mini'||native?.initData||native?.isFullscreen===true||(native?.platform&&native.platform!=='unknown'))return 'mini';
+ try{
+  const url=new URL(href),hash=new URLSearchParams(url.hash.slice(1));
+  if([url.searchParams,hash].some(p=>p.has('tgWebAppData')||p.has('tgWebAppPlatform')||p.has('tgWebAppStartParam')))return 'mini';
+ }catch{}
+ return mode==='browser'?'browser':'checking';
+}
+/** Single public share-link policy. Never fall back to a website URL inside Telegram.
+ * @param {string} path @param {string} mode @param {string} href @param {NativeNavigation|undefined} native
+ * @returns {string|null}
+ */
+export function appShareUrl(path,mode,href,native=nativeNavigation()){
+ try{
+  const route=parseRoute('#'+path);
+  const presetPath=path.startsWith('/recording-preset?');
+  const payload=presetPath?new URLSearchParams(path.slice(path.indexOf('?')+1)).get('data'):null;
+  const preset=payload?decodeRecordingPreset(payload):null;
+  if(presetPath?!preset:route.page==='track'?!idPattern.test(route.id):route.page!=='artist'||!route.id.trim())return null;
+  const target=appShareTarget(mode,href,native);
+  if(target==='mini')return presetPath?(preset?.channel==='production'&&payload?miniAppRecordingPresetUrl(payload):null):miniAppShareUrl(path);
+  if(target!=='browser')return null;
+  const url=new URL(href);
+  if(!['https:','http:'].includes(url.protocol)||url.username||url.password)return null;
+  url.search='';url.hash=path;return url.href;
+ }catch{return null}
+}
+
 /** External sites must leave the Mini App (including any local recording) alive.
  * Ordinary anchors remain the fallback for browsers, legacy clients and errors.
  * @param {string} url @param {string} mode @param {NativeNavigation|undefined} native

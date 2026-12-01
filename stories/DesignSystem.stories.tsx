@@ -1,6 +1,8 @@
 import {useLayoutEffect,useRef,useState} from 'react';
 import {PullRefreshIndicator} from '../src/PullRefreshIndicator';
 import {LyricsRequestAction} from '../src/LyricsRequestAction';
+import {ShareLinkField} from '../src/ShareLinkField';
+import {appShareUrl} from '../src/miniAppLinks.mjs';
 import {drawKaraokeFrame,resetVideoMotion} from '../src/videoOverlay';
 import {HeadphoneSurvey} from '../src/HeadphoneSurvey';
 import type {Meta,StoryObj} from '@storybook/react';
@@ -78,3 +80,5 @@ export const PullRefresh:StoryObj<typeof meta>={args:{title:'Pull to refresh',ch
 export const TelegramNativeBackHeader:StoryObj<typeof meta>={args:{title:'Telegram native back navigation',children:<div style={{display:'grid',gap:12}}><ScreenHeader title="Song" trailing={<IconButton label="Share"><Share2/></IconButton>}/><header className="karaoke-header"><div className="karaoke-heading"><h1>Song title</h1><span className="metadata">Artist</span></div><Button variant="secondary">Record video</Button></header></div>}};
 
 export const SwipeBackPreview:StoryObj<typeof meta>={args:{title:'Previous page during swipe',children:<div className="ds-swipe-preview-story" style={{position:'relative',height:300,overflow:'hidden',borderRadius:16}}><div className="ds-back-preview" aria-hidden="true" inert style={{position:'absolute',width:'100%',height:'100%',left:0}}><main className="content ds-back-preview-stage"><div style={{position:'absolute',inset:'12px 12px auto',display:'grid',gap:12}}><h2>Favorites</h2>{['First song','Second song','Third song'].map(title=><div key={title} className="setting-row"><span>{title}</span><Heart size={20}/></div>)}</div></main></div><main className="content edge-back-surface" style={{position:'absolute',inset:0,translate:'56% 0',padding:12,zIndex:1}}><h2>Artist</h2><p className="metadata">Popular songs</p><Button>Sing</Button></main></div>}};
+
+export const ShareLinkTargets:StoryObj<typeof meta>={args:{title:'Public share links by context',children:<div style={{display:'grid',gap:12}}><h2>Telegram Mini App</h2><ShareLinkField label="Telegram share link" url={appShareUrl('/track/345680','mini','https://anyminus.github.io/app/',{})}/><h2>Browser</h2><ShareLinkField label="Browser share link" url={appShareUrl('/track/345680','browser','https://anyminus.github.io/app/',{})}/><h2>Unavailable link</h2><ShareLinkField label="Unavailable link" url={null}/><Button disabled>Share</Button></div>}};
