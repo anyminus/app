@@ -1,6 +1,8 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+ "Поддержка": ["Support","Support","Soporte","Υποστήριξη"],
+ "Для обращения в поддержку войдите через Telegram.": ["Sign in with Telegram to contact support.","Melde dich über Telegram an, um den Support zu kontaktieren.","Inicia sesión con Telegram para contactar con soporte.","Συνδεθείτε μέσω Telegram για να επικοινωνήσετε με την υποστήριξη."],
 "Выберите «Сохранить в Файлы» в системном меню.":["Choose Save to Files in the system menu.","Wähle im Systemmenü „In Dateien sichern“.","Selecciona Guardar en Archivos en el menú del sistema.","Επιλέξτε Αποθήκευση στα Αρχεία στο μενού συστήματος."],
 "Сохранение файлов недоступно в этой версии Telegram. Обновите Telegram и повторите.":["File saving is unavailable in this Telegram version. Update Telegram and try again.","Das Speichern ist in dieser Telegram-Version nicht verfügbar. Aktualisiere Telegram und versuche es erneut.","No se pueden guardar archivos en esta versión de Telegram. Actualiza Telegram y vuelve a intentarlo.","Η αποθήκευση αρχείων δεν υποστηρίζεται σε αυτήν την έκδοση του Telegram. Ενημερώστε το Telegram και δοκιμάστε ξανά."],
 "Не удалось открыть сохранение файла. Повторите попытку.":["Could not open file saving. Try again.","Dateispeicherung konnte nicht geöffnet werden. Versuche es erneut.","No se pudo abrir la opción de guardar. Inténtalo de nuevo.","Δεν ήταν δυνατό το άνοιγμα της αποθήκευσης αρχείου. Δοκιμάστε ξανά."],

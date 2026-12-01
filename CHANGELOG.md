@@ -1,7 +1,8 @@
 # Changelog
 
 ## Unreleased
-- Document the account-only support restriction: verified Telegram session required, guests cannot create or append to tickets; support entry hidden in the feature branch. Backend rollout and UI publication not yet verified.
+- Keep Support visible for guests and signed-in accounts. Guest click uses the existing Telegram sign-in sheet; verified users open the bot chat. The server independently checks authorization before message submission. Update support docs, existing ProfileScreen stories, both E2E paths and five locales. Visual approval and Pages pending; no release or audio changes.
+- Document the account-only support restriction: verified Telegram session required, guests cannot create or append to tickets; superseded by the visible guest entry with sign-in gate. Backend rollout and UI publication not yet verified.
 - Document the Telegram support workflow, privacy boundaries, operator commands, known anti-spam and delivery limitations, and pending frontend publication. Add the support component to the public architecture atlas and link to the support guide. Documentation only; no backend configuration, version bump or release.
 - Apply approved icon presentation v1.3: app dark base and violet corner glows across launcher assets, native background layers, home wordmark and Storybook. Keep official v1.2 logo geometry and application version. No release; CI/device acceptance pending.
 - Disable native Telegram vertical content-swipe minimization via official SDK (7.7+); retain explicit native controls, header gestures, ordinary scrolling and older client fallback. SDK behavior E2E added; no visual changes or new release. CI/device acceptance pending.

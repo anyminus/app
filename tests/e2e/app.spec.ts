@@ -178,3 +178,15 @@ test('shared empty favorites state offers the existing search action',async({pag
  const empty=page.locator('.ds-empty');await expect(empty.getByRole('heading',{name:'Твои любимые песни'})).toBeVisible();await empty.getByRole('button',{name:'Найти песни'}).click();await expect(page).toHaveURL(/#\/search$/);
  await expect(page.getByRole('textbox',{name:'Поиск песни'})).toBeVisible();
 });
+
+
+test('guest can see support but must sign in before opening chat',async({page})=>{
+ await mockApi(page);await page.goto('/#/profile');
+ const support=page.getByRole('button',{name:'Поддержка',exact:true});await expect(support).toBeVisible();await support.click();
+ const sheet=page.getByRole('dialog',{name:'Необходима авторизация'});await expect(sheet).toBeVisible();await expect(sheet).toContainText('Для обращения в поддержку войдите через Telegram.');await expect(sheet.getByRole('button',{name:'Войти через Telegram',exact:true})).toBeVisible();await sheet.getByRole('button',{name:'Отмена',exact:true}).click();await expect(support).toBeVisible();await expect(page).toHaveURL(/#\/profile$/);
+});
+test('verified account can open the public support bot link',async({page})=>{
+ await mockApi(page,'accepted');await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();
+ await page.evaluate(()=>{const app=(window as unknown as {Telegram:{WebApp:{openTelegramLink?:(url:string)=>void}}}).Telegram.WebApp;app.openTelegramLink=(url:string)=>{Reflect.set(window,'__supportLink',url)}});
+ await page.getByRole('button',{name:'Поддержка',exact:true}).click();await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__supportLink'))).toBe('https://t.me/anyminusbot?start=support');
+});
