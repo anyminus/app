@@ -366,7 +366,7 @@
 - Forward verified Telegram bearer on dispatched searches. Bind playback analytics to the session at actual playback start, never to a later account; batch per session. Expired events cannot be attributed to another account. Server audit and database required; offline and expired session events are best effort.
 
 ## 0.6.6 — 2026-11-29
-- Attach verified Telegram bearer to actual search requests; retain event-time authentication in playback analytics batches so account switches cannot misattribute buffered events. No tokens written to persistent storage by analytics. Server journal requires deployed core migration.
+- Attach verified Telegram bearer to actual search requests; retain event-time authentication in playback analytics batches so account switches cannot misattribute buffered events. No tokens written to persistent storage by analytics.
 
 ## 0.6.5 — 2026-11-29
 - Automatic interface language prefers Telegram user language in Mini App, then browser languages; manual preference remains authoritative. Re-evaluate when Telegram SDK resolves. Language hint is presentation-only.
@@ -388,7 +388,7 @@
 - Update release discipline, tests and Pages documentation. [Release notes](docs/releases/v0.6.2.md).
 
 ## 0.6.1 — 2026-11-29
-- Account-specific recording audio preferences for verified Telegram sessions: shared partial updates with the preview, local per-account cache, pending offline writes, and guest isolation. API and owner RLS require core migrations 0020–0021.
+- Account-specific recording audio preferences for verified Telegram sessions: shared partial updates with the preview, local per-account cache, pending offline writes, and guest isolation.
 - New recording defaults: music 70%, voice 100%, voice boost +3 dB, echo/reverb off. Existing persisted choices are retained; main retains its existing DSP.
 - Fix the listening-boost routing test to distinguish the +3 dB vocal preamp from the monitoring amplifier.
 - Preview 0.6.2 is independently versioned and retains experimental DSP; no promotion to main.
@@ -426,7 +426,7 @@
 - Automatically retry unresolved lyrics capability once, except authentication and rate-limit failures. Report temporary service unavailability separately from confirmed missing lyrics. Extend the client deadline for the server's sequential LRC/TEXT lookups. Update legacy global mixer regression to the per-song player.
 
 ## 0.5.99
-- Request up to 15 combined search results. The DEV worker searches the ready catalog and Yandex independently, deduplicates by exact provider track ID and prioritizes confirmed ready karaoke. No client-side catalog scan or new request from the browser. Deployment of both core workers is required for full behavior.
+- Request up to 15 combined search results. The search response prioritizes confirmed ready karaoke and contains distinct provider track IDs. No client-side catalog scan or new request from the browser.
 
 ## 0.5.98
 - Isolate karaoke playback settings by provider track ID. New songs start at 100/15, both tracks unmuted, pitch 0 and speed 1.0. Profile remember setting defaults on; manual changes persist locally, including successful pitch/speed changes. Disabling ignores saved values without deleting them. Shared-link parameters retain priority for that opening; merely opening a link does not write settings. Remove the obsolete global mixer controls. Add unit and browser regressions.

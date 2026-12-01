@@ -1,3 +1,7 @@
+## Repository boundary — owner decision 2026-12-01
+
+This repository is client-only. Document user experience, frontend source, UI contracts, client API request/response semantics, client security and Pages builds here. Do not include backend repository coordination, server branch names, deployment instructions, internal service topology/configuration, database schemas/migrations, credentials, operational receipts or server maintenance procedures. Public product architecture remains explanatory, not an operator runbook. Historical published release notes must not be rewritten. Apply this boundary to README, technical docs, changelog entries and future work.
+
 ## Mandatory brand identity and Storybook workflow
 
 Owner requirement (2026-11-30): the current Anyminus Brandbook and Media Kit are the only authoritative sources for brand graphics; see [brand assets and usage policy](docs/brand-assets.md). Before any visual work, retrieve and consult both current documents and the actual master asset. Never invent, redraw, approximate, regenerate with AI, substitute, or modify the official logo or other approved brand elements. If the required source is missing or conflicting, stop the affected visual work and request the approved source/owner decision. Use the approved PNG color master or the supplied official SVG, preserving geometry and proportions. All app/store icons, video watermarks, social assets, release illustrations, marketing and motion work follow this rule.
