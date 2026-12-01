@@ -593,3 +593,5 @@ Full-screen video camera preview and separate transparent lyric display canvas; 
 ## Поддержка пользователей (2026-12-01)
 
 [Руководство по поддержке](support.md): личный чат [@anyminusbot](https://t.me/anyminusbot?start=support), облачный обработчик, состояние обращения и закрытый Telegram-форум с темой на каждое обращение. Ответ команды возвращается в личный чат через бота. Клиентский переход реализован в отдельной ветке, публикация кнопки и сквозная доставка требуют проверки. Не передавать диагностику и учётные данные автоматически. Ограничения антиспама и хранения описаны в руководстве.
+
+Support access update: the backend checks a short-lived grant tied to a verified AnyMinus Telegram session for every user message. The guest profile does not expose the support entry in the support feature branch. Deployment verification pending.

@@ -120,3 +120,5 @@ History, favorites and playlists revalidate cached non-ready track IDs on entry/
 ## Telegram support handoff (2026-12-01)
 
 The support frontend branch uses the public deep link `https://t.me/anyminusbot?start=support` via Telegram WebApp openTelegramLink with browser navigation fallback. No bearer, diagnostics, profile data or track IDs are included. The separate backend support handler receives authenticated Telegram webhook updates and maintains ticket/thread state; the app does not directly invoke management or webhook endpoints. The UI branch has not passed the visual gate; end-to-end live acceptance remains pending. See [support guide](support.md).
+
+Support access update: only the verified Telegram session path can register a bounded server-side grant (up to 30 minutes). Telegram message sender identity is checked before accepting new or existing ticket messages. Anonymous/demo sessions cannot register grants. The grant-writing internal route is not public; no client-supplied Telegram ID is trusted. Deployment verification pending.
