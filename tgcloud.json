@@ -1,0 +1,35 @@
+{
+  "static": {
+    "source": "dist",
+    "spa": false,
+    "immutable": [
+      "/assets/*"
+    ],
+    "headers": [
+      {
+        "path": "/*",
+        "set": {
+          "Referrer-Policy": "no-referrer"
+        }
+      },
+      {
+        "path": "/index.html",
+        "set": {
+          "Cache-Control": "no-cache"
+        }
+      },
+      {
+        "path": "/version.json",
+        "set": {
+          "Cache-Control": "no-store"
+        }
+      },
+      {
+        "path": "/manifest.webmanifest",
+        "set": {
+          "Cache-Control": "no-cache"
+        }
+      }
+    ]
+  }
+}

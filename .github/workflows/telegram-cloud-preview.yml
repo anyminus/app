@@ -1,0 +1,103 @@
+name: Telegram Cloud preview
+on:
+  push:
+    branches: [experiment/telegram-serverless]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: telegram-cloud-preview
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/experiment/telegram-serverless'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefer-offline --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+        env:
+          VITE_DEMO_API_ORIGIN: ${{ vars.DEMO_API_ORIGIN }}
+          VITE_TELEGRAM_MINI_APP_URL: ${{ vars.TELEGRAM_MINI_APP_URL }}
+      - name: Validate frontend-only payload and measure size
+        run: node scripts/check-telegram-static.mjs
+      - name: Preserve Mini App build before Storybook adds development files
+        run: cp -a dist telegram-dist
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e -- --fully-parallel --workers=2
+      - run: npm run build-storybook
+      - run: npm run test:ui-contract
+      - name: Compare with successful approved main baseline (never regenerate)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run=46627165955
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" | jq -e '.conclusion=="success" and .head_branch=="main" and .head_sha=="e2b0521e92c3086976a7b681665d1edda9cc013f"' >/dev/null
+          gh run download "$run" --repo "$GITHUB_REPOSITORY" --name visual-baseline-v1 --dir visual-baselines
+          test -n "$(find visual-baselines -name '*.png' -print -quit)"
+          npm run test:visual
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: telegram-preview-test-report
+          path: |
+            playwright-report
+            test-results
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: telegram-miniapp-dist
+          path: telegram-dist/
+          if-no-files-found: error
+  deploy:
+    if: github.ref == 'refs/heads/experiment/telegram-serverless'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: telegram-cloud-preview
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: telegram-miniapp-dist
+          path: dist
+      - run: node scripts/check-telegram-static.mjs
+      - name: Require preview CLI access and correct target ID
+        env:
+          TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
+          TGCLOUD_APP_ID: ${{ vars.TGCLOUD_APP_ID }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$TGCLOUD_APP_ID" =~ ^[0-9]+$ || "$TGCLOUD_TOKEN" != "app${TGCLOUD_APP_ID}:"?* ]]; then
+            echo "::error::Set the Telegram Serverless CLI secret TGCLOUD_TOKEN and matching public numeric TGCLOUD_APP_ID in the telegram-cloud-preview environment. No upload attempted."
+            exit 1
+          fi
+      - name: Upload static files only (no modules, migrations or webhook changes)
+        env:
+          TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
+          TGCLOUD_APP_ID: ${{ vars.TGCLOUD_APP_ID }}
+        run: |
+          set -euo pipefail
+          npm exec --yes --package=@tgcloud/cli@0.2.0 -- tgcloud fetch
+          npm exec --yes --package=@tgcloud/cli@0.2.0 -- tgcloud push dist/
+      - name: Smoke-test hosted frontend and inspect CORS
+        env:
+          TGCLOUD_APP_ID: ${{ vars.TGCLOUD_APP_ID }}
+          API_ORIGIN: ${{ vars.DEMO_API_ORIGIN }}
+        run: |
+          set -euo pipefail
+          node scripts/check-telegram-host.mjs

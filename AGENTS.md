@@ -42,3 +42,7 @@ At pitch 0 and speed 1×, standard playback must be source → independent user 
 
 
 Owner-approved exception (2026-11-30): for the four missing Storybook snapshots of dfbde069 only, scripts/visual-baseline.sh permits a source-tree-locked main-push capture, verifies existing PNG hashes unchanged and then runs full comparison. This records the owner's explicit approval already given for these four snapshots; no automatic approval of subsequent changes, no release permission. See docs/ui-quality.md.
+
+
+## Telegram Cloud hosting experiment
+Only experiment/telegram-serverless may deploy via its isolated workflow and protected preview environment. See docs/telegram-serverless.md. Static-only targeted push, no full push, webhook sync, migration, production URL changes or release. Main is not modified; maintain all approved UI gates.
