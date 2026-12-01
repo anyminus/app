@@ -255,3 +255,9 @@ The owner approved a dark app-matched base (#101019, existing .app --base) with 
 - [~] Явный тестовый route только для трека 62663933; локальный JSON с двумя LRC, переключатель в существующем плеере без смены аудиочасов, позиция/микшер сохраняются. Обычный каталог и provider TEXT не изменяются; запись скрыта в тестовом режиме. Storybook обе темы, парсер с валидацией, CI/device acceptance pending.
 
 - [~] Уточнение владельца: импорт файлов удалён. A/B пакет автоматически загружается по отдельной временной тестовой ссылке; видны только две версии, при сбое — повтор запроса. Обычный плеер и каталог не меняются. Проверка iPhone ожидается.
+
+## 2026-12-02 — accessibility and shared controls, pass 1
+- [~] Unify standard and compact capture/result actions, recording dialog close controls, mixer mute/stepper target heights, long-name wrapping and feedback primitives. Stepper width remains constrained in narrow layouts; inline help, lyric/artist text links and native controls remain documented exceptions pending full screen audit. Preserve earlier compact geometry and recording lifecycle.
+- [~] Device-local interface text setting 100/125/150/200%, separate from lyric font and gesture zoom lock; shared tokens and reflow overrides for profile, settings, catalog, navigation and player header/dock. Storybook 200% in both themes and E2E persistence/reflow. Not full 200% compliance for every feature yet.
+- [~] Artwork scrim computed once from the already-sampled small thumbnail, conservative 4.5:1 target for opaque text/accent/muted against sampled extremes; worst-case fallback if unavailable. Stronger scrim for prefers-contrast:more; no audio/recording processing. Translucent inactive lyrics and all artwork extremes need physical review.
+- [~] Automated geometry, contrast math, ARIA and keyboard regression checks; real VoiceOver/TalkBack, physical touch/scroll, audio/video layout and all-screen localization remain required. CI pending.

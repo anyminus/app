@@ -19,6 +19,9 @@ async function open(page:Page,name:string){
 }
 for(const name of stories)test('Storybook '+name,async({page})=>{
  await open(page,name);
+ if(name==='AccessibleLargeText'||name==='AccessibleLargeTextLight'){const content=page.locator('.app[data-text-scale="200"]');await expect(content.getByRole('combobox',{name:'Interface text size'})).toHaveValue('200');const button=content.locator('button.primary,button.secondary').first();await expect(button).toHaveCSS('font-size','32px');expect(await content.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);await expect(content.getByRole('alert')).toBeVisible();}
+ if(name==='PlayerControls'||name==='PlayerControlsLight'){for(const button of await page.locator('.ds-stepper .pitch-buttons button,.ds-capture-action,.ds-dialog-heading button').all()){const b=(await button.boundingBox())!;expect(b.height).toBeGreaterThanOrEqual(44);expect(b.width).toBeGreaterThanOrEqual(44);}}
+
  const actionButtons=page.locator('#storybook-root button:is(.primary,.secondary,.danger-button)');
  for(const button of await actionButtons.all()){if(await button.isVisible()){const inset=await button.evaluate(el=>{const s=getComputedStyle(el);return [parseFloat(s.paddingLeft),parseFloat(s.paddingRight)]});expect(inset[0],name+' left button padding').toBeGreaterThanOrEqual(12);expect(inset[1],name+' right button padding').toBeGreaterThanOrEqual(12);expect(inset[0],name+' symmetric button padding').toBeCloseTo(inset[1],1)}}
 

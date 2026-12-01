@@ -347,3 +347,16 @@ test('identity usernames preserve case and reject invalid input',()=>{assert.equ
 test('identity response allows explicit removal and rejects external avatar',()=>{assert.deepEqual(parseProfileIdentity({username:null,avatar:null}),{username:null,avatar:null});assert.throws(()=>parseProfileIdentity({username:'Singer',avatar:'https://example.test/a.jpg'}));assert.throws(()=>parseProfileIdentity({username:'Singer'}));});
 test('square avatar crop stays inside source image',()=>{assert.deepEqual(avatarCrop(800,400),{sx:200,sy:0,side:400});assert.deepEqual(avatarCrop(800,400,2,1,1),{sx:600,sy:200,side:200});assert.throws(()=>avatarCrop(0,400));});
 test('identity API uses authenticated partial patches and does not send guest requests',async()=>{const calls=[];const a=identityDemoApi('https://example.test',async(url,options)=>{calls.push({url,options});return new Response(JSON.stringify({username:'Singer',avatar:null}),{status:200,headers:{'Content-Type':'application/json'}})});await a.profileIdentity('verified',null);await a.profileIdentity('verified',{avatar:null});assert.equal(calls[0].url,'https://example.test/v1/profile/identity');assert.equal(calls[0].options.method,'GET');assert.equal(calls[0].options.headers.Authorization,'Bearer verified');assert.equal(calls[1].options.method,'POST');assert.deepEqual(JSON.parse(calls[1].options.body),{avatar:null});assert.throws(()=>a.profileIdentity('',null));assert.equal(calls.length,2);});
+
+import {contrastRatio,coverScrim} from '../src/coverContrast.mjs';
+test('artwork scrim adapts to light/dark artwork and protects the text palette on fallback',()=>{
+ const pixels=v=>Uint8ClampedArray.from([v,v,v,255,v,v,v,255]);
+ for(const light of [false,true]){
+  const base=light?[248,247,252]:[16,16,25],fg=light?[[27,23,39],[98,65,200],[101,97,118]]:[[247,246,252],[197,180,255],[168,166,188]];
+  const fallback=coverScrim(light),worst=light?0:255;
+  const bg=base.map(v=>v+(worst-v)*.9*(1-fallback));
+  for(const color of fg)assert.ok(contrastRatio(color,bg)>=4.5);
+  assert.ok(coverScrim(light,pixels(light?255:0))<fallback);
+  assert.equal(coverScrim(light,pixels(worst)),fallback);
+ }
+});

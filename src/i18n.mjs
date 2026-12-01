@@ -1,6 +1,7 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+ "Размер текста интерфейса":["Interface text size","Textgröße der Oberfläche","Tamaño del texto de la interfaz","Μέγεθος κειμένου διεπαφής"],
  "Выбрать фото":["Choose photo","Foto auswählen","Elegir foto","Επιλογή φωτογραφίας"],
  "Удалить фото":["Remove photo","Foto entfernen","Eliminar foto","Αφαίρεση φωτογραφίας"],
  "Масштаб фото":["Photo zoom","Fotozoom","Zoom de foto","Ζουμ φωτογραφίας"],

@@ -16,9 +16,9 @@
  --am-surface-subtle:color-mix(in srgb,var(--card) 88%,var(--base));
  --am-nav-selected:color-mix(in srgb,var(--accent) 16%,var(--card));
  --am-stepper-artwork:color-mix(in srgb,var(--accent) 35%,transparent);--am-stepper-artwork-pressed:color-mix(in srgb,var(--accent) 50%,transparent);--am-record-on:#fff;
- --am-focus:var(--accent);--am-cover-scrim:rgba(16,16,25,.63);
+ --am-focus:var(--accent);--am-cover-scrim:rgba(16,16,25,.83);--am-cover-strong-scrim:rgba(16,16,25,.94);
 }
 .app.light{
  --base:#f8f7fc;--card:#fff;--raised:#edeaf4;--text:#1b1727;--muted:#656176;--accent:#6241c8;--on:#fff;--border:#dcd7e8;
- --am-success:#176a49;--am-warning:#85520f;--am-error:#aa294d;--am-info:#245d9f;--am-record:#a72e4b;--am-cover-scrim:rgba(248,247,252,.76);
+ --am-success:#176a49;--am-warning:#85520f;--am-error:#aa294d;--am-info:#245d9f;--am-record:#a72e4b;--am-cover-scrim:rgba(248,247,252,.91);--am-cover-strong-scrim:rgba(248,247,252,.97);
 }

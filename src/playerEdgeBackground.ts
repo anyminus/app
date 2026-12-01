@@ -1,4 +1,5 @@
 import {useEffect,useLayoutEffect} from 'react';
+import {coverScrim} from './coverContrast.mjs';
 
 // Safari controls its chrome. A document-level canvas and a matching solid
 // tint let supported browser versions extend the page into the obscured insets.
@@ -20,9 +21,9 @@ export function usePlayerEdgeBackground(open:boolean,visible:boolean,source:stri
   if(!open)return;
   const root=document.documentElement,meta=document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
   const light=document.querySelector('.app')?.classList.contains('light')??false;
-  const base=light?[248,247,252]:[16,16,25],scrim=light?.58:.43;
+  const base=light?[248,247,252]:[16,16,25];let scrim=coverScrim(light);
   const normal=light?'#f8f7fc':'#101019';
-  if(!visible||!source){root.classList.remove('karaoke-edge-active');meta?.setAttribute('content',normal);return;}
+  if(!visible||!source){root.classList.remove('karaoke-edge-active');root.style.removeProperty('--karaoke-edge-scrim');meta?.setAttribute('content',normal);return;}
   let disposed=false;
   root.style.setProperty('--karaoke-edge-art','url('+JSON.stringify(source)+')');
   root.style.setProperty('--karaoke-edge-scrim','rgba('+base.join(',')+','+scrim+')');
@@ -40,6 +41,7 @@ export function usePlayerEdgeBackground(open:boolean,visible:boolean,source:stri
     const ctx=canvas.getContext('2d');if(!ctx)return;
     ctx.drawImage(sample,0,0,16,16);
     const pixels=ctx.getImageData(0,0,16,16).data;
+    scrim=coverScrim(light,pixels);root.style.setProperty('--karaoke-edge-scrim','rgba('+base.join(',')+','+scrim+')');
     const sum=[0,0,0];
     for(let i=0;i<pixels.length;i+=4){
      const weight=pixels[i+3]/255*.9*(1-scrim);

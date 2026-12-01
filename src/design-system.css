@@ -62,7 +62,7 @@ body:not(.karaoke-open) .app.has-original-player:not(.is-player) .toast{bottom:c
 .share-sheet{border-radius:var(--am-radius-xl) var(--am-radius-xl) 0 0}
 .context-help-dialog.help-bubble{border-radius:var(--am-radius-lg)}
 .app .context-help-quiet{color:var(--muted);opacity:.85}
-.karaoke-cover-background:after,.app.light .karaoke-cover-background:after{background:var(--am-cover-scrim)}
+.karaoke-cover-background:after,.app.light .karaoke-cover-background:after{background:var(--karaoke-edge-scrim,var(--am-cover-scrim))}
 .karaoke-mix-tools>.mixer,.karaoke-mix-tools>.karaoke-pitch{border-color:transparent;border-radius:var(--am-radius-md)}
 .karaoke-mix-tools>.karaoke-pitch{background:var(--am-surface-subtle)}
 .karaoke-cover-background-on .karaoke-mix-tools>.karaoke-pitch{background:transparent}
@@ -307,3 +307,38 @@ html,body{overscroll-behavior-y:none}
 .ds-playlists .playlist-controls>.secondary,.artist-profile-actions>.primary,.artist-profile-actions>.secondary,.artist-actions>.primary,.artist-actions>.secondary,.ds-headphone-survey-actions>button{padding-inline:var(--am-button-inset-compact)}
 .karaoke-end-panel .karaoke-end-artist{padding-inline:var(--am-button-inset);text-align:start;min-width:0}.karaoke-end-artist>.karaoke-end-artist-name{flex:1;min-width:0;overflow-wrap:anywhere}.karaoke-end-artist>.karaoke-end-arrow{flex:none}.karaoke-end-panel .karaoke-end-replay,.karaoke-end-panel .karaoke-end-search{text-align:center}
 .video-result-actions .ds-social-publish>button,.ds-social-publish>button{padding-inline:var(--am-button-inset-compact)}
+
+/* UI quality pass: shared labelled controls and touch geometry. Keep lyrics, cover artwork, and native media independent. */
+.ds-text-scale-setting select{min-height:var(--am-touch);max-width:45%;min-width:72px;color:var(--text);background:var(--raised);border:1px solid var(--border);border-radius:var(--am-radius-md);padding:var(--am-space-2)}
+.ds-text-scale-setting>span,.ds-settings-copy,.ds-settings-value,.ds-profile-heading h1,.ds-playlist-summary h1,.ds-song-detail .detail-title h1,.karaoke-end-artist-name{overflow-wrap:anywhere;min-width:0}
+.ds-capture-action,.video-result-actions>button,.video-result-actions>a,.video-stem-row a,.video-stem-row button,.video-effects-reset,.smart-mastering-progress button{min-height:var(--am-touch);padding-inline:var(--am-space-2);border-radius:var(--am-radius-md)}
+.video-karaoke .video-result-actions>button,.video-karaoke .video-result-actions>a,.karaoke-screen:has(.video-capture-panel) .video-capture-actions>button,.karaoke-top:has(.video-capture-panel) .video-capture-actions>button{min-height:var(--am-touch);padding-inline:var(--am-space-2)}
+.video-stem-row{grid-template-columns:minmax(64px,.7fr) minmax(0,1.5fr) var(--am-touch);min-height:var(--am-touch)}
+.video-result-viewer header button,.audio-settings-v2 .video-sync-heading button,.video-sync-settings .video-sync-heading button,.ds-dialog-heading>button{min-width:var(--am-touch);min-height:var(--am-touch)}
+.video-sync-settings .video-sync-modes button,.video-sync-settings .video-sync-presets button{min-height:var(--am-touch);padding-inline:var(--am-space-2)}
+.ds-stepper>.pitch-buttons>button,.karaoke-mix-tools .pitch-buttons button{min-height:var(--am-touch)}
+.karaoke-mix-tools .gain-toggle{height:var(--am-touch);width:var(--am-touch);min-width:var(--am-touch)}
+.karaoke-mix-tools .gain-label{flex-wrap:wrap}
+.karaoke-header .icon-button{width:var(--am-touch)}
+.karaoke-transport .transport-side .icon-button{min-height:var(--am-touch)}
+.ds-feedback-inline.ds-error{background:transparent;padding:0;border:0;color:var(--am-error)}
+.ds-feedback-inline.ds-loading{justify-content:center;text-align:center}
+/* Increase content text without zooming camera frames, lyric font settings or platform chrome. */
+.app[data-text-scale="125"]{--am-ui-scale:1.25}.app[data-text-scale="150"]{--am-ui-scale:1.5}.app[data-text-scale="200"]{--am-ui-scale:2}
+.app:is([data-text-scale="125"],[data-text-scale="150"],[data-text-scale="200"]){--am-font-caption:calc(12px * var(--am-ui-scale));--am-font-secondary:calc(14px * var(--am-ui-scale));--am-font-body:calc(16px * var(--am-ui-scale));--am-font-section:calc(20px * var(--am-ui-scale));--am-font-title:calc(34px * var(--am-ui-scale));--am-nav-height:calc(36px + 24px * var(--am-ui-scale));font-size:var(--am-font-body)}
+.app:is([data-text-scale="125"],[data-text-scale="150"],[data-text-scale="200"]) :is(.content h1,.sheet-title h2,.ds-profile-heading h1,.ds-settings-title){font-size:var(--am-font-title);overflow-wrap:anywhere;line-height:1.12}
+.app:is([data-text-scale="125"],[data-text-scale="150"],[data-text-scale="200"]) :is(.content h2,.karaoke-end-panel h2){font-size:var(--am-font-section);overflow-wrap:anywhere;line-height:1.25}
+.app:is([data-text-scale="125"],[data-text-scale="150"],[data-text-scale="200"]) :is(.setting-row,.track-title,.artist-link,.search-artist-info strong,.ds-settings-copy,.ds-settings-value,.ds-profile-username,.name-input,.text-button){font-size:var(--am-font-body);overflow-wrap:anywhere}
+.app:is([data-text-scale="125"],[data-text-scale="150"],[data-text-scale="200"]) :is(.metadata,.track-ready,.ds-section-label,.search-artist-info small,.time-label,.gain-label){font-size:var(--am-font-secondary)}
+.app:is([data-text-scale="125"],[data-text-scale="150"],[data-text-scale="200"]) .track-title{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25}
+.app:is([data-text-scale="125"],[data-text-scale="150"],[data-text-scale="200"]) .track-row{height:auto;max-height:none;min-height:72px}
+.app:is([data-text-scale="125"],[data-text-scale="150"],[data-text-scale="200"]) .track-info .artist-link{white-space:normal;max-width:100%;overflow-wrap:anywhere}
+.app:is([data-text-scale="125"],[data-text-scale="150"],[data-text-scale="200"]) .tab-bar .ds-nav-label{font-size:calc(10px * var(--am-ui-scale));white-space:normal;overflow-wrap:anywhere;text-align:center;line-height:1.05}
+.app:is([data-text-scale="125"],[data-text-scale="150"],[data-text-scale="200"]) .ds-settings-surface>.setting-row{flex-wrap:wrap;row-gap:var(--am-space-2)}
+.app:is([data-text-scale="125"],[data-text-scale="150"],[data-text-scale="200"]) .ds-settings-value{max-width:100%;min-width:0}
+.app:is([data-text-scale="125"],[data-text-scale="150"],[data-text-scale="200"]) .ds-profile .language-setting select,.app:is([data-text-scale="125"],[data-text-scale="150"],[data-text-scale="200"]) .ds-text-scale-setting select{max-width:100%;font-size:var(--am-font-body)!important}
+.app:is([data-text-scale="125"],[data-text-scale="150"],[data-text-scale="200"]) .karaoke-heading{grid-template-rows:auto auto}
+.app:is([data-text-scale="125"],[data-text-scale="150"],[data-text-scale="200"]) .karaoke-heading h1{font-size:var(--am-font-body);white-space:normal;overflow-wrap:anywhere;line-height:1.15;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.app:is([data-text-scale="125"],[data-text-scale="150"],[data-text-scale="200"]) .karaoke-heading .artist-link{font-size:var(--am-font-secondary)}
+.app:is([data-text-scale="125"],[data-text-scale="150"],[data-text-scale="200"]) .karaoke-dock{max-height:50dvh;overflow-y:auto;overscroll-behavior:contain}
+@media(prefers-contrast:more){.karaoke-cover-background:after,.app.light .karaoke-cover-background:after{background:var(--am-cover-strong-scrim)}.karaoke-lyrics .lyric.past,.karaoke-lyrics .lyric.future{opacity:.9}.karaoke-lyrics .lyric.current{opacity:1}}

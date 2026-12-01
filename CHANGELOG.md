@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Accessibility pass: shared capture/feedback styles, larger compact targets, device-local interface text sizing and adaptive artwork scrim. Add geometry, contrast and large-text regressions; physical assistive technology acceptance pending.
+
 - Automatically load both LRC variants in the explicit A/B test route, remove local import, retain compact switching without seeking or reloading the audio.
 
 - Add an explicit track-only LRC comparison preview with local JSON import and two timed lyric variants on the existing audio timeline; normal catalog state unchanged. Storybook and parser tests; deployment/device acceptance pending.

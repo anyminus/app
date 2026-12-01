@@ -72,11 +72,11 @@ export function DialogHeading({title,closeLabel,onClose}:{title:string;closeLabe
  return <div className="video-sync-heading ds-dialog-heading"><strong>{title}</strong><button type="button" aria-label={closeLabel} onClick={onClose}><X size={15} aria-hidden="true"/></button></div>
 }
 
-export function LoadingState({children}:{children:ReactNode}){
- return <p role="status" className="metadata ds-loading"><LoaderCircle size={16} aria-hidden="true"/><span>{children}</span></p>
+export function LoadingState({children,inline=false}:{children:ReactNode;inline?:boolean}){
+ return <p role="status" className={'metadata ds-loading'+(inline?' ds-feedback-inline':'')}><LoaderCircle size={16} aria-hidden="true"/><span>{children}</span></p>
 }
-export function ErrorState({children}:{children:ReactNode}){
- return <p role="alert" className="live-error ds-error">{children}</p>
+export function ErrorState({children,inline=false,className=''}:{children:ReactNode;inline?:boolean;className?:string}){
+ return <p role="alert" className={'live-error ds-error'+(inline?' ds-feedback-inline':'')+(className?' '+className:'')}>{children}</p>
 }
 export function EmptyState({icon,title,children,action,compact=false}:{icon?:ReactNode;title?:string;children?:ReactNode;action?:ReactNode;compact?:boolean}){
  if(compact)return <p className="metadata ds-empty-inline">{children}</p>;
@@ -128,3 +128,8 @@ export function SocialPublishActions({label,instagramLabel,tiktokLabel,disabled,
 
 /** Official app identity; decorative beside the wordmark, not a functional control. */
 export function AppBrandIcon({size=28}:{size?:number}){return <img src={appIconUrl} width={size} height={size} alt="" aria-hidden="true" className="ds-app-brand-icon" style={{display:'block',flexShrink:0,borderRadius:size*.22}}/>;}
+
+/** Separate from lyric font size. Native select retains keyboard/screen-reader semantics. */
+export function TextScaleSetting({value,onChange,label}:{value:number;onChange:(value:number)=>void;label:string}){
+ return <SettingsRow className="ds-text-scale-setting"><span>{label}</span><select aria-label={label} value={value} onChange={e=>onChange(Number(e.target.value))}>{[100,125,150,200].map(n=><option key={n} value={n}>{n}%</option>)}</select></SettingsRow>
+}

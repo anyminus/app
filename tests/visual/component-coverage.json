@@ -29,6 +29,7 @@
     "PlaylistSummary": "PlaylistScreen",
     "SettingsExternalLink": "ProfileScreen",
     "SocialPublishActions": "VideoSocialPublish",
-    "AppBrandIcon": "AppIconsV13"
+    "AppBrandIcon": "AppIconsV13",
+    "TextScaleSetting": "ProfileSettings"
   }
 }

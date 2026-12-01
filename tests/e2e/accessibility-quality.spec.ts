@@ -1,0 +1,5 @@
+import {test,expect} from '@playwright/test';import {mockApi} from './fixture';
+test('interface text scale is independent, persists and reflows narrow settings',async({page})=>{
+ await mockApi(page);await page.setViewportSize({width:320,height:664});await page.goto('/#/settings');const select=page.getByRole('combobox',{name:'Размер текста интерфейса'}),app=page.locator('.app');await expect(select).toHaveValue('100');const lyric=page.getByRole('slider',{name:'Размер текста'});const size=await lyric.inputValue();for(const scale of ['125','150','200']){await select.selectOption(scale);await expect(app).toHaveAttribute('data-text-scale',scale);await expect(lyric).toHaveValue(size);await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);await expect(select).toBeVisible()}
+ await page.reload();await expect(select).toHaveValue('200');await expect(app).toHaveAttribute('data-text-scale','200');await select.selectOption('100');await expect(app).toHaveAttribute('data-text-scale','100');
+});
