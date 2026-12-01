@@ -178,3 +178,25 @@ Owner decision (0.8.0, unreleased): place sound settings at the right edge of th
 ## Live canvas lyric motion — 0.8.0 Unreleased
 
 Owner decision (0.8.0 Unreleased): live fullscreen video canvas shows at most three logical lyric lines (plus independent intro countdown). Match ordinary karaoke active/adjacent 100%, distant 75%. Stable wrap at full size, continuously interpolate positions and glyph scale, fade outgoing completely before fading in new third line. 480ms motion, 420ms color, display up to 60fps independently of unchanged recording frame rate. Keep bottom anchor, seek/reduced-motion snap, exported video template and audio unchanged. Deterministic Storybook motion phase preview, compact/light and normal, interaction coverage and existing E2E clearance. CI and physical iPhone acceptance pending.
+
+
+## App Icons — официальный набор v1.2
+
+Обязательные источники: Brandbook и Media Kit, v1.2 от 30.11.2026. Единственный используемый знак — [официальный SVG](../public/icons/logo-v1.2.svg), Git blob 0968e90b6ef3d376db4b12aa92cca4ad8d865adf; исходный цветной PNG медиакита остаётся эталоном цвета. Не генерировать и не перерисовывать логотип.
+
+| Назначение | Ресурс |
+|---|---|
+| Web/Mini App | favicon SVG/ICO/PNG; Apple Touch Icon 180 px |
+| PWA/ярлык | manifest.webmanifest, PNG 192/512, отдельный maskable 192/512 |
+| iOS/iPadOS | непрозрачный 1024 PNG, AppIcon.appiconset; скругляет ОС |
+| Android | Google Play 512, legacy launcher, adaptive foreground 108 dp, чёрный background |
+| CarPlay/Android Auto | иконка соответствующего нативного приложения; экспорт для макетов |
+| Desktop | Windows ICO, macOS ICNS, Linux hicolor |
+| Telegram/GitHub | квадратный аватар с запасом для круговой обрезки; загрузка вручную в сервис |
+| Splash/внутренний знак | прозрачный официальный SVG/PNG; монохром только после согласования |
+
+Чёрная подложка #000000, исходные пропорции, без предварительной маски для iOS. Maskable: знак внутри окружности радиусом 40% стороны; Android adaptive: центральная безопасная окружность 66 dp из 108 dp. Не заменять Lucide-пиктограммы интерфейса логотипом. Все изменения видимого UI по-прежнему через Storybook; эта задача добавляет только платформенные метаданные и ресурсы, без изменения экранов.
+
+Экспорт: `npm run icons:generate` автоматически перед dev/build; публичные ресурсы в `public/icons/generated/`. `npm run icons:native` создаёт отдельные ресурсы в `generated-icons/`, не включает их в веб-бандл. Для точного растра предоставленной чёрной иконки: `npm run icons:native -- --master /path/to/AnyMinus-iOS-icon-1024.png`. По умолчанию PNG технически рендерится из официального SVG и не гарантирует попиксельное совпадение исходного PNG. Не активировать optional monochrome без согласования. Нативные проекты, системные аватары и магазины не публикуются автоматически; веб-хост остаётся технической основой Mini App.
+
+Проверено локально: генератор Node 22 + sharp 0.34.1, 109 PNG, ICO/ICNS, читаемость и безопасные зоны. CI/Pages и реальные iOS/Android сборки ещё не подтверждены.

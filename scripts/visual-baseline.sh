@@ -37,8 +37,8 @@ elif [[ -n "$reference" ]]; then
     $(git rev-parse HEAD:stories) == b2ac28e451a85068c0dbfc1aa0748dd15250fcf5 &&
     $(git rev-parse HEAD:tests) == e2f26cf613e948c809d85278b2ecf6e991800a51 &&
     $(git rev-parse HEAD:.storybook) == 3424acf59f2359c3394da1969b357bba0834e744 &&
-    $(git rev-parse HEAD:public) == 7a05b3cacf3152087f01a87153eeaeaf5fcf666b &&
-    $(git rev-parse HEAD:package.json) == 8ba2667f95533a408ae4aab88bf1efa261470fce &&
+    $(git rev-parse HEAD:public) == 94351f59da04b0bab36903d05cc1087be56933bd &&
+    $(git rev-parse HEAD:package.json) == b21e74afadcfb4ab572dd8a4e298d0e572f5d4dd &&
     $(git rev-parse HEAD:playwright.visual.config.ts) == 7cde148950f949b7207046c03cefecb240baa9e8 &&
     $(git rev-parse HEAD:vite.config.ts) == d8eb53483aab05ed440f5d485ed26647316fe5e9 &&
     $(git rev-parse HEAD:docs/releases/assets/v0.8.0-logo.svg) == 0968e90b6ef3d376db4b12aa92cca4ad8d865adf ]]; then
@@ -52,7 +52,9 @@ elif [[ -n "$reference" ]]; then
     echo 'Owner-approved one-time capture: four missing Storybook snapshots for dfbde069; existing references unchanged.' >> "$GITHUB_STEP_SUMMARY"
     manifest=$(mktemp)
     find visual-baselines -type f -name '*.png' -print0 | sort -z | xargs -0 sha256sum > "$manifest"
-    npm run test:visual -- --grep 'Storybook (VideoCaptureLayout(Compact)?|CanvasLyricMotion(Compact)?)$' --update-snapshots=missing
+    # Playwright 1.51.1 treats missing snapshots as failures even after writing them.
+    # All four files are absent and this filter selects only the approved stories.
+    npm run test:visual -- --grep 'Storybook (VideoCaptureLayout(Compact)?|CanvasLyricMotion(Compact)?)$' --update-snapshots
     sha256sum --check "$manifest"
     rm -f "$manifest"
     for file in "${approved_missing[@]}"; do

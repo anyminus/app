@@ -186,3 +186,8 @@ Owner decision (0.8.0, unreleased): place sound settings at the right edge of th
 ## Видеокараоке — плавность текста на канвасе (0.8.0 Unreleased)
 
 Owner decision (0.8.0 Unreleased): live fullscreen video canvas shows at most three logical lyric lines (plus independent intro countdown). Match ordinary karaoke active/adjacent 100%, distant 75%. Stable wrap at full size, continuously interpolate positions and glyph scale, fade outgoing completely before fading in new third line. 480ms motion, 420ms color, display up to 60fps independently of unchanged recording frame rate. Keep bottom anchor, seek/reduced-motion snap, exported video template and audio unchanged. Deterministic Storybook motion phase preview, compact/light and normal, interaction coverage and existing E2E clearance. CI and physical iPhone acceptance pending.
+
+
+## App Icons v1.2 — 0.8.0 Unreleased
+
+Добавлены платформенные метаданные и автоматический экспорт из официального SVG. См. раздел App Icons в design-system.md. Интерфейс, аудио и версия не изменены. Локальная генерация и safe zones проверены; CI/устройства pending.

@@ -6,3 +6,7 @@ test-results/
 !.env.example
 
 /public/face-models/*.bin
+
+# Deterministic exports of the checked-in official logo
+/public/icons/generated/
+/generated-icons/
