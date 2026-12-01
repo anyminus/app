@@ -1,4 +1,4 @@
-// Explicit local-only comparison; never changes provider/catalog lyrics.
+// Explicit test-only comparison; never changes provider/catalog lyrics.
 export const COMPARISON_TRACK='62663933';
 export function comparisonEnabled(hash,trackId){return trackId===COMPARISON_TRACK&&new URLSearchParams(String(hash).split('?')[1]||'').get('lyrics_ab')==='1';}
 export function parseComparisonLrc(text,durationMs){
@@ -20,4 +20,17 @@ export function parseComparisonPackage(raw,trackId,durationMs){
  const p=JSON.parse(raw);
  if(!p||p.schemaVersion!==1||p.trackId!==trackId||trackId!==COMPARISON_TRACK||!Number.isSafeInteger(p.durationMs)||Math.abs(p.durationMs-durationMs)>2000)throw Error('comparison track mismatch');
  return {aligned:parseComparisonLrc(p.aligned,durationMs),audioOnly:parseComparisonLrc(p.audioOnly,durationMs)};
+}
+
+/** @param {string} hash @returns {string|null} */
+export function comparisonAccessKey(hash){
+ const key=new URLSearchParams(String(hash).split('?')[1]||'').get('preview_key');
+ return key&&/^[A-Za-z0-9_-]{32}$/.test(key)?key:null;
+}
+/** @param {string} key @param {string} trackId @param {number} durationMs @param {AbortSignal} signal @param {typeof fetch} fetcher */
+export async function fetchComparison(key,trackId,durationMs,signal,fetcher=fetch){
+ if(!/^[A-Za-z0-9_-]{32}$/.test(key)||trackId!==COMPARISON_TRACK)throw Error('preview access required');
+ const r=await fetcher('https://rubicomspb--anyminus-lyrics-ab-preview.us-east.modal.run/comparison',{headers:{Authorization:'Bearer '+key},cache:'no-store',credentials:'omit',redirect:'error',signal,referrerPolicy:'no-referrer'});
+ if(!r.ok)throw Error('preview unavailable');
+ return parseComparisonPackage(await r.text(),trackId,durationMs);
 }

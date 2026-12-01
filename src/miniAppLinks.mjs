@@ -22,6 +22,8 @@ export function miniAppStartPath(value){
  if(value.startsWith('rp1_'))return decodeRecordingPreset(value)?recordingPresetPath(value):null;
  if(value==='profile')return '/profile';
  if(value==='lyrics_ab_62663933')return '/track/62663933?lyrics_ab=1';
+ const preview=value.match(/^lyrics_ab_62663933_([A-Za-z0-9_-]{32})$/);
+ if(preview)return '/track/62663933?lyrics_ab=1&preview_key='+preview[1];
  if(/^track_\d{1,20}$/.test(value))return sharedTrackPath(value.slice(6));
  if(!value.startsWith(prefix))return null;
  try{

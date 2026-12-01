@@ -265,3 +265,5 @@ Source guidance: [Apple HIG Buttons](https://developer.apple.com/design/human-in
 
 ### A/B LRC preview
 Локальная панель в тестовом плеере: существующие Button, semantic colors, 44 px controls, два равных столбца, состояния импорта/ошибки/выбора. Storybook Player/LRC comparison. Не сохранять пользовательские файлы в профиле или каталоге. Реальная проверка устройства ожидается.
+
+A/B preview: вместо импорта — автоматическая загрузка, компактный двухкнопочный переключатель; загрузка и retry только в переходных состояниях. Существующий media clock сохраняется.

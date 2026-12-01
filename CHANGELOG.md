@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Automatically load both LRC variants in the explicit A/B test route, remove local import, retain compact switching without seeking or reloading the audio.
+
 - Add an explicit track-only LRC comparison preview with local JSON import and two timed lyric variants on the existing audio timeline; normal catalog state unchanged. Storybook and parser tests; deployment/device acceptance pending.
 
 - Standardize labelled button content insets through shared design tokens; align the finished-song artist name and arrow, support wrapping and check symmetric padding in Storybook and E2E.

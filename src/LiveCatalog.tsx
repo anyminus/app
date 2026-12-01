@@ -1,5 +1,5 @@
 import {LyricsComparison,type Comparison,type ComparisonMode} from './LyricsComparison';
-import {comparisonEnabled} from './lyrics-comparison.mjs';
+import {comparisonEnabled,comparisonAccessKey,fetchComparison} from './lyrics-comparison.mjs';
 import {SongEndPanel} from './SongEndPanel';
 import {LyricsRequestAction} from './LyricsRequestAction';
 import {PlayerCoach} from './PlayerCoach';
@@ -53,6 +53,18 @@ export function LiveCatalog({onOriginal,originalPlaying,originalActive,onKaraoke
  const [comparison,setComparison]=useState<Comparison|null>(null),[comparisonMode,setComparisonMode]=useState<ComparisonMode>('aligned');
  const lyrics=comparisonModeEnabled&&comparison?comparison[comparisonMode]:providerLyrics;
  const [downloadProgress,setDownloadProgress]=useState<DownloadProgress|null>(null);const partialDownload=useRef<StemDownload|null>(null);
+ const previewAccess=comparisonModeEnabled?comparisonAccessKey(location.hash):null;
+ const [comparisonStatus,setComparisonStatus]=useState<'loading'|'error'|'missing'|'ready'>('loading');
+ const [comparisonRetry,setComparisonRetry]=useState(0);
+ useEffect(()=>{
+  if(!comparisonModeEnabled||!playerReady||length<=0)return;
+  if(!previewAccess){setComparison(null);setComparisonStatus('missing');return}
+  const c=new AbortController();let disposed=false;
+  setComparisonStatus('loading');
+  const timer=window.setTimeout(()=>c.abort(),30000);
+  void fetchComparison(previewAccess,selected.providerTrackId,Math.round(length*1000),c.signal).then(value=>{if(!disposed){setComparison(value);setComparisonMode('aligned');setComparisonStatus('ready')}}).catch(()=>{if(!disposed)setComparisonStatus('error')}).finally(()=>clearTimeout(timer));
+  return()=>{disposed=true;clearTimeout(timer);c.abort()};
+ },[comparisonModeEnabled,previewAccess,playerReady,length,selected.providerTrackId,comparisonRetry]);
  const [coachMixer,setCoachMixer]=useState(false);
  const [videoMode,setVideoMode]=useState(false);const [videoControl,setVideoControl]=useState<VideoControlState>({phase:'idle',blocked:true});const videoAccount=useRef(recordingAccountToken);if(!videoMode)videoAccount.current=recordingAccountToken;const videoLock=useRef(false);const videoTransport=useRef<VideoTransport|null>(null);const [videoTransportReady,setVideoTransportReady]=useState(false);const videoSeekReady=useRef(false);const seekEpoch=useRef(0);const videoSeekRevision=useRef(0);const seekPending=useRef(0);
  const [pitch,setPitch]=useState(startingPlayback.pitch);const [speed,setSpeed]=useState(startingPlayback.speed);const [pitchBusy,setPitchBusy]=useState(false);const [pitchAvailable,setPitchAvailable]=useState(false);const pitchLock=useRef(false);
@@ -198,7 +210,7 @@ export function LiveCatalog({onOriginal,originalPlaying,originalActive,onKaraoke
  <div className="karaoke-heading"><h1 title={selected.title}>{selected.title}</h1>{selected.metadataUnavailable?<span className="metadata">{trUi("Уточняем название и исполнителя…")}</span>:<ArtistLinks artist={selected.artist} credits={selected.artistCredits} onArtist={onArtist}/>}</div>
  {!comparisonModeEnabled&&playerReady&&(!songEnded||videoMode)&&<div className="karaoke-video-trigger-host" ref={setVideoTriggerHost}/>}
  </header>
- {comparisonModeEnabled&&playerReady&&!videoMode&&<LyricsComparison trackId={selected.providerTrackId} durationMs={Math.round(length*1000)} comparison={comparison} mode={comparisonMode} onLoad={value=>{setComparison(value);setComparisonMode('aligned')}} onMode={setComparisonMode}/>}
+ {comparisonModeEnabled&&playerReady&&!videoMode&&<LyricsComparison comparison={comparison} mode={comparisonMode} onMode={setComparisonMode} status={comparisonStatus} onRetry={()=>setComparisonRetry(n=>n+1)}/>}
  {!comparisonModeEnabled&&playerReady&&<VideoKaraoke key={videoAccount.current??'guest'} accountToken={videoAccount.current} telegramMode={telegramMode} triggerHost={videoTriggerHost} closeHost={videoCloseHost} ref={videoTransport} onRecordControl={setVideoControl} onTransportReady={v=>{videoSeekReady.current=v;setVideoTransportReady(v)}} audio={audio} lyrics={lyrics} seekRevision={videoSeekRevision} playing={playing} title={selected.title} artist={selected.artist} disabled={pitchBusy||loadingAudio||(songEnded&&!videoMode)} onMode={v=>{videoLock.current=v;setVideoMode(v);if(!v){videoSeekReady.current=false;seekEpoch.current++;setVideoTransportReady(false)}}} onPrepare={async()=>{const a=audio.current;if(!a)throw Error(trUi("Аудио не готово"));const at=a.position,version=selectionVersion.current;pausePlayback();await seekQueue.current;if(audio.current!==a||version!==selectionVersion.current||!videoLock.current)return;await a.seek(at);if(audio.current!==a||version!==selectionVersion.current||!videoLock.current)return;a.prepareRecordingOutput();setPosition(a.position);setError('')}} onStart={startPlayback} onStop={pausePlayback}/>}
  {seekHintAvailable&&<div className={"lyric-seek-hint-wrap"+(seekHintVisible?"":" is-hidden")} aria-hidden={!seekHintVisible}><div className="lyric-seek-hint-clip"><p id="lyric-seek-hint" className="lyric-seek-hint"><MousePointer2 size={13} aria-hidden="true"/>{trUi("Нажмите на любую строку, чтобы перейти к ней")}</p></div></div>}</div>
  <div className={'karaoke-lyrics'+(!songEnded&&lyrics.length?' timed':'')+(songEnded?' song-ended':'')+(!songEnded&&!lyrics.length&&plainLyrics?' plain':'')} ref={lyricRef} tabIndex={!songEnded&&!lyrics.length&&plainLyrics?0:undefined} aria-label={trUi("Текст песни")} aria-describedby={seekHintVisible?'lyric-seek-hint':undefined} style={{'--lyric-size':font+'px'} as React.CSSProperties}>
