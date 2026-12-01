@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Stage a localized Profile → Support entry opening the existing Telegram bot, with shared settings row, Storybook examples and E2E. No account data attached, no version bump or release. Backend activation, CI and physical-device acceptance pending.
 - Apply approved icon presentation v1.3: app dark base and violet corner glows across launcher assets, native background layers, home wordmark and Storybook. Keep official v1.2 logo geometry and application version. No release; CI/device acceptance pending.
 - Disable native Telegram vertical content-swipe minimization via official SDK (7.7+); retain explicit native controls, header gestures, ordinary scrolling and older client fallback. SDK behavior E2E added; no visual changes or new release. CI/device acceptance pending.
 - Document the paused Telegram Serverless experiment; no further cloud deployment before access and owner instruction.

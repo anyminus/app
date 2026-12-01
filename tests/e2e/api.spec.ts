@@ -482,3 +482,11 @@ test('new same-origin browser tab restores a device session after another tab co
   await other.evaluate(()=>{location.hash='#/profile'});await expect(other).toHaveURL(/#\/profile$/);await expect(other.getByRole('heading',{name:'Browser Telegram'})).toBeVisible();expect(renewals).toBe(1);
  }finally{releaseEnrollment();await other.close()}
 });
+
+
+test('profile support opens the Telegram bot without disclosing session data',async({page})=>{
+ await mockApi(page,'accepted');await page.goto('/#/profile');
+ await page.evaluate(()=>{const app=Reflect.get(window,'Telegram').WebApp;app.openTelegramLink=(url:string)=>Reflect.set(window,'__supportLink',url);});
+ await page.getByRole('button',{name:'Поддержка',exact:true}).click();
+ expect(await page.evaluate(()=>Reflect.get(window,'__supportLink'))).toBe('https://t.me/anyminusbot?start=support');
+});
