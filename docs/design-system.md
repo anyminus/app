@@ -236,3 +236,6 @@ Saved lyrics request includes a localized, accessible link-style action to the p
 
 ## Development Storybook policy (2026-12-01)
 For 0.x source versions, intentional Storybook changes and named reference captures are developer-authorized by the owner; no per-change confirmation. Use the main-push `Visual-Update` trailer with exact exported story names, keep other snapshots unchanged and run the complete suite. At major >=1 return to explicit owner reference approval. Brand, accessibility and release rules are unchanged. See ui-quality.md.
+
+## Telegram native navigation
+For nested routes, use the official Telegram BackButton API (6.1+) and existing tab-history back handler; hide duplicated page arrows only after native setup succeeds. Root tabs restore Telegram's normal close control. Browser and unsupported clients keep app arrows. A native back closes a bottom sheet or open dialog first and must not discard a video capture or unsaved result. Existing recording-specific controls and browser gestures are unchanged. Storybook TelegramNativeBackHeader and E2E cover the visual layout and route stack; native device acceptance pending.

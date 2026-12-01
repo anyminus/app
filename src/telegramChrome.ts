@@ -2,8 +2,8 @@ import {useEffect} from 'react';
 
 type NativeChrome={setHeaderColor?:(color:string)=>void;setBackgroundColor?:(color:string)=>void;isVersionAtLeast?:(version:string)=>boolean;onEvent?:(event:string,callback:()=>void)=>void;offEvent?:(event:string,callback:()=>void)=>void};
 
-// Telegram owns its native controls. Only synchronize their contrast/background;
-// never try to conceal or intercept close/menu controls.
+// Telegram owns its native controls. Synchronize colors here; the supported
+// BackButton API is managed separately by useTelegramBack.
 export function useTelegramChrome(mode:'checking'|'mini'|'browser',theme:'dark'|'light'){
  useEffect(()=>{
   if(mode!=='mini')return;

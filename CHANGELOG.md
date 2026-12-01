@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Use Telegram native BackButton for nested Mini App pages, restore native close on tab roots, and suppress duplicate page arrows only after successful native setup. Preserve browser/legacy navigation, modal dismissal and local video capture/results. Storybook/E2E added; device verification pending. No release.
 - Apply owner-delegated intentional Storybook reference updates for source 0.x only, with named main-push Visual-Update trailer, unchanged other snapshot hashes and full visual rerun. Major >=1 automatically restores explicit approval. Capture the three intentionally changed lyrics/refresh stories from #436; no release or version change. CI pending.
 - Add a compact profile request-list link below the saved lyrics request status; localized and covered by E2E. No polling, audio or release changes.
 - Replace the pull-refresh pill with a muted 12-ray spinner without visible text; simplify saved lyrics requests to a check/status and separate cancellation. Shared component, Storybook and E2E updated; visual approval and device verification pending. No release.

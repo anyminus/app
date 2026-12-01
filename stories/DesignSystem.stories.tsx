@@ -74,3 +74,5 @@ export const LyricsRequest:StoryObj<typeof meta>={args:{title:'Missing lyrics',c
 export const LyricsRequestLight:StoryObj<typeof meta>={...LyricsRequest,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};
 
 export const PullRefresh:StoryObj<typeof meta>={args:{title:'Pull to refresh',children:<div style={{minHeight:180}}><PullRefreshIndicator distance={70} refreshing={false}/></div>}};
+
+export const TelegramNativeBackHeader:StoryObj<typeof meta>={args:{title:'Telegram native back navigation',children:<div style={{display:'grid',gap:12}}><ScreenHeader title="Song" trailing={<IconButton label="Share"><Share2/></IconButton>}/><header className="karaoke-header"><div className="karaoke-heading"><h1>Song title</h1><span className="metadata">Artist</span></div><Button variant="secondary">Record video</Button></header></div>}};
