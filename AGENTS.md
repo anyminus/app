@@ -45,3 +45,6 @@ Owner-approved exception (2026-11-30): for the four missing Storybook snapshots 
 
 
 Icon presentation v1.3 (owner approved 2026-12-01): docs/brand-assets.md dated amendment supersedes previous black-background instruction in the v1.2 PDF brandbook/media kit. Use src/brand/app-icon-v1.3.svg and generator; original logo v1.2 remains immutable. No alternate logo or UI palette changes. Storybook AppIconsV13.
+
+
+Owner-approved exception (2026-12-01, after #429): six named Storybook references only (ProfileScreen, ProfileCompactLight, ProfileTablet, LyricsRequest, LyricsRequestLight, PullRefresh), exact e38f2577 UI/test/configuration source lock and successful #424 reference. Preserve every other PNG hash and execute full comparison. No future approval or release authorization. See docs/ui-quality.md.
