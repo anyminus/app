@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix the avatar-crop Storybook check to match the Russian visual-test locale. Carry forward only the explicitly selected visual references for accessibility and avatar-crop changes; retain full visual comparison and accessibility checks.
+
 - Replace avatar crop sliders with a Telegram-style circular crop step, drag/pinch, keyboard and compact zoom/reset controls, explicit local confirmation and cancellation before saving the profile.
 
 - Opt in to server-verified generated line timing when loading stored lyrics. Validate the entire source text/order and aligned provenance before using timestamps; retain plain-text fallback. Existing source LRC and current audio session behavior unchanged.
