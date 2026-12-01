@@ -33,3 +33,6 @@ Owner requested direct main push for official app icons on 2026-12-01. Include t
 
 
 Owner approved icon v1.3 on 2026-12-01. One new missing AppIconsV13 screenshot may be captured on the exact locked source trees; old baseline hashes must match and entire visual suite runs afterwards. Existing successful #417 reference retained. No tolerance changes. CI pending.
+
+
+Run #418: application and Storybook build, UI contract and both E2E shards passed; new AppIconsV13 capture timed out because the hand-built URL does not follow Storybook's numeric export-name ID conversion. Resolve unique actual IDs from the built Storybook index.json for every story, preserving snapshot filenames and all existing assertions; require all five icon images loaded before its capture. Update only the tests-tree hash of the existing owner-approved one-story source lock. No baseline replacement or tolerance change. Mapping examples checked; real CI pending.

@@ -4,12 +4,27 @@ const source=readFileSync(new URL('../../stories/DesignSystem.stories.tsx',impor
 const stories=[...source.matchAll(/^export const (\w+)\s*:/gm)].map(m=>m[1]);
 const slug=(name:string)=>name.replace(/([a-z0-9])([A-Z])/g,'$1-$2').toLowerCase();
 async function open(page:Page,name:string){
- await page.goto('/storybook/iframe.html?id=design-system-settings-and-navigation--'+slug(name)+'&viewMode=story');
+ // Resolve the actual generated story ID, rather than approximating Storybook's
+ // casing rules (e.g. AppIconsV13 becomes App Icons V 13).
+ const response=await page.request.get('/storybook/index.json');
+ expect(response.ok(),'Storybook index is available').toBe(true);
+ const index=await response.json() as {entries:Record<string,{id:string;type:string;title:string}>};
+ const prefix='design-system-settings-and-navigation--';
+ const normalize=(value:string)=>value.toLowerCase().replace(/[^a-z0-9]/g,'');
+ const candidates=Object.values(index.entries).filter(entry=>entry.type==='story'&&entry.id.startsWith(prefix)&&normalize(entry.id.slice(prefix.length))===normalize(name));
+ expect(candidates.map(entry=>entry.id),'Unique generated Storybook ID for '+name).toHaveLength(1);
+ await page.goto('/storybook/iframe.html?id='+encodeURIComponent(candidates[0].id)+'&viewMode=story');
  await expect(page.locator('#storybook-root .app').first()).toBeVisible();
  await page.evaluate(()=>document.fonts.ready.then(()=>undefined));
 }
 for(const name of stories)test('Storybook '+name,async({page})=>{
- await open(page,name);await expect(page).toHaveScreenshot(slug(name)+'.png',{fullPage:true});
+ await open(page,name);
+ if(name==='AppIconsV13'){
+  const icons=page.locator('#storybook-root img.ds-app-brand-icon');
+  await expect(icons).toHaveCount(5);
+  await expect.poll(()=>icons.evaluateAll(images=>images.every(el=>el instanceof HTMLImageElement&&el.complete&&el.naturalWidth>0))).toBe(true);
+ }
+ await expect(page).toHaveScreenshot(slug(name)+'.png',{fullPage:true});
 });
 test('BottomSheet keyboard and expanded screenshot',async({page})=>{
  await open(page,'SettingsAndSheet');const opener=page.getByRole('button',{name:'Open sheet'});await opener.click();

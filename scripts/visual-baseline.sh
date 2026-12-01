@@ -27,7 +27,7 @@ elif [[ -n "$reference" ]]; then
   if [[ "${GITHUB_EVENT_NAME:-}" == push && "${GITHUB_REF:-}" == refs/heads/main &&
     $(git rev-parse HEAD:src) == f2632607c444de2b8d7e36d654bfb55ce7f6d47d &&
     $(git rev-parse HEAD:stories) == 87dc2fc4de841a83b76af4f3401f1e8958ed2566 &&
-    $(git rev-parse HEAD:tests) == a06b9f955d0f7d2acfa75ee4d0dd2823d69e62cd &&
+    $(git rev-parse HEAD:tests) == 1a9514b35e2e5c3a0cb6ea67918366f82bd22d86 &&
     $(git rev-parse HEAD:.storybook) == 3424acf59f2359c3394da1969b357bba0834e744 &&
     $(git rev-parse HEAD:public) == 67e0dafa8de309a74b74d947ce0efbe8a7154f28 &&
     $(git rev-parse HEAD:package.json) == b21e74afadcfb4ab572dd8a4e298d0e572f5d4dd &&
