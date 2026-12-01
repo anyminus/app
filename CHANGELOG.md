@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Audit Mini App navigation: native external HTTPS links for architecture and Instagram/TikTok without dismissing local recordings, preserve browser anchors; separate authenticated support chat and legacy SDK close behavior; copy fallback on failed song/artist sharing. Add unit and architecture E2E tests. No additional visual change or release; CI/device verification pending.
 - Rename profile support action to Contact support and explicitly close the Mini App after opening the same bot's chat with Telegram SDK. Keep guest sign-in and server authorization; E2E verifies native calls and order. Real device confirmation and new visual reference comparison pending. No release or audio changes.
 - Owner-approved refresh of six Storybook references following #429; exact source and successful-reference lock, all other snapshots immutable, full visual comparison retained. No release or version change. CI pending.
 - CI correction: explicitly type nullable ancestor traversal in pull-refresh (TS2322); retry Chromium/dependency installation up to three times on transient runner network failures without skipping gates. Retain all E2E and visual checks; visual baseline changes still require explicit owner approval. No version or release change.

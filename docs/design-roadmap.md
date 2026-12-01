@@ -213,3 +213,5 @@ The owner approved a dark app-matched base (#101019, existing .app --base) with 
 - [~] Pull-to-refresh on non-player screens; intentional threshold, no reload in karaoke/video, existing edge-back preserved. Storybook + E2E; CI/device checks pending.
 
 - [~] Уточнение поддержки: подпись «Написать в поддержку», явное закрытие Telegram Mini App после вызова openTelegramLink для перехода к чату того же бота (Telegram 7.0+). Гостевой диалог и серверная авторизация без изменений. E2E проверяет порядок native-вызовов; реальное устройство и визуальная сверка ожидаются.
+
+- [~] Аудит переходов: архитектура и внешние Instagram/TikTok открываются через Telegram openLink без закрытия Mini App, обычный href остаётся запасным вариантом. Чат поддержки использует openTelegramLink с закрытием только на новых клиентах; браузер использует прямую ссылку. Неудачный системный шаринг песни/артиста предлагает копирование. UI без новых визуальных изменений относительно #432; unit/E2E и физический iOS pending.

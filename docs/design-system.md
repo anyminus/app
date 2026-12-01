@@ -225,3 +225,6 @@ A deliberate downward single-touch drag from scroll position zero on regular con
 
 ### Support chat transition
 Label the profile action Contact support, in all five locales. After an authorized tap, call the native openTelegramLink followed by close to reveal the bot chat; keep web navigation fallback and guest authentication unchanged. The native SDK mock verifies order; actual iOS behavior and visual approval remain pending.
+
+## Mini App navigation audit (2026-12-01)
+Classify links: internal hash routes remain in-app; external HTTPS web destinations use Telegram openLink in mini mode only, preserving local media and ordinary href fallback. Bot support uses openTelegramLink; explicitly close only on clients >=7.0, with normal navigation fallback. Share sheets and local File exports do not close the app. Existing snapshots are unchanged by this behavior-only audit; #432's renamed support label may require its own visual approval. Unit tests cover native/no-SDK/throwing/browser/legacy paths and E2E checks the architecture link. Native iOS testing remains pending.

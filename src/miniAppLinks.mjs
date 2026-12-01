@@ -38,16 +38,36 @@ export function miniAppStartPath(value){
  return null;
 }
 
+/** @typedef {{openTelegramLink?:(url:string)=>void,openLink?:(url:string)=>void,close?:()=>void,isVersionAtLeast?:(version:string)=>boolean}} NativeNavigation */
+/** @returns {NativeNavigation|undefined} */
+function nativeNavigation(){
+ return typeof window==='undefined'?undefined:/** @type {Window & {Telegram?:{WebApp?:NativeNavigation}}} */(window).Telegram?.WebApp;
+}
+/** External sites must leave the Mini App (including any local recording) alive.
+ * Ordinary anchors remain the fallback for browsers, legacy clients and errors.
+ * @param {string} url @param {string} mode @param {NativeNavigation|undefined} native
+ * @returns {boolean} whether the native request was issued, not whether the site loaded.
+ */
+export function tryOpenExternalInMiniApp(url,mode,native=nativeNavigation()){
+ if(mode!=='mini'||typeof native?.openLink!=='function')return false;
+ try{
+  const target=new URL(url);
+  if(target.protocol!=='https:'||target.username||target.password||/(^|\.)(t\.me|telegram\.me|telegram\.dog)$/i.test(target.hostname))return false;
+  native.openLink(target.href);return true;
+ }catch{return false}
+}
 /** Public support entry. No account data or credentials in the link. */
 export const supportChatUrl='https://t.me/anyminusbot?start=support';
-export function openSupportChat(){
- const native=/** @type {Window & {Telegram?:{WebApp?:{openTelegramLink?:(url:string)=>void,close?:()=>void}}}} */(window).Telegram?.WebApp;
- if(native?.openTelegramLink){
-  try{native.openTelegramLink(supportChatUrl)}catch{window.location.assign(supportChatUrl);return}
-  // Telegram 7.0+ leaves the Mini App open after openTelegramLink.
-  // Explicitly dismiss it so the same bot chat is visible.
-  try{native.close?.()}catch{/* Link has already been passed to Telegram. */}
-  return;
- }
- window.location.assign(supportChatUrl);
+/** @param {string} mode @param {NativeNavigation|undefined} native */
+export function tryOpenSupportChat(mode,native=nativeNavigation()){
+ if(mode!=='mini'||typeof native?.openTelegramLink!=='function')return false;
+ try{native.openTelegramLink(supportChatUrl)}catch{return false}
+ // Telegram 7.0+ leaves the Mini App open after openTelegramLink.
+ // Legacy clients close automatically; never close external web links or share sheets.
+ try{if(native.isVersionAtLeast?.('7.0')!==false)native.close?.()}catch{/* Link has already been passed to Telegram. */}
+ return true;
+}
+/** @param {string} mode */
+export function openSupportChat(mode){
+ if(!tryOpenSupportChat(mode))window.location.assign(supportChatUrl);
 }

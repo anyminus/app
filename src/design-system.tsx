@@ -1,4 +1,5 @@
 import appIconUrl from './brand/app-icon-v1.3.svg';
+import {tryOpenExternalInMiniApp} from './miniAppLinks.mjs';
 import {useLayoutEffect,useRef} from 'react';
 import type {ComponentPropsWithoutRef,FormEventHandler,KeyboardEvent,ReactNode,Ref} from 'react';
 import {Search,X,LoaderCircle,Check,UserRound,ChevronRight,ExternalLink,Instagram,Music2} from 'lucide-react';
@@ -115,8 +116,8 @@ export function PlaylistSummary({title,subtitle,icon,eyebrow,action}:{title:stri
 }
 
 /** Public documentation link: native anchor preserves normal browser navigation. */
-export function SettingsExternalLink({icon,label,href}:{icon:ReactNode;label:string;href:string}){
- return <a className="setting-row ds-settings-link ds-settings-external-link" href={href} target="_blank" rel="noopener noreferrer"><span className="ds-settings-icon" aria-hidden="true">{icon}</span><span className="ds-settings-copy">{label}</span><ExternalLink size={18} aria-hidden="true"/></a>
+export function SettingsExternalLink({icon,label,href,telegramMode='browser'}:{icon:ReactNode;label:string;href:string;telegramMode?:'mini'|'browser'|'checking'}){
+ return <a className="setting-row ds-settings-link ds-settings-external-link" href={href} target="_blank" rel="noopener noreferrer" onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&tryOpenExternalInMiniApp(href,telegramMode))e.preventDefault()}}><span className="ds-settings-icon" aria-hidden="true">{icon}</span><span className="ds-settings-copy">{label}</span><ExternalLink size={18} aria-hidden="true"/></a>
 }
 
 export type SocialPlatform='Instagram'|'TikTok';

@@ -176,7 +176,7 @@ test('mastering loudness is independent of PCM chunk boundaries and stereo polar
 import {buildVersion} from '../src/build-version.mjs';
 test('build version increments across runs and attempts, rejects malformed metadata',()=>{assert.equal(buildVersion('0.6.3','125','1'),'0.6.3+125.1');assert.equal(buildVersion('0.6.3','125','2'),'0.6.3+125.2');assert.equal(buildVersion('0.6.3',undefined,undefined),'0.6.3');assert.equal(buildVersion('0.6.3','bad','1'),'0.6.3');const m=version=>({schemaVersion:1,version});assert.equal(publishedUpgrade('0.6.3+125.1',m('0.6.3+126.1')),'0.6.3+126.1');assert.equal(publishedUpgrade('0.6.3+125.1',m('0.6.3+125.2')),'0.6.3+125.2');assert.equal(publishedUpgrade('0.6.3+126.1',m('0.6.3+125.2')),null);assert.equal(publishedUpgrade('0.6.3+126.1',m('0.6.3')),null);assert.equal(publishedUpgrade('0.6.3+126.1',m('0.6.4')),'0.6.4')});
 
-import {miniAppShareUrl,miniAppStartPath} from '../src/miniAppLinks.mjs';
+import {miniAppShareUrl,miniAppStartPath,tryOpenExternalInMiniApp,tryOpenSupportChat,supportChatUrl} from '../src/miniAppLinks.mjs';
 test('Telegram Mini App share links keep public routes and optional playback settings',()=>{
  const preset={music:80,vocals:25,musicMuted:false,vocalsMuted:true,pitch:-2,speed:1.2};
  for(const path of [sharedTrackPath('123'),sharedTrackPath('123',preset),sharedTrackPath('123',null,39),sharedTrackPath('123',preset,0),artistPath('Дельфин','42'),artistPath('Океан Ельзи')]){
@@ -305,4 +305,17 @@ test('untimed lyrics wait until estimated line reaches the visible center, then 
  assert.equal(plainLyricScrollTarget([20,80],50,100,200,0),0);assert.equal(plainLyricScrollTarget(centers,50,0,200,200),0);
  assert.equal(plainLyricScrollTarget([20,80,200,220],37.5,100,200,150),40);assert.equal(plainLyricScrollTarget(centers,25,100,200,200,true),0);
  let last=0;for(let i=0;i<=100;i++){const y=target(i);assert.ok(y>=last&&y<=200);last=y}
+});
+
+
+test('native Telegram navigation separates external sites from bot chat and browser fallbacks',()=>{
+ const calls=[];const sdk={openLink:url=>calls.push(['web',url]),openTelegramLink:url=>calls.push(['telegram',url]),close:()=>calls.push(['close']),isVersionAtLeast:()=>true};
+ for(const url of ['https://anyminus.github.io/app/architecture/','https://www.instagram.com/','https://www.tiktok.com/upload'])assert.equal(tryOpenExternalInMiniApp(url,'mini',sdk),true);
+ assert.deepEqual(calls,[['web','https://anyminus.github.io/app/architecture/'],['web','https://www.instagram.com/'],['web','https://www.tiktok.com/upload']]);
+ for(const url of ['javascript:alert(1)','blob:https://example.com/abc','http://example.com/','https://user@example.com/','https://t.me/anyminusbot','https://telegram.me/anyminusbot'])assert.equal(tryOpenExternalInMiniApp(url,'mini',sdk),false);
+ assert.equal(tryOpenExternalInMiniApp('https://example.com/','browser',sdk),false);assert.equal(tryOpenExternalInMiniApp('https://example.com/','mini',{}),false);assert.equal(tryOpenExternalInMiniApp('https://example.com/','mini',{openLink(){throw Error('unsupported')}}),false);
+ assert.equal(calls.length,3);calls.length=0;
+ assert.equal(tryOpenSupportChat('mini',sdk),true);assert.deepEqual(calls,[['telegram',supportChatUrl],['close']]);calls.length=0;
+ assert.equal(tryOpenSupportChat('mini',{...sdk,isVersionAtLeast:()=>false}),true);assert.deepEqual(calls,[['telegram',supportChatUrl]]);calls.length=0;
+ assert.equal(tryOpenSupportChat('browser',sdk),false);assert.equal(tryOpenSupportChat('mini',{...sdk,openTelegramLink(){throw Error('unsupported')}}),false);assert.equal(tryOpenSupportChat('mini',{}),false);assert.deepEqual(calls,[]);
 });

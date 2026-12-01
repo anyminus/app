@@ -190,3 +190,12 @@ test('verified account can open the public support bot link',async({page})=>{
  await page.evaluate(()=>{const app=(window as unknown as {Telegram:{WebApp:{openTelegramLink?:(url:string)=>void;close?:()=>void}}}).Telegram.WebApp;const calls:string[]=[];Reflect.set(window,'__supportCalls',calls);app.openTelegramLink=(url:string)=>{calls.push(url)};app.close=()=>{calls.push('close')}});
  await page.getByRole('button',{name:'Написать в поддержку',exact:true}).click();await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__supportCalls'))).toEqual(['https://t.me/anyminusbot?start=support','close']);
 });
+
+
+test('Mini App external architecture link opens natively without closing the app',async({page})=>{
+ await mockApi(page,'accepted');await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();
+ await page.evaluate(()=>{const app=(window as unknown as {Telegram:{WebApp:{openLink?:(url:string)=>void;close?:()=>void}}}).Telegram.WebApp;const calls:string[]=[];Reflect.set(window,'__externalCalls',calls);app.openLink=url=>calls.push(url);app.close=()=>calls.push('close')});
+ const link=page.getByRole('link',{name:'Архитектура проекта',exact:true});await link.click();
+ await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__externalCalls'))).toEqual(['https://anyminus.github.io/app/architecture/']);
+ await expect(page).toHaveURL(/#\/profile$/);await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();
+});
