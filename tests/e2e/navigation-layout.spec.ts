@@ -4,7 +4,7 @@ test('bottom navigation is compact and keeps usable touch targets',async({page})
  await mockApi(page);
  for(const size of [{width:390,height:664},{width:320,height:568},{width:540,height:720}]){
  await page.setViewportSize(size);await page.goto('/#/profile');
- const nav=page.getByRole('navigation',{name:'Навигация'});await expect(page.locator('.portrait-notice')).toHaveCount(0);await expect(nav).toBeVisible();await expect(nav.getByRole('button',{name:'Профиль'})).toHaveAttribute('aria-current','page');await expect(page.locator('.ds-settings-group')).toHaveCount(4);
+ const nav=page.getByRole('navigation',{name:'Навигация'});await expect(page.locator('.portrait-notice')).toHaveCount(0);await expect(nav).toBeVisible();await expect(nav.getByRole('button',{name:'Профиль'})).toHaveAttribute('aria-current','page');await expect(page.locator('.ds-profile-summary')).toBeVisible();await expect(page.locator('.ds-profile .ds-settings-group')).toHaveCount(0);await expect(page.locator('.ds-profile-heading').getByRole('button',{name:'Настройки',exact:true})).toBeVisible();
  const b=await nav.boundingBox();expect(b!.height).toBeCloseTo(60,0);expect(b!.y+b!.height).toBeCloseTo(size.height-6,0);expect(b!.x).toBeGreaterThanOrEqual(8);expect(b!.x+b!.width).toBeLessThanOrEqual(size.width-8);
  const buttons=await nav.getByRole('button').all();expect(buttons).toHaveLength(4);
  for(const button of buttons){const r=await button.boundingBox();expect(r!.height).toBeGreaterThanOrEqual(44);expect(r!.width).toBeGreaterThanOrEqual(44)}
