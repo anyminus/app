@@ -1,3 +1,4 @@
+import {keepTitleWords} from '../src/titleTypography.mjs';
 import {useLayoutEffect,useRef,useState} from 'react';
 import {SongEndPanel} from '../src/SongEndPanel';
 import {AvatarCropEditor} from '../src/AvatarCropEditor';
@@ -52,7 +53,7 @@ function HeadphoneSurveyExample(){const [open,setOpen]=useState(false);return <>
 export const RecordingHeadphoneSurvey:StoryObj<typeof meta>={args:{title:'Recording',children:<HeadphoneSurveyExample/>}};
 export const RecordingHeadphoneSurveyLight:StoryObj<typeof meta>={...RecordingHeadphoneSurvey,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};
 
-export const CompactArtistRail:StoryObj<typeof meta>={args:{title:'Search artist suggestions',children:<><ArtistRail label="Artists">{['Artist one','Artist with a very long name','Юлия Коган','Artist four','Artist five','Artist six'].map(name=><ArtistCard key={name} name={name} label={'Open '+name} subtitle="Artist" variant="compact" onClick={()=>{}}/>)}</ArtistRail><TrackRowLayout artwork={<div className="artwork"/>} actions={<IconButton label="Favorite"><Heart/></IconButton>}><button className="track-title">Song result</button><span className="metadata">Artist name</span></TrackRowLayout></>}};
+export const CompactArtistRail:StoryObj<typeof meta>={args:{title:'Search artist suggestions',children:<><ArtistRail label="Artists">{['Король и Шут','Artist with a very long name','Юлия Коган','Artist four','Artist five','Artist six'].map(name=><ArtistCard key={name} name={name} label={'Open '+name} subtitle="Artist" variant="compact" onClick={()=>{}}/>)}</ArtistRail><TrackRowLayout artwork={<div className="artwork"/>} actions={<IconButton label="Favorite"><Heart/></IconButton>}><button className="track-title">Song result</button><span className="metadata">Artist name</span></TrackRowLayout></>}};
 export const CompactArtistRailLight:StoryObj<typeof meta>={...CompactArtistRail,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};
 
 export const RecordingActive:StoryObj<typeof meta>={args:{title:'Active recording',children:<div style={{position:'relative',height:100,background:'var(--raised)',borderRadius:12}}><RecordingBadge/></div>}};
@@ -98,3 +99,6 @@ export const AccessibleLargeTextLight:StoryObj<typeof meta>={...AccessibleLargeT
 function AvatarCropExample(){const [photo,setPhoto]=useState<HTMLImageElement|null>(null);useLayoutEffect(()=>{const img=new Image();let alive=true;img.onload=()=>{if(alive)setPhoto(img)};const c=document.createElement('canvas');c.width=640;c.height=480;const ctx=c.getContext('2d')!;ctx.fillStyle='#625576';ctx.fillRect(0,0,640,480);ctx.fillStyle='#cf9a79';ctx.fillRect(0,0,210,480);ctx.fillStyle='#628b99';ctx.fillRect(430,0,210,480);ctx.fillStyle='#e7d5bd';ctx.beginPath();ctx.arc(320,190,92,0,Math.PI*2);ctx.fill();ctx.fillRect(225,300,190,180);img.src=c.toDataURL();return()=>{alive=false}},[]);return photo?<AvatarCropEditor source={photo} onConfirm={()=>{}} onCancel={()=>{}}/>:null}
 export const ProfileAvatarCrop:StoryObj<typeof meta>={args:{title:'Avatar crop',children:<AvatarCropExample/>}};
 export const ProfileAvatarCropLight:StoryObj<typeof meta>={...ProfileAvatarCrop,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};
+
+export const TitleTypography:StoryObj<typeof meta>={args:{title:'Nonbreaking artist and song titles',children:<div style={{display:'grid',gap:12}}><ArtistRail label="Artists"><ArtistCard name="Король и Шут" label="Open Король и Шут" subtitle="Artist" variant="compact" onClick={()=>{}}/></ArtistRail><div style={{width:96,fontSize:16,lineHeight:1.3,overflowWrap:'anywhere'}} className="typography-example">{keepTitleWords('Песня о любви')}</div><div style={{width:96,fontSize:16,lineHeight:1.3,overflowWrap:'anywhere'}} className="typography-example">{keepTitleWords('Вечер и ночь')}</div></div>}};
+export const TitleTypographyLight:StoryObj<typeof meta>={...TitleTypography,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};

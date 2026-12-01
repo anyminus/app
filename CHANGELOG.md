@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep short conjunctions/prepositions with the following word in displayed artist and track names; preserve raw catalog metadata and navigation. Add visual and unit regression checks.
+
 - Fix the avatar-crop Storybook check to match the Russian visual-test locale. Carry forward only the explicitly selected visual references for accessibility and avatar-crop changes; retain full visual comparison and accessibility checks.
 
 - Replace avatar crop sliders with a Telegram-style circular crop step, drag/pinch, keyboard and compact zoom/reset controls, explicit local confirmation and cancellation before saving the profile.

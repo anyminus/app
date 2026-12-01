@@ -19,6 +19,16 @@ async function open(page:Page,name:string){
 }
 for(const name of stories)test('Storybook '+name,async({page})=>{
  await open(page,name);
+ if(name==='TitleTypography'||name==='TitleTypographyLight'){
+  const artist=page.locator('.ds-artist-card-compact .search-artist-info strong');
+  await expect(artist).toHaveText('Король и Шут');
+  const groupFits=async(selector:string,word:string)=>page.locator(selector).evaluate((el,needle)=>{
+   const node=el.firstChild;if(!node||node.nodeType!==3)return false;const raw=node.textContent??'',i=raw.indexOf(needle);if(i<0)return false;const range=document.createRange();range.setStart(node,i);range.setEnd(node,i+needle.length);return Array.from(range.getClientRects()).filter(r=>r.width>0).length===1;
+  },word);
+  expect(await groupFits('.ds-artist-card-compact .search-artist-info strong','и\u00a0Шут')).toBe(true);
+  for(const [i,word] of [[0,'о\u00a0любви'],[1,'и\u00a0ночь']] as const){expect(await groupFits('.typography-example >> nth='+i,word)).toBe(true)}
+ }
+
  if(name==='ProfileAvatarCrop'||name==='ProfileAvatarCropLight'){await expect(page.locator('.ds-avatar-crop-stage')).toBeVisible();await expect(page.locator('.ds-avatar-crop-mask')).toBeVisible();await expect(page.getByRole('slider')).toHaveCount(0);await expect(page.getByRole('button',{name:'Использовать фото',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Отмена',exact:true})).toBeVisible();}
 
  if(name==='AccessibleLargeText'||name==='AccessibleLargeTextLight'){const content=page.locator('.app[data-text-scale="200"]');await expect(content.getByRole('combobox',{name:'Interface text size'})).toHaveValue('200');const button=content.locator('button.primary,button.secondary').first();await expect(button).toHaveCSS('font-size','32px');expect(await content.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);await expect(content.getByRole('alert')).toBeVisible();}

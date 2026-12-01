@@ -378,3 +378,17 @@ test('avatar crop gestures clamp source boundaries and preserve pinch anchor',()
  const max=transformAvatarCrop(800,400,initial,{x:0,y:0},{x:0,y:0},99);assert.equal(max.zoom,5);
  const min=transformAvatarCrop(800,400,max,{x:0,y:0},{x:0,y:0},.001);assert.equal(min.zoom,1);
 });
+
+import {keepTitleWords} from '../src/titleTypography.mjs';
+test('title typography joins short words without changing visible spelling or punctuation',()=>{
+ assert.equal(keepTitleWords('Король и Шут'),'Король и\u00a0Шут');
+ assert.equal(keepTitleWords('Песня о любви'),'Песня о\u00a0любви');
+ assert.equal(keepTitleWords('И в лесу'),'И\u00a0в\u00a0лесу');
+ assert.equal(keepTitleWords('Rock and Roll'),'Rock and\u00a0Roll');
+ assert.equal(keepTitleWords('Иван да Марья'),'Иван да\u00a0Марья');
+ assert.equal(keepTitleWords('Песня (И снова ночь)'),'Песня (И\u00a0снова ночь)');
+ assert.equal(keepTitleWords('Лесник'),'Лесник');
+ assert.equal(keepTitleWords('Король и'),'Король и');
+ assert.equal(keepTitleWords('Поездка домой'),'Поездка домой');
+ assert.equal(keepTitleWords('Король и\u00a0Шут'),'Король и\u00a0Шут');
+});

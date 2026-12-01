@@ -263,3 +263,5 @@ The owner approved a dark app-matched base (#101019, existing .app --base) with 
 - [~] Automated geometry, contrast math, ARIA and keyboard regression checks; real VoiceOver/TalkBack, physical touch/scroll, audio/video layout and all-screen localization remain required. CI pending.
 
 - [~] Заменить ползунки кадрирования аватара отдельным шагом с круглой маской в стиле Telegram: drag, pinch, локальное подтверждение, отмена без изменения черновика, клавиатура и компактные кнопки масштаба. JPEG формируется один раз при подтверждении; отправка только при сохранении профиля. Storybook, E2E и тесты геометрии; реальный iPhone pending.
+
+- [~] Типографика имён артистов и названий песен: связывать короткие союзы и предлоги со следующим словом неразрывным пробелом только в отображении. Карточки поиска, списки, плееры, страницы исполнителей и песен, плейлисты, уведомления и экран завершения; исходные данные, ссылки и поиск не менять. Storybook в обеих темах и проверка переносов. CI pending.

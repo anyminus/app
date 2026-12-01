@@ -1,3 +1,4 @@
+import {keepTitleWords} from './titleTypography.mjs';
 import appIconUrl from './brand/app-icon-v1.3.svg';
 import {tryOpenExternalInMiniApp} from './miniAppLinks.mjs';
 import {useLayoutEffect,useRef} from 'react';
@@ -93,7 +94,7 @@ export function TrackRowLayout({variant='catalog',artwork,children,actions}:{var
  return <article className={(variant==='catalog'?'track-row':'playlist-track')+' ds-track-row'}>{artwork}<div className="track-info">{children}</div>{actions}</article>
 }
 export function ArtistCard({name,subtitle,label,portrait,onClick,variant='row'}:{name:string;subtitle:string;label:string;portrait?:ReactNode;onClick:()=>void;variant?:'row'|'compact'}){
- return <button type="button" className={'search-artist-result ds-artist-card'+(variant==='compact'?' ds-artist-card-compact':'')} aria-label={label} title={variant==='compact'?name:undefined} onClick={onClick}><span className="search-artist-icon" aria-hidden="true"><UserRound size={25} strokeWidth={1.7}/>{portrait}</span><span className="search-artist-info"><strong>{name}</strong>{variant==='row'&&<small>{subtitle}</small>}</span>{variant==='row'&&<ChevronRight size={20} aria-hidden="true"/>}</button>
+ return <button type="button" className={'search-artist-result ds-artist-card'+(variant==='compact'?' ds-artist-card-compact':'')} aria-label={label} title={variant==='compact'?name:undefined} onClick={onClick}><span className="search-artist-icon" aria-hidden="true"><UserRound size={25} strokeWidth={1.7}/>{portrait}</span><span className="search-artist-info"><strong>{keepTitleWords(name)}</strong>{variant==='row'&&<small>{subtitle}</small>}</span>{variant==='row'&&<ChevronRight size={20} aria-hidden="true"/>}</button>
 }
 export function ArtistRail({label,children}:{label:string;children:ReactNode}){
  return <section className="ds-artist-rail" aria-label={label}><h2 className="ds-section-label">{label}</h2><div className="ds-artist-rail-scroll" data-no-edge-back>{children}</div></section>
