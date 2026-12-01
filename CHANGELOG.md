@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Replace lyrics subscriptions with passive, account-backed requests for confirmed missing lyrics, including songs without a ready karaoke. Disable five-minute watcher and automatic lyrics-ready notice. Preserve existing wire data; allow cancellation. Rename profile entries to Lyrics requests and My orders. Future operator aggregation and notifications are separate; CI and visual approval pending. No version or release change.
 - Keep Support visible for guests and signed-in accounts. Guest click uses the existing Telegram sign-in sheet; verified users open the bot chat. The server independently checks authorization before message submission. Update support docs, existing ProfileScreen stories, both E2E paths and five locales. Visual approval and Pages pending; no release or audio changes.
 - Document the account-only support restriction: verified Telegram session required, guests cannot create or append to tickets; superseded by the visible guest entry with sign-in gate. Backend rollout and UI publication not yet verified.
 - Document the Telegram support workflow, privacy boundaries, operator commands, known anti-spam and delivery limitations, and pending frontend publication. Add the support component to the public architecture atlas and link to the support guide. Documentation only; no backend configuration, version bump or release.

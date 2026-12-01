@@ -1,6 +1,16 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+ "Мои заказы":["My orders","Meine Aufträge","Mis solicitudes","Οι παραγγελίες μου"],
+ "Заявки на тексты":["Lyrics requests","Liedtext-Anfragen","Solicitudes de letras","Αιτήματα στίχων"],
+ "Запросить текст":["Request lyrics","Liedtext anfragen","Solicitar letra","Αίτημα στίχων"],
+ "Заявка сохранена":["Request saved","Anfrage gespeichert","Solicitud guardada","Το αίτημα αποθηκεύτηκε"],
+ "Заявка сохранена · отменить":["Request saved · cancel","Anfrage gespeichert · stornieren","Solicitud guardada · cancelar","Το αίτημα αποθηκεύτηκε · ακύρωση"],
+ "Отменить заявку":["Cancel request","Anfrage stornieren","Cancelar solicitud","Ακύρωση αιτήματος"],
+ "Заявка сохранена в профиле. Уведомления появятся позже.":["Saved in your profile. Notifications will be available later.","Im Profil gespeichert. Benachrichtigungen folgen später.","Guardada en tu perfil. Las notificaciones llegarán más adelante.","Αποθηκεύτηκε στο προφίλ σας. Οι ειδοποιήσεις θα προστεθούν αργότερα."],
+ "Оставьте заявку на добавление текста.":["Save a request to add lyrics.","Liedtext anfragen.","Envía una solicitud para añadir la letra.","Υποβάλετε αίτημα προσθήκης στίχων."],
+ "Для этой песни нет текста. Вы можете оставить заявку на его добавление.":["Lyrics are unavailable for this song. You can request them.","Für dieses Lied fehlt der Text. Du kannst ihn anfragen.","Esta canción no tiene letra. Puedes solicitarla.","Δεν υπάρχουν στίχοι για αυτό το τραγούδι. Μπορείτε να τους ζητήσετε."],
+ "Для подачи заявки на текст войдите через Telegram.":["Sign in with Telegram to request lyrics.","Melde dich über Telegram an, um Liedtexte anzufragen.","Inicia sesión con Telegram para solicitar letras.","Συνδεθείτε μέσω Telegram για να ζητήσετε στίχους."],
  "Поддержка": ["Support","Support","Soporte","Υποστήριξη"],
  "Для обращения в поддержку войдите через Telegram.": ["Sign in with Telegram to contact support.","Melde dich über Telegram an, um den Support zu kontaktieren.","Inicia sesión con Telegram para contactar con soporte.","Συνδεθείτε μέσω Telegram για να επικοινωνήσετε με την υποστήριξη."],
 "Выберите «Сохранить в Файлы» в системном меню.":["Choose Save to Files in the system menu.","Wähle im Systemmenü „In Dateien sichern“.","Selecciona Guardar en Archivos en el menú del sistema.","Επιλέξτε Αποθήκευση στα Αρχεία στο μενού συστήματος."],

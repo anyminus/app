@@ -93,22 +93,20 @@ test('artist automatically loads every catalog page and displays all songs in ov
  expect(cursors).toHaveLength(12);
 });
 
-test('missing lyrics can be subscribed to locally and notify when available on revisit',async({page})=>{
- const api=await mockApi(page);let available=false;
- await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/lyrics$/,r=>r.fulfill({json:available?{state:'available',format:'LRC',timing:'line',lines:[{text:'Ready line',startMs:100,endMs:900,startOrigin:'source'}]}:{state:'absent',format:'LRC',timing:'none',lines:[]},headers:{'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true'}}));
- await page.goto('/#/track/101');await expect(page.getByText('Текст отсутствует в базе',{exact:true})).toBeVisible();await expect(page.getByText('Нажмите на любую строку, чтобы перейти к ней',{exact:true})).toHaveCount(0);
- await page.getByRole('button',{name:'Подписаться на обновление',exact:true}).click();await expect(page.getByRole('button',{name:'Вы подписаны · отменить'})).toBeVisible();expect(api.enqueued).toBe(0);
- await page.reload();await expect(page.getByRole('button',{name:'Вы подписаны · отменить'})).toBeVisible();
- available=true;await page.getByRole('button',{name:'Назад',exact:true}).click();
- await expect(page.getByRole('button',{name:'Текст готов: Test song one',exact:true})).toBeVisible({timeout:15000});
- expect(api.enqueued).toBe(0);
- await page.getByRole('button',{name:'Текст готов: Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Ready line',exact:true})).toBeVisible();expect(api.enqueued).toBe(0);
+test('missing lyrics request is stored without background polling or automatic alerts',async({page})=>{
+ const api=await mockApi(page,'accepted');let available=false,checks=0;
+ await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/lyrics$/,r=>{checks++;return r.fulfill({json:available?{state:'available',format:'LRC',timing:'line',lines:[{text:'Ready line',startMs:100,endMs:900,startOrigin:'source'}]}:{state:'absent',format:'LRC',timing:'none',lines:[]},headers:{'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true'}})});
+ await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();await page.goto('/#/track/101');
+ await expect(page.getByText('Текст отсутствует в базе',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Запросить текст',exact:true}).click();await expect(page.getByRole('button',{name:'Заявка сохранена · отменить'})).toBeVisible();
+ await expect.poll(()=>api.profileValues['anyminus:lyrics-subscriptions']).toContain('101');
+ available=true;await page.getByRole('navigation').getByRole('button',{name:'Профиль',exact:true}).click();await page.getByRole('button',{name:'Заявки на тексты',exact:true}).click();await expect(page.getByText('Заявка сохранена',{exact:true})).toBeVisible();
+ const baseline=checks;await page.clock.install();await page.clock.fastForward(310000);expect(checks).toBe(baseline);await expect(page.getByRole('button',{name:'Текст готов: Test song one',exact:true})).toHaveCount(0);expect(api.enqueued).toBe(0);
+ await page.getByRole('button',{name:'Отменить заявку'}).click();await expect(page.getByText('Пока пусто.',{exact:true})).toBeVisible();
 });
-test('pending 503 explicitly says lyrics absent from database',async({page})=>{
+test('pending 503 is not a confirmed missing-lyrics request',async({page})=>{
  await mockApi(page);await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/lyrics$/,r=>r.fulfill({status:503,json:{state:'transient_error',format:'LRC',timing:'none',lines:[]},headers:{'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true','Access-Control-Expose-Headers':'X-AnyMinus-Lyrics-Provenance','X-AnyMinus-Lyrics-Provenance':'pending'}}));
- await page.goto('/#/track/101');await expect(page.getByText('Текст отсутствует в базе',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Подписаться на обновление'})).toBeVisible();
+ await page.goto('/#/track/101');await expect(page.getByText('Текст отсутствует в базе',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Запросить текст'})).toHaveCount(0);
 });
-
 test('guest cannot create karaoke and is offered browser sign-in',async({page})=>{
  const api=await mockApi(page);await page.goto('/#/search');await page.getByRole('textbox',{name:'Поиск песни'}).fill('Test song two');await page.getByRole('button',{name:'Test song two',exact:true}).click();await expect(page.getByRole('button',{name:'Войти через Telegram'})).toBeVisible();await expect(page.getByRole('button',{name:'Создать караоке'})).toHaveCount(0);expect(api.enqueued).toBe(0);
 });
@@ -153,7 +151,7 @@ test('karaoke completion notice follows navigation, opens the ready track and ne
  const api=await mockApi(page,'accepted');let ready=false;const pair='00000000-0000-4000-8000-000000000001';
  await page.route(/^https:\/\/[^/]+\/demo\/karaoke\/status(?:\?|$)/,r=>{if(r.request().method()==='OPTIONS'||new URL(r.request().url()).searchParams.get('providerTrackId')!=='102')return r.fallback();return r.fulfill({json:ready?{state:'ready',pairOperationId:pair,lyricsFormat:'LRC'}:{state:api.enqueued?'running':'none'},headers:{'Access-Control-Allow-Origin':'*'}})});
  await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();await page.getByRole('navigation').getByRole('button',{name:'Поиск',exact:true}).click();await page.getByRole('textbox',{name:'Поиск песни'}).fill('Test song');await page.getByRole('button',{name:'Test song two',exact:true}).click();await page.getByRole('button',{name:'Создать караоке'}).click();await expect(page.getByText('Караоке готовится…',{exact:true})).toBeVisible();await expect(page.getByText('Не обязательно ждать здесь',{exact:true})).toBeVisible();await expect(page.getByText('Вы можете выбрать другую песню. Когда караоке будет готово, мы пришлём уведомление в открытом приложении.',{exact:true})).toBeVisible();expect(api.enqueued).toBe(1);
- await page.getByRole('navigation').getByRole('button',{name:'Главная',exact:true}).click();await page.getByRole('navigation').getByRole('button',{name:'Профиль',exact:true}).click();await expect(page.getByRole('button',{name:'Уведомления о караоке',exact:true})).toBeVisible();await expect(page.locator('.ds-profile .lyric-notice-row')).toHaveCount(0);
+ await page.getByRole('navigation').getByRole('button',{name:'Главная',exact:true}).click();await page.getByRole('navigation').getByRole('button',{name:'Профиль',exact:true}).click();await expect(page.getByRole('button',{name:'Мои заказы',exact:true})).toBeVisible();await expect(page.locator('.ds-profile .lyric-notice-row')).toHaveCount(0);
  ready=true;const notice=page.getByRole('complementary',{name:'Уведомление о готовом караоке'});await expect(notice).toBeVisible({timeout:20000});await expect(notice.getByText('Test song two',{exact:true})).toBeVisible();expect(api.media).toBe(0);
  await notice.getByRole('button',{name:/Открыть караоке/}).click();await expect(page).toHaveURL(/#\/track\/102$/);await expect(notice).toHaveCount(0);await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:10000});expect(api.enqueued).toBe(1);expect(api.media).toBe(2);
 });
@@ -407,7 +405,7 @@ test('old failed karaoke notices resume monitoring and announce verified automat
   checks++;return r.fulfill({json:state==='ready'?{state,pairOperationId:pair,lyricsFormat:'LRC'}:{state},headers:{'Access-Control-Allow-Origin':'*'}});
  });
  await page.goto('/#/profile');
- const pendingLink=page.getByRole('button',{name:'Уведомления о караоке',exact:true});await expect(pendingLink).toHaveAttribute('aria-description','1');await pendingLink.click();await expect(page).toHaveURL(/#\/karaoke-notifications$/);await expect(page.getByText('Не удалось подтвердить готовность',{exact:true})).toBeVisible();
+ const pendingLink=page.getByRole('button',{name:'Мои заказы',exact:true});await expect(pendingLink).toHaveAttribute('aria-description','1');await pendingLink.click();await expect(page).toHaveURL(/#\/karaoke-notifications$/);await expect(page.getByText('Не удалось подтвердить готовность',{exact:true})).toBeVisible();
  await expect.poll(()=>checks).toBeGreaterThan(0);
  await expect.poll(()=>page.evaluate(()=>!!Reflect.get(window,'__retrySocket'))).toBe(true);
  state='running';
@@ -440,7 +438,7 @@ test('profile hides ready notices while retaining the global notification queue 
  const notice=page.getByRole('complementary',{name:'Уведомление о готовом караоке'});
  await expect(notice.getByText('Completed one',{exact:true})).toBeVisible();
  await expect(notice.getByText('Караоке в базе · ещё 1',{exact:true})).toBeVisible();
- await expect(page.getByRole('button',{name:'Уведомления о караоке',exact:true})).toHaveAttribute('aria-description','1');await page.getByRole('button',{name:'Уведомления о караоке',exact:true}).click();await expect(page).toHaveURL(/#\/karaoke-notifications$/);const rows=page.locator('.ds-notification-list .lyric-notice-row');
+ await expect(page.getByRole('button',{name:'Мои заказы',exact:true})).toHaveAttribute('aria-description','1');await page.getByRole('button',{name:'Мои заказы',exact:true}).click();await expect(page).toHaveURL(/#\/karaoke-notifications$/);const rows=page.locator('.ds-notification-list .lyric-notice-row');
  await expect(rows.filter({hasText:'Pending song'})).toHaveCount(1);
  await expect(rows.filter({hasText:'Completed one'})).toHaveCount(0);
  await expect(rows.filter({hasText:'Completed two'})).toHaveCount(0);

@@ -214,3 +214,7 @@ The owner approved a dark app-matched base (#101019, existing .app --base) with 
 
 ## Support entry (0.8.0 Unreleased)
 Reuse SettingsLink and the existing authentication BottomSheet in the profile. Guests see the same entry but must sign in with Telegram before opening support; verified users open the public bot URL. The bot independently verifies authorization. ProfileScreen/compact/light/tablet Storybook examples and guest/authenticated E2E cover the entry; CI and visual approval pending. No new brand assets or tokens.
+
+
+## Passive lyrics requests (0.8.0 Unreleased)
+Reuse the song action and profile SettingsLink/list. Show Request lyrics for confirmed absence only, saved/cancel state, and an auth prompt for guests. No background polling or ready banner; future notification delivery is not implemented. Storybook LyricsRequest, LyricsRequestLight and ProfileScreen; E2E covers save/cancel and no polling. CI/visual approval pending.

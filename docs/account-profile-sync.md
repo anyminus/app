@@ -46,3 +46,7 @@ The Worker companion commit accepts both legacy track IDs and the timestamped pe
 
 ## Authenticated E2E setup (0.7.4)
 Search/creation cases whose purpose is post-login behavior explicitly await the verified account profile before filling search. The independent delayed-login test continues to exercise query preservation during hydration. This prevents tests from filling the guest input at the instant it is replaced by the authenticated UI. No production authorization changes in this test-only follow-up.
+
+
+## Passive lyrics requests (2026-12-01)
+Keep the existing `anyminus:lyrics-subscriptions` wire key and waiting/ready compatibility to preserve existing records. Treat both legacy states as saved requests, with no background check, automatic state transition or notification. New requests require verified account, are unique by provider track ID and removable. The existing profile API persists metadata, not lyrics. No central operator queue, automatic lyrics acquisition, or notification dispatch has been implemented; planned later. Guest data remains subject to existing first-import rules.
