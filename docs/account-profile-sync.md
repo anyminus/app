@@ -50,3 +50,6 @@ Search/creation cases whose purpose is post-login behavior explicitly await the 
 
 ## Passive lyrics requests (2026-12-01)
 Keep the existing `anyminus:lyrics-subscriptions` wire key and waiting/ready compatibility to preserve existing records. Treat both legacy states as saved requests, with no background check, automatic state transition or notification. New requests require verified account, are unique by provider track ID and removable. The existing profile API persists metadata, not lyrics. No central operator queue, automatic lyrics acquisition, or notification dispatch has been implemented; planned later. Guest data remains subject to existing first-import rules.
+
+## Personal identity editor
+The authenticated profile editor saves only changed username/avatar fields through the identity API. Username validation: 5–32 ASCII letters/digits/underscore; HTTP 409 means the chosen username is unavailable. The image is cropped and encoded locally to JPEG, at most 512 pixels and 128 KiB; the original is not uploaded. Empty username and remove photo submit explicit null. A null custom avatar restores the Telegram avatar/default icon. Identity is isolated from guest storage and reloaded on profile entry and foreground, with a 30-second refresh while visible. Existing name preference sync remains independent. Device acceptance pending.

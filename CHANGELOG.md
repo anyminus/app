@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add account profile photo selection, local crop/compression, optional unique username, conflict feedback and authenticated identity refresh. Storybook and E2E coverage; physical multi-device acceptance pending.
+
 - Match the light/dark theme value font size to the settings label; retain muted color and cover both themes in regression tests.
 
 - Disable pull-to-refresh on every app route; use native Telegram back controls exclusively for in-page button navigation, including SDK initialization/failure, retain browser back and swipe gestures. Eliminate duplicate page titles and redundant Mini App settings Done navigation. Update Storybook and regressions.

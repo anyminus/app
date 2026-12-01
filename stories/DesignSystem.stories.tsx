@@ -1,4 +1,5 @@
 import {useLayoutEffect,useRef,useState} from 'react';
+import {ProfileIdentityEditor} from '../src/ProfileIdentityEditor';
 import {LyricsRequestAction} from '../src/LyricsRequestAction';
 import {ShareLinkField} from '../src/ShareLinkField';
 import {appShareUrl} from '../src/miniAppLinks.mjs';
@@ -83,3 +84,5 @@ export const SwipeBackPreview:StoryObj<typeof meta>={args:{title:'Previous page 
 export const ShareLinkTargets:StoryObj<typeof meta>={args:{title:'Public share links by context',children:<div style={{display:'grid',gap:12}}><h2>Telegram Mini App</h2><ShareLinkField label="Telegram share link" url={appShareUrl('/track/345680','mini','https://anyminus.github.io/app/',{})}/><h2>Browser</h2><ShareLinkField label="Browser share link" url={appShareUrl('/track/345680','browser','https://anyminus.github.io/app/',{})}/><h2>Unavailable link</h2><ShareLinkField label="Unavailable link" url={null}/><Button disabled>Share</Button></div>}};
 
 export const ProfileSettings:StoryObj<typeof meta>={args:{title:'Separate app settings',children:<div className="ds-profile ds-app-settings"><ScreenHeader title="Settings" primary/><SettingsGroup title="Appearance"><SettingsRow>Language<select aria-label="Language"><option>English</option></select></SettingsRow><SettingsLink icon={<Sun/>} label="Change theme" value="Dark" onClick={()=>{}}/></SettingsGroup><SettingsGroup title="Lyrics"><SettingsRow>Font size<Slider aria-label="Font size" min="24" max="40" defaultValue="32"/></SettingsRow></SettingsGroup><SettingsDisclosure title="Storage" group="storage" className="ds-storage-disclosure"><section className="stem-cache-settings"><p>Audio cache · 120 / 300 MB</p><progress aria-label="Audio cache" max={300} value={120}/><Button variant="secondary">Clear cache</Button></section></SettingsDisclosure></div>}};
+
+export const ProfileIdentityEditing:StoryObj<typeof meta>={args:{title:'Profile personalization',children:<ProfileIdentityEditor name="Singer" identity={{username:'Singer_42',avatar:null}} onClose={()=>{}} onSave={async()=>{}}/>}};

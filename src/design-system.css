@@ -300,3 +300,5 @@ html,body{overscroll-behavior-y:none}
 
 /* Single page title with browser back controls; Mini App uses the standalone title. */
 .screen-header>.ds-page-header-title{min-width:0;font-size:var(--am-font-section);letter-spacing:-.03em;text-align:center;overflow-wrap:anywhere}
+
+.ds-identity-photo{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px}.ds-identity-photo .avatar{width:88px;height:88px;overflow:hidden}.ds-identity-file{display:grid;position:relative;place-items:center;min-height:44px;padding:8px 14px;border:1px solid var(--border);border-radius:12px;color:var(--text);cursor:pointer}.ds-identity-file input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.ds-identity-file:focus-within{outline:2px solid var(--accent)}.ds-identity-crop{display:grid;gap:8px}.ds-identity-crop label{display:grid;grid-template-columns:1fr minmax(100px,45%);align-items:center;gap:8px;font-size:14px}.ds-profile-username{font-size:15px;color:var(--muted);overflow-wrap:anywhere;text-align:center}

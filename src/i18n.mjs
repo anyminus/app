@@ -1,6 +1,19 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+ "Выбрать фото":["Choose photo","Foto auswählen","Elegir foto","Επιλογή φωτογραφίας"],
+ "Удалить фото":["Remove photo","Foto entfernen","Eliminar foto","Αφαίρεση φωτογραφίας"],
+ "Масштаб фото":["Photo zoom","Fotozoom","Zoom de foto","Ζουμ φωτογραφίας"],
+ "По горизонтали":["Horizontal","Horizontal","Horizontal","Οριζόντια"],
+ "По вертикали":["Vertical","Vertikal","Vertical","Κάθετα"],
+ "Выберите фото размером до 20 МБ":["Choose a photo up to 20 MB","Foto bis 20 MB auswählen","Elige una foto de hasta 20 MB","Επιλέξτε φωτογραφία έως 20 MB"],
+ "Не удалось обработать фото":["Could not process photo","Foto konnte nicht verarbeitet werden","No se pudo procesar la foto","Αδυναμία επεξεργασίας φωτογραφίας"],
+ "Этот username уже занят":["This username is taken","Dieser Benutzername ist vergeben","Este usuario ya está en uso","Το όνομα χρήστη χρησιμοποιείται ήδη"],
+ "Не удалось сохранить профиль. Повторите попытку.":["Could not save profile. Try again.","Profil konnte nicht gespeichert werden. Erneut versuchen.","No se pudo guardar el perfil. Inténtalo de nuevo.","Αδυναμία αποθήκευσης προφίλ. Προσπαθήστε ξανά."],
+ "5–32 латинских букв, цифр или знаков подчёркивания":["5–32 Latin letters, digits or underscores","5–32 lateinische Buchstaben, Ziffern oder Unterstriche","5–32 letras latinas, números o guiones bajos","5–32 λατινικά γράμματα, ψηφία ή κάτω παύλες"],
+ "Фото и username пока недоступны. Имя можно изменить.":["Photo and username are temporarily unavailable. You can edit your name.","Foto und Benutzername sind vorübergehend nicht verfügbar. Der Name kann geändert werden.","Foto y usuario no disponibles temporalmente. Puedes cambiar tu nombre.","Η φωτογραφία και το όνομα χρήστη δεν είναι διαθέσιμα. Μπορείτε να αλλάξετε το όνομα."],
+ "Не удалось загрузить фото и username":["Could not load photo and username","Foto und Benutzername konnten nicht geladen werden","No se pudo cargar foto y usuario","Αδυναμία φόρτωσης φωτογραφίας και ονόματος χρήστη"],
+
  "Обновляем страницу…":["Refreshing page…","Seite wird aktualisiert…","Actualizando página…","Ανανέωση σελίδας…"],
  "Отпустите для обновления":["Release to refresh","Zum Aktualisieren loslassen","Suelta para actualizar","Αφήστε για ανανέωση"],
  "Потяните для обновления":["Pull to refresh","Zum Aktualisieren ziehen","Desliza para actualizar","Σύρετε για ανανέωση"],
