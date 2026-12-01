@@ -228,3 +228,6 @@ Label the profile action Contact support, in all five locales. After an authoriz
 
 ## Mini App navigation audit (2026-12-01)
 Classify links: internal hash routes remain in-app; external HTTPS web destinations use Telegram openLink in mini mode only, preserving local media and ordinary href fallback. Bot support uses openTelegramLink; explicitly close only on clients >=7.0, with normal navigation fallback. Share sheets and local File exports do not close the app. Existing snapshots are unchanged by this behavior-only audit; #432's renamed support label may require its own visual approval. Unit tests cover native/no-SDK/throwing/browser/legacy paths and E2E checks the architecture link. Native iOS testing remains pending.
+
+### Compact refresh and saved lyrics request
+The owner requested a muted 12-ray 28px spinner without visible text or pill; preserve accessible status labels and reduced motion. A saved lyrics request is a non-button status with a check, plus a separate cancel action; reuse the same component in ready and uncreated songs. Storybook covers both states and the spinner; visual comparison and physical acceptance pending.
