@@ -886,6 +886,9 @@ test('Mini App saves video and both audio stems as original local files without 
  expect(files).toHaveLength(3);expect(files[0].type).toMatch(/^video\//);expect(files[1].name).toMatch(/-music\./);expect(files[2].name).toMatch(/-voice\./);for(const file of files){expect(file.size).toBeGreaterThan(0);expect(file.keys).toEqual(['files']);}
  await page.evaluate(()=>Reflect.set(window,'__cancelSave',true));await save.click();await expect(save).toBeEnabled();expect(page.url()).toBe(before);
  await page.evaluate(()=>{Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>false});Reflect.deleteProperty(window,'showSaveFilePicker');Object.defineProperty(window,'showSaveFilePicker',{configurable:true,value:undefined})});await music.click();await expect(page.getByText('Сохранение файлов недоступно в этой версии Telegram. Обновите Telegram и повторите.',{exact:true})).toBeVisible();expect(page.url()).toBe(before);
+ await page.evaluate(()=>{const sdk=(window as unknown as {Telegram:{WebApp:{openLink?:(url:string)=>void;close?:()=>void}}}).Telegram.WebApp;const calls:string[]=[];Reflect.set(window,'__socialNativeCalls',calls);sdk.openLink=url=>calls.push(url);sdk.close=()=>calls.push('close')});
+ for(const platform of ['Instagram','TikTok']){await page.getByRole('button',{name:'Опубликовать в '+platform,exact:true}).click();await page.getByRole('link',{name:'Открыть '+platform,exact:true}).click();expect(page.url()).toBe(before);await expect(save).toBeEnabled();await expect(music).toBeEnabled();await expect(voice).toBeEnabled();}
+ expect(await page.evaluate(()=>Reflect.get(window,'__socialNativeCalls'))).toEqual(['https://www.instagram.com/','https://www.tiktok.com/upload']);
 });
 
 test('PiP is hidden with one camera or after concurrent capture is rejected',async({page})=>{
