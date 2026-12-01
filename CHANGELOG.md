@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Add deliberate top-edge pull-to-refresh on regular pages; disable on karaoke/recording and dialogs, preserve edge-back and local session. Fix lyrics request E2E navigation from full-screen player. Storybook and E2E added; visual reference review and live device test pending. No release.
 - Replace lyrics subscriptions with passive, account-backed requests for confirmed missing lyrics, including songs without a ready karaoke. Disable five-minute watcher and automatic lyrics-ready notice. Preserve existing wire data; allow cancellation. Rename profile entries to Lyrics requests and My orders. Future operator aggregation and notifications are separate; CI and visual approval pending. No version or release change.
 - Keep Support visible for guests and signed-in accounts. Guest click uses the existing Telegram sign-in sheet; verified users open the bot chat. The server independently checks authorization before message submission. Update support docs, existing ProfileScreen stories, both E2E paths and five locales. Visual approval and Pages pending; no release or audio changes.
 - Document the account-only support restriction: verified Telegram session required, guests cannot create or append to tickets; superseded by the visible guest entry with sign-in gate. Backend rollout and UI publication not yet verified.

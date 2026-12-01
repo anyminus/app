@@ -1,6 +1,9 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+ "Обновляем страницу…":["Refreshing page…","Seite wird aktualisiert…","Actualizando página…","Ανανέωση σελίδας…"],
+ "Отпустите для обновления":["Release to refresh","Zum Aktualisieren loslassen","Suelta para actualizar","Αφήστε για ανανέωση"],
+ "Потяните для обновления":["Pull to refresh","Zum Aktualisieren ziehen","Desliza para actualizar","Σύρετε για ανανέωση"],
  "Мои заказы":["My orders","Meine Aufträge","Mis solicitudes","Οι παραγγελίες μου"],
  "Заявки на тексты":["Lyrics requests","Liedtext-Anfragen","Solicitudes de letras","Αιτήματα στίχων"],
  "Запросить текст":["Request lyrics","Liedtext anfragen","Solicitar letra","Αίτημα στίχων"],

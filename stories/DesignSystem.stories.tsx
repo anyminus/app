@@ -1,4 +1,5 @@
 import {useLayoutEffect,useRef,useState} from 'react';
+import {PullRefreshIndicator} from '../src/PullRefreshIndicator';
 import {drawKaraokeFrame,resetVideoMotion} from '../src/videoOverlay';
 import {HeadphoneSurvey} from '../src/HeadphoneSurvey';
 import type {Meta,StoryObj} from '@storybook/react';
@@ -70,3 +71,5 @@ export const AppIconsV13:StoryObj<typeof meta>={args:{title:'Official app icon Â
 function LyricsRequestExample(){const [requested,setRequested]=useState(false);return <div className="karaoke-lyrics-empty"><p className="metadata">Lyrics are unavailable.</p><Button variant="secondary" aria-pressed={requested} onClick={()=>setRequested(v=>!v)}><Bell size={18}/>{requested?'Request saved Â· cancel':'Request lyrics'}</Button><p className="metadata">{requested?'Saved to your profile.':'Save a request to add lyrics. Notifications will be available later.'}</p></div>}
 export const LyricsRequest:StoryObj<typeof meta>={args:{title:'Missing lyrics',children:<LyricsRequestExample/>}};
 export const LyricsRequestLight:StoryObj<typeof meta>={...LyricsRequest,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};
+
+export const PullRefresh:StoryObj<typeof meta>={args:{title:'Pull to refresh',children:<div style={{position:'relative',minHeight:180,paddingTop:100}}><PullRefreshIndicator distance={70} refreshing={false}/><p>Release to refresh</p></div>}};

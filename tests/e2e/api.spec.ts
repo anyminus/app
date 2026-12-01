@@ -99,7 +99,7 @@ test('missing lyrics request is stored without background polling or automatic a
  await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();await page.goto('/#/track/101');
  await expect(page.getByText('Текст отсутствует в базе',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Запросить текст',exact:true}).click();await expect(page.getByRole('button',{name:'Заявка сохранена · отменить'})).toBeVisible();
  await expect.poll(()=>api.profileValues['anyminus:lyrics-subscriptions']).toContain('101');
- available=true;await page.getByRole('navigation').getByRole('button',{name:'Профиль',exact:true}).click();await page.getByRole('button',{name:'Заявки на тексты',exact:true}).click();await expect(page.getByText('Заявка сохранена',{exact:true})).toBeVisible();
+ available=true;await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();await page.getByRole('button',{name:'Заявки на тексты',exact:true}).click();await expect(page.getByText('Заявка сохранена',{exact:true})).toBeVisible();
  const baseline=checks;await page.clock.install();await page.clock.fastForward(310000);expect(checks).toBe(baseline);await expect(page.getByRole('button',{name:'Текст готов: Test song one',exact:true})).toHaveCount(0);expect(api.enqueued).toBe(0);
  await page.getByRole('button',{name:'Отменить заявку'}).click();await expect(page.getByText('Пока пусто.',{exact:true})).toBeVisible();
 });

@@ -218,3 +218,7 @@ Reuse SettingsLink and the existing authentication BottomSheet in the profile. G
 
 ## Passive lyrics requests (0.8.0 Unreleased)
 Reuse the song action and profile SettingsLink/list. Show Request lyrics for confirmed absence only, saved/cancel state, and an auth prompt for guests. No background polling or ready banner; future notification delivery is not implemented. Storybook LyricsRequest, LyricsRequestLight and ProfileScreen; E2E covers save/cancel and no polling. CI/visual approval pending.
+
+
+## Pull to refresh
+A deliberate downward single-touch drag from scroll position zero on regular content shows a localized status pill. Release after 128 CSS px raw movement (64 px resisted distance) reloads the same route. Short, horizontal, multi-touch and blocked gestures do not refresh. Track/player/prepare routes, video, dialogs, landscape guard and form/slider/mini-player targets are excluded. Native overscroll refresh is suppressed where supported. Storybook PullRefresh and E2E cover the indicator and route exclusions; physical iOS Telegram verification pending.

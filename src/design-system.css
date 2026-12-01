@@ -284,3 +284,7 @@ body:not(.karaoke-open) .app.has-original-player:not(.is-player) .lyrics-notific
 
 /* TEXT-only lyrics share the existing scrollport; prevent anchoring and competing CSS scroll animation. */
 .karaoke-lyrics.plain{overflow-anchor:none;scroll-behavior:auto}
+
+/* Native browser refresh must not bypass the karaoke exclusion. */
+html,body{overscroll-behavior-y:none}
+.ds-pull-refresh{position:fixed;z-index:45;top:calc(max(env(safe-area-inset-top),var(--am-tg-safe-top,0px) + var(--am-tg-content-top,0px)) + 12px);left:50%;transform:translate(-50%,var(--pull-distance,0px));opacity:var(--pull-opacity,1);display:flex;align-items:center;gap:8px;white-space:nowrap;pointer-events:none;color:var(--muted);background:var(--card);border:1px solid var(--border);border-radius:999px;padding:10px 14px;font-size:12px;box-shadow:0 6px 24px #0003}.ds-pull-refresh.armed{color:var(--accent)}.ds-pull-refresh.refreshing svg{animation:ds-pull-spin .8s linear infinite}@keyframes ds-pull-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.ds-pull-refresh.refreshing svg{animation:none}}
