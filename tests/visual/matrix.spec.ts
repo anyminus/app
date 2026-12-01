@@ -26,17 +26,18 @@ for(const {code:lang} of languages)test('application matrix '+lang,async({page})
  const artists=Array.from({length:6},(_,i)=>({author_id:String(710+i),name:'Artist '+i+' very long name'}));
  const items=[{providerTrackId:'501',title:'First search song with a long title',artist:'A long artist name, and another artist',durationMs:8000,providerLyricsFormat:'LRC'}];
  await page.route(/^https:\/\/[^/]+\/demo\/search\?/,r=>r.fulfill({json:{items,artists,nextCursor:null},headers:{'Access-Control-Allow-Origin':'*'}}));
- await page.setViewportSize({width:390,height:844});await page.goto('/#/profile');
+ await page.setViewportSize({width:390,height:844});await page.goto('/#/settings');
  await page.getByRole('combobox',{name:'Язык приложения'}).selectOption(lang);
  await expect(page.locator('html')).toHaveAttribute('lang',lang);
  for(const theme of themes){
-  if(theme==='light')await page.getByRole('button',{name:t('Сменить тему',lang),exact:true}).click();
+  if(theme==='light'){await page.goto('/#/settings');await page.getByRole('button',{name:t('Сменить тему',lang),exact:true}).click()}
+  await page.goto('/#/profile');
   for(const width of widths){
    await test.step(theme+' '+width,async()=>{
     await page.setViewportSize({width,height:width===320?664:width===768?1024:844});
     await expect(page.locator('.app')).toHaveAttribute('data-theme',theme);
     await expect(page.getByRole('heading',{name:t('Профиль',lang),exact:true})).toBeVisible();
-    await expect(page.getByRole('combobox',{name:t('Язык приложения',lang)})).toHaveValue(lang);
+    await expect(page.getByRole('combobox',{name:t('Язык приложения',lang)})).toHaveCount(0);await page.getByRole('button',{name:t('Настройки',lang),exact:true}).click();await expect(page.getByRole('combobox',{name:t('Язык приложения',lang)})).toHaveValue(lang);await geometry(page,width);await page.goto('/#/profile');
     await expect(page.getByRole('link',{name:t('Архитектура проекта',lang)})).toHaveAttribute('href','https://anyminus.github.io/app/architecture/');
     await geometry(page,width);await contrast(page);
     for(const b of await page.locator('.ds-profile .ds-settings-link').all()){const r=await b.boundingBox();expect(r!.height).toBeGreaterThanOrEqual(44)}

@@ -37,18 +37,22 @@ test('tabs restore their nested route without reopening playback',async({page})=
  await nav.getByRole('button',{name:'Профиль',exact:true}).click();await expect(page).toHaveURL(/#\/profile$/);
 });
 test('tablet portrait shell and navigation fit in both themes',async({page})=>{
- await mockApi(page);await page.setViewportSize({width:768,height:1024});await page.goto('/#/profile');
+ await mockApi(page);await page.setViewportSize({width:768,height:1024});await page.goto('/#/settings');
  const nav=page.getByRole('navigation'),app=page.locator('.app');await expect(app).toHaveCSS('max-width','720px');
  for(let i=0;i<2;i++){const b=await nav.boundingBox();expect(b!.x).toBeGreaterThanOrEqual(24);expect(b!.x+b!.width).toBeLessThanOrEqual(744);await page.getByRole('button',{name:'Сменить тему'}).click()}
 });
 
-test('profile uses grouped surfaces and accessible settings links on compact screens',async({page})=>{
+test('compact profile separates account actions and app settings',async({page})=>{
  await mockApi(page);await page.setViewportSize({width:320,height:664});await page.goto('/#/profile');
  const profile=page.locator('.ds-profile');await expect(profile.locator('.ds-profile-summary')).toBeVisible();await expect(profile.locator('.stats strong')).toHaveCount(2);
- await expect(profile.getByRole('progressbar',{name:'Кеш аудиодорожек'})).toBeVisible();
- for(const button of await profile.locator('.ds-settings-link').all()){const r=await button.boundingBox();expect(r!.height).toBeGreaterThanOrEqual(44)}
- for(const width of [320,390,540]){await page.setViewportSize({width,height:664});await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);await profile.getByRole('button',{name:'Сменить тему'}).click()}
+ await expect(profile.getByRole('progressbar',{name:'Кеш аудиодорожек'})).toHaveCount(0);await expect(profile.getByRole('combobox',{name:'Режим аудиовыхода'})).toHaveCount(0);
+ await expect(profile.getByRole('button',{name:'История',exact:true})).toHaveCount(0);
+ await profile.getByRole('button',{name:'Открыть спетые песни'}).click();await expect(page).toHaveURL(/#\/history$/);await page.getByRole('button',{name:'Назад',exact:true}).click();
+ await profile.getByRole('button',{name:'Открыть любимое'}).click();await expect(page).toHaveURL(/#\/favorites$/);await page.goto('/#/profile');
+ for(const button of await profile.locator('.ds-settings-link,.ds-profile-actions button,.ds-stat-action').all()){const r=await button.boundingBox();expect(r!.height).toBeGreaterThanOrEqual(44)}
  await profile.getByRole('button',{name:'Настройки',exact:true}).click();await expect(page).toHaveURL(/#\/settings$/);
+ await expect(page.getByRole('progressbar',{name:'Кеш аудиодорожек'})).toBeHidden();await page.locator('[data-settings-group="storage"]>summary').click();await expect(page.getByRole('progressbar',{name:'Кеш аудиодорожек'})).toBeVisible();
+ for(const width of [320,390,540]){await page.setViewportSize({width,height:664});await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);await page.getByRole('button',{name:'Сменить тему'}).click()}
 });
 
 test('lyrics notifications open a separate profile subroute with count and removal',async({page})=>{
@@ -93,7 +97,7 @@ test('profile architecture link is public and settings icons are centered',async
  const profile=page.locator('.ds-profile'),link=profile.getByRole('link',{name:'Архитектура проекта',exact:true});await expect(link).toHaveAttribute('href','https://anyminus.github.io/app/architecture/');await expect(link).toHaveAttribute('target','_blank');await expect(link).toHaveAttribute('rel','noopener noreferrer');
  await expect(profile.locator('.ds-version')).toBeVisible();await link.scrollIntoViewIfNeeded();const b=(await link.boundingBox())!,v=(await profile.locator('.ds-version').boundingBox())!;expect(b.height).toBeGreaterThanOrEqual(44);expect(b.y+b.height).toBeLessThanOrEqual(v.y);
  for(const icon of await profile.locator('.ds-settings-icon,.ds-stat-icon').all()){const box=(await icon.boundingBox())!,svg=(await icon.locator('svg').boundingBox())!;expect(Math.abs((box.x+box.width/2)-(svg.x+svg.width/2))).toBeLessThan(1);expect(Math.abs((box.y+box.height/2)-(svg.y+svg.height/2))).toBeLessThan(1)}
- const language=profile.getByRole('combobox',{name:'Язык приложения'});await language.selectOption('en');await expect(profile.getByRole('link',{name:'Project architecture',exact:true})).toHaveAttribute('href','https://anyminus.github.io/app/architecture/');
+ await profile.getByRole('button',{name:'Настройки',exact:true}).click();const language=page.getByRole('combobox',{name:'Язык приложения'});await language.selectOption('en');await page.goto('/#/profile');await expect(profile.getByRole('link',{name:'Project architecture',exact:true})).toHaveAttribute('href','https://anyminus.github.io/app/architecture/');
 });
 
 

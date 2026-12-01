@@ -10,7 +10,7 @@ export function createOutputWatchdog(){
   if(!last||now-last.now>500||now<=last.now||position<last.position-.01){reset();last={position,now};started=now;return false}
   const delta=position-last.position;
   last={position,now};
-  if(now-started<1200)return false;
+  if(now-started<400)return false;
   shortStalls=shortStalls.filter(at=>now-at<=12000);
   if(delta>.005){
    if(stalledAt!==null&&now-stalledAt>=240)shortStalls.push(now);
@@ -18,7 +18,7 @@ export function createOutputWatchdog(){
    if(shortStalls.length>=2){reset();return true}
   }else{
    if(stalledAt===null)stalledAt=now;
-   if(now-stalledAt>=1800){reset();return true}
+   if(now-stalledAt>=640){reset();return true}
   }
   return false;
  }

@@ -20,7 +20,7 @@ test('audio session is prepared for playback and gain graph emits a nonzero sign
 
 test('migrates old experiments to one high-quality CarPlay route',async({page})=>{
  await page.addInitScript(()=>{if(!localStorage.getItem('migration-test')){localStorage.setItem('anyminus:carplay-experiment-device-v2','carplay-aac-44');localStorage.setItem('migration-test','1')}});
- await mockApi(page);await page.goto('/#/profile');
+ await mockApi(page);await page.goto('/?diagnostics=1#/settings');
  const select=page.getByRole('combobox',{name:'Режим аудиовыхода',exact:true});
  await expect(select).toHaveValue('carplay-native-close');
  await expect(select.locator('option')).toHaveCount(3);await expect(select.locator('option[value="carplay"]')).toHaveCount(0);
@@ -33,7 +33,7 @@ test('CarPlay Native uses ordinary local PCM audio with a closed Web Audio conte
   localStorage.setItem('anyminus:carplay-experiment-device-v2','carplay-native-close');const session={type:'auto'};Object.defineProperty(navigator,'audioSession',{configurable:true,value:session});Reflect.set(window,'__nativeSession',session);
   const contexts:AudioContext[]=[];const orig=AudioContext.prototype.createGain;AudioContext.prototype.createGain=function(){if(!contexts.includes(this))contexts.push(this);return orig.call(this)};Reflect.set(window,'__nativeContexts',contexts);
  });
- const api=await mockApi(page);await page.goto('/#/profile');await expect(page.getByRole('combobox',{name:'Режим аудиовыхода',exact:true})).toHaveValue('carplay-native-close');
+ const api=await mockApi(page);await page.goto('/?diagnostics=1#/settings');await expect(page.getByRole('combobox',{name:'Режим аудиовыхода',exact:true})).toHaveValue('carplay-native-close');
  await page.getByRole('navigation').getByRole('button',{name:'Главная',exact:true}).click();await page.getByRole('button',{name:'Test song one',exact:true}).click();
  await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible({timeout:15000});
  const audio=page.locator('audio[data-native-mix]');await expect(audio).toHaveCount(1);
@@ -88,7 +88,7 @@ test('auto mode does not expose manual stutter button with hidden route and norm
 });
 test('legacy low-quality CarPlay preference migrates to high quality',async({page})=>{
  await page.addInitScript(()=>localStorage.setItem('anyminus:audio-output-mode','carplay'));
- await mockApi(page);await page.goto('/#/profile');await expect(page.getByRole('combobox',{name:'Режим аудиовыхода',exact:true})).toHaveValue('carplay-native-close');
+ await mockApi(page);await page.goto('/?diagnostics=1#/settings');await expect(page.getByRole('combobox',{name:'Режим аудиовыхода',exact:true})).toHaveValue('carplay-native-close');
 });
 
 test('original karaoke bypasses DSP at zero pitch and normal speed, including after changing both controls',async({page})=>{

@@ -37,7 +37,7 @@ test('completed stems survive reload, still require playback grant, and profile 
  const api=await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();const slider=page.getByRole('slider',{name:'Позиция песни'});await expect(slider).toBeEnabled({timeout:15000});expect(api.media).toBe(2);
  const grants=api.requests.filter(p=>p==='/demo/catalog/playback').length;
  await page.reload();await expect(slider).toBeEnabled({timeout:15000});expect(api.media).toBe(2);expect(api.requests.filter(p=>p==='/demo/catalog/playback').length).toBeGreaterThan(grants);
- await page.getByRole('button',{name:'Назад',exact:true}).click();await page.getByRole('navigation').getByRole('button',{name:'Профиль',exact:true}).click();
+ await page.getByRole('button',{name:'Назад',exact:true}).click();await page.goto('/#/settings');await page.locator('[data-settings-group="storage"]>summary').click();
  await expect(page.getByRole('region',{name:'Кеш аудиодорожек'})).toContainText('/ 300 МБ');const clear=page.getByRole('button',{name:'Очистить кеш',exact:true});await expect(clear).toBeEnabled();await clear.click();await expect(clear).toBeDisabled();
  await page.getByRole('navigation').getByRole('button',{name:'Главная',exact:true}).click();await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(slider).toBeEnabled({timeout:15000});expect(api.media).toBe(4);
 });
@@ -85,5 +85,5 @@ test('v1 compressed stems migrate in place, survive age and avoid new media GETs
  await page.addInitScript(async()=>{const raw=sessionStorage.getItem('cache-migration-test');if(!raw)return;sessionStorage.removeItem('cache-migration-test');const pending=new Promise<void>((resolve,reject)=>{const del=indexedDB.deleteDatabase('anyminus-stems-v1');del.onerror=()=>reject(del.error);del.onsuccess=()=>{const req=indexedDB.open('anyminus-stems-v1',1);req.onupgradeneeded=()=>req.result.createObjectStore('stems',{keyPath:'key'});req.onerror=()=>reject(req.error);req.onsuccess=()=>{const db=req.result,tx=db.transaction('stems','readwrite');for(const e of JSON.parse(raw))tx.objectStore('stems').put({...e,data:new Blob([new Uint8Array(e.data)])});tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>reject(tx.error)}}});Reflect.set(window,'__migrationSeed',pending);});
  await page.goto('/#/home');await page.evaluate(()=>Reflect.get(window,'__migrationSeed'));await page.getByRole('button',{name:'Test song one',exact:true}).click();
  await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:20000});expect(api.media).toBe(2);
- await page.getByRole('button',{name:'Назад',exact:true}).click();await page.getByRole('navigation').getByRole('button',{name:'Профиль',exact:true}).click();await expect(page.getByRole('region',{name:'Кеш аудиодорожек'})).toContainText('Сохранено дорожек: 2 / 2');
+ await page.getByRole('button',{name:'Назад',exact:true}).click();await page.goto('/#/settings');await page.locator('[data-settings-group="storage"]>summary').click();await expect(page.getByRole('region',{name:'Кеш аудиодорожек'})).toContainText('Сохранено дорожек: 2 / 2');
 });

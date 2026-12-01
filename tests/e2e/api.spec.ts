@@ -114,7 +114,7 @@ test('rejected Telegram initData blocks creation without auto-enqueue',async({pa
  const api=await mockApi(page,'rejected');await page.goto('/#/search');await page.getByRole('textbox',{name:'Поиск песни'}).fill('Test song two');await page.getByRole('button',{name:'Test song two',exact:true}).click();await expect(page.getByRole('button',{name:'Создать караоке'})).toHaveCount(0);expect(api.enqueued).toBe(0);
 });
 test('verified Telegram session displays profile and logout blocks creation',async({page})=>{
- const api=await mockApi(page,'accepted');await page.goto('/#/profile');await expect(page.getByRole('heading',{name:'Test Telegram'})).toBeVisible();await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();await page.getByRole('button',{name:'Выйти из аккаунта'}).click();await expect(page.getByRole('button',{name:'Войти через Telegram'})).toHaveCount(0);await expect(page.getByRole('button',{name:'Повторить',exact:true})).toBeVisible();await page.getByRole('navigation').getByRole('button',{name:'Поиск'}).click();await page.getByRole('textbox',{name:'Поиск песни'}).fill('Test song two');await page.getByRole('button',{name:'Test song two',exact:true}).click();await expect(page.getByRole('button',{name:'Создать караоке'})).toHaveCount(0);expect(api.enqueued).toBe(0);
+ const api=await mockApi(page,'accepted');await page.goto('/#/profile');await expect(page.getByRole('heading',{name:'Test Telegram'})).toBeVisible();await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();await page.getByRole('button',{name:'Выйти из аккаунта',exact:true}).click();await page.getByRole('dialog',{name:'Выйти из аккаунта'}).getByRole('button',{name:'Выйти',exact:true}).click();await expect(page.getByRole('button',{name:'Войти через Telegram'})).toHaveCount(0);await expect(page.getByRole('button',{name:'Повторить',exact:true})).toBeVisible();await page.getByRole('navigation').getByRole('button',{name:'Поиск'}).click();await page.getByRole('textbox',{name:'Поиск песни'}).fill('Test song two');await page.getByRole('button',{name:'Test song two',exact:true}).click();await expect(page.getByRole('button',{name:'Создать караоке'})).toHaveCount(0);expect(api.enqueued).toBe(0);
 });
 test('browser OIDC callback validates stored state and restores profile',async({page})=>{
  const api=await mockApi(page);let exchanged=0;
@@ -126,7 +126,7 @@ test('browser OIDC callback validates stored state and restores profile',async({
   exchanged++;expect(r.request().postDataJSON()).toEqual({code:'fixture',state:'fixture-state',verifier:'v'.repeat(43)});
   await r.fulfill({json:{accessToken:'test-telegram-only',tokenType:'Bearer',expiresIn:1800,name:'Browser Telegram',photoUrl:'https://cdn4.telesco.pe/file/avatar.jpg'},headers});
  });
- await page.goto('/?code=fixture&state=fixture-state');await expect(page.getByRole('heading',{name:'Browser Telegram'})).toBeVisible();await expect(page.locator('.profile-avatar-photo')).toHaveAttribute('src','https://cdn4.telesco.pe/file/avatar.jpg');expect(exchanged).toBe(1);expect(new URL(page.url()).search).toBe('');expect(await page.evaluate(()=>sessionStorage.getItem('anyminus:telegram-oidc-pending'))).toBeNull();expect(api.enqueued).toBe(0);await page.reload();await expect(page.getByRole('heading',{name:'Browser Telegram'})).toBeVisible();await expect(page.locator('.profile-avatar-photo')).toBeVisible();expect(exchanged).toBe(1);await page.getByRole('button',{name:'Выйти из аккаунта'}).click();await expect(page.getByRole('button',{name:'Войти через Telegram'})).toBeVisible();await expect(page.locator('.profile-avatar-photo')).toHaveCount(0);await page.reload();await expect(page.getByRole('button',{name:'Войти через Telegram'})).toBeVisible();
+ await page.goto('/?code=fixture&state=fixture-state');await expect(page.getByRole('heading',{name:'Browser Telegram'})).toBeVisible();await expect(page.locator('.profile-avatar-photo')).toHaveAttribute('src','https://cdn4.telesco.pe/file/avatar.jpg');expect(exchanged).toBe(1);expect(new URL(page.url()).search).toBe('');expect(await page.evaluate(()=>sessionStorage.getItem('anyminus:telegram-oidc-pending'))).toBeNull();expect(api.enqueued).toBe(0);await page.reload();await expect(page.getByRole('heading',{name:'Browser Telegram'})).toBeVisible();await expect(page.locator('.profile-avatar-photo')).toBeVisible();expect(exchanged).toBe(1);await page.getByRole('button',{name:'Выйти из аккаунта',exact:true}).click();await page.getByRole('dialog',{name:'Выйти из аккаунта'}).getByRole('button',{name:'Выйти',exact:true}).click();await expect(page.getByRole('button',{name:'Войти через Telegram'})).toBeVisible();await expect(page.locator('.profile-avatar-photo')).toHaveCount(0);await page.reload();await expect(page.getByRole('button',{name:'Войти через Telegram'})).toBeVisible();
 });
 test('browser OIDC callback without matching pending state never exchanges',async({page})=>{
  await mockApi(page);let calls=0;await page.route(/^https:\/\/[^/]+\/v1\/auth\/telegram\/exchange$/,r=>{calls++;return r.abort()});
@@ -268,7 +268,7 @@ test('Mini App restores verified tab session on reload even when launch data dis
  await expect(page.getByRole('heading',{name:'Test Telegram'})).toBeVisible();expect(exchanges).toBe(1);
  expect(await page.evaluate(()=>sessionStorage.getItem('anyminus:telegram-browser-session-v1'))).toBeNull();
  expect(await page.evaluate(()=>Object.keys(localStorage).some(k=>localStorage.getItem(k)?.includes('test-telegram-only')))).toBe(false);
- await page.getByRole('button',{name:'Выйти из аккаунта'}).click();expect(await page.evaluate(()=>sessionStorage.getItem('anyminus:telegram-mini-session-v1'))).toBeNull();
+ await page.getByRole('button',{name:'Выйти из аккаунта',exact:true}).click();await page.getByRole('dialog',{name:'Выйти из аккаунта'}).getByRole('button',{name:'Выйти',exact:true}).click();expect(await page.evaluate(()=>sessionStorage.getItem('anyminus:telegram-mini-session-v1'))).toBeNull();
 });
 test('Mini App does not restore a session for a different launch signature',async({page})=>{
  await mockApi(page,'accepted');let exchanges=0;
@@ -283,7 +283,7 @@ test('Mini App native chrome follows app theme',async({page})=>{
  await mockApi(page,'accepted');
  await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__chromeColors') as string[])).toContain('header:#101019');
- await page.getByRole('button',{name:'Сменить тему'}).click();
+ await page.getByRole('button',{name:'Настройки',exact:true}).click();await page.getByRole('button',{name:'Сменить тему'}).click();
  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__chromeColors') as string[])).toContain('header:#f8f7fc');
 });
 
@@ -334,7 +334,7 @@ test('first authenticated profile imports guest once and returning login does no
  await page.evaluate(()=>{localStorage.setItem('anyminus:real-favorites','["103"]');localStorage.setItem('anyminus:search-history-v1','["Unrelated guest"]')});
  await page.reload();await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();expect(mock.profileBootstraps).toBe(1);expect(mock.profileValues['anyminus:real-favorites']).toBe('["101"]');
  await page.getByRole('navigation').getByRole('button',{name:'Любимое'}).click();await expect(page.getByText('Песни · 1')).toBeVisible();
- await page.getByRole('navigation').getByRole('button',{name:'Профиль'}).click();await page.getByRole('button',{name:'Выйти из аккаунта'}).click();expect(await page.evaluate(()=>localStorage.getItem('anyminus:real-favorites'))).toBe('["103"]');
+ await page.getByRole('navigation').getByRole('button',{name:'Профиль'}).click();await page.getByRole('button',{name:'Выйти из аккаунта',exact:true}).click();await page.getByRole('dialog',{name:'Выйти из аккаунта'}).getByRole('button',{name:'Выйти',exact:true}).click();expect(await page.evaluate(()=>localStorage.getItem('anyminus:real-favorites'))).toBe('["103"]');
 });
 
 
@@ -479,4 +479,12 @@ test('new same-origin browser tab restores a device session after another tab co
   // The full-screen track player hides bottom navigation. Open the public profile route in the same tab, without reloading or bypassing auth.
   await other.evaluate(()=>{location.hash='#/profile'});await expect(other).toHaveURL(/#\/profile$/);await expect(other.getByRole('heading',{name:'Browser Telegram'})).toBeVisible();expect(renewals).toBe(1);
  }finally{releaseEnrollment();await other.close()}
+});
+
+
+test('account profile name saves to server and logout confirmation can be cancelled',async({page})=>{
+ const api=await mockApi(page,'accepted');await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();
+ await page.getByRole('button',{name:'Редактировать профиль'}).click();await page.getByRole('textbox',{name:'Имя',exact:true}).fill('My stage name');await page.getByRole('button',{name:'Сохранить',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'My stage name',exact:true})).toBeVisible();await expect.poll(()=>api.profileValues['anyminus:name']).toBe(JSON.stringify('My stage name'));
+ await page.reload();await expect(page.getByRole('heading',{name:'My stage name',exact:true})).toBeVisible();await page.getByRole('button',{name:'Выйти из аккаунта',exact:true}).click();await page.getByRole('dialog',{name:'Выйти из аккаунта'}).getByRole('button',{name:'Отмена',exact:true}).click();await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();
 });

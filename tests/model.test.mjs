@@ -338,3 +338,5 @@ test('all public share URLs are context-bound and never fall back to web in Mini
  assert.equal(appShareUrl('/track/invalid','mini',href,{}),null);
  assert.equal(appShareUrl('/recording-preset?data=invalid','mini',href,{}),null);
 });
+
+test('continuous eligible playback clock stall is detected within 720 ms after warmup',()=>{const w=createOutputWatchdog();for(let n=0;n<=1600;n+=80)assert.equal(w.sample(n/1000,n),false);let detected=0;for(let n=1680;n<=2320;n+=80)if(w.sample(1.6,n)){detected=n;break}assert.equal(detected,2320)});

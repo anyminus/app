@@ -198,13 +198,13 @@ test('pitch and speed stepper buttons stay inside their own panels across viewpo
 test('bright background is on by default and cover and profile share a persistent setting',async({page})=>{
  await mockApi(page);await page.emulateMedia({reducedMotion:'no-preference'});await page.goto('/');
  const nav=page.getByRole('navigation'),setting=page.getByRole('checkbox',{name:'Яркий фон в плеере'}),screen=page.getByRole('region',{name:'Плеер караоке'}),cover=page.getByRole('button',{name:'Фон из обложки',exact:true}),background=screen.locator('.karaoke-cover-background');
- await nav.getByRole('button',{name:'Профиль',exact:true}).click();await expect(setting).toBeChecked();
+ await page.goto('/#/settings');await expect(setting).toBeChecked();
  await nav.getByRole('button',{name:'Главная',exact:true}).click();await page.getByRole('button',{name:'Test song one',exact:true}).click();
  await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:15000});await expect(cover).toHaveAttribute('aria-pressed','true');await expect(background).toHaveCSS('opacity','1');await expect(background).toHaveCSS('transition-duration','0.6s');
  await cover.click();await expect(cover).toHaveAttribute('aria-pressed','false');await expect(background).toHaveCSS('opacity','0');await expect(background.locator('img')).toHaveCount(1);
- await page.getByRole('button',{name:'Назад',exact:true}).click();await nav.getByRole('button',{name:'Профиль',exact:true}).click();await expect(setting).not.toBeChecked();await page.reload();await expect(setting).not.toBeChecked();
+ await page.getByRole('button',{name:'Назад',exact:true}).click();await page.goto('/#/settings');await expect(setting).not.toBeChecked();await page.reload();await expect(setting).not.toBeChecked();
  await setting.check();await nav.getByRole('button',{name:'Главная',exact:true}).click();await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(background).toHaveCSS('opacity','1',{timeout:15000});
- await cover.click();await expect(background).toHaveCSS('opacity','0');await cover.click();await expect(background).toHaveCSS('opacity','1');await page.getByRole('button',{name:'Назад',exact:true}).click();await nav.getByRole('button',{name:'Профиль',exact:true}).click();await expect(setting).toBeChecked();
+ await cover.click();await expect(background).toHaveCSS('opacity','0');await cover.click();await expect(background).toHaveCSS('opacity','1');await page.getByRole('button',{name:'Назад',exact:true}).click();await page.goto('/#/settings');await expect(setting).toBeChecked();
 });
 
 test('player tour replaces individual mixer help without changing playback',async({page})=>{

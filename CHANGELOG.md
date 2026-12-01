@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Compact profile with clickable statistics, settings and sign-out icons, confirmed sign-out, editable account name; move appearance, lyrics and cache to separate settings, hide technical audio diagnostics behind explicit debug query. Reduce continuous playback watchdog threshold to 640ms after 400ms warmup. Avatar upload and unique username pending backend work. CI pending; no release.
 - Unify public share link generation for songs, artists and recording presets; Telegram context (including late SDK evidence) only emits startapp links, never web fallback. Browser keeps web URLs, invalid/unknown targets disable send/copy; preserve settings/time and version matching. Add Storybook and E2E tests; correct #440 long-list swipe mock to keep song detail rather than start playback. CI/device pending; no release.
 - Replace the whole-page 450-element swipe-back preview cutoff with a bounded visible-viewport snapshot for long lists, preserving scroll geometry and safe public covers. No blank sliding background when a previous snapshot is unavailable. Storybook and E2E updated; CI/device verification pending. No release.
 - Use Telegram native BackButton for nested Mini App pages, restore native close on tab roots, and suppress duplicate page arrows only after successful native setup. Preserve browser/legacy navigation, modal dismissal and local video capture/results. Storybook/E2E added; device verification pending. No release.
