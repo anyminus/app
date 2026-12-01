@@ -19,6 +19,8 @@ async function open(page:Page,name:string){
 }
 for(const name of stories)test('Storybook '+name,async({page})=>{
  await open(page,name);
+ if(name==='Controls'||name==='ControlsLight'){const danger=page.getByRole('button',{name:'Delete playlist',exact:true});await expect(danger).toHaveClass('danger-button');const bounds=await danger.boundingBox();expect(bounds!.height).toBeGreaterThanOrEqual(48);await expect(danger).toHaveCSS('padding-left','16px');await expect(danger).toHaveCSS('padding-right','16px');}
+
  if(name==='TitleTypography'||name==='TitleTypographyLight'){
   const artist=page.locator('.ds-artist-card-compact .search-artist-info strong');
   await expect(artist).toHaveText('Король и Шут');

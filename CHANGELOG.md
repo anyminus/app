@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Migrate remaining standard catalog, playlist, song-end and profile sync actions to shared Button; add destructive variant and accessible contextual help dismissal.
+
 - Preserve untouched profile fields during concurrent editing, cancel outstanding identity requests on account exit and test independent sessions and re-login.
 
 - Strip browser-generated private JPEG metadata before avatar upload and show actionable profile save errors. Add Safari-style metadata regression tests.

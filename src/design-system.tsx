@@ -11,9 +11,9 @@ export function NavigationItem({active,label,icon,onClick}:{active:boolean;label
  return <button type="button" className={active?'active':''} aria-current={active?'page':undefined} onClick={onClick}><span className="ds-nav-indicator" aria-hidden="true">{icon}</span><span className="ds-nav-label">{label}</span></button>
 }
 
-type ButtonProps=ComponentPropsWithoutRef<'button'>&{variant?:'primary'|'secondary';busy?:boolean};
+type ButtonProps=ComponentPropsWithoutRef<'button'>&{variant?:'primary'|'secondary'|'danger';busy?:boolean};
 export function Button({variant='primary',busy=false,disabled,type='button',className='',children,...props}:ButtonProps){
- return <button {...props} type={type} className={variant+(className?' '+className:'')} disabled={disabled||busy} aria-busy={busy||undefined}>{children}</button>
+ return <button {...props} type={type} className={(variant==='danger'?'danger-button':variant)+(className?' '+className:'')} disabled={disabled||busy} aria-busy={busy||undefined}>{children}</button>
 }
 type IconButtonProps=Omit<ComponentPropsWithoutRef<'button'>,'aria-label'>&{label:string;active?:boolean};
 export function IconButton({label,active,type='button',className='',children,...props}:IconButtonProps){

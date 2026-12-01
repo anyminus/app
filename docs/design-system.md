@@ -276,3 +276,6 @@ Use the existing profile sheet as a separate crop step, with a circular preview 
 
 ## Artist and song title typography
 Apply the shared keepTitleWords presentation helper to displayed artist names and song titles. Bind standalone short conjunctions/prepositions to the following word with a nonbreaking space (e.g. Король / и Шут). Preserve spelling, punctuation, original metadata, routes, search keys and explicit accessibility labels. Keep native line clamping and ellipsis; emergency breaking may remain for a group too wide for its container. This is typography, not a catalog normalization rule. Test actual rendered line geometry in both themes.
+
+## Shared action migration, pass 2
+Use Button for standard primary, secondary and destructive actions, preserving legacy class names (danger maps to danger-button) and existing handlers. Do not migrate dedicated playback/camera/inline-link controls blindly. Contextual help retains native dialog and anchor placement; close/confirmation use 44px minimum targets and dismiss restores focus to the initiating control when present. Both-theme Controls stories cover the destructive variant. Remaining specialized controls, full localization and physical accessibility acceptance are separate tasks.
