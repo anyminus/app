@@ -8,9 +8,27 @@ test('profile identity persists and rejects a taken username',async({page})=>{
  await expect(dialog.getByRole('alert')).toHaveText('Этот username уже занят');
  await dialog.getByRole('textbox',{name:'Username'}).fill('Singer_42');
  await dialog.getByLabel('Выбрать фото',{exact:true}).setInputFiles({name:'avatar.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGOcppHCgA0wYRUdtBIA54YBMulAnr4AAAAASUVORK5CYII=','base64')});
- await expect(dialog.locator('.ds-identity-photo img')).toBeVisible();
+ const crop=page.getByRole('dialog',{name:'Кадрирование фото'});await expect(crop).toBeVisible();await expect(crop.getByRole('slider')).toHaveCount(0);await crop.getByRole('button',{name:'Использовать фото'}).click();await expect(dialog.locator('.ds-identity-photo img')).toBeVisible();
  await dialog.getByRole('button',{name:'Сохранить',exact:true}).click();
  await expect(dialog).toHaveCount(0);await expect(page.getByText('@Singer_42',{exact:true})).toBeVisible();
  await page.reload();await expect(page.getByText('@Singer_42',{exact:true})).toBeVisible();await expect(page.locator('.ds-profile-summary .profile-avatar-photo')).toHaveAttribute('src',/^data:image\/jpeg;base64,/);
  await edit.click();dialog=page.getByRole('dialog',{name:'Редактировать профиль'});await dialog.getByRole('textbox',{name:'Username'}).fill('');await dialog.getByRole('button',{name:'Удалить фото'}).click();await dialog.getByRole('button',{name:'Сохранить',exact:true}).click();await expect(dialog).toHaveCount(0);await expect(page.getByText('@Singer_42',{exact:true})).toHaveCount(0);
+});
+
+test('avatar crop supports dragging, pinch and cancellation without uploading until profile save',async({page})=>{
+ await mockApi(page,'accepted');await page.setViewportSize({width:390,height:844});await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();
+ let posts=0;page.on('request',req=>{if(req.method()==='POST'&&req.url().endsWith('/v1/profile/identity'))posts++});
+ await page.getByRole('button',{name:'Редактировать профиль',exact:true}).click();
+ const edit=page.getByRole('dialog',{name:'Редактировать профиль'});await edit.getByRole('textbox',{name:'Username'}).fill('Crop_test');
+ const photo=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=800;c.height=400;const x=c.getContext('2d')!;x.fillStyle='#c33';x.fillRect(0,0,400,400);x.fillStyle='#36c';x.fillRect(400,0,400,400);return c.toDataURL('image/png').split(',')[1]});
+ const file={name:'crop.png',mimeType:'image/png',buffer:Buffer.from(photo,'base64')};
+ await edit.getByLabel('Выбрать фото',{exact:true}).setInputFiles(file);
+ const crop=page.getByRole('dialog',{name:'Кадрирование фото'}),stage=crop.getByRole('group',{name:'Область кадрирования фото'});
+ await expect(stage).toBeVisible();await expect(stage).toHaveAttribute('data-zoom','1.000');
+ const b=(await stage.boundingBox())!;await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width*.7,b.y+b.height/2,{steps:5});await page.mouse.up();await expect.poll(async()=>Number(await stage.getAttribute('data-crop-x'))).toBeLessThan(.5);
+ await stage.evaluate(el=>{const r=el.getBoundingClientRect();const fire=(type:string,id:number,x:number)=>el.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerType:'touch',pointerId:id,clientX:r.left+r.width*x,clientY:r.top+r.height*.5}));fire('pointerdown',31,.35);fire('pointerdown',32,.65);fire('pointermove',32,.85);fire('pointerup',32,.85);fire('pointerup',31,.35)});
+ await expect.poll(async()=>Number(await stage.getAttribute('data-zoom'))).toBeGreaterThan(1.4);
+ await crop.getByRole('button',{name:'Отмена',exact:true}).click();await expect(edit.getByRole('textbox',{name:'Username'})).toHaveValue('Crop_test');await expect(edit.locator('.ds-identity-photo img')).toHaveCount(0);expect(posts).toBe(0);
+ await edit.getByLabel('Выбрать фото',{exact:true}).setInputFiles(file);await expect(stage).toHaveAttribute('data-zoom','1.000');await crop.getByRole('button',{name:'Увеличить фото'}).click();await expect(stage).toHaveAttribute('data-zoom','1.250');await crop.getByRole('button',{name:'Использовать фото'}).click();await expect(edit.locator('.ds-identity-photo img')).toHaveAttribute('src',/^data:image\/jpeg;base64,/);expect(posts).toBe(0);
+ await edit.getByRole('button',{name:'Сохранить',exact:true}).click();await expect(page.getByText('@Crop_test',{exact:true})).toBeVisible();expect(posts).toBe(1);
 });

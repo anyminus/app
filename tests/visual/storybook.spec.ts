@@ -19,6 +19,8 @@ async function open(page:Page,name:string){
 }
 for(const name of stories)test('Storybook '+name,async({page})=>{
  await open(page,name);
+ if(name==='ProfileAvatarCrop'||name==='ProfileAvatarCropLight'){await expect(page.locator('.ds-avatar-crop-stage')).toBeVisible();await expect(page.locator('.ds-avatar-crop-mask')).toBeVisible();await expect(page.getByRole('slider')).toHaveCount(0);await expect(page.getByRole('button',{name:'Use photo',exact:true})).toBeVisible();}
+
  if(name==='AccessibleLargeText'||name==='AccessibleLargeTextLight'){const content=page.locator('.app[data-text-scale="200"]');await expect(content.getByRole('combobox',{name:'Interface text size'})).toHaveValue('200');const button=content.locator('button.primary,button.secondary').first();await expect(button).toHaveCSS('font-size','32px');expect(await content.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);await expect(content.getByRole('alert')).toBeVisible();}
  if(name==='PlayerControls'||name==='PlayerControlsLight'){for(const button of await page.locator('.ds-stepper .pitch-buttons button,.ds-capture-action,.ds-dialog-heading button').all()){const b=(await button.boundingBox())!;expect(b.height).toBeGreaterThanOrEqual(44);expect(b.width).toBeGreaterThanOrEqual(44);}}
 

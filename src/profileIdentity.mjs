@@ -35,3 +35,11 @@ export function encodeAvatar(image,width,height,zoom=1,x=.5,y=.5){
  }
  throw Error('avatar too large');
 }
+
+// Gesture coordinates are fractions of the circular crop diameter relative to its center.
+export function transformAvatarCrop(width,height,state,from,to,factor=1){
+ const prev=avatarCrop(width,height,state.zoom,state.x,state.y),zoom=Math.max(1,Math.min(5,state.zoom*factor)),side=Math.min(width,height)/zoom;
+ const cx=prev.sx+prev.side/2+from.x*prev.side-to.x*side,cy=prev.sy+prev.side/2+from.y*prev.side-to.y*side;
+ const next=avatarCrop(width,height,zoom,cx/width,cy/height);
+ return {zoom,x:(next.sx+side/2)/width,y:(next.sy+side/2)/height};
+}

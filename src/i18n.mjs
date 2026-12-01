@@ -1,6 +1,14 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+ "Кадрирование фото":["Crop photo","Foto zuschneiden","Recortar foto","Περικοπή φωτογραφίας"],
+ "Область кадрирования фото":["Photo crop area","Fotoausschnitt","Área de recorte","Περιοχή περικοπής"],
+ "Перемещайте фото пальцем и меняйте масштаб двумя пальцами.":["Drag the photo and pinch to zoom.","Foto verschieben und mit zwei Fingern zoomen.","Arrastra la foto y pellizca para ampliar.","Σύρετε τη φωτογραφία και κάντε ζουμ με δύο δάχτυλα."],
+ "Уменьшить фото":["Zoom out","Verkleinern","Alejar","Σμίκρυνση"],
+ "Сбросить кадр":["Reset crop","Ausschnitt zurücksetzen","Restablecer recorte","Επαναφορά περικοπής"],
+ "Увеличить фото":["Zoom in","Vergrößern","Acercar","Μεγέθυνση"],
+ "Использовать фото":["Use photo","Foto verwenden","Usar foto","Χρήση φωτογραφίας"],
+
  "Размер текста интерфейса":["Interface text size","Textgröße der Oberfläche","Tamaño del texto de la interfaz","Μέγεθος κειμένου διεπαφής"],
  "Выбрать фото":["Choose photo","Foto auswählen","Elegir foto","Επιλογή φωτογραφίας"],
  "Удалить фото":["Remove photo","Foto entfernen","Eliminar foto","Αφαίρεση φωτογραφίας"],

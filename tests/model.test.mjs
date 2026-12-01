@@ -369,3 +369,12 @@ test('generated alignment validates complete source order and falls back without
  }
  assert.equal(normalizeStoredLyrics({...p,timingOrigin:undefined},1000).lines.length,0);
 });
+
+import {transformAvatarCrop} from '../src/profileIdentity.mjs';
+test('avatar crop gestures clamp source boundaries and preserve pinch anchor',()=>{
+ const initial={zoom:1,x:.5,y:.5};
+ const moved=transformAvatarCrop(800,400,initial,{x:0,y:0},{x:1,y:1});assert.equal(moved.x,.25);assert.equal(moved.y,.5);
+ const next=transformAvatarCrop(800,400,initial,{x:.1,y:0},{x:.1,y:0},2);assert.equal(next.zoom,2);assert.ok(Math.abs(next.x-.525)<1e-10);
+ const max=transformAvatarCrop(800,400,initial,{x:0,y:0},{x:0,y:0},99);assert.equal(max.zoom,5);
+ const min=transformAvatarCrop(800,400,max,{x:0,y:0},{x:0,y:0},.001);assert.equal(min.zoom,1);
+});

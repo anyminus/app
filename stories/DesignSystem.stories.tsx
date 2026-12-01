@@ -1,5 +1,6 @@
 import {useLayoutEffect,useRef,useState} from 'react';
 import {SongEndPanel} from '../src/SongEndPanel';
+import {AvatarCropEditor} from '../src/AvatarCropEditor';
 import {ProfileIdentityEditor} from '../src/ProfileIdentityEditor';
 import {LyricsRequestAction} from '../src/LyricsRequestAction';
 import {ShareLinkField} from '../src/ShareLinkField';
@@ -93,3 +94,7 @@ export const SongFinishedLight:StoryObj<typeof meta>={...SongFinished,decorators
 
 export const AccessibleLargeText:StoryObj<typeof meta>={args:{title:'Large text · 200%',children:<div className="app dark" data-text-scale={200} style={{width:288,maxWidth:'100%',minHeight:0,display:'grid',gap:12}}><ScreenHeader title="Accessibility" primary/><SettingsGroup title="Appearance"><TextScaleSetting value={200} onChange={()=>{}} label="Interface text size"/><SettingsLink icon={<Sun/>} label="Change theme" value="Dark" onClick={()=>{}}/></SettingsGroup><Button>Replay a song with an unusually long title</Button><LoadingState inline>Loading songs…</LoadingState><ErrorState inline>Connection interrupted. Please try again.</ErrorState></div>}};
 export const AccessibleLargeTextLight:StoryObj<typeof meta>={...AccessibleLargeText,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>],args:{...AccessibleLargeText.args,children:<div className="app light" data-text-scale={200} style={{width:288,maxWidth:'100%',minHeight:0,display:'grid',gap:12}}><ScreenHeader title="Accessibility" primary/><SettingsGroup title="Appearance"><TextScaleSetting value={200} onChange={()=>{}} label="Interface text size"/></SettingsGroup><Button variant="secondary">A long secondary action</Button><ErrorState inline>Connection interrupted.</ErrorState></div>}};
+
+function AvatarCropExample(){const [photo,setPhoto]=useState<HTMLImageElement|null>(null);useLayoutEffect(()=>{const img=new Image();let alive=true;img.onload=()=>{if(alive)setPhoto(img)};const c=document.createElement('canvas');c.width=640;c.height=480;const ctx=c.getContext('2d')!;ctx.fillStyle='#625576';ctx.fillRect(0,0,640,480);ctx.fillStyle='#cf9a79';ctx.fillRect(0,0,210,480);ctx.fillStyle='#628b99';ctx.fillRect(430,0,210,480);ctx.fillStyle='#e7d5bd';ctx.beginPath();ctx.arc(320,190,92,0,Math.PI*2);ctx.fill();ctx.fillRect(225,300,190,180);img.src=c.toDataURL();return()=>{alive=false}},[]);return photo?<AvatarCropEditor source={photo} onConfirm={()=>{}} onCancel={()=>{}}/>:null}
+export const ProfileAvatarCrop:StoryObj<typeof meta>={args:{title:'Avatar crop',children:<AvatarCropExample/>}};
+export const ProfileAvatarCropLight:StoryObj<typeof meta>={...ProfileAvatarCrop,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};
