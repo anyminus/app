@@ -78,7 +78,16 @@ jobs:
               sudo mv "$source" "$source.disabled"
             fi
           done
-          npx playwright install --with-deps chromium
+          for attempt in 1 2 3; do
+            if npx playwright install --with-deps chromium; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            echo "Browser/dependency installation failed (attempt $attempt/3); retrying."
+            sleep $((attempt * 10))
+          done
       - name: Run E2E shard ${{ matrix.shard }}/2
         run: npm run test:e2e -- --fully-parallel --workers=2 --shard=${{ matrix.shard }}/2
       - run: npm run build-storybook

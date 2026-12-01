@@ -14,9 +14,9 @@ export function usePullRefresh(root:RefObject<HTMLDivElement|null>,enabled:boole
   const blocked=()=>!!document.querySelector(modal)||document.body.classList.contains('karaoke-open');
   function reset(){drag=null;window.clearTimeout(timer);timer=0;refreshing=false;setState(idle)}
   function start(e:TouchEvent){
-   if(refreshing)return;if(e.touches.length!==1||blocked()||window.scrollY>1||e.defaultPrevented){reset();return}
+   if(refreshing)return;drag=null;if(e.touches.length!==1||blocked()||window.scrollY>1||e.defaultPrevented){reset();return}
    const target=e.target;if(!(target instanceof Element)||target.closest(excluded)||!app!.querySelector(':scope > .content')?.contains(target))return;
-   for(let p=target;p&&p!==app;p=p.parentElement){if(p instanceof HTMLElement&&p.scrollTop>1)return}
+   for(let p:Element|null=target;p&&p!==app;p=p.parentElement){if(p instanceof HTMLElement&&p.scrollTop>1)return}
    const t=e.touches[0];drag={id:t.identifier,x:t.clientX,y:t.clientY,active:false,distance:0,hash:location.hash};
   }
   function move(e:TouchEvent){
