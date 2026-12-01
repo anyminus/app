@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Apply owner-delegated intentional Storybook reference updates for source 0.x only, with named main-push Visual-Update trailer, unchanged other snapshot hashes and full visual rerun. Major >=1 automatically restores explicit approval. Capture the three intentionally changed lyrics/refresh stories from #436; no release or version change. CI pending.
 - Add a compact profile request-list link below the saved lyrics request status; localized and covered by E2E. No polling, audio or release changes.
 - Replace the pull-refresh pill with a muted 12-ray spinner without visible text; simplify saved lyrics requests to a check/status and separate cancellation. Shared component, Storybook and E2E updated; visual approval and device verification pending. No release.
 - Audit Mini App navigation: native external HTTPS links for architecture and Instagram/TikTok without dismissing local recordings, preserve browser anchors; separate authenticated support chat and legacy SDK close behavior; copy fallback on failed song/artist sharing. Add unit and architecture E2E tests. No additional visual change or release; CI/device verification pending.
