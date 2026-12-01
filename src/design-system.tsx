@@ -1,3 +1,4 @@
+import appIconUrl from './brand/app-icon-v1.3.svg';
 import {useLayoutEffect,useRef} from 'react';
 import type {ComponentPropsWithoutRef,FormEventHandler,KeyboardEvent,ReactNode,Ref} from 'react';
 import {Search,X,LoaderCircle,Check,UserRound,ChevronRight,ExternalLink,Instagram,Music2} from 'lucide-react';
@@ -122,3 +123,6 @@ export type SocialPlatform='Instagram'|'TikTok';
 export function SocialPublishActions({label,instagramLabel,tiktokLabel,disabled,onPublish}:{label:string;instagramLabel:string;tiktokLabel:string;disabled?:boolean;onPublish:(platform:SocialPlatform)=>void}){
  return <div className="ds-social-publish" role="group" aria-label={label}><Button variant="secondary" disabled={disabled} aria-label={instagramLabel} onClick={()=>onPublish('Instagram')}><Instagram size={17} aria-hidden="true"/>Instagram</Button><Button variant="secondary" disabled={disabled} aria-label={tiktokLabel} onClick={()=>onPublish('TikTok')}><Music2 size={17} aria-hidden="true"/>TikTok</Button></div>
 }
+
+/** Official app identity; decorative beside the wordmark, not a functional control. */
+export function AppBrandIcon({size=28}:{size?:number}){return <img src={appIconUrl} width={size} height={size} alt="" aria-hidden="true" className="ds-app-brand-icon" style={{display:'block',flexShrink:0,borderRadius:size*.22}}/>;}

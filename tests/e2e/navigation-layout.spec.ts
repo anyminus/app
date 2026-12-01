@@ -95,3 +95,11 @@ test('profile architecture link is public and settings icons are centered',async
  for(const icon of await profile.locator('.ds-settings-icon,.ds-stat-icon').all()){const box=(await icon.boundingBox())!,svg=(await icon.locator('svg').boundingBox())!;expect(Math.abs((box.x+box.width/2)-(svg.x+svg.width/2))).toBeLessThan(1);expect(Math.abs((box.y+box.height/2)-(svg.y+svg.height/2))).toBeLessThan(1)}
  const language=profile.getByRole('combobox',{name:'Язык приложения'});await language.selectOption('en');await expect(profile.getByRole('link',{name:'Project architecture',exact:true})).toHaveAttribute('href','https://anyminus.github.io/app/architecture/');
 });
+
+
+test('official app icon is loaded in the home wordmark and platform manifest',async({page})=>{
+ await mockApi(page);await page.setViewportSize({width:320,height:664});await page.goto('/#/home');
+ const icon=page.locator('.brand-header .ds-app-brand-icon');await expect(icon).toBeVisible();await expect.poll(()=>icon.evaluate((el:HTMLImageElement)=>el.complete&&el.naturalWidth>0)).toBe(true);
+ expect((await icon.boundingBox())!.width).toBe(28);
+ const res=await page.request.get(new URL('./manifest.webmanifest',page.url()).href);expect(res.ok()).toBe(true);expect((await res.json()).background_color).toBe('#101019');
+});

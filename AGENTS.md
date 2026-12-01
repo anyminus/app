@@ -42,3 +42,6 @@ At pitch 0 and speed 1×, standard playback must be source → independent user 
 
 
 Owner-approved exception (2026-11-30): for the four missing Storybook snapshots of dfbde069 only, scripts/visual-baseline.sh permits a source-tree-locked main-push capture, verifies existing PNG hashes unchanged and then runs full comparison. This records the owner's explicit approval already given for these four snapshots; no automatic approval of subsequent changes, no release permission. See docs/ui-quality.md.
+
+
+Icon presentation v1.3 (owner approved 2026-12-01): docs/brand-assets.md dated amendment supersedes previous black-background instruction in the v1.2 PDF brandbook/media kit. Use src/brand/app-icon-v1.3.svg and generator; original logo v1.2 remains immutable. No alternate logo or UI palette changes. Storybook AppIconsV13.

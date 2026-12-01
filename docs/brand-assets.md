@@ -19,7 +19,7 @@
 
 ## Экспорт
 
-- iOS: PNG 1024 × 1024, непрозрачный квадрат без предварительного скругления; фон по утверждённому варианту (чёрный для запрошенной владельцем иконки). Скругляет ОС.
+- iOS: PNG 1024 × 1024, непрозрачный квадрат без предварительного скругления; фон v1.3 по утверждённому стандарту ниже. Скругляет ОС.
 - Android: магазин 512 × 512; отдельные adaptive foreground/background и monochrome согласно медиакиту.
 - Web/PWA и desktop: форматы и safe zones из медиакита; не заменять оригинал производным экспортом.
 - Видео: официальный цветной или разрешённый белый знак в безопасной зоне, не перекрывая караоке-текст и элементы соцсетей. В экспортируемом видео знак не зеркалируется вместе с камерой.
@@ -43,14 +43,19 @@
 | Web/Mini App | favicon SVG/ICO/PNG; Apple Touch Icon 180 px |
 | PWA/ярлык | manifest.webmanifest, PNG 192/512, отдельный maskable 192/512 |
 | iOS/iPadOS | непрозрачный 1024 PNG, AppIcon.appiconset; скругляет ОС |
-| Android | Google Play 512, legacy launcher, adaptive foreground 108 dp, чёрный background |
+| Android | Google Play 512, legacy launcher, adaptive foreground 108 dp, фон v1.3 |
 | CarPlay/Android Auto | иконка соответствующего нативного приложения; экспорт для макетов |
 | Desktop | Windows ICO, macOS ICNS, Linux hicolor |
 | Telegram/GitHub | квадратный аватар с запасом для круговой обрезки; загрузка вручную в сервис |
 | Splash/внутренний знак | прозрачный официальный SVG/PNG; монохром только после согласования |
 
-Чёрная подложка #000000, исходные пропорции, без предварительной маски для iOS. Maskable: знак внутри окружности радиусом 40% стороны; Android adaptive: центральная безопасная окружность 66 dp из 108 dp. Не заменять Lucide-пиктограммы интерфейса логотипом. Все изменения видимого UI по-прежнему через Storybook; эта задача добавляет только платформенные метаданные и ресурсы, без изменения экранов.
+Подложка v1.3 #101019 с фиолетовыми угловыми пятнами, исходные пропорции, без предварительной маски для iOS. Maskable: знак внутри окружности радиусом 40% стороны; Android adaptive: центральная безопасная окружность 66 dp из 108 dp. Не заменять Lucide-пиктограммы интерфейса логотипом. Все изменения видимого UI по-прежнему через Storybook; эта задача добавляет только платформенные метаданные и ресурсы, без изменения экранов.
 
-Экспорт: `npm run icons:generate` автоматически перед dev/build; публичные ресурсы в `public/icons/generated/`. `npm run icons:native` создаёт отдельные ресурсы в `generated-icons/`, не включает их в веб-бандл. Для точного растра предоставленной чёрной иконки: `npm run icons:native -- --master /path/to/AnyMinus-iOS-icon-1024.png`. По умолчанию PNG технически рендерится из официального SVG и не гарантирует попиксельное совпадение исходного PNG. Не активировать optional monochrome без согласования. Нативные проекты, системные аватары и магазины не публикуются автоматически; веб-хост остаётся технической основой Mini App.
+Экспорт: `npm run icons:generate` автоматически перед dev/build; публичные ресурсы в `public/icons/generated/`. `npm run icons:native` создаёт отдельные ресурсы в `generated-icons/`, не включает их в веб-бандл. Для точного растра утверждённой иконки v1.3: `npm run icons:native -- --master /path/to/Anyminus-icon-1024.png`. По умолчанию PNG технически рендерится из официального SVG и не гарантирует попиксельное совпадение исходного PNG. Не активировать optional monochrome без согласования. Нативные проекты, системные аватары и магазины не публикуются автоматически; веб-хост остаётся технической основой Mini App.
 
 Проверено локально: генератор Node 22 + sharp 0.34.1, 109 PNG, ICO/ICNS, читаемость и безопасные зоны. CI/Pages и реальные iOS/Android сборки ещё не подтверждены.
+
+
+## Icon presentation v1.3 — approved 2026-12-01
+
+The owner approved a dark app-matched base (#101019, existing .app --base) with two soft violet #8837F8 radial glows at upper-left and lower-right, each 55% peak opacity and fading to zero at 60% radius. This replaces the old solid-black icon background in the v1.2 Brandbook/Media Kit; the official logo SVG v1.2 remains unchanged (Git blob 0968e90b6ef3d376db4b12aa92cca4ad8d865adf). Only icon presentation is v1.3, not application semver. Use [the exact composed icon](../src/brand/app-icon-v1.3.svg). Full-color icon and platform background layers use the same backdrop; transparent foregrounds, watermarks and optional monochrome remain unchanged. Preserve safe zones and OS masks. No change to theme palette or functional UI icons. Storybook AppIconsV13 includes actual shared AppBrandIcon and both surfaces; home header uses the same SVG. Technical raster exports via icons:generate/icons:native, including Android adaptive background PNG and Icon Composer background layer. PNG is RGB without pre-rounded corners. Native builds and external bot/GitHub avatar replacement require separate platform actions. CI and device acceptance pending. Original PDF v1.2 remains a historical source; this dated amendment supersedes its solid-black icon instruction only. Other brand standards remain in force.

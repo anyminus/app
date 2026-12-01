@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Apply approved icon presentation v1.3: app dark base and violet corner glows across launcher assets, native background layers, home wordmark and Storybook. Keep official v1.2 logo geometry and application version. No release; CI/device acceptance pending.
 - Disable native Telegram vertical content-swipe minimization via official SDK (7.7+); retain explicit native controls, header gestures, ordinary scrolling and older client fallback. SDK behavior E2E added; no visual changes or new release. CI/device acceptance pending.
 - Document the paused Telegram Serverless experiment; no further cloud deployment before access and owner instruction.
 - Connect official media-kit v1.2 browser and home-screen icon assets, relative manifest paths and reproducible platform icon exports. No new UI screens, no standalone web promotion, no version bump or release. Local export/format/safe-zone checks passed; CI/device verification pending.

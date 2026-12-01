@@ -30,3 +30,6 @@ Runs #413 and #414 both failed with Bash unexpected EOF at the visual gate (manu
 
 
 Owner requested direct main push for official app icons on 2026-12-01. Include the previously staged #415 fix (explicit snapshot update only for the four approved all-missing stories), preserve existing reference hashes and run full comparison. The icon integration changes only public assets, HTML metadata, build-time dependency/scripts and documentation; no changed src/stories/tests. Bind the existing four-snapshot authorization to the exact new public/package blobs as well. This does not authorize any future UI updates or release.
+
+
+Owner approved icon v1.3 on 2026-12-01. One new missing AppIconsV13 screenshot may be captured on the exact locked source trees; old baseline hashes must match and entire visual suite runs afterwards. Existing successful #417 reference retained. No tolerance changes. CI pending.
