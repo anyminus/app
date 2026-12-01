@@ -32,3 +32,27 @@ test('avatar crop supports dragging, pinch and cancellation without uploading un
  await edit.getByLabel('Выбрать фото',{exact:true}).setInputFiles(file);await expect(stage).toHaveAttribute('data-zoom','1.000');await crop.getByRole('button',{name:'Увеличить фото'}).click();await expect(stage).toHaveAttribute('data-zoom','1.250');await crop.getByRole('button',{name:'Использовать фото'}).click();await expect(edit.locator('.ds-identity-photo img')).toHaveAttribute('src',/^data:image\/jpeg;base64,/);expect(posts).toBe(0);
  await edit.getByRole('button',{name:'Сохранить',exact:true}).click();await expect(page.getByText('@Crop_test',{exact:true})).toBeVisible();expect(posts).toBe(1);
 });
+
+test('Safari-style JPEG metadata is stripped before saving the avatar',async({page})=>{
+ await mockApi(page,'accepted');
+ await page.addInitScript(()=>{
+  const original=HTMLCanvasElement.prototype.toDataURL;
+  HTMLCanvasElement.prototype.toDataURL=function(type?:string,quality?:any){
+   const result=original.call(this,type,quality);if(type!=='image/jpeg')return result;
+   const prefix='data:image/jpeg;base64,',raw=atob(result.slice(prefix.length));
+   return prefix+btoa(raw.slice(0,2)+String.fromCharCode(255,225,0,8,69,120,105,102,0,0,255,237,0,5,1,2,3)+raw.slice(2));
+  };
+ });
+ await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();
+ await page.getByRole('button',{name:'Редактировать профиль',exact:true}).click();
+ const edit=page.getByRole('dialog',{name:'Редактировать профиль'});
+ await edit.getByRole('textbox',{name:'Username'}).fill('Exif_test');
+ await edit.getByLabel('Выбрать фото',{exact:true}).setInputFiles({name:'avatar.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGOcppHCgA0wYRUdtBIA54YBMulAnr4AAAAASUVORK5CYII=','base64')});
+ await page.getByRole('button',{name:'Использовать фото'}).click();
+ const request=page.waitForRequest(req=>req.method()==='POST'&&req.url().endsWith('/v1/profile/identity'));
+ await edit.getByRole('button',{name:'Сохранить',exact:true}).click();
+ const sent=(await request).postDataJSON().avatar as string;
+ const raw=Buffer.from(sent.slice(23),'base64');let offset=2;
+ while(offset+3<raw.length){expect(raw[offset++]).toBe(255);while(raw[offset]===255)offset++;const marker=raw[offset++];if(marker===218)break;expect([225,237,254]).not.toContain(marker);offset+=raw.readUInt16BE(offset)}
+ await expect(page.getByText('@Exif_test',{exact:true})).toBeVisible();
+});

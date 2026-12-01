@@ -392,3 +392,16 @@ test('title typography joins short words without changing visible spelling or pu
  assert.equal(keepTitleWords('Поездка домой'),'Поездка домой');
  assert.equal(keepTitleWords('Король и\u00a0Шут'),'Король и\u00a0Шут');
 });
+
+import {cleanAvatarJpeg} from '../src/profileIdentity.mjs';
+test('avatar encoding strips Safari EXIF, Photoshop and comment markers before upload',()=>{
+ const prefix='data:image/jpeg;base64,';
+ const bytes=[255,216,255,192,0,17,8,0,32,0,32,3,1,17,0,2,17,0,3,17,0,255,218,0,12,3,1,0,2,0,3,0,0,63,0,255,217];
+ const original=prefix+btoa(String.fromCharCode(...bytes));
+ const metadata=[255,225,0,8,69,120,105,102,0,0,255,237,0,5,1,2,3,255,254,0,5,4,5,6];
+ const withExif=prefix+btoa(String.fromCharCode(...bytes.slice(0,2),...metadata,...bytes.slice(2)));
+ assert.equal(cleanAvatarJpeg(withExif),original);
+ assert.equal(cleanAvatarJpeg(original),original);
+ assert.throws(()=>cleanAvatarJpeg(prefix+btoa('not an image')));
+ const tooBig=[...bytes];tooBig[9]=3;assert.throws(()=>cleanAvatarJpeg(prefix+btoa(String.fromCharCode(...tooBig))));
+});

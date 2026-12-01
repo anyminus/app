@@ -1,6 +1,12 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+ "Не удалось принять фото или username. Выберите фото повторно.":["Photo or username was rejected. Choose the photo again.","Foto oder Benutzername abgelehnt. Foto erneut wählen.","Foto o usuario rechazado. Elige la foto de nuevo.","Η φωτογραφία ή το όνομα απορρίφθηκε. Επιλέξτε ξανά φωτογραφία."],
+ "Сессия истекла. Откройте приложение заново.":["Session expired. Reopen the app.","Sitzung abgelaufen. App erneut öffnen.","Sesión caducada. Abre la aplicación de nuevo.","Η συνεδρία έληξε. Ανοίξτε ξανά την εφαρμογή."],
+ "Слишком много попыток. Попробуйте позже.":["Too many attempts. Try again later.","Zu viele Versuche. Später erneut versuchen.","Demasiados intentos. Inténtalo más tarde.","Πάρα πολλές προσπάθειες. Δοκιμάστε αργότερα."],
+ "Сервис профиля временно недоступен.":["Profile service temporarily unavailable.","Profildienst vorübergehend nicht verfügbar.","Servicio de perfil temporalmente no disponible.","Η υπηρεσία προφίλ δεν είναι προσωρινά διαθέσιμη."],
+ "Не удалось подключиться. Проверьте интернет.":["Connection failed. Check your internet.","Verbindung fehlgeschlagen. Prüfe die Internetverbindung.","Error de conexión. Comprueba internet.","Αποτυχία σύνδεσης. Ελέγξτε το διαδίκτυο."],
+
  "Кадрирование фото":["Crop photo","Foto zuschneiden","Recortar foto","Περικοπή φωτογραφίας"],
  "Область кадрирования фото":["Photo crop area","Fotoausschnitt","Área de recorte","Περιοχή περικοπής"],
  "Перемещайте фото пальцем и меняйте масштаб двумя пальцами.":["Drag the photo and pinch to zoom.","Foto verschieben und mit zwei Fingern zoomen.","Arrastra la foto y pellizca para ampliar.","Σύρετε τη φωτογραφία και κάντε ζουμ με δύο δάχτυλα."],

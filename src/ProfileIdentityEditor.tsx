@@ -61,7 +61,7 @@ export function ProfileIdentityEditor({name,identity,onClose,onSave}:{name:strin
   if(identity){const value=normalizeUsername(username);if(value!==identity.username)patch.username=value;if(avatar!==identity.avatar)patch.avatar=avatar}
   saving.current=true;setBusy(true);setError('');
   try{await onSave(draft.trim(),patch);if(mounted.current)onClose()}
-  catch(e){if(mounted.current)setError(e&&typeof e==='object'&&'status' in e&&e.status===409?trUi('Этот username уже занят'):trUi('Не удалось сохранить профиль. Повторите попытку.'))}
+  catch(e){if(mounted.current){const status=e&&typeof e==='object'&&'status' in e?e.status:undefined;setError(trUi(status===409?'Этот username уже занят':status===400?'Не удалось принять фото или username. Выберите фото повторно.':status===401?'Сессия истекла. Откройте приложение заново.':status===429?'Слишком много попыток. Попробуйте позже.':status===503?'Сервис профиля временно недоступен.':status===0?'Не удалось подключиться. Проверьте интернет.':'Не удалось сохранить профиль. Повторите попытку.'))}}
   finally{saving.current=false;if(mounted.current)setBusy(false)}
  }
  if(source)return <BottomSheet label={trUi('Кадрирование фото')} onClose={()=>setSource(null)}><AvatarCropEditor source={source} onConfirm={value=>{setAvatar(value);setSource(null);setError('')}} onCancel={()=>setSource(null)}/></BottomSheet>;
