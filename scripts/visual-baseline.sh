@@ -72,13 +72,7 @@ elif [[ -n "$reference" ]]; then
     protected_hashes > "$manifest"
     test -s "$manifest"
     echo 'Owner-approved six-story reference capture after #429; all other PNGs immutable.' >> "$GITHUB_STEP_SUMMARY"
-    npm run test:visual -- --grep 'Storybook (ProfileScreen|ProfileCompactLight|ProfileTablet|LyricsRequest|LyricsRequestLight|PullRefresh)
-  npm run test:visual
-else
-  echo 'No approved visual reference. Use the explicit main workflow_dispatch baseline approval after reviewing design.' >&2
-  exit 1
-fi
- --update-snapshots
+    npm run test:visual -- --grep 'Storybook (ProfileScreen|ProfileCompactLight|ProfileTablet|LyricsRequest|LyricsRequestLight|PullRefresh)$' --update-snapshots
     protected_hashes > "$protected_after"
     diff -u "$manifest" "$protected_after"
     rm -f "$manifest" "$protected_after"
