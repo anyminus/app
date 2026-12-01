@@ -80,8 +80,8 @@ test('video recording survives timeline and ten-second jumps',async({page})=>{
  await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect.poll(async()=>await rec.isVisible()?'recording':(await page.locator('.video-karaoke-error,.karaoke-error').allTextContents()).join(' | ')||'starting',{timeout:10000}).toBe('recording');
  const position=async()=>Number(await slider.inputValue());
  await expect.poll(position).toBeGreaterThan(5);
- await page.getByRole('button',{name:'Вперёд 10 секунд',exact:true}).click();await expect.poll(position).toBeGreaterThan(15);
- await page.getByRole('button',{name:'Назад 10 секунд',exact:true}).click();await expect.poll(position).toBeLessThan(10);
+ await expect(page.getByRole('button',{name:/^(Назад|Вперёд) 10 секунд$/})).toHaveCount(0);await seekTimeline(slider,17);await expect.poll(position).toBeGreaterThan(15);
+ await seekTimeline(slider,6);await expect.poll(position).toBeLessThan(10);
  await slider.press('Home');await expect.poll(position).toBeLessThan(2);
  await seekTimeline(slider,5.5);await expect.poll(position).toBeGreaterThan(5);await expect(rec).toBeVisible();
  expect(await page.evaluate(()=>[Reflect.get(window,'__videoStarts'),Reflect.get(window,'__videoStops')])).toEqual([1,0]);

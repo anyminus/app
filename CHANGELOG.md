@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Remove ten-second skip buttons from the karaoke and video recording transport. Keep the centered primary action, timeline and other player tools; update help text, Storybook and seek tests.
+
 - Add account profile photo selection, local crop/compression, optional unique username, conflict feedback and authenticated identity refresh. Storybook and E2E coverage; physical multi-device acceptance pending.
 
 - Match the light/dark theme value font size to the settings label; retain muted color and cover both themes in regression tests.

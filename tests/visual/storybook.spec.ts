@@ -19,6 +19,7 @@ async function open(page:Page,name:string){
 }
 for(const name of stories)test('Storybook '+name,async({page})=>{
  await open(page,name);
+ if(name==='VideoCaptureLayout'||name==='VideoCaptureLayoutCompact'){await expect(page.getByRole('button',{name:/^(Back|Forward) ten seconds$/})).toHaveCount(0);await expect(page.locator('.karaoke-transport .play-main')).toHaveCount(1);}
  if(name==='PullRefresh'){await expect(page.locator('.ds-pull-refresh')).toHaveCount(0);await expect(page.getByRole('heading',{name:'Catalog',exact:true})).toHaveCount(1);}
  if(name==='TelegramNativeBackHeader'){await expect(page.getByRole('button',{name:'Back',exact:true})).toHaveCount(0);await expect(page.getByRole('heading',{name:'Settings',exact:true})).toHaveCount(1);await expect(page.getByRole('heading',{name:'Song title',exact:true})).toHaveCount(1);}
  if(name==='ProfileSettings'){const row=page.getByRole('button',{name:'Change theme',exact:true});const size=await row.locator('.ds-settings-copy').evaluate(el=>getComputedStyle(el).fontSize);await expect(row.locator('.ds-settings-value')).toHaveCSS('font-size',size);}
