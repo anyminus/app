@@ -6,6 +6,10 @@ Baseline: `design_v0` at 4480ff42e6219875a0e408e96ff178fa47d18a5d (0.7.6). Imple
 
 The owner requires all brand graphics to follow the current Brandbook and Media Kit; see [brand asset policy](brand-assets.md). Do not replace UI design tokens with media-kit colors automatically. Every new or changed component, screen, state, layout or interaction must have a corresponding Storybook story or updated existing story before production integration. Use shared components and semantic tokens; cover relevant themes, mobile widths, locales and states (including loading/empty/error where applicable), accessibility and interactions. Run `npm run build-storybook`, `npm run test:ui-contract`, relevant `npm run test:visual` and application E2E tests. See [published Storybook](https://anyminus.github.io/app/storybook/). Exceptions require explicit owner approval; pure logic/docs changes are exempt.
 
+## Profile identity presentation (0.8.5 Unreleased, 2026-12-02)
+
+Owner decision: the account card heading is the saved `@username`, not the display name. No duplicate username line. Keep the existing avatar, authentication status, edit action and all profile data and synchronization. Use localized neutral headings for a missing/loading username and the existing guest state. Preserve shared heading typography and tokens; update ProfileScreen, ProfileCompactLight, ProfileTablet and ProfileWithoutUsername. E2E checks the heading, missing username and existing identity persistence in the editor. CI and device acceptance pending.
+
 ## Principles
 
 Keep the lavender brand and dark/light palette. Borrow clear hierarchy and grouped lists from Apple HIG and selected-state indicators and semantic tokens from Material Design 3. Keep visual effects inexpensive during audio and camera use. Preserve native Telegram controls.

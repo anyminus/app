@@ -10,9 +10,9 @@ test('profile identity persists and rejects a taken username',async({page})=>{
  await dialog.getByLabel('Выбрать фото',{exact:true}).setInputFiles({name:'avatar.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGOcppHCgA0wYRUdtBIA54YBMulAnr4AAAAASUVORK5CYII=','base64')});
  const crop=page.getByRole('dialog',{name:'Кадрирование фото'});await expect(crop).toBeVisible();await expect(crop.getByRole('slider')).toHaveCount(0);await crop.getByRole('button',{name:'Использовать фото'}).click();await expect(dialog.locator('.ds-identity-photo img')).toBeVisible();
  await dialog.getByRole('button',{name:'Сохранить',exact:true}).click();
- await expect(dialog).toHaveCount(0);await expect(page.getByText('@Singer_42',{exact:true})).toBeVisible();
+ await expect(dialog).toHaveCount(0);await expect(page.getByRole('heading',{name:'@Singer_42',exact:true})).toBeVisible();
  await page.reload();await expect(page.getByText('@Singer_42',{exact:true})).toBeVisible();await expect(page.locator('.ds-profile-summary .profile-avatar-photo')).toHaveAttribute('src',/^data:image\/jpeg;base64,/);
- await edit.click();dialog=page.getByRole('dialog',{name:'Редактировать профиль'});await dialog.getByRole('textbox',{name:'Username'}).fill('');await dialog.getByRole('button',{name:'Удалить фото'}).click();await dialog.getByRole('button',{name:'Сохранить',exact:true}).click();await expect(dialog).toHaveCount(0);await expect(page.getByText('@Singer_42',{exact:true})).toHaveCount(0);
+ await edit.click();dialog=page.getByRole('dialog',{name:'Редактировать профиль'});await dialog.getByRole('textbox',{name:'Username'}).fill('');await dialog.getByRole('button',{name:'Удалить фото'}).click();await dialog.getByRole('button',{name:'Сохранить',exact:true}).click();await expect(dialog).toHaveCount(0);await expect(page.getByText('@Singer_42',{exact:true})).toHaveCount(0);await expect(page.getByRole('heading',{name:'Username не задан',exact:true})).toBeVisible();
 });
 
 test('avatar crop supports dragging, pinch and cancellation without uploading until profile save',async({page})=>{
@@ -79,7 +79,7 @@ test('two isolated browser contexts share identity and do not overwrite untouche
   dialog=await open(first);await dialog.getByLabel('Имя',{exact:true}).fill('Updated singer');await dialog.getByRole('button',{name:'Сохранить',exact:true}).click();
   await expect.poll(()=>shared.values['anyminus:name']).toBe(JSON.stringify('Updated singer'));
   await second.evaluate(()=>window.dispatchEvent(new Event('focus')));
-  await expect(second.getByText('Updated singer',{exact:true})).toBeVisible();
+  await expect(second.locator('.profile-card')).not.toContainText('Updated singer');
   await stale.getByRole('textbox',{name:'Username'}).fill('Shared_updated');await stale.getByRole('button',{name:'Сохранить',exact:true}).click();
   await expect(second.getByText('@Shared_updated',{exact:true})).toBeVisible();expect(shared.identity.avatar).toBe(savedAvatar);expect(shared.values['anyminus:name']).toBe(JSON.stringify('Updated singer'));
   await first.evaluate(()=>window.dispatchEvent(new Event('focus')));await expect(first.getByText('@Shared_updated',{exact:true})).toBeVisible();

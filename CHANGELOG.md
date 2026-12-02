@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show only the saved @username as the profile identity heading, with a localized fallback when absent; keep the avatar, editing and account synchronization unchanged. Storybook and E2E updated; CI pending.
+
 - Add an explicit fullscreen control to the public Archify atlas, preserving the embedded map and supporting a viewport fallback.
 
 - Route CI by verified changed-file scope, build the Pages artifact once, avoid unrelated product UI checks for architecture/docs, and retain full verification for product/shared/release changes.
