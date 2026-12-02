@@ -258,7 +258,7 @@ test('unknown lyric capability does not hide the create action or prevent explic
  expect(mock.enqueued).toBe(0);await action.click();await expect(row.getByText('Добавлено в очередь',{exact:true})).toBeVisible();await expect(action).toHaveCount(0);expect(mock.enqueued).toBe(1);await expect(page).toHaveURL(/#\/artist\/Test/);
 });
 
-test('Mini App rejected initData shows retry, never browser OAuth button',async({page})=>{await mockApi(page,'rejected');await page.goto('/#/profile');await expect(page.getByRole('alert').filter({hasText:'Telegram не подтвердил вход'})).toBeVisible();await expect(page.getByRole('button',{name:'Войти через Telegram'})).toHaveCount(0);await expect(page.getByRole('button',{name:'Повторить',exact:true})).toBeVisible();expect(await page.evaluate(()=>sessionStorage.getItem('anyminus:telegram-browser-session-v1'))).toBeNull()});
+test('Mini App rejected initData offers a fresh launch, never browser OAuth button',async({page})=>{await mockApi(page,'rejected');await page.goto('/#/profile');await expect(page.getByRole('alert').filter({hasText:'Telegram не подтвердил вход'})).toBeVisible();await expect(page.getByRole('button',{name:'Войти через Telegram'})).toHaveCount(0);await expect(page.getByRole('button',{name:'Открыть мини-приложение заново',exact:true})).toBeVisible();expect(await page.evaluate(()=>sessionStorage.getItem('anyminus:telegram-browser-session-v1'))).toBeNull()});
 test('Mini App restores verified tab session on reload even when launch data disappears',async({page})=>{
  await mockApi(page,'accepted');let exchanges=0;
  await page.route(/^https:\/\/[^/]+\/v1\/auth\/telegram$/,r=>{if(r.request().method()==='POST')exchanges++;return r.fallback()});
