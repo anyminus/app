@@ -5,7 +5,7 @@ test('Mini App retains native back after reload without launch data or auth sess
  await mockApi(page,'accepted',false,undefined,'delayed');
  await page.setViewportSize({width:390,height:844});
  await page.goto('/#/profile');
- await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();
+ await expect(page.getByText('Telegram · вход подтверждён')).toHaveClass('ds-visually-hidden');
  await page.getByRole('button',{name:'Настройки',exact:true}).click();
  await expect(page).toHaveURL(/#\/settings$/);
  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__testNativeBack').visible)).toBe(true);

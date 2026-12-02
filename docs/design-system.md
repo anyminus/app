@@ -8,7 +8,7 @@ The owner requires all brand graphics to follow the current Brandbook and Media 
 
 ## Profile identity presentation (0.8.5 Unreleased, 2026-12-02)
 
-Owner decision: the account card heading is the saved `@username`, not the display name. No duplicate username line. Keep the existing avatar, authentication status, edit action and all profile data and synchronization. Use localized neutral headings for a missing/loading username and the existing guest state. Preserve shared heading typography and tokens; update ProfileScreen, ProfileCompactLight, ProfileTablet and ProfileWithoutUsername. E2E checks the heading, missing username and existing identity persistence in the editor. CI and device acceptance pending.
+Owner decision: the account card heading is the saved `@username`, not the display name. No duplicate username line. Keep the existing avatar, edit action and all profile data and synchronization. Owner clarification after successful #514: visually hide routine signed-in and cloud sync success/saving/loading messages without removing accessible status text or error/retry controls. The avatar and username form a single centered row; edit button follows with the existing 16px card padding and no extra top margin. Use localized neutral headings for a missing/loading username and the existing guest state. Preserve shared heading typography and tokens; update ProfileScreen, ProfileCompactLight, ProfileTablet and ProfileWithoutUsername. E2E checks the heading, missing username and existing identity persistence in the editor. CI and device acceptance pending.
 
 ## Principles
 

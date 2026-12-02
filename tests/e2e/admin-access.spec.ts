@@ -20,7 +20,7 @@ test('normal profile never transfers token to admin endpoint',async({page})=>{
  let posts=0;
  await page.route(endpoint,async route=>{posts++;await route.abort()});
  await page.goto('/#/profile');
- await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();
+ await expect(page.getByText('Telegram · вход подтверждён')).toHaveClass('ds-visually-hidden');
  expect(posts).toBe(0);
 });
 test('guest admin entry shows existing profile login without transmitting a token',async({page})=>{

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Match the compact profile reference: leave the username as the sole visible identity, visually hide routine Telegram and cloud sync messages (preserve accessible status and visible failures/recovery), remove extra space above Edit profile. Storybook and E2E updated; CI pending.
+
 - Fix the username-only profile CI regression: replace obsolete display-name heading assertions with verified session identity, unique username heading, account refresh and persisted editable name checks. Keep auth, playback recovery and cross-device synchronization assertions. CI pending.
 
 - Publish the architecture independently over the last successful Pages artifact, preserving all non-architecture files and keeping application/release gates separate.

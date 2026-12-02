@@ -24,7 +24,7 @@ async function nativeVisible(page:Page){return page.evaluate(()=>Reflect.get(win
 async function pressNativeBack(page:Page){await page.evaluate(()=>Reflect.get(window,'__testNativeBack').press())}
 test('Telegram native back follows the existing tab stack and restores close at root',async({page})=>{
  await mockApi(page,'accepted',false,undefined,'supported');
- await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();await expect.poll(()=>nativeVisible(page)).toBe(false);
+ await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён')).toHaveClass('ds-visually-hidden');await expect.poll(()=>nativeVisible(page)).toBe(false);
  await page.getByRole('button',{name:'Заявки на тексты',exact:true}).click();await expect.poll(()=>nativeVisible(page)).toBe(true);await expect(page.getByRole('button',{name:'Назад',exact:true})).toHaveCount(0);
  await pressNativeBack(page);await expect(page).toHaveURL(/#\/profile$/);await expect.poll(()=>nativeVisible(page)).toBe(false);
  await page.getByRole('navigation').getByRole('button',{name:'Главная',exact:true}).click();await page.getByRole('button',{name:'Test song one',exact:true}).click();
@@ -41,7 +41,7 @@ for(const sdk of ['legacy','throws'] as const)test('Telegram never shows an in-p
 });
 test('Mini App settings and nested profile routes have one title and native-only back',async({page})=>{
  await mockApi(page,'accepted',false,undefined,'supported');await page.setViewportSize({width:390,height:844});
- await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();
+ await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён')).toHaveClass('ds-visually-hidden');
  for(const [button,route,title] of [['Настройки','settings','Настройки'],['Открыть спетые песни','history','Недавно пели'],['Заявки на тексты','lyrics-notifications','Заявки на тексты']]){
   await page.getByRole('button',{name:button,exact:true}).click();await expect(page).toHaveURL(new RegExp('#/'+route+'$'));await expect.poll(()=>nativeVisible(page)).toBe(true);
   await expect(page.locator('.content h1')).toHaveCount(1);await expect(page.getByRole('heading',{name:title,exact:true})).toHaveCount(1);await expect(page.locator('.content').getByText(title,{exact:true})).toHaveCount(1);

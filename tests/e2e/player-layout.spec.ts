@@ -64,7 +64,7 @@ test('stalled Web Audio clock after creating a song recovers on explicit play wi
  // Wait for verified account hydration before entering search: the guest
  // AppContent is replaced by the authenticated profile gate during bootstrap.
  const api=await mockApi(page,'accepted');
- await page.goto('/#/profile');await expect.poll(()=>page.evaluate(()=>JSON.parse(sessionStorage.getItem('anyminus:telegram-mini-session-v1')||'null')?.session?.name)).toBe('Test Telegram');await expect(page.getByText('Telegram · вход подтверждён',{exact:true})).toBeVisible();
+ await page.goto('/#/profile');await expect.poll(()=>page.evaluate(()=>JSON.parse(sessionStorage.getItem('anyminus:telegram-mini-session-v1')||'null')?.session?.name)).toBe('Test Telegram');await expect(page.getByText('Telegram · вход подтверждён',{exact:true})).toHaveClass('ds-visually-hidden');
  await page.getByRole('navigation').getByRole('button',{name:'Поиск',exact:true}).click();await expect(page).toHaveURL(/#\/search$/);
  const search=page.getByRole('textbox',{name:'Поиск песни'});await search.fill('Test song two');await expect(search).toHaveValue('Test song two');await page.getByRole('button',{name:'Test song two',exact:true}).click();await page.getByRole('button',{name:'Создать караоке'}).click();
  await expect(page.getByText('Аудиовыход не запустился. Нажмите воспроизведение ещё раз.',{exact:true})).toBeVisible({timeout:15000});

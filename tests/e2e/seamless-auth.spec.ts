@@ -11,7 +11,7 @@ test('Mini App keeps the home tree and catalog mounted during delayed profile hy
   unblock();
   await expect.poll(()=>api.profileBootstraps).toBe(1);
   await page.getByRole('navigation').getByRole('button',{name:'Профиль',exact:true}).click();
-  await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();
+  await expect(page.getByText('Telegram · вход подтверждён')).toHaveClass('ds-visually-hidden');
   expect(await page.locator('.app').evaluate(el=>Reflect.get(el,'__authMountProbe'))).toBe(true);
   expect(api.requests.filter(r=>r.includes('/demo/catalog')).length).toBe(before);
  }finally{unblock()}
@@ -21,7 +21,7 @@ for(const gestureVersion of ['supported','legacy','throws'] as const){
  test('Mini App content swipe policy: '+gestureVersion,async({page})=>{
   await mockApi(page,'accepted',false,gestureVersion);
   await page.goto('/#/profile');
-  await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();
+  await expect(page.getByText('Telegram · вход подтверждён')).toHaveClass('ds-visually-hidden');
   const calls=await page.evaluate(()=>Reflect.get(window,'__nativeGestureCalls') as string[]);
   expect(calls).toContain('expand');
   if(gestureVersion==='legacy')expect(calls).not.toContain('disableVerticalSwipes');
@@ -41,7 +41,7 @@ test('logout with a stale Telegram launch offers a fresh native launch and never
   const accepted=authCalls===1||!stale;
   await route.fulfill({status:accepted?200:401,json:accepted?{accessToken:'test-telegram-only',expiresIn:300,tokenType:'Bearer'}:{error:'invalid_telegram_data'},headers});
  });
- await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();
+ await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён')).toHaveClass('ds-visually-hidden');
  await page.evaluate(()=>{Reflect.set(window,'__freshMiniLinks',[]);Reflect.get(window,'Telegram').WebApp.openTelegramLink=(url:string)=>Reflect.get(window,'__freshMiniLinks').push(url)});
  await page.getByRole('button',{name:'Выйти из аккаунта',exact:true}).click();
  await page.getByRole('dialog',{name:'Выйти из аккаунта'}).getByRole('button',{name:'Выйти',exact:true}).click();
@@ -54,7 +54,7 @@ test('logout with a stale Telegram launch offers a fresh native launch and never
  expect(authCalls).toBe(2);
  stale=false;
  await page.evaluate(()=>{const app=Reflect.get(window,'Telegram').WebApp;app.initData=app.initData.replace('hash=test-only','hash=fresh-launch')});
- await reopen.click();await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();expect(authCalls).toBe(3);
+ await reopen.click();await expect(page.getByText('Telegram · вход подтверждён')).toHaveClass('ds-visually-hidden');expect(authCalls).toBe(3);
 });
 
 test('explicit Mini App re-entry renews by device proof without stale launch or navigation',async({page})=>{

@@ -6,7 +6,7 @@ for(const mode of ['guest','accepted'] as const)test('downward gestures do not r
  await mockApi(page,mode,false,undefined,mode==='accepted'?'supported':undefined);await page.setViewportSize({width:390,height:700});
  for(const route of ['home','search','profile','settings']){
   await page.goto('/#/'+route);
-  if(mode==='accepted'&&route==='profile')await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();
+  if(mode==='accepted'&&route==='profile')await expect(page.getByText('Telegram · вход подтверждён')).toHaveClass('ds-visually-hidden');
   await expect(page.locator('.content')).toBeVisible();
   await page.evaluate(()=>{window.scrollTo(0,0);Reflect.set(window,'__pullBeforeReload',true)});
   await swipe(page,50);await swipe(page,220);await swipe(page,10,160);
