@@ -31,6 +31,10 @@
 .tab-bar button{min-height:48px;min-width:0;gap:3px;padding:2px 3px;border-radius:var(--am-radius-full);color:var(--text);background:transparent;font-size:11px;font-weight:500;transition:background-color var(--am-motion-fast),color var(--am-motion-fast)}
 .tab-bar .ds-nav-indicator{width:24px;height:24px;max-width:100%;display:grid;place-items:center;color:inherit;background:transparent}
 .tab-bar button.active{background:var(--am-nav-selected);color:var(--accent);font-weight:650}
+.tab-bar.ds-sliding-nav button{position:relative;z-index:1}
+.tab-bar.ds-sliding-nav button.active{background:transparent}
+.ds-nav-highlight{position:absolute;z-index:0;pointer-events:none;left:4px;top:4px;bottom:4px;width:calc((100% - 6px) / var(--ds-nav-count) - 2px);transform:translateX(calc(var(--ds-nav-index) * (100% + 2px)));transition:transform 320ms cubic-bezier(.2,.8,.2,1);border-radius:var(--am-radius-full)}
+.ds-nav-highlight-fill{display:block;width:100%;height:100%;border-radius:inherit;background:var(--am-nav-selected)}
 .tab-bar .ds-nav-label{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;color:inherit}
 body:not(.karaoke-open) .app:not(.is-player) .content{padding-bottom:calc(var(--am-nav-height) + var(--am-nav-gap) + var(--am-safe-bottom) + 14px)}
 .original-mini{bottom:calc(var(--am-nav-height) + var(--am-nav-gap) + var(--am-safe-bottom) + 4px);width:min(calc(100% - 16px),calc(var(--am-shell-width) - 16px));border:1px solid var(--border);border-radius:var(--am-radius-lg);background:var(--raised);padding:6px 8px 3px}
@@ -68,7 +72,7 @@ body:not(.karaoke-open) .app.has-original-player:not(.is-player) .toast{bottom:c
 .karaoke-pitch .pitch-buttons button{border-radius:var(--am-radius-sm)}
 html[data-telegram-fullscreen] body:not(.karaoke-open) .app:before{content:"";position:fixed;z-index:7;top:0;left:50%;transform:translateX(-50%);width:min(100%,var(--am-shell-width));height:var(--am-content-top);background:var(--base);pointer-events:none}
 @media(max-width:350px){.original-mini-row{gap:1px}.artist-profile-actions button{font-size:12px}}
-@media(prefers-reduced-motion:reduce){.tab-bar button{transition:none}}
+@media(prefers-reduced-motion:reduce){.tab-bar button,.ds-nav-highlight{transition:none}.ds-nav-highlight-fill{transform:none!important}}
 
 /* Sound settings: help is the dotted parameter label, independent of controls. */
 .audio-settings-v2 .audio-toggle-row>.context-help-label{flex:1 1 auto;min-width:0;text-align:left}

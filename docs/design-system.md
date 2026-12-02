@@ -28,6 +28,10 @@ Keep the lavender brand and dark/light palette. Borrow clear hierarchy and group
 
 The CI run #295 (historical development label 0.8.0) failed on a 77.5px two-artist-line search row (76px maximum). Reduce search-only vertical padding from 4px to 2px; preserve typography and the original E2E constraints. CI #297 completed successfully; physical-device acceptance remains pending.
 
+## Animated floating navigation (0.8.5 Unreleased)
+
+Owner video reference: a single selected capsule slides across the existing tab bar with 320ms eased transform and a subtle 13% horizontal stretch, settling through a 2% compression. Shared NavigationBar keeps the active item accessible, supports equal-width four/five-tab layouts, retargets on rapid selection, and disables motion under prefers-reduced-motion. Preserve the existing nav color tokens, height, labels, focus, safe areas, route stack and playback. Storybook Navigation, NavigationLight, NavigationFiveTabs; E2E verifies indicator geometry, quick switches and reduced motion. CI and device acceptance pending.
+
 ## Floating navigation (0.7.8)
 
 Owner reference, 2026-11-29: floating outer capsule with full selected-tab oval, transparent icon-only background and matching accent icon/label; inactive items use normal text color. Preserve lavender branding in both themes. Bar height 60px, side inset 8px, bottom gap 6px above safe area. Four/five equal-width items, touch targets at least 44px, no layout shift when selection changes. Main content, mini-player and bottom toast offsets use common dimensions. Karaoke remains unaffected. CI #298 succeeded; physical-device acceptance pending.

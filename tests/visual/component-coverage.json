@@ -2,6 +2,7 @@
   "components": {
     "SettingsGroup": "SettingsAndSheet",
     "NavigationItem": "Navigation",
+    "NavigationBar": "Navigation",
     "Button": "Controls",
     "IconButton": "Controls",
     "ScreenHeader": "Controls",

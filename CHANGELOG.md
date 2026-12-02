@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a shared sliding, subtly elastic active-tab indicator for the floating bottom menu, preserving existing four/five-tab geometry, colors, navigation and reduced-motion behavior. Interactive Storybook and E2E updated; CI pending.
+
 - Supersede username-only presentation per the final owner screenshot: restore the display name as the profile heading and show the saved @username beneath it in smaller muted type; preserve the compact button spacing, hidden routine statuses, and existing profile data. Storybook/E2E updated; CI pending.
 
 - Match the compact profile reference: leave the username as the sole visible identity, visually hide routine Telegram and cloud sync messages (preserve accessible status and visible failures/recovery), remove extra space above Edit profile. Storybook and E2E updated; CI pending.

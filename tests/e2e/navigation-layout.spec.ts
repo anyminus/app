@@ -9,7 +9,7 @@ test('bottom navigation is compact and keeps usable touch targets',async({page})
  const buttons=await nav.getByRole('button').all();expect(buttons).toHaveLength(4);
  for(const button of buttons){const r=await button.boundingBox();expect(r!.height).toBeGreaterThanOrEqual(44);expect(r!.width).toBeGreaterThanOrEqual(44)}
  const selected=nav.getByRole('button',{name:'Профиль'});const inactive=nav.getByRole('button',{name:'Главная'});
- await expect(selected).toHaveCSS('border-top-left-radius','999px');await expect(selected).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(inactive).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(selected.locator('.ds-nav-indicator')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+ await expect(selected).toHaveCSS('border-top-left-radius','999px');await expect(selected).toHaveCSS('background-color','rgba(0, 0, 0, 0)');const highlight=nav.locator('.ds-nav-highlight');await expect(highlight).toHaveCount(1);await expect(highlight.locator('.ds-nav-highlight-fill')).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect.poll(async()=>{const p=(await highlight.boundingBox())!,b=(await selected.boundingBox())!;return Math.max(Math.abs(p.x-b.x),Math.abs(p.width-b.width),Math.abs(p.y-b.y),Math.abs(p.height-b.height))}).toBeLessThanOrEqual(1);await expect(inactive).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(selected.locator('.ds-nav-indicator')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
  const colors=await selected.evaluate(el=>[el,...el.querySelectorAll('span')].map(n=>getComputedStyle(n).color));expect(new Set(colors).size).toBe(1);
  await selected.click();await expect(page.getByRole('heading',{name:'Профиль',exact:true})).toBeVisible();
  }
@@ -21,6 +21,19 @@ test('floating tab bar respects bottom safe area and five-tab mode',async({page}
  await page.evaluate(()=>document.documentElement.style.setProperty('--am-tg-safe-bottom','20px'));
  const b=await nav.boundingBox();expect(b!.y+b!.height).toBeCloseTo(638,0);
  for(const button of await nav.getByRole('button').all()){const r=await button.boundingBox();expect(r!.width).toBeGreaterThanOrEqual(44);expect(r!.height).toBeGreaterThanOrEqual(44)}
+});
+
+test('one elastic tab indicator follows navigation and respects reduced motion',async({page})=>{
+ await mockApi(page);await page.setViewportSize({width:390,height:844});await page.goto('/#/profile');
+ const nav=page.getByRole('navigation',{name:'Навигация'}),pill=nav.locator('.ds-nav-highlight'),fill=pill.locator('.ds-nav-highlight-fill');
+ await expect(pill).toHaveCount(1);await expect(pill).toHaveCSS('transition-duration','0.32s');
+ const aligned=async()=>{const b=(await nav.locator('button[aria-current="page"]').boundingBox())!,p=(await pill.boundingBox())!;return Math.max(Math.abs(p.x-b.x),Math.abs(p.width-b.width))};
+ await expect.poll(aligned).toBeLessThanOrEqual(1);
+ await nav.getByRole('button',{name:'Главная',exact:true}).click();await expect(nav.getByRole('button',{name:'Главная',exact:true})).toHaveAttribute('aria-current','page');
+ await expect.poll(aligned).toBeLessThanOrEqual(1);await expect(pill).toHaveCount(1);
+ await nav.getByRole('button',{name:'Поиск',exact:true}).click();await nav.getByRole('button',{name:'Профиль',exact:true}).click();
+ await expect(nav.getByRole('button',{name:'Профиль',exact:true})).toHaveAttribute('aria-current','page');await expect.poll(aligned).toBeLessThanOrEqual(1);
+ await page.emulateMedia({reducedMotion:'reduce'});await expect(pill).toHaveCSS('transition-duration','0s');await nav.getByRole('button',{name:'Главная',exact:true}).click();await expect.poll(aligned).toBeLessThanOrEqual(1);await expect(fill).toHaveCSS('transform','none');await expect.poll(()=>fill.evaluate(el=>el.getAnimations().length)).toBe(0);
 });
 
 test('shared settings preserve native controls and keyboard operation',async({page})=>{
