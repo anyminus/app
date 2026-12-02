@@ -9,6 +9,11 @@ on:
     types: [completed]
   workflow_dispatch:
     inputs:
+      architecture_only:
+        description: 'Publish only the architecture directory, preserving the last deployed application'
+        type: boolean
+        default: false
+        required: true
       publish_release:
         description: 'Create GitHub Release after successful Pages deployment (owner approval required)'
         type: boolean
@@ -39,12 +44,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify scope classification policy
-        run: node --test tests/ci-scope.test.mjs
+      - name: Verify publication isolation and scope policy
+        run: |
+          node --test tests/ci-scope.test.mjs
+          python -m unittest discover -s tests -p test_architecture_pages.py
       - id: scope
         env:
           GH_TOKEN: ${{ github.token }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          ARCHITECTURE_ONLY: ${{ inputs.architecture_only }}
+          PUBLISH_RELEASE: ${{ inputs.publish_release }}
+          APPROVE_VISUAL_BASELINE: ${{ inputs.approve_visual_baseline }}
         run: node scripts/ci-scope.mjs
   prepare:
     needs: scope
@@ -82,12 +93,19 @@ jobs:
         run: node scripts/check-reported-track.mjs
         env:
           VITE_DEMO_API_ORIGIN: ${{ vars.DEMO_API_ORIGIN }}
+      - name: Build only the architecture presentation
+        if: needs.scope.outputs.mode == 'architecture'
+        run: |
+          npm run architecture:build
+          mkdir -p dist/architecture
+          cp -a public/architecture/. dist/architecture/
       - run: npm run build
+        if: needs.scope.outputs.mode != 'architecture'
         env:
           VITE_DEMO_API_ORIGIN: ${{ vars.DEMO_API_ORIGIN }}
           VITE_TELEGRAM_MINI_APP_URL: ${{ vars.TELEGRAM_MINI_APP_URL }}
       - run: npm run build-storybook
-        if: needs.scope.outputs.mode == 'full' || github.ref == 'refs/heads/main'
+        if: needs.scope.outputs.mode != 'architecture' && (needs.scope.outputs.mode == 'full' || github.ref == 'refs/heads/main')
       - uses: actions/upload-artifact@v4
         with:
           name: production-build
@@ -101,6 +119,7 @@ jobs:
           path: dist
   build:
     needs: [scope, prepare]
+    if: needs.scope.outputs.mode == 'full'
     name: build / E2E shard ${{ matrix.shard }}/2
     runs-on: ubuntu-24.04
     strategy:
@@ -111,24 +130,24 @@ jobs:
       - name: Explain selected verification scope
         run: echo "Scope is ${{ needs.scope.outputs.mode }}; shard ${{ matrix.shard }}"
       - uses: actions/checkout@v4
-        if: needs.scope.outputs.mode == 'full' || (needs.scope.outputs.mode == 'architecture' && matrix.shard == 1)
+        if: needs.scope.outputs.mode == 'full'
         with:
           persist-credentials: false
       - uses: actions/setup-node@v4
-        if: needs.scope.outputs.mode == 'full' || (needs.scope.outputs.mode == 'architecture' && matrix.shard == 1)
+        if: needs.scope.outputs.mode == 'full'
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: package.json
       - run: npm install --prefer-offline --no-audit --no-fund
-        if: needs.scope.outputs.mode == 'full' || (needs.scope.outputs.mode == 'architecture' && matrix.shard == 1)
+        if: needs.scope.outputs.mode == 'full'
       - uses: actions/download-artifact@v4
-        if: needs.scope.outputs.mode == 'full' || (needs.scope.outputs.mode == 'architecture' && matrix.shard == 1)
+        if: needs.scope.outputs.mode == 'full'
         with:
           name: production-build
           path: dist
       - name: Install Chromium and test dependencies
-        if: needs.scope.outputs.mode == 'full' || (needs.scope.outputs.mode == 'architecture' && matrix.shard == 1)
+        if: needs.scope.outputs.mode == 'full'
         run: |
           for source in /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources; do
             if [ -f "$source" ] && grep -q 'packages.microsoft.com/ubuntu/' "$source"; then
@@ -146,10 +165,7 @@ jobs:
           done
       - name: Run E2E shard ${{ matrix.shard }}/2
         if: needs.scope.outputs.mode == 'full'
-        run: npm run test:e2e -- --fully-parallel --workers=2 --shard=${{ matrix.shard }}/2
-      - name: Test only the architecture presentation
-        if: needs.scope.outputs.mode == 'architecture' && matrix.shard == 1
-        run: npm run test:e2e -- tests/e2e/architecture.spec.ts --workers=2
+        run: npm run test:e2e -- --grep-invert 'architecture\.spec\.ts' --fully-parallel --workers=2 --shard=${{ matrix.shard }}/2
       - name: Enforce Storybook coverage for shared UI components
         if: needs.scope.outputs.mode == 'full' && matrix.shard == 1
         run: npm run test:ui-contract
@@ -175,14 +191,47 @@ jobs:
           name: visual-baseline-v1
           path: visual-baselines
           if-no-files-found: error
+  architecture:
+    name: Verify architecture presentation
+    needs: [scope, prepare]
+    if: needs.scope.outputs.mode == 'architecture' || needs.scope.outputs.mode == 'full'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: package.json
+      - run: npm install --prefer-offline --no-audit --no-fund
+      - uses: actions/download-artifact@v4
+        with:
+          name: production-build
+          path: dist
+      - name: Install Chromium and test dependencies
+        run: |
+          for source in /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources; do
+            if [ -f "$source" ] && grep -q 'packages.microsoft.com/ubuntu/' "$source"; then
+              sudo mv "$source" "$source.disabled"
+            fi
+          done
+          for attempt in 1 2 3; do
+            if npx playwright install --with-deps chromium; then exit 0; fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep $((attempt * 10))
+          done
+      - name: Run architecture tests once
+        run: npm run test:e2e -- tests/e2e/architecture.spec.ts --workers=2
   previews:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    needs: scope
+    if: needs.scope.outputs.mode != 'architecture' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -198,38 +247,81 @@ jobs:
           path: pages-previews
           include-hidden-files: true
   assemble:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: [prepare, build, previews]
+    if: always() && !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.scope.result == 'success' && needs.prepare.result == 'success'
+    needs: [scope, prepare, build, architecture, previews]
     runs-on: ubuntu-24.04
+    outputs:
+      kind: ${{ steps.plan.outputs.kind }}
+      ready: ${{ steps.publication.outputs.ready }}
     steps:
+      - id: plan
+        name: Select only an independently verified deployment
+        env:
+          MODE: ${{ needs.scope.outputs.mode }}
+          APP_RESULT: ${{ needs.build.result }}
+          ARCH_RESULT: ${{ needs.architecture.result }}
+          PREVIEWS_RESULT: ${{ needs.previews.result }}
+          ALLOW_FALLBACK: ${{ github.event_name == 'push' && !contains(github.event.head_commit.message, 'Release-Approved:') && !contains(github.event.head_commit.message, 'Release-Notes-Approved:') && !contains(github.event.head_commit.message, 'Visual-Baseline-Bootstrap:') && !contains(github.event.head_commit.message, 'Visual-Update:') }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          kind=none
+          if [[ "$MODE" == docs && "$PREVIEWS_RESULT" == success ]]; then
+            kind=full
+          elif [[ "$MODE" == full && "$APP_RESULT" == success && "$ARCH_RESULT" == success && "$PREVIEWS_RESULT" == success ]]; then
+            kind=full
+          elif [[ "$ARCH_RESULT" == success && ( "$MODE" == architecture || "$ALLOW_FALLBACK" == true ) ]]; then
+            kind=architecture
+          fi
+          echo "kind=$kind" >> "$GITHUB_OUTPUT"
+          echo "### Pages assembly: $kind" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@v4
+        if: steps.plan.outputs.kind != 'none'
         with:
+          fetch-depth: 0
           persist-credentials: false
           path: gallery-src
       - uses: actions/download-artifact@v4
+        if: steps.plan.outputs.kind != 'none'
         with:
           name: production-build
-          path: site
+          path: candidate
       - uses: actions/download-artifact@v4
+        if: steps.plan.outputs.kind == 'full'
         with:
           name: preview-sites
           path: previews
-      - name: Combine without changing production files
+      - name: Combine full deployment without changing production files
+        if: steps.plan.outputs.kind == 'full'
         run: |
+          mv candidate site
           test -f site/index.html
           test ! -e site/prototype
           test -d previews/prototype
           cp -a previews/prototype site/prototype
       - name: Include Motion Studio (optional, never replaces production)
+        if: steps.plan.outputs.kind == 'full'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: bash gallery-src/scripts/assemble-motion-gallery.sh site
+      - name: Preserve the deployed app and replace only architecture
+        id: overlay
+        if: steps.plan.outputs.kind == 'architecture'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUIRE_ARCH_CHANGE: ${{ needs.scope.outputs.mode != 'architecture' }}
+        run: python gallery-src/scripts/assemble-architecture-pages.py --repo-dir gallery-src --candidate candidate/architecture --output site
       - uses: actions/upload-pages-artifact@v3
+        if: steps.plan.outputs.kind == 'full' || (steps.plan.outputs.kind == 'architecture' && steps.overlay.outputs.changed == 'true')
         with:
           path: site
+          retention-days: 90
+      - name: Record actual publication eligibility
+        id: publication
+        run: echo "ready=${{ steps.plan.outputs.kind == 'full' || (steps.plan.outputs.kind == 'architecture' && steps.overlay.outputs.changed == 'true') }}" >> "$GITHUB_OUTPUT"
   deploy:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: always() && !cancelled() && needs.assemble.result == 'success' && needs.assemble.outputs.ready == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: assemble
     permissions:
       contents: read
@@ -246,8 +338,8 @@ jobs:
         uses: actions/deploy-pages@v4
 
   release:
-    if: github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish_release == true) || (github.event_name == 'push' && (contains(github.event.head_commit.message, 'Release-Approved:') || contains(github.event.head_commit.message, 'Release-Notes-Approved:'))))
-    needs: deploy
+    if: needs.assemble.outputs.kind == 'full' && github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish_release == true) || (github.event_name == 'push' && (contains(github.event.head_commit.message, 'Release-Approved:') || contains(github.event.head_commit.message, 'Release-Notes-Approved:'))))
+    needs: [assemble, deploy]
     permissions:
       contents: write
     runs-on: ubuntu-24.04

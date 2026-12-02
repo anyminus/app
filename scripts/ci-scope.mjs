@@ -28,10 +28,24 @@ function trustedMainBase(env) {
   }
   return null;
 }
+const changedPaths=base=>execFileSync('git',['diff','--no-renames','--name-only','-z',base,'HEAD'],{encoding:'utf8',maxBuffer:32*1024*1024}).split('\0').filter(Boolean);
 export function select(env=process.env) {
+  if(env.GITHUB_EVENT_NAME==='workflow_dispatch' && env.GITHUB_REF==='refs/heads/main' && env.ARCHITECTURE_ONLY==='true') {
+    if(env.PUBLISH_RELEASE==='true'||env.APPROVE_VISUAL_BASELINE==='true')throw Error('Architecture-only publication cannot approve a release or baseline');
+    return {mode:'architecture',reason:'explicit architecture-only publication; deployed app preserved'};
+  }
   if (!['push','pull_request'].includes(env.GITHUB_EVENT_NAME)) return {mode:'full',reason:'manual or integration trigger'};
   const message=git('log','-1','--format=%B');
   if (/^(Release-Approved|Release-Notes-Approved|Visual-Update|Visual-Baseline-Bootstrap):/m.test(message)) return {mode:'full',reason:'release or baseline instruction'};
+  // A standalone architecture push may be published even when an earlier
+  // application change remains unverified. It cannot replace application bytes.
+  if(env.GITHUB_EVENT_NAME==='push' && env.GITHUB_REF==='refs/heads/main' && /^[a-f0-9]{40}$/.test(env.PUSH_BEFORE||'')){
+    try {
+      git('merge-base','--is-ancestor',env.PUSH_BEFORE,'HEAD');
+      const immediate=changedPaths(env.PUSH_BEFORE);
+      if(classify(immediate)==='architecture')return {mode:'architecture',reason:'isolated architecture push; preserve deployed app',paths:immediate};
+    } catch {}
+  }
   let base;
   if (env.GITHUB_EVENT_NAME==='pull_request') {
     if (!/^[a-f0-9]{40}$/.test(env.PR_BASE||'')) return {mode:'full',reason:'missing PR base'};
@@ -42,10 +56,11 @@ export function select(env=process.env) {
   if (!base) return {mode:'full',reason:'no verified base'};
   // --no-renames includes the old and new paths, so moving app code into a
   // documentation folder cannot bypass its previous checks.
-  const paths=execFileSync('git',['diff','--no-renames','--name-only','-z',base,'HEAD'],{encoding:'utf8',maxBuffer:32*1024*1024}).split('\0').filter(Boolean);
+  const paths=changedPaths(base);
   return {mode:classify(paths),reason:'changed paths against '+base,paths};
 }
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
+  if(process.env.ARCHITECTURE_ONLY==='true'&&(process.env.PUBLISH_RELEASE==='true'||process.env.APPROVE_VISUAL_BASELINE==='true'))throw Error('Conflicting publication inputs');
   let result;
   try { result=select(); } catch(error) { result={mode:'full',reason:'scope evidence unavailable; fail closed'}; console.warn(String(error)); }
   console.log(JSON.stringify(result,null,2));

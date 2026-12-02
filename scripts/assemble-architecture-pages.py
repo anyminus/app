@@ -1,0 +1,148 @@
+"""Assemble an architecture-only Pages artifact from the last successful deploy.
+
+Never fetch or build a replacement application from an unverified main commit.
+Use the exact prior Pages tar, not dist, the live HTTP cache, or a stale artifact.
+"""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tarfile
+import tempfile
+
+
+def gh_json(endpoint):
+    return json.loads(subprocess.check_output(["gh", "api", endpoint], text=True))
+
+
+def gh_pages(endpoint, key):
+    # gh --paginate --slurp produces an array of API pages.
+    pages = json.loads(subprocess.check_output(
+        ["gh", "api", "--paginate", "--slurp", endpoint], text=True))
+    return [row for page in pages for row in page[key]]
+
+
+def last_deployment(repo, current_id):
+    current = gh_json(f"repos/{repo}/actions/runs/{current_id}")
+    workflow = current["workflow_id"]
+    runs = gh_pages(f"repos/{repo}/actions/workflows/{workflow}/runs?branch=main&status=completed&per_page=100", "workflow_runs")
+    best = None
+    for run in sorted(runs, key=lambda x: x["updated_at"], reverse=True):
+        if str(run["id"]) == str(current_id) or run.get("head_branch") != "main":
+            continue
+        if best and run["updated_at"] < best[1]["completed_at"]:
+            break
+        jobs = gh_pages(f"repos/{repo}/actions/runs/{run['id']}/jobs?filter=all&per_page=100", "jobs")
+        for job in jobs:
+            if job["name"] != "deploy" or job["conclusion"] != "success" or not job.get("completed_at"):
+                continue
+            if not best or job["completed_at"] > best[1]["completed_at"]:
+                best = (run, job)
+    if not best:
+        raise RuntimeError("No previous successful main Pages deployment; refusing an architecture-only publication")
+    run, job = best
+    artifacts = gh_pages(f"repos/{repo}/actions/runs/{run['id']}/artifacts?per_page=100", "artifacts")
+    matches = [a for a in artifacts if a["name"] == "github-pages" and not a["expired"]
+               and a["created_at"] <= job["completed_at"]]
+    if len(matches) != 1:
+        raise RuntimeError("Exact artifact of the latest successful deployment is unavailable; refusing to restore an older app")
+    artifact = matches[0]
+    if artifact.get("workflow_run", {}).get("head_sha", run["head_sha"]) != run["head_sha"]:
+        raise RuntimeError("Prior artifact revision mismatch")
+    # gh run download selects by name; require exactly one live artifact by
+    # that name, even if a later attempt generated an un-deployed replacement.
+    if sum(a["name"] == "github-pages" and not a["expired"] for a in artifacts) != 1:
+        raise RuntimeError("Ambiguous artifact from deployment attempts")
+    if job.get("run_attempt") and run.get("run_attempt") and job["run_attempt"] != run["run_attempt"]:
+        raise RuntimeError("Latest successful deploy belongs to an earlier run attempt; artifact identity cannot be guaranteed")
+    return run, artifact
+
+
+def unpack_site(archive, output):
+    output.mkdir()
+    with tarfile.open(archive, "r:*") as tar:
+        for member in tar.getmembers():
+            path = Path(member.name)
+            if path.is_absolute() or ".." in path.parts or not (member.isdir() or member.isfile()):
+                raise RuntimeError("Unsafe member in previous Pages archive: " + member.name)
+        tar.extractall(output, filter="data")
+
+
+def outside_manifest(root):
+    result = {}
+    for path in sorted(root.rglob("*")):
+        rel = path.relative_to(root)
+        if rel.parts[0] == "architecture":
+            continue
+        if path.is_symlink():
+            raise RuntimeError("Unexpected symbolic link: " + str(rel))
+        if path.is_file():
+            with path.open("rb") as stream:
+                result[rel.as_posix()] = hashlib.file_digest(stream, "sha256").hexdigest()
+    return result
+
+
+def overlay_architecture(output, candidate):
+    required = ["index.html", "language-picker.js", "vendor/three.module.js",
+                "system-map.html", "archify-license.txt"]
+    for lang in ("en", "de", "es", "el"):
+        required.extend([f"index-{lang}.html", f"system-map-{lang}.html"])
+    for name in required:
+        if not (candidate / name).is_file():
+            raise RuntimeError("Missing architecture output: " + name)
+    for path in candidate.rglob("*"):
+        if path.is_symlink():
+            raise RuntimeError("Unexpected symlink in architecture candidate")
+    for name in ("index.html", "version.json"):
+        if not (output / name).is_file():
+            raise RuntimeError("Prior Pages archive is missing " + name)
+    before = outside_manifest(output)
+    old = output / "architecture"
+    if old.exists():
+        shutil.rmtree(old)
+    shutil.copytree(candidate, old)
+    after = outside_manifest(output)
+    if before != after:
+        raise RuntimeError("Files outside architecture changed; refusing deployment")
+    return len(before)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--repo-dir", required=True, type=Path)
+    parser.add_argument("--candidate", required=True, type=Path)
+    parser.add_argument("--output", required=True, type=Path)
+    args = parser.parse_args()
+    repo = os.environ["GITHUB_REPOSITORY"]
+    run, artifact = last_deployment(repo, os.environ["GITHUB_RUN_ID"])
+    print(f"Verified last successful deployed run {run['id']} / artifact {artifact['id']}")
+    if os.environ.get("REQUIRE_ARCH_CHANGE") == "true":
+        diff = subprocess.run(["git", "-C", str(args.repo_dir), "diff", "--quiet",
+                               run["head_sha"], "HEAD", "--", "public/architecture",
+                               "scripts/build-architecture.mjs"])
+        if diff.returncode == 0:
+            with open(os.environ["GITHUB_OUTPUT"], "a") as stream:
+                stream.write("changed=false\n")
+            print("Architecture has no source changes since last deployment; no fallback deployment.")
+            return
+        if diff.returncode != 1:
+            raise RuntimeError("Cannot verify architecture changes against the last deploy")
+    with tempfile.TemporaryDirectory() as temp:
+        subprocess.run(["gh", "run", "download", str(run["id"]), "--repo", repo,
+                        "--name", "github-pages", "--dir", temp], check=True)
+        archive = Path(temp) / "artifact.tar"
+        if not archive.is_file():
+            raise RuntimeError("Unexpected Pages artifact format")
+        unpack_site(archive, args.output)
+        count = overlay_architecture(args.output, args.candidate)
+    with open(os.environ["GITHUB_OUTPUT"], "a") as stream:
+        stream.write("changed=true\n")
+    with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as stream:
+        stream.write(f"\nArchitecture-only deployment: {count} files outside architecture preserved byte-for-byte from successful Pages run {run['id']}. No application or release publication.\n")
+
+
+if __name__ == "__main__":
+    main()
