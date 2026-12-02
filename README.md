@@ -1,3 +1,5 @@
+<p align="center"><b>Русский</b> · <a href="README.en.md">English</a></p>
+
 <p align="center">
   <img src="docs/readme-cover.svg" alt="AnyMinus Karaoke — твой голос. Пой, записывай, делись." width="100%">
 </p>
