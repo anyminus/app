@@ -106,3 +106,6 @@ export const TitleTypographyLight:StoryObj<typeof meta>={...TitleTypography,deco
 
 export const ContextualHelp:StoryObj<typeof meta>={args:{title:'Контекстная справка',children:<div style={{display:'grid',gap:12,minHeight:320}}><SettingsRow><ContextHelp topic="mixer" label="Микшер"/><Switch aria-label="Микшер" defaultChecked/></SettingsRow><p className="metadata">Подсказка не изменяет настройку.</p></div>}};
 export const ContextualHelpLight:StoryObj<typeof meta>={...ContextualHelp,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};
+
+export const ProfileIdentityError:StoryObj<typeof meta>={args:{title:'Ошибка сохранения профиля',children:<ProfileIdentityEditor name="Singer" identity={{username:'Singer_42',avatar:null}} onClose={()=>{}} onSave={async()=>{throw {status:409}}}/>}};
+export const ProfileIdentityErrorLight:StoryObj<typeof meta>={...ProfileIdentityError,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};

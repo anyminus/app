@@ -94,3 +94,16 @@ for(const name of ['ContextualHelp','ContextualHelpLight'])test(name+' keyboard,
  await trigger.click();await dialog.locator('.context-help-close').click();await expect(dialog).toHaveCount(0);await expect(trigger).toBeFocused();
  await expect(toggle).toBeChecked();
 });
+
+for(const name of ['CatalogCards','CatalogCardsLight','CompactArtistRail','CompactArtistRailLight'])test(name+' narrow independent action geometry',async({page})=>{
+ await page.setViewportSize({width:320,height:900});await open(page,name);
+ const button=page.locator('.track-row .icon-button').first();await expect(button).toBeVisible();
+ const r=(await button.boundingBox())!;expect(r.width).toBeGreaterThanOrEqual(44);expect(r.height).toBeGreaterThanOrEqual(44);
+});
+for(const name of ['ProfileIdentityError','ProfileIdentityErrorLight'])test(name+' shared error feedback',async({page})=>{
+ await open(page,name);const dialog=page.getByRole('dialog');
+ const username=dialog.getByRole('textbox',{name:'Username'});await username.fill('Singer_43');
+ await dialog.getByRole('button',{name:'Сохранить',exact:true}).click();
+ const error=dialog.getByRole('alert');await expect(error).toHaveText('Этот username уже занят');await expect(error).toHaveClass(/ds-error/);
+ await expect(username).toHaveValue('Singer_43');await expect(dialog.getByRole('button',{name:'Сохранить',exact:true})).toBeEnabled();
+});

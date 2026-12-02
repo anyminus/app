@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Migrate independent catalog actions to shared components; remove conflicting compact icon sizes, use 44px targets for catalog, playlist and notification actions, and standardize profile-save error feedback. Storybook coverage added; CI pending.
+
 - Use shared actions in contextual help, expose current settings values to assistive technology, and add dark/light help interaction tests and 160-case settings text-size matrix. CI and physical acceptance pending.
 
 - Allow explicit same-launch Mini App re-entry through a short-lived in-memory device proof, without restoring cached access tokens or automatically signing in after logout/reload. Keep fresh-launch fallback.

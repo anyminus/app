@@ -7,7 +7,6 @@
 .metadata,.body-muted{font-size:var(--am-font-secondary);line-height:1.45}
 .primary,.secondary,.danger-button{border-radius:var(--am-radius-lg);min-height:var(--am-touch-comfort);font-size:var(--am-font-body);padding:var(--am-button-pad-block) var(--am-button-inset);min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.25}
 .primary:active:not(:disabled),.secondary:active:not(:disabled){filter:brightness(.94)}
-.icon-button{border-radius:var(--am-radius-md)}
 .search-field{border-radius:var(--am-radius-lg);min-height:52px;padding-inline:var(--am-space-3)}
 .search-field:focus-within{box-shadow:inset 0 0 0 1px var(--accent)}
 .search-field input{font-size:16px}
@@ -68,7 +67,7 @@ body:not(.karaoke-open) .app.has-original-player:not(.is-player) .toast{bottom:c
 .karaoke-cover-background-on .karaoke-mix-tools>.karaoke-pitch{background:transparent}
 .karaoke-pitch .pitch-buttons button{border-radius:var(--am-radius-sm)}
 html[data-telegram-fullscreen] body:not(.karaoke-open) .app:before{content:"";position:fixed;z-index:7;top:0;left:50%;transform:translateX(-50%);width:min(100%,var(--am-shell-width));height:var(--am-content-top);background:var(--base);pointer-events:none}
-@media(max-width:350px){.track-row .icon-button{width:40px}.original-mini-row{gap:1px}.original-mini-row>button:not(.original-mini-song){width:44px}.artist-profile-actions button{font-size:12px}}
+@media(max-width:350px){.original-mini-row{gap:1px}.original-mini-row>button:not(.original-mini-song){width:44px}.artist-profile-actions button{font-size:12px}}
 @media(prefers-reduced-motion:reduce){.tab-bar button{transition:none}}
 
 /* Sound settings: help is the dotted parameter label, independent of controls. */
@@ -247,7 +246,6 @@ body:not(.karaoke-open) .app.has-original-player:not(.is-player) .lyrics-notific
 .ds-playlists .section-header{gap:var(--am-space-2)}
 .ds-playlists .section-header h2{min-width:0;overflow-wrap:anywhere}
 .ds-playlists .section-header .text-button{min-height:var(--am-touch);flex:none;padding-inline:var(--am-space-2)}
-.ds-playlists .playlist-action{border-radius:var(--am-radius-md)}
 .ds-playlists .ds-search-field{min-width:0}
 @media(max-width:350px){.ds-profile-summary .stats{padding-inline:var(--am-space-3)}.ds-profile .ds-settings-surface>.setting-row,.ds-profile .ds-settings-surface>section{padding-inline:var(--am-space-3)}.ds-settings-value{max-width:32%}.ds-playlist-summary .playlist-cover.big{width:64px;height:64px}}
 
@@ -349,3 +347,6 @@ html,body{overscroll-behavior-y:none}
 /* Keep contextual help's close and confirmation actions reachable without changing inline trigger geometry. */
 .context-help-dialog .context-help-content header>.context-help-close{width:var(--am-touch);height:var(--am-touch);min-width:var(--am-touch);min-height:var(--am-touch);flex:none;padding:0;border-radius:var(--am-radius-md)}
 .context-help-dialog .context-help-content .context-help-ok{min-height:var(--am-touch-comfort);padding:var(--am-button-pad-block) var(--am-button-inset);max-width:100%;width:auto;overflow-wrap:anywhere;white-space:normal}
+
+/* Inline text and artwork actions keep their specific layout; independent catalog actions use the shared target. */
+.ds-profile-save-error{font-size:var(--am-font-secondary);line-height:1.4;overflow-wrap:anywhere}
