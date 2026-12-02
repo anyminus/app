@@ -10,10 +10,17 @@ export function classify(paths) {
   let mode = 'docs';
   for (const path of paths) {
     if (docs.has(path)) continue;
-    if (architecture.has(path) || path.startsWith('public/architecture/')) { mode = 'architecture'; continue; }
-    return 'full';
+    const next=architecture.has(path)||path.startsWith('public/architecture/')?'architecture':path.startsWith('public/panel/')?'panel':'full';
+    if(next==='full'||(mode!=='docs'&&mode!==next))return 'full';
+    mode=next;
   }
   return mode;
+}
+// One narrowly scoped workflow migration: explicit bootstrap marker and
+// exact policy-file allowlist. No application, dependencies or shared assets.
+const panelBootstrap=new Set(['scripts/ci-scope.mjs','tests/ci-scope.test.mjs','.github/workflows/pages.yml','scripts/assemble-panel-pages.py','tests/test_panel_pages.py','docs/ci-policy.md']);
+export function isPanelBootstrap(paths,message){
+  return /^Panel-Publication-Bootstrap: 1$/m.test(message)&&paths.length===panelBootstrap.size&&paths.every(p=>panelBootstrap.has(p));
 }
 const command = (cmd,args) => execFileSync(cmd,args,{encoding:'utf8',maxBuffer:32*1024*1024}).trim();
 const git = (...args) => command('git',args);
@@ -30,9 +37,11 @@ function trustedMainBase(env) {
 }
 const changedPaths=base=>execFileSync('git',['diff','--no-renames','--name-only','-z',base,'HEAD'],{encoding:'utf8',maxBuffer:32*1024*1024}).split('\0').filter(Boolean);
 export function select(env=process.env) {
-  if(env.GITHUB_EVENT_NAME==='workflow_dispatch' && env.GITHUB_REF==='refs/heads/main' && env.ARCHITECTURE_ONLY==='true') {
-    if(env.PUBLISH_RELEASE==='true'||env.APPROVE_VISUAL_BASELINE==='true')throw Error('Architecture-only publication cannot approve a release or baseline');
-    return {mode:'architecture',reason:'explicit architecture-only publication; deployed app preserved'};
+  if(env.ARCHITECTURE_ONLY==='true'&&env.PANEL_ONLY==='true')throw Error('Conflicting isolated publication inputs');
+  if(env.GITHUB_EVENT_NAME==='workflow_dispatch' && env.GITHUB_REF==='refs/heads/main' && (env.ARCHITECTURE_ONLY==='true'||env.PANEL_ONLY==='true')) {
+    if(env.PUBLISH_RELEASE==='true'||env.APPROVE_VISUAL_BASELINE==='true')throw Error('Isolated publication cannot approve a release or baseline');
+    const mode=env.PANEL_ONLY==='true'?'panel':'architecture';
+    return {mode,reason:'explicit '+mode+'-only publication; deployed app preserved'};
   }
   if (!['push','pull_request'].includes(env.GITHUB_EVENT_NAME)) return {mode:'full',reason:'manual or integration trigger'};
   const message=git('log','-1','--format=%B');
@@ -43,7 +52,9 @@ export function select(env=process.env) {
     try {
       git('merge-base','--is-ancestor',env.PUSH_BEFORE,'HEAD');
       const immediate=changedPaths(env.PUSH_BEFORE);
-      if(classify(immediate)==='architecture')return {mode:'architecture',reason:'isolated architecture push; preserve deployed app',paths:immediate};
+      const mode=classify(immediate);
+      if(mode==='architecture'||mode==='panel')return {mode,reason:'isolated '+mode+' push; preserve deployed app',paths:immediate};
+      if(isPanelBootstrap(immediate,message))return {mode:'panel',reason:'explicit panel publication bootstrap; preserve deployed app',paths:immediate};
     } catch {}
   }
   let base;
@@ -60,7 +71,7 @@ export function select(env=process.env) {
   return {mode:classify(paths),reason:'changed paths against '+base,paths};
 }
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
-  if(process.env.ARCHITECTURE_ONLY==='true'&&(process.env.PUBLISH_RELEASE==='true'||process.env.APPROVE_VISUAL_BASELINE==='true'))throw Error('Conflicting publication inputs');
+  if((process.env.ARCHITECTURE_ONLY==='true'&&process.env.PANEL_ONLY==='true')||((process.env.ARCHITECTURE_ONLY==='true'||process.env.PANEL_ONLY==='true')&&(process.env.PUBLISH_RELEASE==='true'||process.env.APPROVE_VISUAL_BASELINE==='true')))throw Error('Conflicting publication inputs');
   let result;
   try { result=select(); } catch(error) { result={mode:'full',reason:'scope evidence unavailable; fail closed'}; console.warn(String(error)); }
   console.log(JSON.stringify(result,null,2));

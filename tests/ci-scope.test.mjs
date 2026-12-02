@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {classify,select} from '../scripts/ci-scope.mjs';
+import {classify,select,isPanelBootstrap} from '../scripts/ci-scope.mjs';
 test('isolated docs and architecture changes select only relevant checks',()=>{
  assert.equal(classify(['docs/architecture.md','CHANGELOG.md']),'docs');
  assert.equal(classify(['public/architecture/index.html','docs/design-roadmap.md']),'architecture');
@@ -16,4 +16,25 @@ test('explicit architecture publication cannot publish a release or approve a ba
  assert.throws(()=>select({...env,PUBLISH_RELEASE:'true'}),/cannot approve/);
  assert.throws(()=>select({...env,APPROVE_VISUAL_BASELINE:'true'}),/cannot approve/);
  assert.equal(select({...env,GITHUB_REF:'refs/heads/other'}).mode,'full');
+});
+
+test('panel-only scope and mixed scopes fail closed',()=>{
+ assert.equal(classify(['public/panel/index.html','public/panel/assets/index-A.js']),'panel');
+ assert.equal(classify(['public/panel/index.html','docs/ci-policy.md']),'panel');
+ for(const path of ['public/architecture/index.html','src/App.tsx','package.json','scripts/ci-scope.mjs','.github/workflows/pages.yml','docs/releases/v0.8.5.md'])assert.equal(classify(['public/panel/index.html',path]),'full');
+});
+test('explicit panel publication is isolated and cannot release or approve baseline',()=>{
+ const env={GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_REF:'refs/heads/main',PANEL_ONLY:'true'};
+ assert.equal(select(env).mode,'panel');
+ assert.throws(()=>select({...env,PUBLISH_RELEASE:'true'}),/cannot approve/);
+ assert.throws(()=>select({...env,APPROVE_VISUAL_BASELINE:'true'}),/cannot approve/);
+ assert.throws(()=>select({...env,ARCHITECTURE_ONLY:'true'}),/Conflicting/);
+ assert.equal(select({...env,GITHUB_REF:'refs/heads/other'}).mode,'full');
+});
+test('bootstrap must match exact scope, marker and no application paths',()=>{
+ const paths=['scripts/ci-scope.mjs','tests/ci-scope.test.mjs','.github/workflows/pages.yml','scripts/assemble-panel-pages.py','tests/test_panel_pages.py','docs/ci-policy.md'];
+ assert.equal(isPanelBootstrap(paths,'Panel-Publication-Bootstrap: 1'),true);
+ assert.equal(isPanelBootstrap([...paths,'src/App.tsx'],'Panel-Publication-Bootstrap: 1'),false);
+ assert.equal(isPanelBootstrap(paths.slice(1),'Panel-Publication-Bootstrap: 1'),false);
+ assert.equal(isPanelBootstrap(paths,'no marker'),false);
 });

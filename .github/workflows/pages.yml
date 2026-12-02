@@ -14,6 +14,11 @@ on:
         type: boolean
         default: false
         required: true
+      panel_only:
+        description: 'Publish only the panel directory, preserving the last deployed application and architecture'
+        type: boolean
+        default: false
+        required: true
       publish_release:
         description: 'Create GitHub Release after successful Pages deployment (owner approval required)'
         type: boolean
@@ -47,13 +52,14 @@ jobs:
       - name: Verify publication isolation and scope policy
         run: |
           node --test tests/ci-scope.test.mjs
-          python -m unittest discover -s tests -p test_architecture_pages.py
+          python -m unittest discover -s tests -p 'test_*_pages.py'
       - id: scope
         env:
           GH_TOKEN: ${{ github.token }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
           ARCHITECTURE_ONLY: ${{ inputs.architecture_only }}
+          PANEL_ONLY: ${{ inputs.panel_only }}
           PUBLISH_RELEASE: ${{ inputs.publish_release }}
           APPROVE_VISUAL_BASELINE: ${{ inputs.approve_visual_baseline }}
         run: node scripts/ci-scope.mjs
@@ -65,11 +71,13 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-node@v4
+        if: needs.scope.outputs.mode != 'panel'
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: package.json
       - run: npm install --prefer-offline --no-audit --no-fund
+        if: needs.scope.outputs.mode != 'panel'
       - run: npm test
         if: needs.scope.outputs.mode == 'full'
       - name: Probe public artwork (explicit diagnostic)
@@ -99,13 +107,19 @@ jobs:
           npm run architecture:build
           mkdir -p dist/architecture
           cp -a public/architecture/. dist/architecture/
+      - name: Validate and stage compiled panel only
+        if: needs.scope.outputs.mode == 'panel'
+        run: |
+          python scripts/assemble-panel-pages.py --candidate public/panel --validate-only
+          mkdir -p dist/panel
+          cp -a public/panel/. dist/panel/
       - run: npm run build
-        if: needs.scope.outputs.mode != 'architecture'
+        if: needs.scope.outputs.mode != 'architecture' && needs.scope.outputs.mode != 'panel'
         env:
           VITE_DEMO_API_ORIGIN: ${{ vars.DEMO_API_ORIGIN }}
           VITE_TELEGRAM_MINI_APP_URL: ${{ vars.TELEGRAM_MINI_APP_URL }}
       - run: npm run build-storybook
-        if: needs.scope.outputs.mode != 'architecture' && (needs.scope.outputs.mode == 'full' || github.ref == 'refs/heads/main')
+        if: needs.scope.outputs.mode != 'architecture' && needs.scope.outputs.mode != 'panel' && (needs.scope.outputs.mode == 'full' || github.ref == 'refs/heads/main')
       - uses: actions/upload-artifact@v4
         with:
           name: production-build
@@ -226,7 +240,7 @@ jobs:
         run: npm run test:e2e -- tests/e2e/architecture.spec.ts --workers=2
   previews:
     needs: scope
-    if: needs.scope.outputs.mode != 'architecture' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    if: needs.scope.outputs.mode != 'architecture' && needs.scope.outputs.mode != 'panel' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -266,7 +280,9 @@ jobs:
         run: |
           set -euo pipefail
           kind=none
-          if [[ "$MODE" == docs && "$PREVIEWS_RESULT" == success ]]; then
+          if [[ "$MODE" == panel ]]; then
+            kind=panel
+          elif [[ "$MODE" == docs && "$PREVIEWS_RESULT" == success ]]; then
             kind=full
           elif [[ "$MODE" == full && "$APP_RESULT" == success && "$ARCH_RESULT" == success && "$PREVIEWS_RESULT" == success ]]; then
             kind=full
@@ -312,14 +328,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REQUIRE_ARCH_CHANGE: ${{ needs.scope.outputs.mode != 'architecture' }}
         run: python gallery-src/scripts/assemble-architecture-pages.py --repo-dir gallery-src --candidate candidate/architecture --output site
+      - name: Preserve deployed site and replace only panel
+        if: steps.plan.outputs.kind == 'panel'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python gallery-src/scripts/assemble-panel-pages.py --candidate candidate/panel --output site
       - uses: actions/upload-pages-artifact@v3
-        if: steps.plan.outputs.kind == 'full' || (steps.plan.outputs.kind == 'architecture' && steps.overlay.outputs.changed == 'true')
+        if: steps.plan.outputs.kind == 'full' || steps.plan.outputs.kind == 'panel' || (steps.plan.outputs.kind == 'architecture' && steps.overlay.outputs.changed == 'true')
         with:
           path: site
           retention-days: 90
       - name: Record actual publication eligibility
         id: publication
-        run: echo "ready=${{ steps.plan.outputs.kind == 'full' || (steps.plan.outputs.kind == 'architecture' && steps.overlay.outputs.changed == 'true') }}" >> "$GITHUB_OUTPUT"
+        run: echo "ready=${{ steps.plan.outputs.kind == 'full' || steps.plan.outputs.kind == 'panel' || (steps.plan.outputs.kind == 'architecture' && steps.overlay.outputs.changed == 'true') }}" >> "$GITHUB_OUTPUT"
   deploy:
     if: always() && !cancelled() && needs.assemble.result == 'success' && needs.assemble.outputs.ready == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: assemble
