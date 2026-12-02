@@ -1,12 +1,12 @@
 import {useEffect,useState} from 'react';
-import {publishedUpgrade,releaseHighlights} from './release-version.mjs';
+import {publishedUpgrade,releaseHighlights,releaseCheckInterval} from './release-version.mjs';
 /** Global foreground update notification, independent of route and karaoke watches. */
 export function useReleaseNotice(current:string){
  const [available,setAvailable]=useState<{version:string;highlights:string[]}|null>(null),[dismissed,setDismissed]=useState<string|null>(null);
  useEffect(()=>{
   let stopped=false;let inFlight:AbortController|null=null;let last=-Infinity,timer:number|undefined;
   // Stable URL, browser/CDN cache, and per-session jitter avoid synchronized bursts.
-  const interval=270000+Math.floor(Math.random()*60001);
+  const interval=releaseCheckInterval();
   function schedule(ms:number){clearTimeout(timer);if(!stopped)timer=window.setTimeout(tick,ms)}
   async function check(){
    if(stopped||inFlight)return;
