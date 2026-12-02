@@ -4,23 +4,29 @@ import {publishedUpgrade,releaseHighlights} from './release-version.mjs';
 export function useReleaseNotice(current:string){
  const [available,setAvailable]=useState<{version:string;highlights:string[]}|null>(null),[dismissed,setDismissed]=useState<string|null>(null);
  useEffect(()=>{
-  let stopped=false;let inFlight:AbortController|null=null;let last=0;
+  let stopped=false;let inFlight:AbortController|null=null;let last=-Infinity,timer:number|undefined;
+  // Stable URL, browser/CDN cache, and per-session jitter avoid synchronized bursts.
+  const interval=270000+Math.floor(Math.random()*60001);
+  function schedule(ms:number){clearTimeout(timer);if(!stopped)timer=window.setTimeout(tick,ms)}
   async function check(){
-   if(stopped||inFlight||document.visibilityState==='hidden'||Date.now()-last<3000)return;
-   last=Date.now();const c=new AbortController();inFlight=c;const deadline=window.setTimeout(()=>c.abort(),8000);
+   if(stopped||inFlight)return;
+   if(document.visibilityState==='hidden'||navigator.onLine===false){schedule(interval);return}
+   const remaining=last+interval-performance.now();
+   if(remaining>0){schedule(remaining);return}
+   last=performance.now();const c=new AbortController();inFlight=c;const deadline=window.setTimeout(()=>c.abort(),8000);
    try{
-    const url=new URL('./version.json',document.baseURI);url.searchParams.set('_',String(Date.now()));
-    const r=await fetch(url,{cache:'no-store',credentials:'same-origin',redirect:'error',signal:c.signal});
+    const url=new URL('./version.json',document.baseURI);
+    const r=await fetch(url,{cache:'default',credentials:'same-origin',redirect:'error',signal:c.signal});
     if(!r.ok||!r.headers.get('content-type')?.toLowerCase().includes('application/json'))return;
     const payload=await r.json();const next=publishedUpgrade(current,payload);
     if(!stopped&&!c.signal.aborted&&next)setAvailable(old=>!old||publishedUpgrade(old.version,{schemaVersion:1,version:next})||old.version===next?{version:next,highlights:releaseHighlights(payload)}:old);
    }catch{/* Network/partial deployments do not interrupt playback or show a false notice. */}
-   finally{clearTimeout(deadline);if(inFlight===c)inFlight=null}
+   finally{clearTimeout(deadline);if(inFlight===c)inFlight=null;schedule(Math.max(1000,last+interval-performance.now()))}
   }
   const tick=()=>void check();
-  const first=window.setTimeout(tick,1000),timer=window.setInterval(tick,30000);
+  schedule(1000);
   document.addEventListener('visibilitychange',tick);window.addEventListener('focus',tick);window.addEventListener('online',tick);
-  return()=>{stopped=true;inFlight?.abort();clearTimeout(first);clearInterval(timer);document.removeEventListener('visibilitychange',tick);window.removeEventListener('focus',tick);window.removeEventListener('online',tick)};
+  return()=>{stopped=true;inFlight?.abort();clearTimeout(timer);document.removeEventListener('visibilitychange',tick);window.removeEventListener('focus',tick);window.removeEventListener('online',tick)};
  },[current]);
  return {version:available?.version!==dismissed?available?.version??null:null,highlights:available?.highlights??[],dismiss:()=>setDismissed(available?.version??null),reload:()=>window.location.reload()};
 }
