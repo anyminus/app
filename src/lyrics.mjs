@@ -5,7 +5,9 @@ export function normalizeStoredLyrics(payload,durationMs){
  if(payload.state==='available'&&payload.format==='LRC'&&payload.timingOrigin==='aligned'){
   const text=typeof payload.text==='string'?payload.text.trim():'';
   const fallback={state:'transient_error',lines:[],text:''};
-  if(payload.source!=='yandex'||payload.timing!=='line'||payload.reviewRequired!==true||!text||!/^[a-f0-9]{40}$/.test(payload.modelRevision??'')||!/^[a-f0-9]{64}$/.test(payload.sourceBaseHash??''))return fallback;
+  const generatedWithoutSdk=payload.source==='asr'||payload.source==='external';
+  const verifiedGenerated=generatedWithoutSdk&&payload.generatedWithoutSdkText===true&&payload.sdkLyricsFormatAtGeneration==='NONE'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(payload.generatedResultId??'')&&['works','reported','unreviewed','recheck_pending'].includes(payload.reviewState)&&typeof payload.feedbackRequired==='boolean'&&(payload.source!=='asr'||/^[a-f0-9]{40}$/.test(payload.asrRevision??''));
+  if((payload.source!=='yandex'&&!verifiedGenerated)||payload.timing!=='line'||payload.reviewRequired!==true||!text||!/^[a-f0-9]{40}$/.test(payload.modelRevision??'')||!/^[a-f0-9]{64}$/.test(payload.sourceBaseHash??''))return fallback;
   const source=payload.text.split(/\r\n|\n|\r/u).filter(l=>l.trim());
   if(source.length<1||source.length>1000||source.length!==payload.lines.length)return fallback;
   let previous=-1;

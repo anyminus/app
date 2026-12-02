@@ -400,3 +400,10 @@ test('avatar encoding strips Safari EXIF, Photoshop and comment markers before u
 });
 
 test('explicit admin access uses existing profile without changing ordinary deep links',()=>{assert.deepEqual(parseRoute('#/admin-access'),{page:'profile',id:''});assert.deepEqual(parseRoute('#/profile'),{page:'profile',id:''});assert.equal(parseRoute('#/admin-access/other').page,'home')});
+
+ test('server-approved NONE-derived result preserves strict identity and timing checks',()=>{
+ const p={state:'available',format:'LRC',source:'asr',timing:'line',timingOrigin:'aligned',reviewRequired:true,modelRevision:'a'.repeat(40),asrRevision:'c'.repeat(40),sourceBaseHash:'b'.repeat(64),generatedResultId:'00000000-0000-4000-8000-000000000001',sdkLyricsFormatAtGeneration:'NONE',generatedWithoutSdkText:true,reviewState:'works',feedbackRequired:false,text:'Synthetic line',lines:[{text:'Synthetic line',startMs:100,endMs:null,startOrigin:'aligned'}]};
+ assert.equal(normalizeStoredLyrics(p,1000).lines.length,1);
+ assert.equal(normalizeStoredLyrics({...p,source:'external'},1000).lines.length,1);
+ for(const bad of [{...p,generatedWithoutSdkText:false},{...p,generatedResultId:'bad'},{...p,asrRevision:'bad'},{...p,reviewState:'needs_rework'},{...p,feedbackRequired:undefined},{...p,lines:[{...p.lines[0],startMs:1000}]}])assert.equal(normalizeStoredLyrics(bad,1000).lines.length,0);
+ });

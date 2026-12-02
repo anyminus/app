@@ -1,6 +1,7 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+ "Текст на проверке":["Lyrics under review","Liedtext wird geprüft","Letra en revisión","Οι στίχοι είναι υπό έλεγχο"],
  "Проверяем готовность текста…":["Checking lyrics readiness…","Liedtext-Verfügbarkeit wird geprüft…","Comprobando disponibilidad de la letra…","Έλεγχος διαθεσιμότητας στίχων…"],
  "Проверить готовность текста":["Check lyrics readiness","Liedtext-Verfügbarkeit prüfen","Comprobar disponibilidad de la letra","Έλεγχος διαθεσιμότητας στίχων"],
  "Не удалось подготовить текст":["Lyrics preparation failed","Liedtext konnte nicht vorbereitet werden","No se pudo preparar la letra","Αποτυχία προετοιμασίας στίχων"],
