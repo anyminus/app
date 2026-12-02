@@ -9,7 +9,7 @@ export const coverFor=(id:string,provided?:string|null)=>trackArtworkUrl(origin,
 export const artistCoverFor=(id:string)=>artistArtworkUrl(origin,id);
 export const originalCoverFor=(id:string,artist=false)=>originalArtworkUrl(origin,id,artist);
 export type ArtistCredit={author_id:string;name:string};
-export type LiveTrack={readyObserved?:boolean;providerLyricsFormat?:'TEXT'|'LRC'|'NONE';lyricsFormat?:'TEXT'|'LRC'|'NONE'|null;providerTrackId:string;title:string;artist:string;artistCredits?:ArtistCredit[];durationMs:number|null;pairOperationId:string|null;metadataUnavailable?:boolean;coverUrl?:string|null};
+export type LiveTrack={karaokeAvailable?:boolean;karaokeUnavailableReason?:'lyrics_generation_pending'|'lyrics_quality_review'|'lyrics_quality_blocked';qualityEditorRevisionId?:string;externalLyricsEligible?:boolean;readyObserved?:boolean;providerLyricsFormat?:'TEXT'|'LRC'|'NONE';lyricsFormat?:'TEXT'|'LRC'|'NONE'|null;providerTrackId:string;title:string;artist:string;artistCredits?:ArtistCredit[];durationMs:number|null;pairOperationId:string|null;metadataUnavailable?:boolean;coverUrl?:string|null};
 export function isTrackId(id:unknown):id is string{return typeof id==='string'&&/^\d{1,20}$/.test(id)}
 export function useCatalog(query:string|null,artist:string|null=null,authorId?:string,onSearchRequest?:(query:string)=>void,getTelegramToken?:()=>string|null){
  const [items,setItems]=useState<LiveTrack[]>([]),[cursor,setCursor]=useState<string|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(false),[retry,setRetry]=useState(0);

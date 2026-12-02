@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Народный редактор: построчные правки текста и времени, общий сдвиг, повтор фрагмента и отправка предложения на модерацию; готовность караоке определяется сервером.
+
 - Добавлена отдельная форма оценки синхронизации с привязкой к серверной версии LRC; доступна только при наличии соответствующего ответа API.
 
 - Refine glass navigation per owner feedback: shorten the full motion from 570 to 400ms, eliminate the extra final bounce and use continuous shape-preserving cubic interpolation for smoother settling. Keep the existing glass treatment and navigation geometry. CI/device comparison pending.
