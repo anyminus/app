@@ -230,3 +230,15 @@ test('late Telegram SDK context overrides browser mode for share URLs',async({pa
  await page.getByRole('button',{name:'Поделиться песней',exact:true}).click();
  await expect(page.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue('https://t.me/anyminusbot?startapp=track_101&mode=fullscreen');
 });
+
+
+test('stale ready playback 404 rechecks catalog and returns to song details without downloading or enqueueing',async({page})=>{
+ const api=await mockApi(page);let grants=0,statusChecks=0;
+ const headers=(origin:string)=>({'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Credentials':'true','Access-Control-Allow-Headers':'content-type, authorization, x-anyminus-media-protocol','Access-Control-Allow-Methods':'GET, POST, OPTIONS'});
+ await page.route(/^https:\/\/[^/]+\/demo\/catalog\/playback$/,async route=>{const req=route.request(),h=headers(req.headers().origin||'http://127.0.0.1:4173');if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:h});grants++;return route.fulfill({status:404,json:{error:'not_found'},headers:h})});
+ await page.route(/^https:\/\/[^/]+\/demo\/karaoke\/status(?:\?|$)/,async route=>{const req=route.request(),h=headers(req.headers().origin||'http://127.0.0.1:4173');if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:h});statusChecks++;return route.fulfill({json:{state:'none'},headers:h})});
+ await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();
+ await expect.poll(()=>statusChecks).toBeGreaterThan(0);await expect(page.getByRole('region',{name:'Плеер караоке'})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:/^(Создать караоке|Войти через Telegram)$/})).toBeVisible();
+ await expect(page.getByText('API HTTP 404',{exact:true})).toHaveCount(0);expect(grants).toBe(1);expect(api.media).toBe(0);expect(api.enqueued).toBe(0);
+});
