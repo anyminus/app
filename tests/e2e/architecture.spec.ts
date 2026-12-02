@@ -56,3 +56,31 @@ test.describe('desktop architecture fullscreen',()=>{
   await expect(button).toHaveAttribute('aria-pressed','false');
  });
 });
+
+test('architecture language selector localizes page, map, chapters and remembers choice',async({page})=>{
+ test.setTimeout(90000);
+ await page.goto('/architecture/');
+ const picker=page.locator('#languagePicker');
+ await expect(picker.locator('option')).toHaveCount(5);
+ const cases=[
+ ['en','Inside the system','AnyMinus — inside the system','One tap sets an entire system in motion.'],
+ ['de','Das System im Inneren','AnyMinus — das System im Inneren','Ein Tippen setzt ein ganzes System in Gang.'],
+ ['es','Dentro del sistema','AnyMinus — dentro del sistema','Un toque pone en marcha todo un sistema.'],
+ ['el','Μέσα στο σύστημα','AnyMinus — μέσα στο σύστημα','Ένα άγγιγμα ενεργοποιεί ολόκληρο το σύστημα.'],
+ ['ru','Что внутри системы','AnyMinus — что внутри системы','Один тап запускает целую систему.']
+ ];
+ for(const [lang,heading,mapTitle,chapter] of cases){
+  await picker.selectOption(lang);
+  await expect(page.locator('html')).toHaveAttribute('lang',lang);
+  await expect(page.locator('#stack h2')).toHaveText(heading);
+  await expect(page.locator('#chapterTitle')).toHaveText(chapter);
+  const frame=page.locator('#systemAtlas iframe');
+  await frame.scrollIntoViewIfNeeded();
+  await expect.poll(()=>frame.evaluate(el=>(el as HTMLIFrameElement).contentDocument?.title||'')).toContain(mapTitle);
+  expect(await page.locator('body').evaluate(el=>el.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+ }
+ await picker.selectOption('en');
+ await expect(page.locator('html')).toHaveAttribute('lang','en');
+ await page.goto('/architecture/');
+ await expect(page.locator('html')).toHaveAttribute('lang','en');
+});
