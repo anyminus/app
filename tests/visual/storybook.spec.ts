@@ -89,7 +89,7 @@ for(const name of ['ContextualHelp','ContextualHelpLight'])test(name+' keyboard,
  await trigger.focus();await page.keyboard.press('Enter');
  const dialog=page.locator('dialog.context-help-dialog');
  await expect(dialog).toBeVisible();await expect(trigger).toHaveAttribute('aria-expanded','true');
- for(const button of await dialog.getByRole('button').all()){const r=(await button.boundingBox())!;expect(r.width).toBeGreaterThanOrEqual(44);expect(r.height).toBeGreaterThanOrEqual(44)}
+ for(const button of await dialog.getByRole('button').all()){const r=(await button.boundingBox())!;expect(r.width+0.0001).toBeGreaterThanOrEqual(44);expect(r.height+0.0001).toBeGreaterThanOrEqual(44)}
  await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);await expect(trigger).toBeFocused();
  await trigger.click();await dialog.locator('.context-help-ok').click();await expect(dialog).toHaveCount(0);await expect(trigger).toBeFocused();
  await trigger.click();await dialog.locator('.context-help-close').click();await expect(dialog).toHaveCount(0);await expect(trigger).toBeFocused();

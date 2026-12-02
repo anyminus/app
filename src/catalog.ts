@@ -125,7 +125,7 @@ export async function lookupTrack(id:string,signal:AbortSignal):Promise<LiveTrac
   if(catalogUnavailable)try{fromCatalog=await findCatalogTrack(id,signal)}catch(cause){if(signal.aborted)throw cause}
   if(signal.aborted)throw signal.reason;
   const duration=Number(raw.durationSeconds);
-  return {providerTrackId:id,title:fromCatalog?.title??trUi('Караоке'),artist:fromCatalog?.artist??'',durationMs:fromCatalog?.durationMs??(Number.isFinite(duration)&&duration>0?Math.round(duration*1000):null),pairOperationId:job.pairOperationId,metadataUnavailable:!fromCatalog,coverUrl:fromCatalog?.coverUrl??null};
+  return {providerTrackId:id,title:fromCatalog?.title??trUi('Караоке'),artist:fromCatalog?.artist??'',durationMs:fromCatalog?.durationMs??(Number.isFinite(duration)&&duration>0?Math.round(duration*1000):null),pairOperationId:job.pairOperationId,lyricsFormat:job.lyricsFormat??fromCatalog?.lyricsFormat??job.lyricsFormat,providerLyricsFormat:fromCatalog?.providerLyricsFormat,metadataUnavailable:!fromCatalog,coverUrl:fromCatalog?.coverUrl??null};
  }
 }
 

@@ -474,10 +474,10 @@ test('missing canvas support prevents unbranded export without requesting camera
  await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:/Записать видео/})).toBeDisabled();await expect(page.getByText('Браузер не поддерживает запись видео с оформлением.')).toBeVisible();expect(await page.evaluate(()=>Reflect.get(window,'__cameraCalls'))).toBe(0);
 });
-for(const kind of ['plain','missing','disabled'] as const)test('video branding is always captured: '+kind,async({page})=>{
+for(const kind of ['pending','missing','disabled'] as const)test('video branding is always captured: '+kind,async({page})=>{
  await page.addInitScript(()=>{const fill=CanvasRenderingContext2D.prototype.fillText,capture=HTMLCanvasElement.prototype.captureStream,start=MediaRecorder.prototype.start;Reflect.set(window,'__brandRows',[]);CanvasRenderingContext2D.prototype.fillText=function(...args:Parameters<CanvasRenderingContext2D['fillText']>){if(this.canvas.classList.contains('video-overlay')&&document.querySelector('.video-karaoke-rec')){const rows=Reflect.get(window,'__brandRows') as string[];rows.push(args[0]);if(rows.length>300)rows.shift();}return fill.apply(this,args)};HTMLCanvasElement.prototype.captureStream=function(rate?:number){const stream=capture.call(this,rate);if(this.classList.contains('video-overlay'))Reflect.set(window,'__brandTrack',stream.getVideoTracks()[0]);return stream};MediaRecorder.prototype.start=function(...args:Parameters<MediaRecorder['start']>){if(this.stream.getVideoTracks().length)Reflect.set(window,'__brandRecorded',this.stream.getVideoTracks()[0]===Reflect.get(window,'__brandTrack'));return start.apply(this,args)}});
  await mockApi(page);
- await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/lyrics(?:\?|$)/,r=>r.fulfill({json:kind==='plain'?{state:'available',format:'TEXT',text:'Plain lyric only'}:kind==='missing'?{state:'missing',format:'NONE'}:{state:'available',format:'LRC',timing:'line',lines:[{text:'Timed lyric only',startMs:0,endMs:7900,startOrigin:'source'}]},headers:{'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true'}}));
+ await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/lyrics(?:\?|$)/,r=>r.fulfill({json:kind==='pending'?{state:'available',format:'TEXT',timing:'none',text:'Plain lyric only',lines:[]}:kind==='missing'?{state:'missing',format:'NONE'}:{state:'available',format:'LRC',timing:'line',lines:[{text:'Timed lyric only',startMs:0,endMs:7900,startOrigin:'source'}]},headers:{'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true'}}));
  await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();if(kind==='disabled')await expect(page.getByRole('button',{name:'Timed lyric only',exact:true})).toBeVisible();
  await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await page.getByRole('button',{name:'Настройки звука',exact:true}).click();const check=page.getByRole('checkbox',{name:'Текст на видео'});if(kind==='disabled')await check.uncheck();else await expect(check).toBeDisabled();await page.getByRole('button',{name:'Закрыть настройки звука'}).click();
  await expect(page.locator('canvas.video-overlay')).toHaveClass(/visible/);await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();
@@ -769,28 +769,18 @@ test('share recording sound preset, confirm exact version, reject cancellation a
  await page.goto(link);await expect(dialog).toBeVisible();await dialog.getByRole('button',{name:'Да',exact:true}).click();await expect(dialog).toHaveCount(0);expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus.video.voice-effects.v1')!).echo)).toBe(27);
 });
 
-test('untimed video lyrics retain interior padding, estimated marker, clear edges and seek-driven scrolling',async({page})=>{
- await page.addInitScript(()=>localStorage.setItem('anyminus:autoscroll','true'));
+test('automatically aligned LRC supports the same video lyrics setting and seeking',async({page})=>{
  await mockApi(page);
- const text=Array.from({length:40},(_,i)=>'Plain line '+(i+1)).join('\n');
- await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/lyrics(?:\?|$)/,r=>r.fulfill({json:{state:'available',format:'TEXT',timing:'none',text,lines:[]},headers:{'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true'}}));
- await page.setViewportSize({width:390,height:844});await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
- const lyrics=page.locator('.karaoke-lyrics.plain'),slider=page.getByRole('slider',{name:'Позиция песни'});
- await expect(lyrics.locator('[data-plain-line]')).toHaveCount(40);
+ await page.addInitScript(()=>{const draw=CanvasRenderingContext2D.prototype.fillText;Reflect.set(window,'__generatedVideoLyrics',[]);CanvasRenderingContext2D.prototype.fillText=function(...args:Parameters<CanvasRenderingContext2D['fillText']>){if(this.canvas.classList.contains('fullscreen-video-display')&&this.globalAlpha>0){const items=Reflect.get(window,'__generatedVideoLyrics') as string[];items.push(args[0]);if(items.length>100)items.shift()}return draw.apply(this,args)}});
+ const lines=[{text:'Generated first line',startMs:0,endMs:null,startOrigin:'aligned'},{text:'Generated second line',startMs:3000,endMs:null,startOrigin:'aligned'}];
+ await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/lyrics(?:\?|$)/,r=>r.fulfill({json:{state:'available',format:'LRC',source:'yandex',timing:'line',timingOrigin:'aligned',reviewRequired:true,modelRevision:'a'.repeat(40),sourceBaseHash:'b'.repeat(64),text:lines.map(l=>l.text).join('\n'),lines},headers:{'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true'}}));
+ await page.setViewportSize({width:390,height:844});await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();
+ const lyrics=page.locator('.karaoke-lyrics.timed');await expect(lyrics.getByRole('button')).toHaveCount(2);
  await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();
  await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeEnabled();
- await slider.press('Home');await expect.poll(()=>lyrics.evaluate(el=>el.scrollTop)).toBe(0);
- for(const width of [390,320]){
-  await page.setViewportSize({width,height:844});
-  await expect(lyrics).toHaveCSS('padding-top','24px');await expect(lyrics).toHaveCSS('padding-bottom','24px');await expect(lyrics).toHaveCSS('padding-left',width===390?'16px':'14px');
-  await expect(lyrics).toHaveCSS('mask-image','none');await expect(lyrics).toHaveCSS('background-image','none');
-  await expect.poll(()=>lyrics.evaluate(el=>{const r=el.getBoundingClientRect(),first=el.querySelector('[data-plain-line]')!.getBoundingClientRect();return Math.abs(first.top+first.height/2-(r.top+el.clientTop+el.clientHeight/2));})).toBeLessThan(2);
-  const panel=(await lyrics.boundingBox())!,header=(await page.locator('.karaoke-top').boundingBox())!,dock=(await page.locator('.karaoke-dock').boundingBox())!;expect(panel.y).toBeGreaterThanOrEqual(header.y+header.height+4);expect(panel.y+panel.height).toBeLessThanOrEqual(dock.y-6);
- }
- const marker=lyrics.locator('.plain-lyric-position');await expect(marker).toHaveAttribute('data-line','0');await expect(marker).toHaveCSS('border-top-style','dashed');await seekTimeline(slider,4);await expect.poll(()=>lyrics.evaluate(el=>el.scrollTop)).toBeGreaterThan(100);await expect.poll(async()=>Number(await marker.getAttribute('data-line'))).toBeGreaterThan(0);
- await slider.press('Home');await expect.poll(()=>lyrics.evaluate(el=>el.scrollTop)).toBe(0);
+ await page.getByRole('button',{name:'Настройки звука',exact:true}).click();await expect(page.getByRole('checkbox',{name:'Текст на видео'})).toBeEnabled();await page.getByRole('button',{name:'Закрыть настройки звука'}).click();
+ const slider=page.getByRole('slider',{name:'Позиция песни'});await expect(page.locator('.fullscreen-video-display')).toBeVisible();await expect(lyrics).toBeHidden();await seekTimeline(slider,4);await expect.poll(async()=>Number(await slider.inputValue())).toBeGreaterThan(3);await expect.poll(()=>page.evaluate(()=> (Reflect.get(window,'__generatedVideoLyrics') as string[]).includes('Generated second line'))).toBe(true);
  await page.locator('.karaoke-header').getByRole('button',{name:'Закрыть',exact:true}).click();await expect(page.getByLabel('Предпросмотр камеры')).toHaveCount(0);
- await expect(lyrics).toHaveCSS('mask-image','none');
 });
 
 test('video mode preserves the shared mixer visibility preference in both directions',async({page})=>{

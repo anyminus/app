@@ -251,27 +251,19 @@ test('song detail keeps full-size artwork and creation action above floating nav
  }
 });
 
-test('untimed lyrics start centered and follow transport with smooth estimated scrolling',async({page})=>{
- await page.addInitScript(()=>localStorage.setItem('anyminus:autoscroll','true'));await mockApi(page);
- const text=Array.from({length:40},(_,i)=>'Plain line '+(i+1)).join('\n');
- await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/lyrics(?:\?|$)/,r=>r.fulfill({json:{state:'available',format:'TEXT',timing:'none',text,lines:[]},headers:{'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true'}}));
- await page.setViewportSize({width:390,height:844});await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await page.getByRole('button',{name:'Пауза',exact:true}).click();
- const lyrics=page.locator('.karaoke-lyrics.plain'),slider=page.getByRole('slider',{name:'Позиция песни'});await expect(lyrics.locator('[data-plain-line]')).toHaveCount(40);await expect(lyrics.getByRole('button')).toHaveCount(0);
- const y=()=>lyrics.evaluate(el=>el.scrollTop);
- const marker=lyrics.locator('.plain-lyric-position');await slider.press('Home');await expect.poll(y).toBe(0);await expect(marker).toBeVisible();await expect(marker).toHaveAttribute('data-line','0');await expect(marker).toHaveCSS('border-top-style','dashed');await expect(marker).toHaveCSS('border-top-width','1px');await expect(marker).toHaveCSS('opacity','0.4');
- await expect.poll(()=>lyrics.evaluate(el=>{const r=el.getBoundingClientRect(),first=el.querySelector('[data-plain-line]')!.getBoundingClientRect();return Math.abs(first.top+first.height/2-(r.top+el.clientTop+el.clientHeight/2));})).toBeLessThan(2);
- await slider.press('ArrowRight');await expect(slider).toHaveValue('0.1');await expect.poll(y).toBeGreaterThan(0);
- await slider.fill('3');await expect.poll(y).toBeGreaterThan(100);await expect.poll(async()=>Number(await marker.getAttribute('data-line'))).toBeGreaterThan(0);const before=await y();await page.waitForTimeout(300);expect(await y()).toBe(before);
- await page.getByRole('button',{name:'Воспроизвести',exact:true}).click();await expect.poll(y).toBeGreaterThan(before+20);
- await page.getByRole('button',{name:'Пауза',exact:true}).click();await slider.fill('3');await lyrics.evaluate(el=>el.scrollTop=0);await page.waitForTimeout(100);await page.getByRole('button',{name:'Воспроизвести',exact:true}).click();await page.waitForTimeout(350);expect(await y()).toBeLessThanOrEqual(1);
- await page.getByRole('button',{name:'Пауза',exact:true}).click();await slider.fill('4');await expect.poll(y).toBeGreaterThan(100);await slider.press('Home');await expect.poll(y).toBe(0);
- await page.getByRole('button',{name:'Свернуть микшер',exact:true}).click();await slider.fill('3');await expect.poll(y).toBeGreaterThan(0);expect(await page.evaluate(()=>window.scrollY)).toBe(0);
-});
-test('untimed lyrics respect disabled auto-scroll and preserve blank lines',async({page})=>{
- await page.addInitScript(()=>localStorage.setItem('anyminus:autoscroll','false'));await mockApi(page);
- const text=Array.from({length:35},(_,i)=>'Plain line '+i).join('\n\n');
- await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/lyrics(?:\?|$)/,r=>r.fulfill({json:{state:'available',format:'TEXT',timing:'none',text,lines:[]},headers:{'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true'}}));
- await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await page.getByRole('button',{name:'Пауза',exact:true}).click();const lyrics=page.locator('.karaoke-lyrics.plain');await expect(lyrics.locator('[data-plain-line]')).toHaveCount(35);expect(await lyrics.locator('.plain-lyrics').textContent()).toBe(text);const slider=page.getByRole('slider',{name:'Позиция песни'});await expect(slider).toBeEnabled();await slider.press('Home');await expect(slider).toHaveValue('0');const marker=lyrics.locator('.plain-lyric-position');await expect(marker).toHaveAttribute('data-line','0');const box=(await slider.boundingBox())!;await slider.click({position:{x:box.width*.6,y:box.height/2}});await expect.poll(async()=>Number(await slider.inputValue())).toBeGreaterThan(2);await expect.poll(async()=>Number(await marker.getAttribute('data-line'))).toBeGreaterThan(0);expect(await lyrics.evaluate(el=>el.scrollTop)).toBe(0);
+test('legacy TEXT waits for alignment, then uses the identical timed player',async({page})=>{
+ await mockApi(page);let ready=false;
+ const text='First generated line\n\nSecond generated line',lines=[{text:'First generated line',startMs:100,endMs:null,startOrigin:'aligned'},{text:'Second generated line',startMs:3000,endMs:null,startOrigin:'aligned'}];
+ await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/lyrics(?:\?|$)/,r=>r.fulfill({json:ready?{state:'available',format:'LRC',source:'yandex',timing:'line',timingOrigin:'aligned',reviewRequired:true,modelRevision:'a'.repeat(40),sourceBaseHash:'b'.repeat(64),text,lines}:{state:'available',format:'TEXT',timing:'none',text,lines:[]},headers:{'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true'}}));
+ await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();
+ await expect(page.getByText('Синхронизируем текст…',{exact:true})).toBeVisible();
+ await expect(page.locator('.karaoke-lyrics .lyric-text')).toHaveCount(0);await expect(page.getByRole('button',{name:'Запросить текст'})).toHaveCount(0);
+ await page.getByRole('button',{name:'Пауза',exact:true}).click();ready=true;await page.getByRole('button',{name:'Повторить загрузку текста'}).click();
+ const lyrics=page.locator('.karaoke-lyrics.timed'),slider=page.getByRole('slider',{name:'Позиция песни'});
+ await expect(lyrics.getByRole('button')).toHaveCount(2);await expect(page.getByText('Синхронизируем текст…',{exact:true})).toHaveCount(0);
+ await lyrics.getByRole('button',{name:'Second generated line'}).click();await expect(slider).toHaveValue('3');
+ await expect(page.getByRole('button',{name:'Записать видео',exact:true})).toBeVisible();
+ await expect(page.locator('.karaoke-lyrics.plain')).toHaveCount(0);
 });
 
 test('song end hides recording entry and sing again starts from the beginning with existing media',async({page})=>{

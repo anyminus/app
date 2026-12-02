@@ -16,7 +16,7 @@ import {toggleFavoritePlaylist,pruneFavoritePlaylists} from '../src/playlists.mj
 test('playlist favorites are independent, unique and pruned after deletion',()=>{const a=toggleFavoritePlaylist([],'top');assert.deepEqual(a,['top']);const b=toggleFavoritePlaylist(a,'Рок');assert.deepEqual(b,['Рок','top']);assert.deepEqual(toggleFavoritePlaylist(b,'top'),['Рок']);assert.deepEqual(pruneFavoritePlaylists(b,[{id:'top'}]),['top']);assert.equal(pruneFavoritePlaylists(a,[{id:'top'}]),a);});
 
 import {normalizeStoredLyrics,retryLyricsStatus} from '../src/lyrics.mjs';
-test('stored lyrics distinguish timed, plain, absent and transient states',()=>{const line={text:'test line',startMs:100,endMs:null,startOrigin:'source'};assert.deepEqual(normalizeStoredLyrics({state:'available',format:'LRC',timing:'line',lines:[{...line,startMs:200},line,{...line,startMs:300,startOrigin:'inferred'}]},1000).lines.map(l=>l.startMs),[100,200]);assert.equal(normalizeStoredLyrics({state:'available',format:'TEXT',timing:'none',text:'one\ntwo',lines:[]},1000).text,'one\ntwo');assert.equal(normalizeStoredLyrics({state:'absent',format:'LRC',lines:[]},1000).state,'absent');assert.equal(retryLyricsStatus(503),true);assert.equal(retryLyricsStatus(401),false);assert.throws(()=>normalizeStoredLyrics({},1000));});
+test('stored lyrics distinguish timed, pending alignment, absent and transient states',()=>{const line={text:'test line',startMs:100,endMs:null,startOrigin:'source'};assert.deepEqual(normalizeStoredLyrics({state:'available',format:'LRC',timing:'line',lines:[{...line,startMs:200},line,{...line,startMs:300,startOrigin:'inferred'}]},1000).lines.map(l=>l.startMs),[100,200]);assert.deepEqual(normalizeStoredLyrics({state:'available',format:'TEXT',timing:'none',text:'one\ntwo',lines:[]},1000),{state:'pending_alignment',lines:[],text:''});assert.equal(normalizeStoredLyrics({state:'absent',format:'LRC',lines:[]},1000).state,'absent');assert.equal(retryLyricsStatus(503),true);assert.equal(retryLyricsStatus(401),false);assert.throws(()=>normalizeStoredLyrics({},1000));});
 
 import {trackArtworkUrl} from '../src/artwork.mjs';
 test('artwork URLs use stable approved API paths only',()=>{assert.equal(trackArtworkUrl('https://api.example.test','123'),'https://api.example.test/demo/artwork/123');assert.equal(trackArtworkUrl('https://api.example.test','../private'),null);assert.equal(trackArtworkUrl('https://api.example.test/path','123'),null);assert.equal(trackArtworkUrl('http://api.example.test','123'),null)});
@@ -298,14 +298,7 @@ test('recording presets validate exact versions and channels, round trip and Tel
 
 test('artist suggestions keep relevance order and allow up to ten unique matches',()=>{const artists=Array.from({length:15},(_,i)=>({name:'Artist '+i,author_id:String(i+100)}));artists.push({name:'Artist',author_id:'999'});const matches=exactSearchArtists('Artist',[],artists);assert.equal(matches.length,10);assert.equal(matches[0].author_id,'999');assert.equal(new Set(matches.map(x=>x.author_id)).size,10);});
 
-import {plainLyricScrollTarget} from '../src/lyrics.mjs';
-test('untimed lyrics wait until estimated line reaches the visible center, then interpolate and clamp',()=>{
- const centers=[20,60,100,140,180,220,260,300,340,380],target=p=>plainLyricScrollTarget(centers,p,100,200,200);
- assert.equal(target(0),0);assert.equal(target(19),0);assert.equal(target(20),0);assert.equal(target(25),20);assert.equal(target(30),40);assert.equal(target(65),180);assert.equal(target(90),200);assert.equal(target(100),200);
- assert.equal(plainLyricScrollTarget([20,80],50,100,200,0),0);assert.equal(plainLyricScrollTarget(centers,50,0,200,200),0);
- assert.equal(plainLyricScrollTarget([20,80,200,220],37.5,100,200,150),40);assert.equal(plainLyricScrollTarget(centers,25,100,200,200,true),0);
- let last=0;for(let i=0;i<=100;i++){const y=target(i);assert.ok(y>=last&&y<=200);last=y}
-});
+
 
 
 test('native Telegram navigation separates external sites from bot chat and browser fallbacks',()=>{
@@ -365,7 +358,7 @@ test('generated alignment validates complete source order and falls back without
  const p={state:'available',format:'LRC',source:'yandex',timing:'line',timingOrigin:'aligned',reviewRequired:true,modelRevision:'a'.repeat(40),sourceBaseHash:'b'.repeat(64),text:'Первый\n\nПрипев\nПрипев',lines:[{text:'Первый',startMs:100,endMs:null,startOrigin:'aligned'},{text:'Припев',startMs:200,endMs:null,startOrigin:'aligned'},{text:'Припев',startMs:300,endMs:null,startOrigin:'aligned'}]};
  assert.equal(normalizeStoredLyrics(p,1000).lines.length,3);
  for(const bad of [{...p,reviewRequired:false},{...p,modelRevision:'unknown'},{...p,lines:p.lines.slice(0,2)},{...p,lines:[...p.lines].reverse()},{...p,lines:[{...p.lines[0],text:'wrong'},...p.lines.slice(1)]}]){
-  const r=normalizeStoredLyrics(bad,1000);assert.equal(r.lines.length,0);assert.equal(r.text,p.text);
+  const r=normalizeStoredLyrics(bad,1000);assert.equal(r.lines.length,0);assert.equal(r.text,'');assert.equal(r.state,'transient_error');
  }
  assert.equal(normalizeStoredLyrics({...p,timingOrigin:undefined},1000).lines.length,0);
 });
