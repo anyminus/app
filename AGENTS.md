@@ -24,6 +24,10 @@ Russian is the primary release language until the owner requests otherwise. Ever
 
 For an explicitly requested description-only update to an already published version, use `Release-Notes-Approved: <published-version>` to edit the existing release body through Actions without retagging or creating a release. Do not use this trailer on ordinary docs changes.
 
+## Mandatory root README update for every formal release — owner decision 2026-12-02
+
+Before publishing any new formal release, update the root `README.md` of `anyminus/app` in the same release preparation revision as the release notes. The README must reflect the released version, current implemented product capabilities and limitations, and verified current public links, including the link to the new release description. Do not list planned or unverified features as delivered. Verify README consistency with `package.json` and the RU/EN release notes before allowing formal publication; an outdated README blocks the release. Preserve historical release notes and the existing explicit owner authorization and Actions-only publication policy. Ordinary deployments and notes-only edits do not constitute new formal releases.
+
 ## Informative release descriptions
 Start every release with direct, verified Telegram Mini App and web links, plus the English translation link. Add relevant public feature routes, concise how-to steps, documentation, changelog and feedback links inside the matching collapsed sections; explain benefits, defaults, compatibility, privacy and known limitations. Prefer tag-pinned documentation links; never invent a route or claim live acceptance from CI alone. Update both languages together. An explicitly approved notes-only edit can target an already published version independently of the current package version; never create a release or move a tag in that mode.
 
