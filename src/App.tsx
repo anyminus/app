@@ -115,7 +115,7 @@ function AppContent({telegram,query,setQuery}:{telegram:ReturnType<typeof useTel
  useEffect(()=>{const update=()=>{const p=readLanguagePreference(storage);setLanguageChoice(p);setLanguage(applyLanguage(p))};update();return storage.subscribe('anyminus:language',update)},[storage]);
  useEffect(()=>setAnalyticsTokenProvider(telegram.getToken),[telegram.getToken]);
  const original=useOriginalPlayer();
- const release=useReleaseNotice(appVersion);
+ const release=useReleaseNotice(appVersion,anyminusChannel==='production');
  useEffect(()=>{try{for(const k of ['favorites','history','ready','playlists','favorite-playlists'])localStorage.removeItem('anyminus:'+k);sessionStorage.removeItem('anyminus:api-origin')}catch{}},[]);
  const [route,setRoute]=useState(()=>parseRoute(location.hash));
  const [stemCacheInfo,setStemCacheInfo]=useState({bytes:0,count:0,complete:0,available:true}),[cacheBusy,setCacheBusy]=useState(false),[cacheError,setCacheError]=useState(false);
