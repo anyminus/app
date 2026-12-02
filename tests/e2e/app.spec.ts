@@ -58,10 +58,14 @@ test('shared socket delivers release notices without version polling or automati
   socket=ws;connections++;ws.onMessage(message=>{if(message==='ping')ws.send('pong')});ws.send(JSON.stringify({type:'subscribed',v:1}));
  });
  await page.goto('/#/home');const notice=page.getByRole('complementary',{name:'Уведомление об обновлении'});
+ if(pkg.anyminusChannel!=='production'||process.env.VITE_APP_UPDATE_NOTICES_ENABLED!=='true'){
+  await page.waitForTimeout(1400);expect(connections).toBe(0);expect(requests).toBe(0);await expect(notice).toHaveCount(0);
+  await page.evaluate(()=>{window.dispatchEvent(new Event('focus'));window.dispatchEvent(new Event('online'))});
+  await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();expect(requests).toBe(0);expect(connections).toBe(0);return;
+ }
  await expect.poll(()=>connections).toBe(1);await expect(notice).toHaveCount(0);
  await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
  const publish=(version:string)=>socket!.send(JSON.stringify({type:'app.updated',v:1,version,highlights:['Новый темп','Переход к артисту']}));
- if(pkg.anyminusChannel!=='production'){publish('999.1.0');await expect(notice).toHaveCount(0);expect(requests).toBe(0);return}
  publish('999.1.0');await expect(notice).toContainText('v999.1.0');await expect(notice).toContainText('Новый темп');await expect(notice).toContainText('Переход к артисту');await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();await expect(page).toHaveURL(/#\/track\/101$/);
  await notice.getByRole('button',{name:'Позже'}).click();await expect(notice).toHaveCount(0);
  publish('999.1.0');publish('999.0.0');publish('invalid');
