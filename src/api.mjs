@@ -87,8 +87,8 @@ export function createDemoApi(origin,fetcher=fetch){
  telegramExchange:(code,state,verifier,signal)=>call('/v1/auth/telegram/exchange',{method:'POST',body:{code,state,verifier},signal}),
  metadata:(id,token,signal,verifyLyrics=false)=>call('/demo/track-metadata/'+encodeURIComponent(id)+(verifyLyrics?'?verifyLyrics=1':''),{token,signal}),
  lyrics:(id,durationMs,signal,telegramToken)=>call('/demo/lyrics',{query:{id,format:'LRC',durationMs},signal,token:telegramToken}),
- /** @param {string[]} trackIds @param {string|undefined} token @param {AbortSignal} [signal] */
- readyTicket:(trackIds,token,signal)=>call('/demo/notifications/ticket',{method:'POST',body:{trackIds,appUpdates:true},token,signal}),
+ /** @param {string[]} trackIds @param {string|undefined} token @param {AbortSignal} [signal] @param {boolean} [appUpdates] */
+ readyTicket:(trackIds,token,signal,appUpdates=true)=>call('/demo/notifications/ticket',{method:'POST',body:{trackIds,appUpdates},token,signal}),
  status:(providerTrackId,token,signal)=>call('/demo/karaoke/status',{query:{providerTrackId},token,signal}),
  requeue:(jobId,token,signal)=>{if(!token||!validPairId(jobId))throw Error(trUi('Некорректные метаданные песни'));return call('/demo/queue/requeue',{method:'POST',body:{pairOperationId:jobId},token,signal})},
  statusByOperation:(operationId,token,signal)=>call('/demo/karaoke/status-by-operation',{query:{operationId},token,signal}),
