@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.8.8 — automatic lyric synchronization
+
+- Broaden the eligible karaoke catalog with automatic timing preparation for songs with existing plain lyrics. Karaoke availability depends on completed timing preparation; lyrics transcription for songs without any text remains in development. Backend live coverage and device acceptance are not established by frontend CI.
+- Introduce the bilingual user-facing promotional README and localized banners; keep both languages current at every formal release.
+
 - Add a shared sliding, subtly elastic active-tab indicator for the floating bottom menu, preserving existing four/five-tab geometry, colors, navigation and reduced-motion behavior. Interactive Storybook and E2E updated; CI pending.
 
 - Supersede username-only presentation per the final owner screenshot: restore the display name as the profile heading and show the saved @username beneath it in smaller muted type; preserve the compact button spacing, hidden routine statuses, and existing profile data. Storybook/E2E updated; CI pending.
