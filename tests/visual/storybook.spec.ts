@@ -1,5 +1,6 @@
 import {test,expect,type Page} from '@playwright/test';
 import {readFileSync} from 'node:fs';
+import sharp from 'sharp';
 const source=readFileSync(new URL('../../stories/DesignSystem.stories.tsx',import.meta.url),'utf8');
 const stories=[...source.matchAll(/^export const (\w+)\s*:/gm)].map(m=>m[1]);
 const slug=(name:string)=>name.replace(/([a-z0-9])([A-Z])/g,'$1-$2').toLowerCase();
@@ -116,4 +117,42 @@ for(const name of ['NativeDialogControls','NativeDialogControlsLight'])test(name
  await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);await expect(opener).toBeFocused();
  await opener.click();await expect(dialog).toBeVisible();await dialog.getByRole('button',{name:'Done'}).click();await expect(dialog).toHaveCount(0);await expect(opener).toBeFocused();
  await opener.click();await expect(dialog).toBeVisible();await page.mouse.click(1,1);await expect(dialog).toHaveCount(0);await expect(opener).toBeFocused();
+});
+
+// Sample the rendered track, not just the value attribute. A fixed 50% fill
+// or a full-track percentage ignoring thumb travel must fail this check.
+for(const name of ['SliderRanges','SliderRangesLight'])test(name+' native track follows thumb',async({page})=>{
+ await open(page,name);
+ const sliders=page.getByRole('slider');
+ async function check(label:string,value:string,p:number,pixels=true){
+  const slider=page.getByRole('slider',{name:label,exact:true});
+  await expect(slider).toHaveValue(value);
+  await expect.poll(()=>slider.evaluate(el=>Number((el as HTMLElement).style.getPropertyValue('--am-slider-fraction')))).toBeCloseTo(p,6);
+  if(!pixels)return;
+  const colors=await slider.evaluate(el=>{const s=getComputedStyle(el);return [s.getPropertyValue('--accent').trim(),s.getPropertyValue('--border').trim()]});
+  const rgb=(hex:string)=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+  const accent=rgb(colors[0]),border=rgb(colors[1]);
+  const {data,info}=await sharp(await slider.screenshot({animations:'disabled'})).removeAlpha().raw().toBuffer({resolveWithObject:true});
+  const {width,height,channels}=info;const cx=7+(width-14)*p,cy=Math.floor(height/2);
+  const at=(x:number,y:number)=>Array.from(data.subarray((y*width+x)*channels,(y*width+x)*channels+3));
+  const matches=(a:number[],b:number[])=>a.every((v,i)=>Math.abs(v-b[i])<=5);
+  const upper=Array.from({length:width},(_,x)=>x).filter(x=>matches(at(x,cy-5),accent));
+  expect(upper.length,label+' visible thumb').toBeGreaterThan(2);
+  expect(Math.abs((upper[0]+upper[upper.length-1]+1)/2-cx),label+' thumb center').toBeLessThanOrEqual(1.5);
+  for(const [x,color] of [[Math.floor(cx-9),accent],[Math.ceil(cx+9),border]] as const)if(x>=3&&x<width-3)expect(matches(at(x,cy),color),label+' track at '+x+' value '+value).toBe(true);
+ }
+ await expect(sliders).toHaveCount(7);
+ await check('Размер текста','29',5/16);
+ await check('Song position','18.5',18.5/120);
+ await check('Voice gain','15',.15);
+ await check('Vocal offset','-3',.25);
+ await check('Master target','-14',.625);
+ await check('Uncontrolled','75',.75);
+ await check('Muted','0',0,false);await check('Unavailable duration','0',0,false);
+ const font=page.getByRole('slider',{name:'Размер текста'});
+ await font.press('Home');await check('Размер текста','24',0);
+ await font.press('ArrowRight');await check('Размер текста','25',1/16);
+ await font.press('End');await check('Размер текста','40',1);
+ const uncontrolled=page.getByRole('slider',{name:'Uncontrolled'});await uncontrolled.fill('20');await check('Uncontrolled','20',.2);
+ await page.getByRole('button',{name:'Set values'}).click();await check('Размер текста','29',5/16);await check('Song position','120',1);await check('Voice gain','100',1);await check('Vocal offset','6',1);await check('Master target','-8',1);
 });

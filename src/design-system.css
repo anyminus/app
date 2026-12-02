@@ -91,6 +91,15 @@ html[data-telegram-fullscreen] .ds-bottom-sheet{max-height:calc(100dvh - var(--a
 .ds-bottom-sheet .sheet-title h2{min-width:0;overflow-wrap:anywhere}
 .ds-bottom-sheet .sheet-title>.icon-button{flex:0 0 var(--am-touch)}
 .setting-row>span{min-width:0;overflow-wrap:anywhere}
+/* One native range renderer. Thumb center = half thumb + fraction of travel.
+   The track is full width; account for the thumb's constrained travel, not
+   simply a percentage of the track. Firefox uses its native progress part. */
+.ds-slider{appearance:none;-webkit-appearance:none;width:100%;height:22px;margin:0;padding:0;border:0;cursor:pointer;background:transparent;touch-action:none;--am-slider-fill:calc(var(--am-slider-fraction,0) * 100% + (0.5 - var(--am-slider-fraction,0)) * var(--am-slider-thumb-size))}
+.ds-slider::-webkit-slider-runnable-track{height:var(--am-slider-track-size);border-radius:var(--am-slider-track-size);background:linear-gradient(to right,var(--accent) var(--am-slider-fill),var(--border) var(--am-slider-fill))}
+.ds-slider::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;box-sizing:border-box;border:0;margin-top:calc((var(--am-slider-track-size) - var(--am-slider-thumb-size))/2);height:var(--am-slider-thumb-size);width:var(--am-slider-thumb-size);border-radius:50%;background:var(--accent)}
+.ds-slider::-moz-range-track{height:var(--am-slider-track-size);background:var(--border);border-radius:var(--am-slider-track-size)}
+.ds-slider::-moz-range-progress{height:var(--am-slider-track-size);background:var(--accent);border-radius:var(--am-slider-track-size)}
+.ds-slider::-moz-range-thumb{box-sizing:border-box;height:var(--am-slider-thumb-size);width:var(--am-slider-thumb-size);border:0;border-radius:50%;background:var(--accent)}
 .ds-slider:disabled{opacity:.5;cursor:not-allowed}
 
 /* Player and capture component states. Geometry remains owned by compact feature layouts. */
