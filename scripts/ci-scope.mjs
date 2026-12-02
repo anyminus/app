@@ -1,0 +1,54 @@
+import { execFileSync } from 'node:child_process';
+import { appendFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+// Only explicitly isolated paths qualify. Unknown paths, CI, dependencies,
+// app code, shared assets and releases always select full verification.
+const docs = new Set(['AGENTS.md','CHANGELOG.md','docs/architecture.md','docs/design-roadmap.md','docs/design-system.md','docs/pages-previews.md','docs/ui-quality.md','docs/ci-policy.md']);
+const architecture = new Set(['scripts/build-architecture.mjs','tests/e2e/architecture.spec.ts','stories/Architecture.stories.tsx']);
+export function classify(paths) {
+  let mode = 'docs';
+  for (const path of paths) {
+    if (docs.has(path)) continue;
+    if (architecture.has(path) || path.startsWith('public/architecture/')) { mode = 'architecture'; continue; }
+    return 'full';
+  }
+  return mode;
+}
+const command = (cmd,args) => execFileSync(cmd,args,{encoding:'utf8',maxBuffer:32*1024*1024}).trim();
+const git = (...args) => command('git',args);
+function trustedMainBase(env) {
+  const repo = env.GITHUB_REPOSITORY;
+  const workflow = command('gh',['api',`repos/${repo}/actions/runs/${env.GITHUB_RUN_ID}`,'--jq','.workflow_id']);
+  const artifacts = new Set(command('gh',['api','--paginate',`repos/${repo}/actions/artifacts?name=visual-baseline-v1&per_page=100`,'--jq','.artifacts[] | select(.expired==false and .name=="visual-baseline-v1" and .workflow_run.head_branch=="main") | .workflow_run.id']).split(/\s+/));
+  const rows = command('gh',['api','--paginate',`repos/${repo}/actions/workflows/${workflow}/runs?branch=main&status=success&per_page=100`,'--jq','.workflow_runs[] | select(.conclusion=="success" and .head_branch=="main") | [.run_number,.id,.head_sha] | @tsv']).split('\n').map(s=>s.split('\t')).sort((a,b)=>Number(b[0])-Number(a[0]));
+  for (const [number,id,sha] of rows) {
+    if (Number(number)>=Number(env.GITHUB_RUN_NUMBER) || !artifacts.has(id) || !/^[a-f0-9]{40}$/.test(sha||'')) continue;
+    try { git('merge-base','--is-ancestor',sha,'HEAD'); return sha; } catch {}
+  }
+  return null;
+}
+export function select(env=process.env) {
+  if (!['push','pull_request'].includes(env.GITHUB_EVENT_NAME)) return {mode:'full',reason:'manual or integration trigger'};
+  const message=git('log','-1','--format=%B');
+  if (/^(Release-Approved|Release-Notes-Approved|Visual-Update|Visual-Baseline-Bootstrap):/m.test(message)) return {mode:'full',reason:'release or baseline instruction'};
+  let base;
+  if (env.GITHUB_EVENT_NAME==='pull_request') {
+    if (!/^[a-f0-9]{40}$/.test(env.PR_BASE||'')) return {mode:'full',reason:'missing PR base'};
+    base=env.PR_BASE;
+  } else if (env.GITHUB_REF==='refs/heads/main') {
+    base=trustedMainBase(env);
+  }
+  if (!base) return {mode:'full',reason:'no verified base'};
+  // --no-renames includes the old and new paths, so moving app code into a
+  // documentation folder cannot bypass its previous checks.
+  const paths=execFileSync('git',['diff','--no-renames','--name-only','-z',base,'HEAD'],{encoding:'utf8',maxBuffer:32*1024*1024}).split('\0').filter(Boolean);
+  return {mode:classify(paths),reason:'changed paths against '+base,paths};
+}
+if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
+  let result;
+  try { result=select(); } catch(error) { result={mode:'full',reason:'scope evidence unavailable; fail closed'}; console.warn(String(error)); }
+  console.log(JSON.stringify(result,null,2));
+  appendFileSync(process.env.GITHUB_OUTPUT,`mode=${result.mode}\n`);
+  if(process.env.GITHUB_STEP_SUMMARY)appendFileSync(process.env.GITHUB_STEP_SUMMARY,`### Verification scope: ${result.mode}\n${result.reason}\n`);
+}

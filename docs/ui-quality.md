@@ -72,3 +72,8 @@ Correction: the range story includes eight controls (including both disabled exa
 
 ## Extended route matrix (2026-12-02)
 Add home, favorites, history, orders, lyrics requests and playlist routes to the same five-locale / two-theme / four-width / four-text-size combinations. Verify rendered headings, navigation geometry, persisted text size and favorites selection semantics. The existing settings/profile/search checks remain unchanged. The contrast gate now checks opaque semantic status colors and text against all three solid theme surfaces. CI pending; do not infer populated-state or dynamic-cover WCAG compliance from these checks. Physical compact-target checks and camera/audio behavior remain separate.
+
+
+## Scope exception — owner decision 2026-12-02
+
+For independently classified standalone architecture or allowlisted Markdown changes, skip the full product UI contract, E2E and visual matrix. Only relevant architecture E2E runs for architecture changes. Scope is fail-closed against a verified baseline; all product UI changes and formal releases retain existing checks. A scoped build does not become a new visual reference. The same compiled artifact is used by both E2E shards, visual tests and Pages. See [CI policy](ci-policy.md).
