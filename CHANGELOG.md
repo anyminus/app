@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Align two Telegram E2E scenarios with the fresh-launch CTA and intentional account-tree teardown on logout; retain no-reload, no-enqueue and credential cleanup assertions. No production authorization change.
+
 - Migrate independent catalog actions to shared components; remove conflicting compact icon sizes, use 44px targets for catalog, playlist and notification actions, and standardize profile-save error feedback. Storybook coverage added; CI pending.
 
 - Use shared actions in contextual help, expose current settings values to assistive technology, and add dark/light help interaction tests and 160-case settings text-size matrix. CI and physical acceptance pending.

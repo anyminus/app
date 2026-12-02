@@ -315,14 +315,19 @@ test('guest creation from artist list prompts for profile sign-in without enqueu
 });
 
 
-test('guest creation dialog retries native Telegram sign-in without submitting karaoke',async({page})=>{
+test('guest creation dialog requests a fresh native Telegram launch without submitting karaoke',async({page})=>{
  const mock=await mockApi(page,'rejected');const headers={'Access-Control-Allow-Origin':'*'};let attempts=0;
  await page.route(/^https:\/\/[^/]+\/v1\/auth\/telegram$/,r=>{if(r.request().method()==='OPTIONS')return r.fallback();attempts++;return r.fallback()});
  await page.route(/^https:\/\/[^/]+\/demo\/artists\/popular(?:\?|$)/,r=>r.fulfill({json:{artistId:'42',name:'Test',items:[{providerTrackId:'102',title:'Guest queue song',artist:'Test',durationMs:8000,providerLyricsFormat:'LRC'}],nextCursor:null},headers}));
  await page.goto('/#/artist/Test?author_id=42');await expect.poll(()=>attempts).toBeGreaterThan(0);
  await page.locator('.track-row').filter({hasText:'Guest queue song'}).getByRole('button',{name:'Создать караоке',exact:true}).click();
  const dialog=page.getByRole('dialog',{name:'Необходима авторизация'});await expect(dialog.getByRole('alert')).toBeVisible();const before=attempts;
- await dialog.getByRole('button',{name:'Повторить',exact:true}).click();await expect.poll(()=>attempts).toBeGreaterThan(before);
+ await page.evaluate(()=>{const app=Reflect.get(window,'Telegram').WebApp;app.openTelegramLink=(url:string)=>Reflect.set(window,'__creationFreshLink',url)});
+ const reopen=dialog.getByRole('button',{name:'Открыть мини-приложение заново',exact:true});
+ await reopen.click();expect(await page.evaluate(()=>Reflect.get(window,'__creationFreshLink'))).toBe('https://t.me/anyminusbot?startapp=track_102&mode=fullscreen');
+ expect(attempts).toBe(before);
+ await page.evaluate(()=>{const app=Reflect.get(window,'Telegram').WebApp;app.initData=app.initData.replace('hash=test-only','hash=fresh-creation-launch')});
+ await reopen.click();await expect.poll(()=>attempts).toBeGreaterThan(before);
  await expect(dialog.getByRole('alert')).toBeVisible();expect(mock.enqueued).toBe(0);expect(mock.requests).not.toContain('/demo/karaoke');
 });
 
