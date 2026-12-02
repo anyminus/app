@@ -4,7 +4,7 @@ export function normalizeStoredLyrics(payload,durationMs){
  // Generated timing is a separate strict contract, not provider LRC.
  if(payload.state==='available'&&payload.format==='LRC'&&payload.timingOrigin==='aligned'){
   const text=typeof payload.text==='string'?payload.text.trim():'';
-  const fallback={state:payload.state,lines:[],text};
+  const fallback={state:'transient_error',lines:[],text:''};
   if(payload.source!=='yandex'||payload.timing!=='line'||payload.reviewRequired!==true||!text||!/^[a-f0-9]{40}$/.test(payload.modelRevision??'')||!/^[a-f0-9]{64}$/.test(payload.sourceBaseHash??''))return fallback;
   const source=payload.text.split(/\r\n|\n|\r/u).filter(l=>l.trim());
   if(source.length<1||source.length>1000||source.length!==payload.lines.length)return fallback;
@@ -17,8 +17,9 @@ export function normalizeStoredLyrics(payload,durationMs){
   return {state:payload.state,lines:payload.lines.map(l=>({text:l.text,startMs:l.startMs,endMs:null})),text:''};
  }
  const lines=payload.state==='available'&&payload.format==='LRC'&&payload.timing==='line'?payload.lines.filter(l=>l&&typeof l.text==='string'&&l.text.trim()&&Number.isSafeInteger(l.startMs)&&l.startMs>=0&&l.startMs<durationMs&&l.startOrigin==='source').map(l=>({text:l.text,startMs:l.startMs,endMs:Number.isSafeInteger(l.endMs)&&l.endMs>=l.startMs?Math.min(l.endMs,durationMs):null})).sort((a,b)=>a.startMs-b.startMs):[];
- const text=payload.state==='available'&&payload.format==='TEXT'&&typeof payload.text==='string'?payload.text.trim():'';
- return {state:payload.state,lines,text};
+ // Legacy TEXT is an internal source, never a playable untimed mode.
+ if(payload.state==='available'&&payload.format==='TEXT')return {state:typeof payload.text==='string'&&payload.text.trim()?'pending_alignment':'transient_error',lines:[],text:''};
+ return {state:payload.state==='available'&&!lines.length?'transient_error':payload.state,lines,text:''};
 }
 export function retryLyricsStatus(status){return status===0||status===408||status===429||status>=500}
 

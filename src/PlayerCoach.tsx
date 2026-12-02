@@ -22,12 +22,6 @@ const STEPS=[
     "message": "Нажмите на строку, чтобы перейти к ней. Цифры показывают время до начала пения или следующего куплета."
   },
   {
-    "id": "plain",
-    "selector": ".karaoke-lyrics",
-    "title": "Текст песни",
-    "message": "Текст без таймкодов прокручивается приблизительно по времени песни, если включена автопрокрутка. Можно поправить текст вручную."
-  },
-  {
     "id": "transport",
     "selector": ".play-main",
     "title": "Управление воспроизведением",
@@ -59,16 +53,16 @@ const STEPS=[
   }
 ] as const;
 type Step=typeof STEPS[number];
-type Props={hasCover:boolean;timed:boolean;plain:boolean;pitchAvailable:boolean;mixerExpanded:boolean;onMixer:(open:boolean)=>void};
+type Props={hasCover:boolean;timed:boolean;pitchAvailable:boolean;mixerExpanded:boolean;onMixer:(open:boolean)=>void};
 type Position=BubblePlacement&{helpTop:number;helpRight:number};
-export function PlayerCoach({hasCover,timed,plain,pitchAvailable,mixerExpanded,onMixer}:Props){
+export function PlayerCoach({hasCover,timed,pitchAvailable,mixerExpanded,onMixer}:Props){
  const host=useRef<HTMLDivElement>(null),panel=useRef<HTMLElement>(null),help=useRef<HTMLButtonElement>(null);
  const [tour,setTour]=useState<readonly Step[]>([]),[index,setIndex]=useState(0),[position,setPosition]=useState<Position|null>(null);
  const step=tour[index];const mixer=step?.id==='mixer'||step?.id==='pitch';
  useLayoutEffect(()=>{onMixer(mixer);return()=>onMixer(false)},[mixer,onMixer]);
  function start(){
   const root=host.current?.closest('.karaoke-screen');
-  const items=STEPS.filter(s=>s.id==='cover'?hasCover:s.id==='lyrics'?timed:s.id==='plain'?plain&&!timed:s.id==='pitch'?pitchAvailable:s.id==='video'?!!root?.querySelector('.video-karaoke-trigger:not(:disabled)'):true);
+  const items=STEPS.filter(s=>s.id==='cover'?hasCover:s.id==='lyrics'?timed:s.id==='pitch'?pitchAvailable:s.id==='video'?!!root?.querySelector('.video-karaoke-trigger:not(:disabled)'):true);
   setIndex(0);setTour(items);
  }
  function close(){setTour([]);setIndex(0);requestAnimationFrame(()=>help.current?.focus({preventScroll:true}))}
