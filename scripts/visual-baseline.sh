@@ -18,6 +18,19 @@ while read -r number id; do
   fi
 done <<<"$successful_runs"
 if [[ -n "$reference" ]]; then
+  gh run download "$reference" --repo "$GITHUB_REPOSITORY" --name "$name" --dir visual-baselines
+  test -n "$(find visual-baselines -name '*.png' -print -quit)"
+  echo "Reference: successful main run $reference" >> "$GITHUB_STEP_SUMMARY"
+fi
+# Development policy: owner delegates intentional Storybook reference changes
+# while the source semantic version is 0.x. PRs remain comparison-only.
+# An explicit commit trailer records the exact stories that may change.
+version=$(node -p "require('./package.json').version")
+requested=$(git log -1 --format=%B | git interpret-trailers --parse | sed -n 's/^Visual-Update: //p')
+if [[ "${VISUAL_APPROVED:-false}" == true || ( -z "$reference" && "${VISUAL_BOOTSTRAP:-false}" == true ) ]]; then
+  echo 'Explicitly approved reference capture' >> "$GITHUB_STEP_SUMMARY"
+  npm run test:visual -- --update-snapshots
+elif [[ -n "$reference" ]]; then
   if [[ -n "$requested" && "${GITHUB_EVENT_NAME:-}" == push && "${GITHUB_REF:-}" == refs/heads/main &&
     "$version" =~ ^0\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.+-]+)?$ ]]; then
     # A single space-separated list of exact exported Storybook names.
