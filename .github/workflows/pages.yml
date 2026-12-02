@@ -32,6 +32,8 @@ on:
 permissions:
   contents: read
   actions: read
+env:
+  VITE_APP_UPDATE_NOTICES_ENABLED: ${{ vars.ANYMINUS_APP_UPDATE_NOTICES_ENABLED }}
 concurrency:
   group: pages-${{ github.ref }}
   cancel-in-progress: false
