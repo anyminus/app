@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Extend large-text checks to settings, profile and search (480 screen checks), consolidate duplicate control dimensions into shared tokens, and keep the native dialog example focused on its single shared opener. Document compact control exceptions; CI and physical acceptance pending.
+
 - Unify native dialog dismissal and accessible naming for contextual help, recording settings and preview while preserving their existing lifecycle. Add shared native dialog Storybook registration and keyboard/backdrop coverage.
 
 - Align two Telegram E2E scenarios with the fresh-launch CTA and intentional account-tree teardown on logout; retain no-reload, no-enqueue and credential cleanup assertions. No production authorization change.

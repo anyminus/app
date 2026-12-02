@@ -57,3 +57,6 @@ CI #473: both application builds and 250 E2E tests passed; the two auth regressi
 
 ## Native dialogs — 0.8.0
 Register NativeDialog in component coverage and exercise native keyboard cancellation, backdrop, explicit dismissal, touch geometry and return focus in both themes. Existing capture/result regressions remain mandatory; no audio or recording lifecycle changes.
+
+## Expanded text-scale route coverage — 0.8.0
+The 160 text-scale combinations now exercise settings, profile and search (480 screen checks), including a long track/artist fixture and independent search result action targets. NativeDialog's example has a single shared opener with focus restored to the actual invoking element. Remove superseded size declarations rather than layer another override. CI #474 repeated the same two earlier auth test failures; #475 includes the corrected assertions. Latest full comparison, deployment and real devices remain pending.

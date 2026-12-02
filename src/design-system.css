@@ -34,9 +34,9 @@
 .tab-bar .ds-nav-label{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;color:inherit}
 body:not(.karaoke-open) .app:not(.is-player) .content{padding-bottom:calc(var(--am-nav-height) + var(--am-nav-gap) + var(--am-safe-bottom) + 14px)}
 .original-mini{bottom:calc(var(--am-nav-height) + var(--am-nav-gap) + var(--am-safe-bottom) + 4px);width:min(calc(100% - 16px),calc(var(--am-shell-width) - 16px));border:1px solid var(--border);border-radius:var(--am-radius-lg);background:var(--raised);padding:6px 8px 3px}
-.original-mini-row>button:not(.original-mini-song){width:44px;height:44px}
+.original-mini-row>button:not(.original-mini-song){width:var(--am-touch);height:var(--am-touch)}
 .original-mini-row>.original-mini-favorite[aria-pressed=true]{color:var(--accent)}
-.original-mini-song{min-height:44px}
+.original-mini-song{min-height:var(--am-touch)}
 .original-mini-song strong{font-size:14px}
 .original-mini-song small,.original-mini-progress{font-size:11px}
 body:not(.karaoke-open) .app.has-original-player:not(.is-player) .content{padding-bottom:calc(130px + var(--am-nav-height) + var(--am-nav-gap) + var(--am-safe-bottom))}
@@ -55,7 +55,7 @@ body:not(.karaoke-open) .app.has-original-player:not(.is-player) .toast{bottom:c
 .ds-settings-surface>section>.setting-row{padding:0;background:transparent;margin:0 0 6px}
 .ds-settings-surface>section>p+ p{margin-top:4px}
 .ds-settings-surface>section>.secondary{margin-top:var(--am-space-3)}
-.ds-settings-surface .language-setting select{border-radius:var(--am-radius-md);min-height:44px;max-width:58%}
+.ds-settings-surface .language-setting select{border-radius:var(--am-radius-md);min-height:var(--am-touch);max-width:58%}
 .ds-sign-out{color:var(--am-error);background:transparent;border:1px solid var(--border)}
 .ds-version{text-align:center;font-size:12px}
 .share-sheet{border-radius:var(--am-radius-xl) var(--am-radius-xl) 0 0}
@@ -67,7 +67,7 @@ body:not(.karaoke-open) .app.has-original-player:not(.is-player) .toast{bottom:c
 .karaoke-cover-background-on .karaoke-mix-tools>.karaoke-pitch{background:transparent}
 .karaoke-pitch .pitch-buttons button{border-radius:var(--am-radius-sm)}
 html[data-telegram-fullscreen] body:not(.karaoke-open) .app:before{content:"";position:fixed;z-index:7;top:0;left:50%;transform:translateX(-50%);width:min(100%,var(--am-shell-width));height:var(--am-content-top);background:var(--base);pointer-events:none}
-@media(max-width:350px){.original-mini-row{gap:1px}.original-mini-row>button:not(.original-mini-song){width:44px}.artist-profile-actions button{font-size:12px}}
+@media(max-width:350px){.original-mini-row{gap:1px}.artist-profile-actions button{font-size:12px}}
 @media(prefers-reduced-motion:reduce){.tab-bar button{transition:none}}
 
 /* Sound settings: help is the dotted parameter label, independent of controls. */
@@ -288,18 +288,18 @@ body:not(.karaoke-open) .app.has-original-player:not(.is-player) .lyrics-notific
 html,body{overscroll-behavior-y:none}
 .ds-lyrics-request{display:grid;justify-items:center;gap:4px;max-width:100%;margin:8px auto}
 .ds-lyrics-request-status{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--accent);font-size:var(--am-font-caption);font-weight:600;line-height:1.35}
-.ds-lyrics-request-cancel{min-height:44px;padding:8px 14px;color:var(--muted);font-size:var(--am-font-caption);font-weight:500;max-width:100%;overflow-wrap:anywhere}
+.ds-lyrics-request-cancel{min-height:var(--am-touch);padding:8px 14px;color:var(--muted);font-size:var(--am-font-caption);font-weight:500;max-width:100%;overflow-wrap:anywhere}
 
 
-.ds-lyrics-request-profile{min-height:44px;padding:8px 12px;color:var(--muted);font-size:var(--am-font-caption);line-height:1.35;text-decoration:underline;text-underline-offset:3px;max-width:100%;overflow-wrap:anywhere}
+.ds-lyrics-request-profile{min-height:var(--am-touch);padding:8px 12px;color:var(--muted);font-size:var(--am-font-caption);line-height:1.35;text-decoration:underline;text-underline-offset:3px;max-width:100%;overflow-wrap:anywhere}
 
 /* Compact profile and separate settings */
-.ds-profile-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}.ds-profile-heading h1,.ds-settings-title{font-size:var(--am-font-title);letter-spacing:-.04em}.ds-profile-actions{display:flex;gap:4px;flex-shrink:0}.ds-profile-actions .icon-button{width:44px;height:44px;color:var(--muted)}.ds-profile-summary .stats>.ds-stat-action{display:grid;flex:1;min-width:0;min-height:44px;grid-template-columns:24px minmax(0,1fr);align-items:center;gap:var(--am-space-1) var(--am-space-2);text-align:left;padding:4px 0;border-radius:8px;background:transparent}.ds-profile-summary .stats>.ds-stat-action+.ds-stat-action{border-left:1px solid var(--border);padding-left:var(--am-space-3)}.ds-profile-summary .stats>.ds-stat-action>span:last-child{grid-column:2;overflow-wrap:anywhere}.ds-profile-account>.ds-button{width:100%;margin-top:8px}.ds-profile-menu{display:grid;gap:8px}.ds-profile-menu>.setting-row{min-height:var(--am-touch-comfort);border-radius:var(--am-radius-lg);background:var(--card)}.ds-profile-name-label{display:grid;gap:8px}.ds-profile-name-label input{width:100%;min-height:44px;color:var(--text);background:var(--base);border:1px solid var(--border);border-radius:12px;padding:12px}.ds-storage-disclosure{background:var(--card);border-radius:var(--am-radius-lg);overflow:hidden}.ds-storage-disclosure>summary{cursor:pointer;min-height:48px;padding:14px 16px;font-weight:600}.ds-storage-disclosure>.stem-cache-settings{padding:0 16px 16px}.ds-app-settings .ds-settings-title{margin:0}
+.ds-profile-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}.ds-profile-heading h1,.ds-settings-title{font-size:var(--am-font-title);letter-spacing:-.04em}.ds-profile-actions{display:flex;gap:4px;flex-shrink:0}.ds-profile-actions .icon-button{width:var(--am-touch);height:var(--am-touch);color:var(--muted)}.ds-profile-summary .stats>.ds-stat-action{display:grid;flex:1;min-width:0;min-height:var(--am-touch);grid-template-columns:24px minmax(0,1fr);align-items:center;gap:var(--am-space-1) var(--am-space-2);text-align:left;padding:4px 0;border-radius:8px;background:transparent}.ds-profile-summary .stats>.ds-stat-action+.ds-stat-action{border-left:1px solid var(--border);padding-left:var(--am-space-3)}.ds-profile-summary .stats>.ds-stat-action>span:last-child{grid-column:2;overflow-wrap:anywhere}.ds-profile-account>.ds-button{width:100%;margin-top:8px}.ds-profile-menu{display:grid;gap:8px}.ds-profile-menu>.setting-row{min-height:var(--am-touch-comfort);border-radius:var(--am-radius-lg);background:var(--card)}.ds-profile-name-label{display:grid;gap:8px}.ds-profile-name-label input{width:100%;min-height:var(--am-touch);color:var(--text);background:var(--base);border:1px solid var(--border);border-radius:12px;padding:12px}.ds-storage-disclosure{background:var(--card);border-radius:var(--am-radius-lg);overflow:hidden}.ds-storage-disclosure>summary{cursor:pointer;min-height:var(--am-touch-comfort);padding:14px 16px;font-weight:600}.ds-storage-disclosure>.stem-cache-settings{padding:0 16px 16px}.ds-app-settings .ds-settings-title{margin:0}
 
 /* Single page title with browser back controls; Mini App uses the standalone title. */
 .screen-header>.ds-page-header-title{min-width:0;font-size:var(--am-font-section);letter-spacing:-.03em;text-align:center;overflow-wrap:anywhere}
 
-.ds-identity-photo{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px}.ds-identity-photo .avatar{width:88px;height:88px;overflow:hidden}.ds-identity-file{display:grid;position:relative;place-items:center;min-height:44px;padding:8px 14px;border:1px solid var(--border);border-radius:12px;color:var(--text);cursor:pointer}.ds-identity-file input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.ds-identity-file:focus-within{outline:2px solid var(--accent)}.ds-profile-username{font-size:15px;color:var(--muted);overflow-wrap:anywhere;text-align:center}
+.ds-identity-photo{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px}.ds-identity-photo .avatar{width:88px;height:88px;overflow:hidden}.ds-identity-file{display:grid;position:relative;place-items:center;min-height:var(--am-touch);padding:8px 14px;border:1px solid var(--border);border-radius:12px;color:var(--text);cursor:pointer}.ds-identity-file input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.ds-identity-file:focus-within{outline:2px solid var(--accent)}.ds-profile-username{font-size:15px;color:var(--muted);overflow-wrap:anywhere;text-align:center}
 
 /* Compact labelled actions retain breathing room; icon-only controls use their own square targets. */
 .ds-playlists .playlist-controls>.secondary,.artist-profile-actions>.primary,.artist-profile-actions>.secondary,.artist-actions>.primary,.artist-actions>.secondary,.ds-headphone-survey-actions>button{padding-inline:var(--am-button-inset-compact)}

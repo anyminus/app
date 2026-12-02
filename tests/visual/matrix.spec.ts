@@ -55,10 +55,13 @@ for(const {code:lang} of languages)test('application matrix '+lang,async({page})
  }
 });
 
-// Separate from the normal-size route matrix: 5 locales x 2 themes x 4 widths x 4 text sizes.
-for(const {code:lang} of languages)test('settings text scale matrix '+lang,async({page})=>{
- test.setTimeout(180000);
- await mockApi(page);await page.setViewportSize({width:390,height:844});await page.goto('/#/settings');
+// Large-text route matrix: 5 locales x 2 themes x 4 widths x 4 text sizes x 3 screens.
+for(const {code:lang} of languages)test('application text scale matrix '+lang,async({page})=>{
+ test.setTimeout(240000);
+ await mockApi(page);
+ const items=[{providerTrackId:'501',title:'First search song with a long title',artist:'A long artist name, and another artist',durationMs:8000,providerLyricsFormat:'LRC'}];
+ await page.route(/^https:\/\/[^/]+\/demo\/search\?/,r=>r.fulfill({json:{items,artists:[],nextCursor:null},headers:{'Access-Control-Allow-Origin':'*'}}));
+ await page.setViewportSize({width:390,height:844});await page.goto('/#/settings');
  await page.getByRole('combobox',{name:'Язык приложения'}).selectOption(lang);
  await expect(page.locator('html')).toHaveAttribute('lang',lang);
  const scale=page.getByRole('combobox',{name:t('Размер текста интерфейса',lang),exact:true});
@@ -77,6 +80,14 @@ for(const {code:lang} of languages)test('settings text scale matrix '+lang,async
      const r=(await control.boundingBox())!;expect(r.height).toBeGreaterThanOrEqual(44);
      expect(r.x).toBeGreaterThanOrEqual(-1);expect(r.x+r.width).toBeLessThanOrEqual(width+1);
     }
+    await page.goto('/#/profile');await expect(page.getByRole('heading',{name:t('Профиль',lang),exact:true})).toBeVisible();await geometry(page,width);
+    await expect(page.locator('.app')).toHaveAttribute('data-text-scale',size);
+    await page.getByRole('navigation').getByRole('button',{name:t('Поиск',lang),exact:true}).click();
+    const search=page.getByRole('textbox',{name:t('Поиск песни',lang)});await search.fill('long title');
+    await expect(page.getByRole('button',{name:'First search song with a long title',exact:true})).toBeVisible();await geometry(page,width);
+    await expect(page.locator('.app')).toHaveAttribute('data-text-scale',size);
+    for(const action of await page.locator('.search-track-list .track-row .icon-button').all()){const r=(await action.boundingBox())!;expect(r.width).toBeGreaterThanOrEqual(44);expect(r.height).toBeGreaterThanOrEqual(44)}
+    await page.goto('/#/settings');await expect(scale).toHaveValue(size);
    });
   }
  }
