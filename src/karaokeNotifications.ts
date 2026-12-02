@@ -86,7 +86,7 @@ export function useKaraokeWatch(entries:KaraokeNotices,currentTrackId:string|nul
      }
     };
     ws.onerror=()=>{if(socket===ws)offline()};ws.onclose=()=>{if(socket===ws)offline()};
-   }catch{if(!stopped&&!c.signal.aborted)offline()}
+   }catch{if(!stopped&&ticketAbort===c&&foreground())offline()}
    finally{clearTimeout(deadline);if(ticketAbort===c){ticketAbort=null;connecting=false}}
   }
   function tick(){
