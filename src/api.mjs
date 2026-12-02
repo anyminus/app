@@ -18,6 +18,22 @@ function client(origin,fetcher){
 export function mediaUrl(origin,pairId,role,value){const u=new URL(value,origin);if(!/^[0-9a-f-]{36}$/i.test(pairId)||!['instrumental','vocals','artwork','lyrics'].includes(role)||u.origin!==origin||u.pathname!=='/demo/catalog/media/'+pairId+'/'+role||u.search||u.hash||u.username||u.password)throw Error(trUi('Недопустимый адрес медиа'));return u.toString()}
 export function createDemoApi(origin,fetcher=fetch){
  const rawCall=client(origin,fetcher);let session=null,inflight=null;
+ // Short-lived, bounded cache only for public artist credits, never readiness or account state.
+ const artistCreditsCache=new Map();
+ async function trackArtists(ids,signal){
+  if(signal?.aborted)throw signal.reason;
+  const key=ids.join(',');
+  const cached=artistCreditsCache.get(key);
+  if(cached&&cached.expires>Date.now()){artistCreditsCache.delete(key);artistCreditsCache.set(key,cached);return structuredClone(cached.value)}
+  artistCreditsCache.delete(key);
+  const value=await call('/demo/track-artists',{query:{ids:key},signal});
+  if(signal?.aborted)throw signal.reason;
+  if(Array.isArray(value?.items)){
+   artistCreditsCache.set(key,{value:structuredClone(value),expires:Date.now()+300000});
+   while(artistCreditsCache.size>100)artistCreditsCache.delete(artistCreditsCache.keys().next().value);
+  }
+  return value;
+ }
  // The UI holds a stable alias for the lifetime of one verified account.
  // Only that alias is substituted; old aliases remain blocked after logout.
  let activeTelegram=null,activeAlias=null,renewTelegram=null,telegramExpires=0;const telegramAliases=new Set();
@@ -48,7 +64,7 @@ export function createDemoApi(origin,fetcher=fetch){
  /** @param {string} name @param {AbortSignal} signal @param {string} [artistId] @param {string} [cursor] */
  artistPopular:(name,signal,artistId=undefined,cursor=undefined)=>{const text=name.trim();if(!text||text.length>200)throw Error(trUi('Некорректное имя артиста'));if((artistId!==undefined&&!/^\d{1,20}$/.test(artistId))||(cursor!==undefined&&(!/^(20|40|60|80)$/.test(cursor)||!artistId)))throw Error(trUi('Некорректная страница артиста'));return call('/demo/artists/popular',{query:artistId===undefined?{name:text}:{artistId,cursor},signal})},
  /** @param {string[]} ids @param {AbortSignal} [signal] */
- trackArtists:(ids,signal)=>{if(!ids.length||ids.length>20||ids.some(id=>!/^\d{1,20}$/.test(id)))throw Error(trUi('Некорректные ID песен'));return call('/demo/track-artists',{query:{ids:ids.join(',')},signal})},
+ trackArtists:(ids,signal)=>{if(!ids.length||ids.length>20||ids.some(id=>!/^\d{1,20}$/.test(id)))throw Error(trUi('Некорректные ID песен'));return trackArtists(ids,signal)},
  /** @param {string|null} cursor @param {AbortSignal} [signal] @param {string} [seed] */
  catalog:(cursor,signal,seed=undefined)=>call('/demo/catalog',{query:{limit:100,cursor,seed},signal}),
  auth,
