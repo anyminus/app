@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add an explicit fullscreen control to the public Archify atlas, preserving the embedded map and supporting a viewport fallback.
+
 - Route CI by verified changed-file scope, build the Pages artifact once, avoid unrelated product UI checks for architecture/docs, and retain full verification for product/shared/release changes.
 
 - Replace the public architecture technology grid with a pinned Archify viewer and update the overview for current karaoke, automatic LRC, account and recording capabilities. Keep app semver unchanged; documentation preview and CI pending. Redesign all nine 3D journey scenes using locally bundled Three.js, layered hardware models and chapter-specific moving signal paths; preserve touch and keyboard controls.

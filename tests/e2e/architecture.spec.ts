@@ -28,3 +28,31 @@ test('all nine public journey chapters are navigable with reduced motion',async(
  await page.locator('#next').click();
  await expect(page.locator('#stack')).toBeInViewport();
 });
+
+test.describe('desktop architecture fullscreen',()=>{
+ test.use({viewport:{width:1440,height:900},isMobile:false,hasTouch:false,deviceScaleFactor:1});
+ test('map fills the viewport, preserves the iframe and exits through its own button',async({page})=>{
+  await page.goto('/architecture/#stack');
+  const atlas=page.locator('#systemAtlas'),button=page.getByRole('button',{name:'На весь экран',exact:true});
+  await expect(button).toBeVisible();
+  await button.click();
+  const exit=page.getByRole('button',{name:'Выйти из полноэкранного режима',exact:true});
+  await expect(exit).toHaveAttribute('aria-pressed','true');
+  await expect.poll(()=>atlas.evaluate(el=>document.fullscreenElement===el||el.classList.contains('atlas-expanded'))).toBe(true);
+  await expect.poll(()=>atlas.evaluate(el=>{const r=el.getBoundingClientRect();return Math.abs(r.width-innerWidth)<=2&&Math.abs(r.height-innerHeight)<=2})).toBe(true);
+  await expect(page.frameLocator('#systemAtlas iframe').locator('svg').first()).toBeAttached({timeout:20000});
+  await exit.click();
+  await expect(button).toHaveAttribute('aria-pressed','false');
+  await expect(atlas).not.toHaveClass(/atlas-expanded/);
+ });
+ test('unsupported native fullscreen uses viewport fallback and Escape closes it',async({page})=>{
+  await page.addInitScript(()=>Object.defineProperty(Document.prototype,'fullscreenEnabled',{configurable:true,get:()=>false}));
+  await page.goto('/architecture/#stack');
+  const atlas=page.locator('#systemAtlas'),button=page.getByRole('button',{name:'На весь экран',exact:true});
+  await button.click();
+  await expect(atlas).toHaveClass(/atlas-expanded/);
+  await page.keyboard.press('Escape');
+  await expect(atlas).not.toHaveClass(/atlas-expanded/);
+  await expect(button).toHaveAttribute('aria-pressed','false');
+ });
+});
