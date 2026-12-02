@@ -63,6 +63,23 @@ function useTrackCache(){const [value,set]=useState<Record<string,LiveTrack>>(()
 const toTrack=(t:LiveTrack):Track=>({id:t.providerTrackId,title:t.title,artist:t.artist,artistId:t.artistCredits?.[0]?.author_id??t.artist,artistCredits:t.artistCredits,durationSeconds:(t.durationMs??0)/1000,ready:!!t.pairOperationId,providerLyricsFormat:t.providerLyricsFormat,lyricsFormat:t.lyricsFormat,genre:'',color:'#7961bd',artworkUrl:coverFor(t.providerTrackId,t.coverUrl)});
 export function App(){
  const auth=useTelegramAuth();
+ // The explicit admin entry reuses the normal Telegram profile/login UI.
+ // A top-level form POST avoids third-party-cookie restrictions; never place
+ // credentials in a URL or expose the configured admin identity to the client.
+ const adminSubmitted=useRef(false);
+ useEffect(()=>{
+  const submit=()=>{
+   if(location.hash!=='#/admin-access'||adminSubmitted.current||!auth.session||auth.session.expires<=Date.now())return;
+   adminSubmitted.current=true;
+   const form=document.createElement('form');
+   form.method='POST';form.action='https://anyminus-demo-search-dev.demo-search.workers.dev/admin/session';
+   form.enctype='application/x-www-form-urlencoded';form.hidden=true;
+   const input=document.createElement('input');input.type='hidden';input.name='token';input.value=auth.session.token;form.appendChild(input);
+   document.body.appendChild(form);
+   try{form.submit()}finally{form.remove()}
+  };
+  submit();window.addEventListener('hashchange',submit);return()=>window.removeEventListener('hashchange',submit);
+ },[auth.session]);
  const [query,setQuery]=useState('');
  const token=auth.session?.token??null;
  const [identity,setIdentity]=useState({token,epoch:0});
