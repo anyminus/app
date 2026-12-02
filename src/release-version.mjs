@@ -11,3 +11,6 @@ export function publishedUpgrade(current, manifest){
 
 /** @param {unknown} manifest @returns {string[]} */
 export function releaseHighlights(manifest){const data=/** @type {{highlights?:unknown}|null} */(manifest);return Array.isArray(data?.highlights)?data.highlights.filter(x=>typeof x==='string').map(x=>x.replace(/\s+/g,' ').trim().slice(0,100)).filter(Boolean).slice(0,2):[];}
+
+/** Per-session foreground polling interval, with a bounded 10% jitter. */
+export function releaseCheckInterval(random=Math.random()){return 270000+Math.floor(Math.max(0,Math.min(1,random))*60000)}
