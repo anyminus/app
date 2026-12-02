@@ -74,6 +74,31 @@ test('shared socket delivers release notices without version polling or automati
  publish('999.2.0');await expect(notice).toContainText('v999.2.0');
  await Promise.all([page.waitForEvent('load'),notice.getByRole('button',{name:'Обновить страницу'}).click()]);await expect(page).toHaveURL(/#\/track\/101$/);await expect(notice).toHaveCount(0);expect(requests).toBe(0);
 });
+test('one shared socket wakes the subscribed karaoke order without release polling',async({page})=>{
+ await mockApi(page);let ready=false,checks=0,connections=0,versionRequests=0;
+ let socket:{send(message:string):void}|undefined;
+ await page.addInitScript(()=>localStorage.setItem('anyminus:karaoke-notifications',JSON.stringify({'102':{state:'waiting',requestedAt:Date.now(),track:{providerTrackId:'102',title:'Socket test song',artist:'Test artist',durationMs:8000,pairOperationId:null,providerLyricsFormat:'LRC'}}})));
+ await page.route(/\/version\.json(?:\?|$)/,r=>{versionRequests++;return r.fulfill({json:{schemaVersion:1,version:'999.9.9'}})});
+ const headers=(origin:string|undefined)=>({'Access-Control-Allow-Origin':origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'content-type, authorization','Access-Control-Allow-Methods':'POST, GET, OPTIONS'});
+ await page.route(/^https:\/\/[^/]+\/demo\/notifications\/ticket$/,async r=>{
+  const req=r.request(),h=headers(req.headers().origin);
+  if(req.method()==='OPTIONS')return r.fulfill({status:204,headers:h});
+  const body=req.postDataJSON();expect(Array.isArray(body.trackIds)).toBe(true);
+  if(body.trackIds.length)expect(body.trackIds).toEqual(['102']);
+  return r.fulfill({json:{ticket:'test.ticket'},headers:h});
+ });
+ await page.route(/^https:\/\/[^/]+\/demo\/karaoke\/status\?providerTrackId=102$/,async r=>{
+  const req=r.request(),h=headers(req.headers().origin);
+  if(req.method()==='OPTIONS')return r.fulfill({status:204,headers:h});
+  checks++;return r.fulfill({json:ready?{state:'ready',pairOperationId:'00000000-0000-4000-8000-000000000001',lyricsFormat:'LRC',durationSeconds:8}:{state:'queued'},headers:h});
+ });
+ await page.routeWebSocket(/^wss:\/\/[^/]+\/demo\/notifications\/ws$/,ws=>{socket=ws;connections++;ws.onMessage(m=>{if(m==='ping')ws.send('pong')});ws.send(JSON.stringify({type:'subscribed',v:1}))});
+ await page.goto('/#/home');const notice=page.getByRole('complementary',{name:'Уведомление о готовом караоке'});
+ await expect.poll(()=>connections).toBe(1);await expect.poll(()=>checks).toBeGreaterThan(0);
+ await expect(notice).toHaveCount(0);ready=true;
+ socket!.send(JSON.stringify({type:'karaoke.changed',v:1,trackId:'102'}));
+ await expect(notice).toContainText('Socket test song',{timeout:5000});expect(versionRequests).toBe(0);
+});
 test('built Pages artifact exposes exactly its packaged version',async({request})=>{const r=await request.get('/version.json');expect(r.ok()).toBeTruthy();const manifest=await r.json();expect(manifest).toMatchObject({schemaVersion:1,version:appVersion});expect(manifest.highlights.length).toBeLessThanOrEqual(2)});
 
 
