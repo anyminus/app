@@ -43,7 +43,7 @@ for(const name of stories)test('Storybook '+name,async({page})=>{
  if(name==='VideoCaptureLayout'||name==='VideoCaptureLayoutCompact'){await expect(page.getByRole('button',{name:/^(Back|Forward) ten seconds$/})).toHaveCount(0);await expect(page.locator('.karaoke-transport .play-main')).toHaveCount(1);}
  if(name==='PullRefresh'){await expect(page.locator('.ds-pull-refresh')).toHaveCount(0);await expect(page.getByRole('heading',{name:'Catalog',exact:true})).toHaveCount(1);}
  if(name==='TelegramNativeBackHeader'){await expect(page.getByRole('button',{name:'Back',exact:true})).toHaveCount(0);await expect(page.getByRole('heading',{name:'Settings',exact:true})).toHaveCount(1);await expect(page.getByRole('heading',{name:'Song title',exact:true})).toHaveCount(1);}
- if(name==='ProfileSettings'){const row=page.getByRole('button',{name:'Change theme',exact:true});const size=await row.locator('.ds-settings-copy').evaluate(el=>getComputedStyle(el).fontSize);await expect(row.locator('.ds-settings-value')).toHaveCSS('font-size',size);}
+ if(name==='ProfileSettings'){const row=page.getByRole('button',{name:'Change theme',exact:true});await expect(row).toHaveAccessibleDescription('Dark');const size=await row.locator('.ds-settings-copy').evaluate(el=>getComputedStyle(el).fontSize);await expect(row.locator('.ds-settings-value')).toHaveCSS('font-size',size);}
  if(name==='AppIconsV13'){
   const icons=page.locator('#storybook-root img.ds-app-brand-icon');
   await expect(icons).toHaveCount(5);
@@ -79,4 +79,18 @@ test('canvas lyric motion uses three lines and smoothly fades the outgoing line'
  await slider.fill('80');await expect.poll(async()=>(await sample()).find(r=>r.text.startsWith('First'))?.alpha??0).toBeGreaterThan(0);expect((await sample()).find(r=>r.text.startsWith('First'))!.alpha).toBeLessThan(1);expect((await sample()).some(r=>r.text.startsWith('Fourth'))).toBe(false);
  await slider.fill('360');await expect.poll(async()=>(await sample()).some(r=>r.text.startsWith('Fourth'))).toBe(true);expect((await sample()).some(r=>r.text.startsWith('First'))).toBe(false);
  await slider.fill('480');await expect.poll(async()=>(await sample()).find(r=>r.text.startsWith('Second'))?.alpha).toBe(1);
+});
+
+for(const name of ['ContextualHelp','ContextualHelpLight'])test(name+' keyboard, touch and focus',async({page})=>{
+ await open(page,name);
+ const trigger=page.locator('.context-help-label'),toggle=page.getByRole('checkbox');
+ await expect(toggle).toBeChecked();
+ await trigger.focus();await page.keyboard.press('Enter');
+ const dialog=page.locator('dialog.context-help-dialog');
+ await expect(dialog).toBeVisible();await expect(trigger).toHaveAttribute('aria-expanded','true');
+ for(const button of await dialog.getByRole('button').all()){const r=(await button.boundingBox())!;expect(r.width).toBeGreaterThanOrEqual(44);expect(r.height).toBeGreaterThanOrEqual(44)}
+ await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);await expect(trigger).toBeFocused();
+ await trigger.click();await dialog.locator('.context-help-ok').click();await expect(dialog).toHaveCount(0);await expect(trigger).toBeFocused();
+ await trigger.click();await dialog.locator('.context-help-close').click();await expect(dialog).toHaveCount(0);await expect(trigger).toBeFocused();
+ await expect(toggle).toBeChecked();
 });

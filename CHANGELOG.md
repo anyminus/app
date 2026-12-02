@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Use shared actions in contextual help, expose current settings values to assistive technology, and add dark/light help interaction tests and 160-case settings text-size matrix. CI and physical acceptance pending.
+
 - Allow explicit same-launch Mini App re-entry through a short-lived in-memory device proof, without restoring cached access tokens or automatically signing in after logout/reload. Keep fresh-launch fallback.
 
 - Handle a rejected Mini App launch after logout by offering a fresh Telegram launch instead of retrying the same rejected payload; preserve logout credential cleanup.

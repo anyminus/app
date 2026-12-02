@@ -54,3 +54,30 @@ for(const {code:lang} of languages)test('application matrix '+lang,async({page})
   }
  }
 });
+
+// Separate from the normal-size route matrix: 5 locales x 2 themes x 4 widths x 4 text sizes.
+for(const {code:lang} of languages)test('settings text scale matrix '+lang,async({page})=>{
+ test.setTimeout(180000);
+ await mockApi(page);await page.setViewportSize({width:390,height:844});await page.goto('/#/settings');
+ await page.getByRole('combobox',{name:'Язык приложения'}).selectOption(lang);
+ await expect(page.locator('html')).toHaveAttribute('lang',lang);
+ const scale=page.getByRole('combobox',{name:t('Размер текста интерфейса',lang),exact:true});
+ const themeControl=page.getByRole('button',{name:t('Сменить тему',lang),exact:true});
+ const language=page.getByRole('combobox',{name:t('Язык приложения',lang)});
+ for(const theme of themes){
+  if(theme==='light'){await scale.selectOption('100');await themeControl.click()}
+  await expect(page.locator('.app')).toHaveAttribute('data-theme',theme);
+  for(const width of widths){
+   await page.setViewportSize({width,height:width===320?664:width===768?1024:844});
+   for(const size of ['100','125','150','200'])await test.step(theme+' '+width+' '+size+'%',async()=>{
+    await scale.selectOption(size);await expect(page.locator('.app')).toHaveAttribute('data-text-scale',size);
+    await expect(language).toHaveValue(lang);await expect(themeControl).toBeVisible();
+    await geometry(page,width);
+    for(const control of [scale,language,themeControl]){
+     const r=(await control.boundingBox())!;expect(r.height).toBeGreaterThanOrEqual(44);
+     expect(r.x).toBeGreaterThanOrEqual(-1);expect(r.x+r.width).toBeLessThanOrEqual(width+1);
+    }
+   });
+  }
+ }
+});

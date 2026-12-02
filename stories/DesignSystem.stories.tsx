@@ -1,6 +1,7 @@
 import {keepTitleWords} from '../src/titleTypography.mjs';
 import {useLayoutEffect,useRef,useState} from 'react';
 import {SongEndPanel} from '../src/SongEndPanel';
+import {ContextHelp} from '../src/ContextHelp';
 import {AvatarCropEditor} from '../src/AvatarCropEditor';
 import {ProfileIdentityEditor} from '../src/ProfileIdentityEditor';
 import {LyricsRequestAction} from '../src/LyricsRequestAction';
@@ -102,3 +103,6 @@ export const ProfileAvatarCropLight:StoryObj<typeof meta>={...ProfileAvatarCrop,
 
 export const TitleTypography:StoryObj<typeof meta>={args:{title:'Nonbreaking artist and song titles',children:<div style={{display:'grid',gap:12}}><ArtistRail label="Artists"><ArtistCard name="Король и Шут" label="Open Король и Шут" subtitle="Artist" variant="compact" onClick={()=>{}}/></ArtistRail><div style={{width:96,fontSize:16,lineHeight:1.3,overflowWrap:'anywhere'}} className="typography-example">{keepTitleWords('Песня о любви')}</div><div style={{width:96,fontSize:16,lineHeight:1.3,overflowWrap:'anywhere'}} className="typography-example">{keepTitleWords('Вечер и ночь')}</div></div>}};
 export const TitleTypographyLight:StoryObj<typeof meta>={...TitleTypography,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};
+
+export const ContextualHelp:StoryObj<typeof meta>={args:{title:'Контекстная справка',children:<div style={{display:'grid',gap:12,minHeight:320}}><SettingsRow><ContextHelp topic="mixer" label="Микшер"/><Switch aria-label="Микшер" defaultChecked/></SettingsRow><p className="metadata">Подсказка не изменяет настройку.</p></div>}};
+export const ContextualHelpLight:StoryObj<typeof meta>={...ContextualHelp,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};
