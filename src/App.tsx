@@ -154,7 +154,7 @@ function AppContent({telegram,query,setQuery}:{telegram:ReturnType<typeof useTel
  const listMetadataKey=route.page==='favorites'?favorites.join(','):route.page==='history'?[...new Set(history.map(entry=>entry.trackId))].join(','):route.page==='playlist'?(playlists.find(p=>p.id===route.id)?.trackIds??[]).join(','):'';
  useEffect(()=>{if(!telegram.session||!listMetadataKey)return;const c=new AbortController();const ids=[...new Set(listMetadataKey.split(','))].filter(id=>isTrackId(id)&&!cacheRef.current[id]);let next=0;async function worker(){while(!c.signal.aborted&&next<ids.length){const id=ids[next++];try{const t=await lookupTrack(id,c.signal);if(!c.signal.aborted)remember([t])}catch{}}}for(let n=0;n<Math.min(3,ids.length);n++)void worker();return()=>c.abort()},[listMetadataKey,remember,telegram.session]);
  // Stored list metadata is a snapshot, not a live readiness receipt. Check cached
- // non-ready entries in bounded batches, independently of pending-job notices.
+ // non-ready entries and legacy TEXT awaiting verified LRC in bounded batches.
  useEffect(()=>{
   if(!listMetadataKey)return;
   const ids=[...new Set(listMetadataKey.split(','))].filter(isTrackId);
@@ -162,7 +162,8 @@ function AppContent({telegram,query,setQuery}:{telegram:ReturnType<typeof useTel
   let busy=false,cursor=0,last=0;
   async function refresh(){
    if(signal.aborted||busy||document.visibilityState==='hidden'||Date.now()-last<15000)return;
-   const pending=ids.filter(id=>cacheRef.current[id]&&!cacheRef.current[id].pairOperationId);
+   const needsRefresh=(id:string)=>{const entry=cacheRef.current[id];return !!entry&&(!entry.pairOperationId||entry.lyricsFormat==='TEXT')};
+   const pending=ids.filter(needsRefresh);
    if(!pending.length)return;
    busy=true;last=Date.now();
    const start=cursor%pending.length;
@@ -174,7 +175,7 @@ function AppContent({telegram,query,setQuery}:{telegram:ReturnType<typeof useTel
     async function worker(){
      while(!signal.aborted&&!limited&&index<batch.length){
       const id=batch[index++];
-      if(cacheRef.current[id]?.pairOperationId)continue;
+      if(!needsRefresh(id))continue;
       const child=new AbortController();
       const abort=()=>child.abort(signal.reason);
       signal.addEventListener('abort',abort,{once:true});if(signal.aborted)abort();
@@ -184,7 +185,8 @@ function AppContent({telegram,query,setQuery}:{telegram:ReturnType<typeof useTel
        if(signal.aborted||child.signal.aborted||job.state!=='ready'||!validPairId(job.pairOperationId))continue;
        const pair=job.pairOperationId;
        setCache(old=>{
-        const current=old[id];if(!current||current.pairOperationId)return old;
+        const current=old[id];if(!current)return old;
+        if(current.pairOperationId&&(current.lyricsFormat!=='TEXT'||current.pairOperationId!==pair||job.lyricsFormat!=='LRC'))return old;
         const duration=Number(raw.durationSeconds);
         const next:LiveTrack={...current,pairOperationId:pair,readyObserved:true,lyricsFormat:job.lyricsFormat,durationMs:Number.isFinite(duration)&&duration>0?Math.round(duration*1000):current.durationMs};
         return {...old,[id]:next};

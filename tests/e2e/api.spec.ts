@@ -493,3 +493,15 @@ test('account profile name saves to server and logout confirmation can be cancel
  await expect(page.getByRole('heading',{name:'My stage name',exact:true})).toBeVisible();await expect.poll(()=>api.profileValues['anyminus:name']).toBe(JSON.stringify('My stage name'));
  await page.reload();await expect(page.getByRole('heading',{name:'My stage name',exact:true})).toBeVisible();await page.getByRole('button',{name:'Выйти из аккаунта',exact:true}).click();await page.getByRole('dialog',{name:'Выйти из аккаунта'}).getByRole('button',{name:'Отмена',exact:true}).click();await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();
 });
+
+
+test('cached favorites upgrade pending alignment only after verified LRC for the same pair',async({page})=>{
+ await mockApi(page);const pair='00000000-0000-4000-8000-000000000001';
+ await page.addInitScript(pair=>{localStorage.setItem('anyminus:real-track-cache',JSON.stringify({'999':{providerTrackId:'999',title:'Archived karaoke',artist:'Test',durationMs:8000,pairOperationId:pair,lyricsFormat:'TEXT'}}));localStorage.setItem('anyminus:real-favorites',JSON.stringify(['999']))},pair);
+ await page.route(/^https:\/\/[^/]+\/demo\/karaoke\/status(?:\?|$)/,r=>r.fulfill({json:{state:'ready',pairOperationId:pair,lyricsFormat:'LRC',durationSeconds:8},headers:{'Access-Control-Allow-Origin':'*'}}));
+ await page.goto('/#/favorites');
+ const row=page.locator('.track-row').filter({hasText:'Archived karaoke'});
+ await expect(row.getByText('Караоке в базе',{exact:true})).toBeVisible();
+ await expect(row.getByText('Синхронизация текста',{exact:true})).toHaveCount(0);
+ await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus:real-track-cache')!)['999'].lyricsFormat)).toBe('LRC');
+});
