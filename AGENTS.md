@@ -74,3 +74,7 @@ GitHub Pages is a single deployment for the entire /app site. An isolated archit
 ## Frontend hosting and scale discipline — 2026-12-03
 
 Follow [docs/hosting-scale.md](docs/hosting-scale.md). Prepare Cloudflare Pages as future primary and retain GitHub Pages as a verified reserve. Reuse one verified build artifact, preserve build identity and release authorization. No host cutover or enabling deployment credentials without an explicit owner decision and acceptance. Keep auth, media security and account data isolated; do not cache private API/status or force-reload active recordings. Record actual bundle measurements, parity and device acceptance separately from estimates; use independent failover health checks and an approved build fingerprint. Do not claim active automatic failover until an independent HTTPS router, monitoring and outage drill are verified.
+
+## Unified notifications — owner decision 2026-12-03
+
+All product notification events use the existing shared foreground WebSocket. Do not introduce separate connections per feature or client polling of version.json (including startup, focus, reconnect and fallback). App update notices are explicitly disabled by default; no idle socket solely for disabled updates. If enabled later, app.updated is pushed only after verified publication and never automatically reloads active playback/recording. Preserve authenticated HTTP confirmations, event-loss recovery and media security; ordinary API operations are not notifications. Follow [hosting-scale.md](docs/hosting-scale.md).
