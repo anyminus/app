@@ -56,3 +56,22 @@ test('logout with a stale Telegram launch offers a fresh native launch and never
  await page.evaluate(()=>{const app=Reflect.get(window,'Telegram').WebApp;app.initData=app.initData.replace('hash=test-only','hash=fresh-launch')});
  await reopen.click();await expect(page.getByText('Telegram · вход подтверждён')).toBeVisible();expect(authCalls).toBe(3);
 });
+
+test('explicit Mini App re-entry renews by device proof without stale launch or navigation',async({page})=>{
+ const profile={identity:{username:'Repeat_singer',avatar:null},exists:true,revision:1,values:{'anyminus:name':JSON.stringify('Repeat singer')}};
+ await mockApi(page,'accepted',false,undefined,undefined,profile);
+ const jwt=(nonce:string,sub='42')=>'fixture.'+Buffer.from(JSON.stringify({aud:'anyminus-telegram-session',sub,nonce})).toString('base64url')+'.signature';
+ const token=jwt('initial'),next=jwt('renewed');let exchanges=0,renewals=0,deviceRequests=0;
+ const cors=(request:any)=>({'Access-Control-Allow-Origin':request.headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'content-type, authorization','Access-Control-Allow-Methods':'POST, OPTIONS'});
+ await page.route(/^https:\/\/[^/]+\/v1\/auth\/telegram$/,async route=>{const headers=cors(route.request());if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});exchanges++;await route.fulfill({status:exchanges===1?200:401,json:exchanges===1?{accessToken:token,expiresIn:1800,tokenType:'Bearer'}:{error:'invalid_telegram_data'},headers})});
+ await page.route(/^https:\/\/[^/]+\/v1\/auth\/telegram\/device$/,async route=>{const headers=cors(route.request());if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});deviceRequests++;await route.fulfill({json:{renewalToken:'fixture-mini-credential',expiresIn:2592000},headers})});
+ await page.route(/^https:\/\/[^/]+\/v1\/auth\/telegram\/renew$/,async route=>{const headers=cors(route.request());if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});renewals++;const body=route.request().postDataJSON();expect(body.renewalToken).toBe('fixture-mini-credential');expect(body.proof).toMatch(/^[A-Za-z0-9_-]{86}$/);await route.fulfill({json:{accessToken:next,expiresIn:1800,tokenType:'Bearer'},headers})});
+ const stored=()=>page.evaluate(()=>new Promise<boolean>((resolve,reject)=>{const req=indexedDB.open('anyminus-telegram-device-v1',1);req.onupgradeneeded=()=>req.result.createObjectStore('sessions');req.onerror=()=>reject(req.error);req.onsuccess=()=>{const db=req.result,tx=db.transaction('sessions','readonly'),get=tx.objectStore('sessions').get('mini');get.onsuccess=()=>resolve(!!get.result);get.onerror=()=>reject(get.error);tx.oncomplete=()=>db.close()}}));
+ await page.goto('/#/profile');await expect(page.getByText('@Repeat_singer',{exact:true})).toBeVisible();await expect.poll(stored).toBe(true);
+ await page.locator('.app').evaluate(el=>Reflect.set(el,'__reentryMountProbe',true));
+ const logout=async()=>{await page.getByRole('button',{name:'Выйти из аккаунта',exact:true}).click();await page.getByRole('dialog',{name:'Выйти из аккаунта'}).getByRole('button',{name:'Выйти',exact:true}).click();await expect(page.getByText('@Repeat_singer',{exact:true})).toHaveCount(0);await expect.poll(stored).toBe(false);expect(await page.evaluate(()=>sessionStorage.getItem('anyminus:telegram-mini-session-v1'))).toBeNull()};
+ await logout();await page.evaluate(()=>window.dispatchEvent(new Event('focus')));expect(renewals).toBe(0);
+ await page.getByRole('button',{name:'Повторить',exact:true}).click();await expect(page.getByText('@Repeat_singer',{exact:true})).toBeVisible();await expect(page.getByText('Repeat singer',{exact:true})).toBeVisible();expect(exchanges).toBe(1);expect(renewals).toBe(1);expect(deviceRequests).toBe(1);await expect.poll(stored).toBe(true);expect(await page.locator('.app').evaluate(el=>Reflect.get(el,'__reentryMountProbe'))).toBe(true);
+ await logout();await page.reload();await expect(page.getByRole('button',{name:'Повторить',exact:true})).toBeVisible();await expect(page.getByText('@Repeat_singer',{exact:true})).toHaveCount(0);expect(renewals).toBe(1);expect(exchanges).toBe(1);
+ await page.getByRole('button',{name:'Повторить',exact:true}).click();await expect(page.getByRole('button',{name:'Открыть мини-приложение заново'})).toBeVisible();expect(exchanges).toBe(2);expect(renewals).toBe(1);
+});

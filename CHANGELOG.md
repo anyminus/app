@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Allow explicit same-launch Mini App re-entry through a short-lived in-memory device proof, without restoring cached access tokens or automatically signing in after logout/reload. Keep fresh-launch fallback.
+
 - Handle a rejected Mini App launch after logout by offering a fresh Telegram launch instead of retrying the same rejected payload; preserve logout credential cleanup.
 
 - Migrate remaining standard catalog, playlist, song-end and profile sync actions to shared Button; add destructive variant and accessible contextual help dismissal.
