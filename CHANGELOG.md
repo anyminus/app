@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Unify native dialog dismissal and accessible naming for contextual help, recording settings and preview while preserving their existing lifecycle. Add shared native dialog Storybook registration and keyboard/backdrop coverage.
+
 - Align two Telegram E2E scenarios with the fresh-launch CTA and intentional account-tree teardown on logout; retain no-reload, no-enqueue and credential cleanup assertions. No production authorization change.
 
 - Migrate independent catalog actions to shared components; remove conflicting compact icon sizes, use 44px targets for catalog, playlist and notification actions, and standardize profile-save error feedback. Storybook coverage added; CI pending.

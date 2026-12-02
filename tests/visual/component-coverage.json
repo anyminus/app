@@ -30,6 +30,7 @@
     "SettingsExternalLink": "ProfileScreen",
     "SocialPublishActions": "VideoSocialPublish",
     "AppBrandIcon": "AppIconsV13",
-    "TextScaleSetting": "ProfileSettings"
+    "TextScaleSetting": "ProfileSettings",
+    "NativeDialog": "NativeDialogControls"
   }
 }

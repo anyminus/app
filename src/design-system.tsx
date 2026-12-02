@@ -60,6 +60,13 @@ export function BottomSheet({label,onClose,children,role='dialog',onSubmit}:{lab
  return <div ref={root} className="modal-backdrop" onClick={e=>{if(e.target===e.currentTarget)onClose()}}>{onSubmit?<form {...common} onSubmit={onSubmit}>{content}</form>:<section {...common}>{content}</section>}</div>
 }
 
+// Feature owners retain showModal/close timing and media/focus cleanup; this
+// primitive standardizes native top-layer dismissal and accessible naming.
+type NativeDialogProps=Omit<ComponentPropsWithoutRef<'dialog'>,'onCancel'|'onClick'|'aria-label'>&{dialogRef:Ref<HTMLDialogElement>;label:string;onDismiss:()=>void};
+export function NativeDialog({dialogRef,label,onDismiss,children,...props}:NativeDialogProps){
+ return <dialog {...props} ref={dialogRef} aria-label={label} onCancel={e=>{e.preventDefault();onDismiss()}} onClick={e=>{if(e.target===e.currentTarget)onDismiss()}}>{children}</dialog>;
+}
+
 type StepperPanelProps={label:string;title:string;value:ReactNode;valueLabel:string;minusLabel:string;plusLabel:string;minusDisabled?:boolean;plusDisabled?:boolean;onMinus:()=>void;onPlus:()=>void;className?:string};
 export function StepperPanel({label,title,value,valueLabel,minusLabel,plusLabel,minusDisabled,plusDisabled,onMinus,onPlus,className=''}:StepperPanelProps){
  return <section className={'karaoke-pitch ds-stepper'+(className?' '+className:'')} aria-label={label}><div className="mixer-title">{title}</div><output aria-label={valueLabel}>{value}</output><div className="pitch-buttons"><button type="button" aria-label={minusLabel} disabled={minusDisabled} onClick={onMinus}>−</button><button type="button" aria-label={plusLabel} disabled={plusDisabled} onClick={onPlus}>+</button></div></section>

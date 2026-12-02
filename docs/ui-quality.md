@@ -54,3 +54,6 @@ Until the source version reaches 1.0.0, intentional Storybook changes and their 
 Add 160 settings-only layout combinations (five locales, two themes, four widths, four interface text sizes). Keep the existing route matrix and all reference comparisons. Check setting control geometry, navigation and horizontal page overflow; Storybook checks the current theme accessible description and native contextual-help dismissal/focus in both themes. This is not a full screen-reader or all-route audit. CI pending.
 
 CI #473: both application builds and 250 E2E tests passed; the two auth regressions failed before visual checks. Preserve queue no-enqueue assertions and security boundaries; exercise the fresh-launch CTA and confirm stale payload is not re-sent. Explicit logout must retire its private React tree, but subsequent explicit guest re-entry must retain the guest tree, browser document and profile route. Correct the outdated probes, not the production auth logic. New CI pending.
+
+## Native dialogs — 0.8.0
+Register NativeDialog in component coverage and exercise native keyboard cancellation, backdrop, explicit dismissal, touch geometry and return focus in both themes. Existing capture/result regressions remain mandatory; no audio or recording lifecycle changes.

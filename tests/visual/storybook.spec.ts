@@ -107,3 +107,13 @@ for(const name of ['ProfileIdentityError','ProfileIdentityErrorLight'])test(name
  const error=dialog.getByRole('alert');await expect(error).toHaveText('Этот username уже занят');await expect(error).toHaveClass(/ds-error/);
  await expect(username).toHaveValue('Singer_43');await expect(dialog.getByRole('button',{name:'Сохранить',exact:true})).toBeEnabled();
 });
+
+for(const name of ['NativeDialogControls','NativeDialogControlsLight'])test(name+' native dismissal and focus',async({page})=>{
+ await open(page,name);
+ const opener=page.getByRole('button',{name:'Open native dialog',exact:true});const dialog=page.getByRole('dialog',{name:'Recording preview'});
+ await opener.click();await expect(dialog).toBeVisible();const close=dialog.getByRole('button',{name:'Close preview'});
+ await expect(close).toBeFocused();const rect=(await close.boundingBox())!;expect(rect.width).toBeGreaterThanOrEqual(44);expect(rect.height).toBeGreaterThanOrEqual(44);
+ await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);await expect(opener).toBeFocused();
+ await opener.click();await expect(dialog).toBeVisible();await dialog.getByRole('button',{name:'Done'}).click();await expect(dialog).toHaveCount(0);await expect(opener).toBeFocused();
+ await opener.click();await expect(dialog).toBeVisible();await page.mouse.click(1,1);await expect(dialog).toHaveCount(0);await expect(opener).toBeFocused();
+});
