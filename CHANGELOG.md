@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Replace the public architecture technology grid with a pinned Archify viewer and update the overview for current karaoke, automatic LRC, account and recording capabilities. Keep app semver unchanged; documentation preview and CI pending. Redesign all nine 3D journey scenes using locally bundled Three.js, layered hardware models and chapter-specific moving signal paths; preserve touch and keyboard controls.
+
 - Reuse the existing Telegram profile login for the explicit administrator access link; send the verified session only as a top-level HTTPS POST. No changes to normal profile UI, public playback or release version.
 
 ## 0.8.5 — owner-approved release consolidation
