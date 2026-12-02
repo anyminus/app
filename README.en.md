@@ -1,0 +1,61 @@
+<p align="center"><a href="README.md">Русский</a> · <b>English</b></p>
+
+<p align="center">
+  <img src="docs/readme-cover.en.svg" alt="AnyMinus Karaoke — your voice. Sing, record, share." width="100%">
+</p>
+
+<h1 align="center">AnyMinus Karaoke</h1>
+
+<p align="center"><b>The music stays. Your voice takes the lead.</b></p>
+
+<p align="center">Your favorite songs, karaoke with the original music, and your own music videos — right in Telegram.</p>
+
+<p align="center"><a href="https://t.me/anyminusbot?startapp&amp;mode=fullscreen"><b>▶ Open AnyMinus in Telegram</b></a></p>
+
+---
+
+## Your favorite songs, in karaoke
+
+Find a song or artist, choose a ready-to-sing track or request a new karaoke version. Even when a song has only plain lyrics, AnyMinus can prepare synchronized timing automatically — opening the door to many more favorite songs becoming full karaoke experiences. AnyMinus separates the original vocals from the music so you can sing along to the familiar backing track. Follow the on-screen lyrics and sing at your own pace.
+
+## Make the music fit your voice
+
+| 🎚️ Music and vocals | 🎵 Key and tempo |
+| --- | --- |
+| Adjust the music and original vocals independently. Keep the artist's voice as a guide or turn it off completely. | Find a comfortable key and tempo, adjusting either independently of the other. |
+
+## 🎬 Record your own music videos
+
+Turn your phone into a personal karaoke studio. Open the full-screen camera, follow the lyrics and record your performance. Switch cameras or use two cameras at once on compatible devices.
+
+## 🎙️ Sound like you're at a karaoke bar
+
+Adjust your vocal volume and add echo and reverb. Smart audio processing helps balance your voice with the music, while headphone monitoring lets you hear yourself as you record.
+
+Save your finished video, backing track and recorded vocals separately. Share your performances with friends or post them on your favorite social networks.
+
+## ❤️ Your music collection
+
+Save favorite songs, create playlists and revisit the tracks you've sung. Sign in with Telegram to use your personal profile and save your preferences. Choose a light or dark theme and your preferred interface language.
+
+## Get started
+
+1. [Open AnyMinus in Telegram](https://t.me/anyminusbot?startapp&mode=fullscreen).
+2. Find your favorite song and choose karaoke.
+3. Adjust the sound, sing and record your performances.
+
+> Camera, headphone monitoring and recording export features depend on your device. Synchronized lyrics are available for songs with prepared timing.
+
+---
+
+<p align="center">
+  <img src="src/brand/app-icon-v1.3.svg" alt="Official AnyMinus app icon" width="72">
+</p>
+
+<p align="center"><b>Your song. Your voice. Your performance.</b></p>
+
+<p align="center">
+  <a href="https://t.me/anyminusbot?startapp&amp;mode=fullscreen"><b>Start singing</b></a> ·
+  <a href="https://t.me/anyminusbot?start=support">Support</a> ·
+  <a href="docs/releases/v0.8.8.en.md">What's new in 0.8.8</a>
+</p>
