@@ -65,9 +65,7 @@
     ]
   },
   "layout": {
-    "mode": "auto",
-    "gapX": 100,
-    "gapY": 76
+    "mode": "auto"
   },
   "components": [
     {
