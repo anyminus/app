@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Align favorite/share with catalog order on the right of normal and video karaoke transport, move mixer left, retain centered play/record, move the large capture close action into the header and sound-settings gear into the camera toolbar below. Update Storybook, player coaching, geometry regressions and design documentation; no audio or recording logic changes.
+
+- Fix all shared slider track fills using the native value, range and thumb travel instead of per-screen progress formulas or a fixed 50% fallback. Add both-theme rendered-pixel regression and settings/mixer E2E; preserve audio, values and native interactions.
+
 - Select the latest successful prior main reference by workflow run number rather than artifact list order; verified both Controls PNGs match the previously successful #468 artifact. Keep all visual gates and named reference permissions unchanged.
 
 - Extend large-text checks to settings, profile and search (480 screen checks), consolidate duplicate control dimensions into shared tokens, and keep the native dialog example focused on its single shared opener. Document compact control exceptions; CI and physical acceptance pending.

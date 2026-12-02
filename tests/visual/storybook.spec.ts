@@ -1,5 +1,6 @@
 import {test,expect,type Page} from '@playwright/test';
 import {readFileSync} from 'node:fs';
+import sharp from 'sharp';
 const source=readFileSync(new URL('../../stories/DesignSystem.stories.tsx',import.meta.url),'utf8');
 const stories=[...source.matchAll(/^export const (\w+)\s*:/gm)].map(m=>m[1]);
 const slug=(name:string)=>name.replace(/([a-z0-9])([A-Z])/g,'$1-$2').toLowerCase();
@@ -40,7 +41,7 @@ for(const name of stories)test('Storybook '+name,async({page})=>{
  for(const button of await actionButtons.all()){if(await button.isVisible()){const inset=await button.evaluate(el=>{const s=getComputedStyle(el);return [parseFloat(s.paddingLeft),parseFloat(s.paddingRight)]});expect(inset[0],name+' left button padding').toBeGreaterThanOrEqual(12);expect(inset[1],name+' right button padding').toBeGreaterThanOrEqual(12);expect(inset[0],name+' symmetric button padding').toBeCloseTo(inset[1],1)}}
 
  if(name==='SongFinished'||name==='SongFinishedLight'){await expect(page.locator('.karaoke-end-replay')).toBeVisible();await expect(page.locator('.karaoke-end-artist')).toBeVisible();await expect(page.locator('.karaoke-end-search')).toBeVisible();await expect(page.locator('.video-karaoke-trigger')).toHaveCount(0);}
- if(name==='VideoCaptureLayout'||name==='VideoCaptureLayoutCompact'){await expect(page.getByRole('button',{name:/^(Back|Forward) ten seconds$/})).toHaveCount(0);await expect(page.locator('.karaoke-transport .play-main')).toHaveCount(1);}
+ if(['VideoCaptureLayout','VideoCaptureLayoutCompact','PlayerTransport','PlayerTransportLight'].includes(name)){await expect(page.getByRole('button',{name:/^(Back|Forward) ten seconds$/})).toHaveCount(0);const transport=page.locator('.karaoke-transport');await expect(transport.locator('.play-main')).toHaveCount(1);const mix=transport.getByRole('button',{name:'Mixer',exact:true}),fav=transport.getByRole('button',{name:'Favorite',exact:true}),share=transport.getByRole('button',{name:'Share',exact:true});await expect(transport.locator('.transport-left > button')).toHaveAttribute('aria-label','Mixer');await expect(transport.locator('.transport-right > button').nth(0)).toHaveAttribute('aria-label','Favorite');await expect(transport.locator('.transport-right > button').nth(1)).toHaveAttribute('aria-label','Share');const m=(await mix.boundingBox())!,f=(await fav.boundingBox())!,s=(await share.boundingBox())!,p=(await transport.locator('.play-main').boundingBox())!;expect(m.x+m.width).toBeLessThanOrEqual(p.x);expect(f.x).toBeGreaterThanOrEqual(p.x+p.width);expect(s.x-f.x-f.width).toBeCloseTo(8,0);await mix.click();await expect(mix).toHaveAttribute('aria-expanded','false');await mix.click();await fav.click();await expect(fav).toHaveAttribute('aria-pressed','true');await fav.click();if(name.startsWith('VideoCapture')){const header=page.locator('.karaoke-header'),close=header.getByRole('button',{name:'Close',exact:true}),settings=page.locator('.video-camera-toolbar').getByRole('button',{name:'Sound settings',exact:true});const h=(await header.boundingBox())!,c=(await close.boundingBox())!,g=(await settings.boundingBox())!;expect(c.y).toBeCloseTo(h.y,0);expect(c.height).toBeCloseTo(h.height,0);expect(g.y).toBeGreaterThanOrEqual(h.y+h.height-1);await expect(transport.getByRole('button',{name:'Close',exact:true})).toHaveCount(0);}}
  if(name==='PullRefresh'){await expect(page.locator('.ds-pull-refresh')).toHaveCount(0);await expect(page.getByRole('heading',{name:'Catalog',exact:true})).toHaveCount(1);}
  if(name==='TelegramNativeBackHeader'){await expect(page.getByRole('button',{name:'Back',exact:true})).toHaveCount(0);await expect(page.getByRole('heading',{name:'Settings',exact:true})).toHaveCount(1);await expect(page.getByRole('heading',{name:'Song title',exact:true})).toHaveCount(1);}
  if(name==='ProfileSettings'){const row=page.getByRole('button',{name:'Change theme',exact:true});await expect(row).toHaveAccessibleDescription('Dark');const size=await row.locator('.ds-settings-copy').evaluate(el=>getComputedStyle(el).fontSize);await expect(row.locator('.ds-settings-value')).toHaveCSS('font-size',size);}
@@ -116,4 +117,42 @@ for(const name of ['NativeDialogControls','NativeDialogControlsLight'])test(name
  await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);await expect(opener).toBeFocused();
  await opener.click();await expect(dialog).toBeVisible();await dialog.getByRole('button',{name:'Done'}).click();await expect(dialog).toHaveCount(0);await expect(opener).toBeFocused();
  await opener.click();await expect(dialog).toBeVisible();await page.mouse.click(1,1);await expect(dialog).toHaveCount(0);await expect(opener).toBeFocused();
+});
+
+// Sample the rendered track, not just the value attribute. A fixed 50% fill
+// or a full-track percentage ignoring thumb travel must fail this check.
+for(const name of ['SliderRanges','SliderRangesLight'])test(name+' native track follows thumb',async({page})=>{
+ await open(page,name);
+ const sliders=page.getByRole('slider');
+ async function check(label:string,value:string,p:number,pixels=true){
+  const slider=page.getByRole('slider',{name:label,exact:true});
+  await expect(slider).toHaveValue(value);
+  await expect.poll(()=>slider.evaluate(el=>Number((el as HTMLElement).style.getPropertyValue('--am-slider-fraction')))).toBeCloseTo(p,6);
+  if(!pixels)return;
+  const colors=await slider.evaluate(el=>{const s=getComputedStyle(el);return [s.getPropertyValue('--accent').trim(),s.getPropertyValue('--border').trim()]});
+  const rgb=(hex:string)=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+  const accent=rgb(colors[0]),border=rgb(colors[1]);
+  const {data,info}=await sharp(await slider.screenshot({animations:'disabled'})).removeAlpha().raw().toBuffer({resolveWithObject:true});
+  const {width,height,channels}=info;const cx=7+(width-14)*p,cy=Math.floor(height/2);
+  const at=(x:number,y:number)=>Array.from(data.subarray((y*width+x)*channels,(y*width+x)*channels+3));
+  const matches=(a:number[],b:number[])=>a.every((v,i)=>Math.abs(v-b[i])<=5);
+  const upper=Array.from({length:width},(_,x)=>x).filter(x=>matches(at(x,cy-5),accent));
+  expect(upper.length,label+' visible thumb').toBeGreaterThan(2);
+  expect(Math.abs((upper[0]+upper[upper.length-1]+1)/2-cx),label+' thumb center').toBeLessThanOrEqual(1.5);
+  for(const [x,color] of [[Math.floor(cx-9),accent],[Math.ceil(cx+9),border]] as const)if(x>=3&&x<width-3)expect(matches(at(x,cy),color),label+' track at '+x+' value '+value).toBe(true);
+ }
+ await expect(sliders).toHaveCount(8);
+ await check('Размер текста','29',5/16);
+ await check('Song position','18.5',18.5/120);
+ await check('Voice gain','15',.15);
+ await check('Vocal offset','-3',.25);
+ await check('Master target','-14',.625);
+ await check('Uncontrolled','75',.75);
+ await check('Muted','0',0,false);await check('Unavailable duration','0',0,false);
+ const font=page.getByRole('slider',{name:'Размер текста'});
+ await font.press('Home');await check('Размер текста','24',0);
+ await font.press('ArrowRight');await check('Размер текста','25',1/16);
+ await font.press('End');await check('Размер текста','40',1);
+ const uncontrolled=page.getByRole('slider',{name:'Uncontrolled'});await uncontrolled.fill('20');await check('Uncontrolled','20',.2);
+ await page.getByRole('button',{name:'Set values'}).click();await check('Размер текста','29',5/16);await check('Song position','120',1);await check('Voice gain','100',1);await check('Vocal offset','6',1);await check('Master target','-8',1);
 });

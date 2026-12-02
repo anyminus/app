@@ -31,8 +31,19 @@ type NativeInputProps=Omit<ComponentPropsWithoutRef<'input'>,'type'>;
 export function Switch({className='',...props}:NativeInputProps){
  return <input {...props} type="checkbox" className={'settings-switch'+(className?' '+className:'')}/>
 }
-export function Slider({className='',...props}:NativeInputProps){
- return <input {...props} type="range" className={'ds-slider'+(className?' '+className:'')}/>
+// Read the browser-sanitized range value (including step rounding). The fill
+// is presentation only: never change the native value or invoke feature logic.
+function syncSliderFill(input:HTMLInputElement){
+ const min=input.min===''?0:Number(input.min),max=input.max===''?100:Number(input.max);
+ const value=input.valueAsNumber;
+ const fraction=Number.isFinite(min)&&Number.isFinite(max)&&Number.isFinite(value)&&max>min?Math.max(0,Math.min(1,(value-min)/(max-min))):0;
+ input.style.setProperty('--am-slider-fraction',String(fraction));
+}
+export function Slider({className='',onInput,value,...props}:NativeInputProps){
+ const input=useRef<HTMLInputElement>(null);
+ // Also handles programmatic/controlled changes and updated duration bounds.
+ useLayoutEffect(()=>{if(input.current)syncSliderFill(input.current)});
+ return <input {...props} ref={input} value={value} type="range" className={'ds-slider'+(className?' '+className:'')} onInput={e=>{if(value==null)syncSliderFill(e.currentTarget);onInput?.(e)}}/>
 }
 export function SettingsRow({children,className='',...props}:ComponentPropsWithoutRef<'label'>){
  return <label {...props} className={'setting-row'+(className?' '+className:'')}>{children}</label>

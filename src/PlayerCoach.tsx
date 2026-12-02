@@ -29,7 +29,7 @@ const STEPS=[
   },
   {
     "id": "focus",
-    "selector": ".transport-right .icon-button:last-child",
+    "selector": ".transport-left .icon-button",
     "title": "Показать микшер",
     "message": "Нажмите на микрофон, чтобы скрыть микшер и оставить больше места для текста. Повторное нажатие вернёт настройки."
   },
