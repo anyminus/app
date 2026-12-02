@@ -60,3 +60,6 @@ Canvas JPEG encoding removes EXIF, application-specific private metadata and com
 
 ## Multi-device acceptance
 The editor compares against the values at opening; untouched name, username and photo are not written back. An account exit cancels outstanding identity requests. Two independent browser contexts exercise save, foreground refresh, concurrent changes to different fields, logout and re-login with shared test state. Real device acceptance: change name/photo/username on device A, reopen profile on B, verify the same values; sign out and back in on B, verify restored values. Do not equate mocked E2E with live device acceptance.
+
+## 2026-12-02 — acceptance update
+CI 46772313821 (JPEG fix) and 46773518796 (independent contexts, unchanged fields and repeat sign-in) passed and Pages deployment succeeded. The owner confirmed profile synchronization in actual use on 2026-12-02. Separate physical confirmation of a fresh photo save after the JPEG fix and full sign-out/sign-in restoration remains unrecorded; automated coverage is green. No new development required unless acceptance reveals a defect.
