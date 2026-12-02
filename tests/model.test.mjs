@@ -400,3 +400,61 @@ test('avatar encoding strips Safari EXIF, Photoshop and comment markers before u
 });
 
 test('explicit admin access uses existing profile without changing ordinary deep links',()=>{assert.deepEqual(parseRoute('#/admin-access'),{page:'profile',id:''});assert.deepEqual(parseRoute('#/profile'),{page:'profile',id:''});assert.equal(parseRoute('#/admin-access/other').page,'home')});
+
+
+// Hosting and request-budget regressions (part of the existing unit suite).
+import {probeHosting,hostingParity} from '../scripts/check-hosting.mjs';
+import {nextHostingRoute} from '../scripts/hosting-failover.mjs';
+test('public artist-credit cache reuses only successful responses and respects cancellation',async()=>{
+ let calls=0;
+ const api=createDemoApi('https://api.example.test',async()=>{calls++;return Response.json({items:[{providerTrackId:'123',artistCredits:[]}]})});
+ const first=await api.trackArtists(['123']);first.items.length=0;
+ assert.equal((await api.trackArtists(['123'])).items.length,1);
+ assert.equal(calls,1);
+ const controller=new AbortController();controller.abort();
+ await assert.rejects(api.trackArtists(['123'],controller.signal),e=>e.name==='AbortError');
+ await api.trackArtists(['456']);assert.equal(calls,2);
+ let failures=0;
+ const unavailable=createDemoApi('https://api.example.test',async()=>{failures++;return Response.json({}, {status:503})});
+ await assert.rejects(unavailable.trackArtists(['123']));await assert.rejects(unavailable.trackArtists(['123']));assert.equal(failures,2);
+});
+test('hosting probe verifies root launch, JSON, content types and identical entry bytes across base paths',async()=>{
+ const manifest={schemaVersion:1,version:'0.8.8+123.1',channel:'production',highlights:[]};
+ const html='<html><script type="module" src="./assets/index-X.js"></script><link rel="stylesheet" href="./assets/index-X.css"></html>';
+ const fake=async url=>{
+  const path=new URL(url).pathname;
+  if(path.endsWith('/version.json'))return Response.json(manifest);
+  if(path.endsWith('/assets/index-X.js'))return new Response('entry',{headers:{'Content-Type':'application/javascript'}});
+  if(path.endsWith('/assets/index-X.css'))return new Response('body{}',{headers:{'Content-Type':'text/css'}});
+  return new Response(html,{headers:{'Content-Type':'text/html'}});
+ };
+ const primary=await probeHosting('https://primary.example/',fake),reserve=await probeHosting('https://reserve.example/app/',fake);
+ assert.equal(hostingParity(primary,reserve,manifest.version),true);
+ assert.equal(hostingParity(primary,reserve,'0.8.8+124.1'),false);
+ assert.equal(hostingParity(primary,{...reserve,assets:{'assets/index-X.js':'different'}}),false);
+ await assert.rejects(probeHosting('https://primary.example/',async url=>String(url).endsWith('.js')?new Response(html,{headers:{'Content-Type':'text/html'}}):fake(url)),/content type/);
+});
+test('failover requires repeated failures and approved reserve, recovers with hysteresis',()=>{
+ const approved={version:'0.8.8+123.1',html:'h',manifest:'m',assets:{'assets/index-X.js':'j'}};
+ const healthy={healthy:true,...approved},bad={healthy:false},stale={...healthy,version:'0.8.8+122.1'};
+ let state;
+ const step=(primary,reserve,now)=>state=nextHostingRoute(state,{primary,reserve,approved,now});
+ step(bad,stale,0);step(bad,stale,30000);step(bad,stale,60000);
+ assert.equal(state.active,'primary');
+ step(bad,healthy,90000);assert.equal(state.active,'primary');
+ step(bad,healthy,120000);assert.equal(state.active,'reserve');
+ for(let i=1;i<=5;i++)step(healthy,healthy,120000+i*30000);
+ assert.equal(state.active,'reserve');
+ step(healthy,healthy,420000);assert.equal(state.active,'primary');
+ step(bad,bad,450000);step(bad,bad,480000);step(bad,bad,510000);
+ assert.equal(state.active,'primary');
+});
+
+test('public-only unified ticket does not create a guest auth session',async()=>{
+ const calls=[];const api=createDemoApi('https://api.example.test',async(url,init)=>{calls.push({url,init});return Response.json({ticket:'test.ticket'})});
+ await api.readyTicket([],undefined);
+ assert.equal(calls.length,1);assert.equal(new URL(calls[0].url).pathname,'/demo/notifications/ticket');
+ assert.deepEqual(JSON.parse(calls[0].init.body),{trackIds:[],appUpdates:true});assert.equal(calls[0].init.headers.Authorization,undefined);
+ await api.readyTicket(['123'],'session');
+ assert.equal(calls[1].init.headers.Authorization,'Bearer session');
+});

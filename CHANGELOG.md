@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Unify the foreground notification transport for karaoke readiness, lyric/status invalidations and optional app.updated. No client version.json polling or idle notification socket while updates are disabled and no orders are pending. Keep authenticated status confirmation and a bounded recovery watchdog for pending tracks; never force-reload the player. Add socket regression coverage; live compatibility, CI and activation pending.
+
+- Prepare dual-host deployment and capacity optimization: lazy-load the karaoke screen, eliminate client release polling entirely and keep app update notices disabled by default (optional pushed events through the shared socket), cache bounded public artist credits, and prepare Cloudflare Pages cache headers. Add an opt-in mirror of the verified production artifact, read-only entry parity checks and failover decision policy with regression tests. No host cutover or new release; CI, measured bundle reduction, external router and live failover acceptance pending.
+
 - Refine glass navigation per owner feedback: shorten the full motion from 570 to 400ms, eliminate the extra final bounce and use continuous shape-preserving cubic interpolation for smoother settling. Keep the existing glass treatment and navigation geometry. CI/device comparison pending.
 
 - Bound song-detail lyrics readiness checks and request deadlines; show a static paused/failed status instead of an indefinite spinner, hide the misleading reload action during automatic checks, and offer a read-only readiness check after stopping. Existing lyrics requests and playback remain unchanged. Storybook and E2E updated; PR CI and Storybook checks passed; integrated Pages build pending.
