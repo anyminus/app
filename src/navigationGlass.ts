@@ -1,21 +1,36 @@
 import {useLayoutEffect,useRef} from 'react';
 
-// 30fps reference: roughly 230ms travel, followed by elastic shape recovery.
-// No layout reads per frame, and no animation loop when stationary.
-const DURATION=570;
+// Owner refinement: preserve the glass travel, but settle faster without
+// the repeated slowdowns of independent smoothstep segments.
+const DURATION=400;
 type Lens={index:number;sx:number;sy:number;glass:number};
 const rest=(index:number):Lens=>({index,sx:1,sy:1,glass:0});
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
-const ease=(t:number)=>t*t*(3-2*t);
+type Shape=[time:number,sx:number,sy:number,glass:number];
+// Shape-preserving cubic Hermite interpolation: shared tangent at each knot,
+// zero at extrema/endpoints, no overshoot or stop at every intermediate knot.
+function interpolate(keys:Shape[],column:1|2|3,elapsed:number){
+ const right=keys.findIndex(k=>k[0]>=elapsed);
+ if(right<=0)return keys[right===0?0:keys.length-1][column];
+ const left=right-1,a=keys[left],b=keys[right],dt=b[0]-a[0],u=(elapsed-a[0])/dt;
+ const slope=(i:number)=>(keys[i+1][column]-keys[i][column])/(keys[i+1][0]-keys[i][0]);
+ const tangent=(i:number)=>{
+  if(i===0||i===keys.length-1)return 0;
+  const p=slope(i-1),q=slope(i);
+  if(p*q<=0)return 0;
+  const h0=keys[i][0]-keys[i-1][0],h1=keys[i+1][0]-keys[i][0],w0=2*h1+h0,w1=h1+2*h0;
+  return (w0+w1)/(w0/p+w1/q);
+ };
+ const u2=u*u,u3=u2*u;
+ return (2*u3-3*u2+1)*a[column]+(u3-2*u2+u)*dt*tangent(left)+(-2*u3+3*u2)*b[column]+(u3-u2)*dt*tangent(right);
+}
 function sample(start:Lens,target:number,elapsed:number):Lens{
  const distance=target-start.index;
- const travel=Math.min(265,205+Math.abs(distance)*20);
+ const travel=Math.min(245,190+Math.abs(distance)*18);
  const u=Math.min(1,elapsed/travel),index=mix(start.index,target,1-Math.pow(1-u,2.4));
- const t=Math.min(1,elapsed/DURATION),stretch=1.19+Math.min(.10,Math.abs(distance)*.035);
- const shapes=[[0,start.sx,start.sy,start.glass],[.11,1.09,1.12,.88],[.32,stretch,1.12,1],[.46,1.20,1.19,1],[.61,.91,1.34,.88],[.75,.96,1.15,.59],[.90,1.025,.98,.17],[1,1,1,0]];
- const right=shapes.findIndex(k=>k[0]>=t),a=shapes[Math.max(0,right-1)],b=shapes[Math.max(0,right)];
- const f=ease(a===b?0:(t-a[0])/(b[0]-a[0]));
- return {index,sx:mix(a[1],b[1],f),sy:mix(a[2],b[2],f),glass:mix(a[3],b[3],f)};
+ const stretch=1.19+Math.min(.10,Math.abs(distance)*.035);
+ const shapes:Shape[]=[[0,start.sx,start.sy,start.glass],[45,1.09,1.12,.88],[130,stretch,1.12,1],[190,1.16,1.19,.98],[235,.96,1.27,.76],[300,.99,1.06,.23],[DURATION,1,1,0]];
+ return {index,sx:interpolate(shapes,1,elapsed),sy:interpolate(shapes,2,elapsed),glass:interpolate(shapes,3,elapsed)};
 }
 export function useNavigationGlass(activeIndex:number,count:number){
  const nav=useRef<HTMLElement>(null),pill=useRef<HTMLSpanElement>(null),fill=useRef<HTMLSpanElement>(null),glass=useRef<HTMLSpanElement>(null),glyphs=useRef<HTMLSpanElement>(null);

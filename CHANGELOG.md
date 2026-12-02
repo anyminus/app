@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refine glass navigation per owner feedback: shorten the full motion from 570 to 400ms, eliminate the extra final bounce and use continuous shape-preserving cubic interpolation for smoother settling. Keep the existing glass treatment and navigation geometry. CI/device comparison pending.
+
 - Bound song-detail lyrics readiness checks and request deadlines; show a static paused/failed status instead of an indefinite spinner, hide the misleading reload action during automatic checks, and offer a read-only readiness check after stopping. Existing lyrics requests and playback remain unchanged. Storybook and E2E updated; PR CI and Storybook checks passed; integrated Pages build pending.
 
 - Rework the rejected sliding tab animation using the owner's two recordings: a transient glass lens with two-axis shape recovery, translucent rim and clipped magnified glyphs, followed by the unchanged selected capsule. Preserve reduced motion and navigation; CI/device comparison pending.

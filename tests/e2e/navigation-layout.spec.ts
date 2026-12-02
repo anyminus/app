@@ -32,12 +32,12 @@ test('glass navigation deforms, magnifies glyphs, retargets and respects reduced
  const motion=await nav.evaluate(async el=>{
   const p=el.querySelector<HTMLElement>('.ds-nav-highlight')!,g=el.querySelector<HTMLElement>('.ds-nav-glass')!,glyph=el.querySelector<HTMLElement>('.ds-nav-glass-glyphs')!;
   const before=p.getBoundingClientRect(),target=el.querySelector<HTMLButtonElement>('button')!;target.click();
-  let width=1,height=1,opacity=0,moved=false,clipped=false;
+  let width=1,height=1,opacity=0,moved=false,clipped=false,lastMoving=0;
   await new Promise<void>(resolve=>{
-   const begin=performance.now();const tick=()=>{const r=g.getBoundingClientRect(),alpha=Number(getComputedStyle(g).opacity);if(el.getAttribute('data-lens-moving')==='true'){width=Math.max(width,r.width/before.width);height=Math.max(height,r.height/before.height);opacity=Math.max(opacity,alpha);moved ||= Math.abs(p.getBoundingClientRect().x-before.x)>2;clipped ||= alpha>.5&&getComputedStyle(glyph).clipPath!=='none'&&glyph.style.clipPath!==''}if(performance.now()-begin>720)resolve();else requestAnimationFrame(tick)};requestAnimationFrame(tick);
-  });return {width,height,opacity,moved,clipped};
+   const begin=performance.now();const tick=()=>{const r=g.getBoundingClientRect(),alpha=Number(getComputedStyle(g).opacity);if(el.getAttribute('data-lens-moving')==='true'){lastMoving=performance.now()-begin;width=Math.max(width,r.width/before.width);height=Math.max(height,r.height/before.height);opacity=Math.max(opacity,alpha);moved ||= Math.abs(p.getBoundingClientRect().x-before.x)>2;clipped ||= alpha>.5&&getComputedStyle(glyph).clipPath!=='none'&&glyph.style.clipPath!==''}if(performance.now()-begin>600)resolve();else requestAnimationFrame(tick)};requestAnimationFrame(tick);
+  });return {width,height,opacity,moved,clipped,lastMoving};
  });
- expect(motion.width).toBeGreaterThan(1.12);expect(motion.height).toBeGreaterThan(1.18);expect(motion.opacity).toBeGreaterThan(.6);expect(motion.moved).toBe(true);expect(motion.clipped).toBe(true);
+ expect(motion.width).toBeGreaterThan(1.12);expect(motion.height).toBeGreaterThan(1.18);expect(motion.opacity).toBeGreaterThan(.6);expect(motion.moved).toBe(true);expect(motion.clipped).toBe(true);expect(motion.lastMoving).toBeLessThan(500);
  await expect(nav.getByRole('button',{name:'Главная',exact:true})).toHaveAttribute('aria-current','page');await expect(nav).not.toHaveAttribute('data-lens-moving','true');await expect.poll(aligned).toBeLessThanOrEqual(1);
  await nav.getByRole('button',{name:'Любимое',exact:true}).click();await nav.getByRole('button',{name:'Профиль',exact:true}).click();
  await expect(nav.getByRole('button',{name:'Профиль',exact:true})).toHaveAttribute('aria-current','page');await expect(nav).not.toHaveAttribute('data-lens-moving','true');await expect.poll(aligned).toBeLessThanOrEqual(1);await expect(glass).toHaveCSS('opacity','0');
