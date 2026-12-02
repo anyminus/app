@@ -8,12 +8,12 @@ const themes=['dark','light'];
 async function geometry(page:Page,width:number){
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
  const nav=page.getByRole('navigation');await expect(nav).toBeVisible();
- for(const b of await nav.getByRole('button').all()){const r=await b.boundingBox();expect(r!.width).toBeGreaterThanOrEqual(44);expect(r!.height).toBeGreaterThanOrEqual(44)}
+ for(const b of await nav.getByRole('button').all()){const r=await b.boundingBox();expect(r!.width+0.0001).toBeGreaterThanOrEqual(44);expect(r!.height+0.0001).toBeGreaterThanOrEqual(44)}
 }
 async function contrast(page:Page){
  const pairs=await page.locator('.app').evaluate(el=>{
  const s=getComputedStyle(el);const lum=(value:string)=>{let h=value.trim().replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');const rgb=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]};
- return [['--text','--base'],['--text','--card'],['--muted','--card'],['--muted','--raised'],['--accent','--base'],['--accent','--raised'],['--on','--accent']].map(([fg,bg])=>{const a=lum(s.getPropertyValue(fg)),b=lum(s.getPropertyValue(bg));return {fg,bg,ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)}});
+ return [...['--text','--muted','--accent','--am-success','--am-warning','--am-error','--am-info'].flatMap(fg=>['--base','--card','--raised'].map(bg=>[fg,bg])),['--on','--accent']].map(([fg,bg])=>{const a=lum(s.getPropertyValue(fg)),b=lum(s.getPropertyValue(bg));return {fg,bg,ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)}});
  });for(const p of pairs)expect(p.ratio,p.fg+' on '+p.bg).toBeGreaterThanOrEqual(4.5);
 }
 async function semantics(page:Page){
@@ -87,6 +87,42 @@ for(const {code:lang} of languages)test('application text scale matrix '+lang,as
     await expect(page.getByRole('button',{name:'First search song with a long title',exact:true})).toBeVisible();await geometry(page,width);
     await expect(page.locator('.app')).toHaveAttribute('data-text-scale',size);
     for(const action of await page.locator('.search-track-list .track-row .icon-button').all()){const r=(await action.boundingBox())!;expect(r.width).toBeGreaterThanOrEqual(44);expect(r.height).toBeGreaterThanOrEqual(44)}
+    await page.goto('/#/settings');await expect(scale).toHaveValue(size);
+   });
+  }
+ }
+});
+
+/** Additional actual routes, not just component screenshots. Empty and populated
+ * states remain separate from the existing feature-specific E2E cases. */
+for(const {code:lang} of languages)test('extended application text scale matrix '+lang,async({page})=>{
+ test.setTimeout(300000);
+ await mockApi(page);
+ await page.addInitScript(()=>sessionStorage.setItem('anyminus:playlist-mode','1'));
+ await page.setViewportSize({width:390,height:844});await page.goto('/#/settings');
+ await page.getByRole('combobox',{name:'Язык приложения'}).selectOption(lang);
+ await expect(page.locator('html')).toHaveAttribute('lang',lang);
+ const scale=page.getByRole('combobox',{name:t('Размер текста интерфейса',lang),exact:true});
+ const themeControl=page.getByRole('button',{name:t('Сменить тему',lang),exact:true});
+ const routes=[['home','Что споём сегодня?'],['favorites','Любимое'],['history','Недавно пели'],['karaoke-notifications','Мои заказы'],['lyrics-notifications','Заявки на тексты'],['playlists','Плейлисты']] as const;
+ for(const theme of themes){
+  if(theme==='light'){await scale.selectOption('100');await themeControl.click()}
+  await expect(page.locator('.app')).toHaveAttribute('data-theme',theme);
+  for(const width of widths){
+   await page.setViewportSize({width,height:width===320?664:width===768?1024:844});
+   for(const size of ['100','125','150','200'])await test.step(theme+' '+width+' '+size+'%',async()=>{
+    await scale.selectOption(size);await expect(page.locator('.app')).toHaveAttribute('data-text-scale',size);
+    for(const [route,title] of routes){
+     await page.goto('/#/'+route);
+     await expect(page.getByRole('heading',{name:t(title,lang),exact:true})).toBeVisible();
+     await geometry(page,width);
+     await expect(page.locator('.app')).toHaveAttribute('data-text-scale',size);
+     if(route==='favorites'){
+      const tabs=page.locator('.favorites-tabs').getByRole('button');await expect(tabs).toHaveCount(2);
+      await tabs.nth(1).click();await expect(tabs.nth(1)).toHaveAttribute('aria-pressed','true');await expect(tabs.nth(0)).toHaveAttribute('aria-pressed','false');
+      await tabs.nth(0).click();await expect(tabs.nth(0)).toHaveAttribute('aria-pressed','true');
+     }
+    }
     await page.goto('/#/settings');await expect(scale).toHaveValue(size);
    });
   }

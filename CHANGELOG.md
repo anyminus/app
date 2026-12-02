@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Remove unused approximate-lyrics CSS and reuse existing touch-size tokens without changing approved geometry. Expose favorites tab selection to assistive technology; expand route/text-size and semantic-palette contrast tests. Record owner acceptance of Telegram profile re-entry and avatar persistence. CI pending.
+
 - Align favorite/share with catalog order on the right of normal and video karaoke transport, move mixer left, retain centered play/record, move the large capture close action into the header and sound-settings gear into the camera toolbar below. Update Storybook, player coaching, geometry regressions and design documentation; no audio or recording logic changes.
 
 - Fix all shared slider track fills using the native value, range and thumb travel instead of per-screen progress formulas or a fixed 50% fallback. Add both-theme rendered-pixel regression and settings/mixer E2E; preserve audio, values and native interactions.
