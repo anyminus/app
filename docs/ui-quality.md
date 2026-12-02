@@ -66,3 +66,5 @@ CI #475 (46781719001) passed both E2E shards and 77/79 visual checks; only Contr
 
 ## Range fill regression — 0.8.0
 CI #480 (46783137241) succeeded: 252 E2E passed, one skipped, 83 visual checks passed including 480 screen combinations; deploy succeeded. Following the owner's iPhone report, SliderRanges/SliderRangesLight cover the 29px text setting, native seek, gain, signed offsets, mastering, uncontrolled changes and disabled states. Measure actual thumb center and active/inactive track pixels in Chromium, verify normalized fill and keyboard/programmatic updates, stored setting and mute restore in application E2E. Update CanvasLyricMotion/Compact snapshots intentionally because the old raw input incorrectly filled half at zero. Preserve existing reference hashes otherwise. Physical iOS WebKit and Android verification remain pending.
+
+Correction: the range story includes eight controls (including both disabled examples); explicitly require all eight.

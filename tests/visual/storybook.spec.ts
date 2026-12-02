@@ -141,7 +141,7 @@ for(const name of ['SliderRanges','SliderRangesLight'])test(name+' native track 
   expect(Math.abs((upper[0]+upper[upper.length-1]+1)/2-cx),label+' thumb center').toBeLessThanOrEqual(1.5);
   for(const [x,color] of [[Math.floor(cx-9),accent],[Math.ceil(cx+9),border]] as const)if(x>=3&&x<width-3)expect(matches(at(x,cy),color),label+' track at '+x+' value '+value).toBe(true);
  }
- await expect(sliders).toHaveCount(7);
+ await expect(sliders).toHaveCount(8);
  await check('Размер текста','29',5/16);
  await check('Song position','18.5',18.5/120);
  await check('Voice gain','15',.15);
