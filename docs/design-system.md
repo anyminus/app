@@ -308,3 +308,8 @@ Remove CSS selectors and old status palette used exclusively by the retired appr
 
 ## Owner decision — 2026-12-02
 Dedicated VoiceOver and TalkBack testing is removed from the active design-system acceptance scope and supersedes earlier screen-reader device-test requirements. Keep automated accessibility, ARIA semantics, keyboard/focus, touch geometry, contrast, responsive layout and ordinary physical-device checks unchanged. No accessibility features or tests are removed from the application.
+
+
+## Public architecture presentation (0.8.5, 2026-12-02)
+
+Standalone documentation, not a product screen: retain the existing architecture page palette and approved logo assets unchanged. Replace the technology grid with the embedded Russian Archify viewer and a full-screen link. Keep the chapter sequence and native touch/keyboard controls. Storybook Documentation/Architecture uses the actual static page, not a separate design mock. Acceptance: mobile containment, native zoom/pan, reduced motion, meaningful labels, no production or app semver change. CI/device and visual acceptance pending.

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Replace the public architecture technology grid with a pinned Archify viewer and update the overview for current karaoke, automatic LRC, account and recording capabilities. Keep app semver unchanged; documentation preview and CI pending.
+
 ## 0.8.5 — owner-approved release consolidation
 
 - Freeze the application source at the successful main baseline 31785b2 (workflow #492); release metadata only, no runtime logic changes. Publication gated by a fresh full CI and Pages run. Physical device acceptance remains separate.

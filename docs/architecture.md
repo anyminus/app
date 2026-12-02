@@ -595,3 +595,8 @@ Full-screen video camera preview and separate transparent lyric display canvas; 
 [Руководство по поддержке](support.md): личный чат [@anyminusbot](https://t.me/anyminusbot?start=support), облачный обработчик, состояние обращения и закрытый Telegram-форум с темой на каждое обращение. Ответ команды возвращается в личный чат через бота. Клиентский переход реализован в отдельной ветке, публикация кнопки и сквозная доставка требуют проверки. Не передавать диагностику и учётные данные автоматически. Ограничения антиспама и хранения описаны в руководстве.
 
 Support access update: the backend checks a short-lived grant tied to a verified AnyMinus Telegram session for every user message. The guest profile does not expose the support entry in the support feature branch. Deployment verification pending.
+
+
+## Public architecture atlas — 2026-12-02
+
+The standalone public presentation at `/architecture/` replaces the old technology-card grid with the actual Archify interactive HTML viewer generated from `public/architecture/system-map.json`. The public overview is grouped by user-facing responsibilities; it is not an internal topology or live monitoring. The map describes account personalization, automatic LRC preparation and the readiness gate, karaoke mixing, local recording/export, support, the developing Lyrics Studio and media protection, and planned native apps. The source version remains 0.8.5. The generator is pinned to Archify revision `3dccf81688933b5a019b2487c806ccf2c54e840b` (Apache-2.0); licensing notices accompany the generated page. `npm run architecture:build` generates the static assets before the regular build. Status: implementation proposed; CI and visual acceptance pending.
