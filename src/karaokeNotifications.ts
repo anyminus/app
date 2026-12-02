@@ -45,7 +45,7 @@ export function useKaraokeWatch(entries:KaraokeNotices,currentTrackId:string|nul
       if(stopped||c.signal.aborted||!watched(latest.current.entries[id]))continue;
       if(job.state==='ready'&&validPairId(job.pairOperationId)){
        // Audio readiness is not karaoke readiness for known plain or pending lyrics.
-       if(job.lyricsFormat==='TEXT'||job.lyricsFormat===null||(entry.track.providerLyricsFormat==='TEXT'&&job.lyricsFormat!=='LRC')||(entry.track.lyricsFormat==='TEXT'&&job.lyricsFormat!=='LRC'))continue;
+       if(job.lyricsFormat==='TEXT'||job.lyricsFormat===null||(entry.track.providerLyricsFormat==='TEXT'&&job.lyricsFormat!=='LRC')||((entry.track.lyricsFormat==='TEXT'||entry.track.lyricsFormat===null)&&job.lyricsFormat!=='LRC'))continue;
        const duration=Number(raw.durationSeconds);
        latest.current.update(id,'ready',{...entry.track,pairOperationId:job.pairOperationId,readyObserved:true,lyricsFormat:job.lyricsFormat,durationMs:Number.isFinite(duration)&&duration>0?Math.round(duration*1000):entry.track.durationMs});
       }else if(job.state==='queued'||job.state==='running')latest.current.update(id,'waiting');
