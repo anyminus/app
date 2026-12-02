@@ -358,6 +358,50 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v4
 
+  cloudflare-mirror:
+    # Disabled until the owner provisions and explicitly enables the Pages mirror.
+    if: needs.assemble.outputs.kind == 'full' && needs.deploy.result == 'success' && vars.ANYMINUS_PAGES_MIRROR_ENABLED == 'true'
+    needs: [assemble, deploy]
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: production-build
+          path: mirror
+      - name: Validate mirror configuration and artifact
+        env:
+          MIRROR_PROJECT: ${{ vars.ANYMINUS_PAGES_PROJECT }}
+          MIRROR_URL: ${{ vars.ANYMINUS_PAGES_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$MIRROR_PROJECT" =~ ^[a-z0-9][a-z0-9-]*$ ]]
+          [[ "$MIRROR_URL" =~ ^https://[a-zA-Z0-9.-]+/?$ ]]
+          test -f mirror/index.html
+          test -f mirror/version.json
+      - name: Upload the verified build without rebuilding
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '4.50.0'
+          command: pages deploy mirror --project-name=${{ vars.ANYMINUS_PAGES_PROJECT }} --branch=main
+      - name: Check both production endpoints
+        env:
+          MIRROR_URL: ${{ vars.ANYMINUS_PAGES_URL }}
+        run: |
+          set -euo pipefail
+          expected="$(node -p "require('./mirror/version.json').version")"
+          for attempt in 1 2 3 4 5; do
+            if node scripts/check-hosting.mjs "$MIRROR_URL" https://anyminus.github.io/app/ "$expected"; then exit 0; fi
+            if [[ "$attempt" != 5 ]]; then sleep 20; fi
+          done
+          exit 1
+
   release:
     if: needs.assemble.outputs.kind == 'full' && github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish_release == true) || (github.event_name == 'push' && (contains(github.event.head_commit.message, 'Release-Approved:') || contains(github.event.head_commit.message, 'Release-Notes-Approved:'))))
     needs: [assemble, deploy]
