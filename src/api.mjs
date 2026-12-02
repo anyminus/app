@@ -80,6 +80,8 @@ export function createDemoApi(origin,fetcher=fetch){
  playback:(pairId,providerTrackId,token,signal)=>call('/demo/catalog/playback',{method:'POST',body:{pairOperationId:pairId,providerTrackId,mediaTicket:true},token,signal,credentials:'include',headers:{[MEDIA_PROTOCOL_HEADER]:MEDIA_PROTOCOL}}),
  /** @param {string} pairId @param {string|undefined} token @param {AbortSignal|undefined} signal @param {string} [mediaTicket] */
  storedLyrics:(pairId,token,signal,mediaTicket=undefined)=>call('/demo/catalog/media/'+encodeURIComponent(pairId)+'/lyrics',{query:{aligned:'1'},token,signal,credentials:'include',headers:mediaTicket?{'X-AnyMinus-Media-Ticket':mediaTicket}:{}}),
+ /** @param {{generatedResultId:string,pairOperationId:string,rating:number,reasons:string[],comment:string,positionMs:number,idempotencyKey:string}} body @param {string} token @param {AbortSignal} [signal] */
+ lyricsFeedback:(body,token,signal)=>{if(!token||!validPairId(body.generatedResultId)||!validPairId(body.pairOperationId)||!validPairId(body.idempotencyKey))throw new ApiError(400,0,'/demo/lyrics-quality/feedback');return call('/demo/lyrics-quality/feedback',{method:'POST',body,token,signal})},
  artwork:(id)=>/^\d{1,20}$/.test(id)?origin+'/demo/artwork/'+id:null
  };
 }

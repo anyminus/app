@@ -1,0 +1,6 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {normalizeStoredLyrics,normalizeLyricsQuality} from '../src/lyrics.mjs';
+const revision={state:'available',format:'LRC',source:'external',timing:'line',timingOrigin:'aligned',text:'Example',reviewRequired:true,modelRevision:'a'.repeat(40),sourceBaseHash:'b'.repeat(64),generatedResultId:'11111111-1111-4111-8111-111111111111',sdkLyricsFormatAtGeneration:'NONE',generatedWithoutSdkText:true,feedbackRequired:true,lines:[{text:'Example',startMs:100,endMs:null,startOrigin:'aligned'}]};
+test('accepts explicit external revision, rejects missing provenance',()=>{assert.equal(normalizeStoredLyrics(revision,1000).lines.length,1);assert.equal(normalizeLyricsQuality(revision).feedbackRequired,true);assert.equal(normalizeStoredLyrics({...revision,generatedResultId:null},1000).lines.length,0);assert.equal(normalizeLyricsQuality({...revision,generatedWithoutSdkText:false}),null)});
+test('community timing requires revision and keeps strict bounds',()=>{const r={...revision,timingOrigin:'community',lines:[{...revision.lines[0],startOrigin:'community'}]};assert.equal(normalizeStoredLyrics(r,1000).lines.length,1);assert.equal(normalizeStoredLyrics({...r,lines:[{...r.lines[0],startMs:1000}]},1000).lines.length,0)});

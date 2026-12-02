@@ -1,3 +1,4 @@
+import {LyricsQualityAction,type QualityIdentity} from './LyricsQualityAction';
 import {keepTitleWords} from './titleTypography.mjs';
 import {LyricsComparison,type Comparison,type ComparisonMode} from './LyricsComparison';
 import {comparisonEnabled,comparisonAccessKey,fetchComparison} from './lyrics-comparison.mjs';
@@ -21,7 +22,7 @@ import {useSystemMedia} from './useSystemMedia';
 import {createPlaybackOccurrence} from './playbackAnalytics.mjs';
 import {createOutputWatchdog} from './adaptiveAudio.mjs';
 import {enqueuePlaybackEvent} from './analytics';
-import {normalizeStoredLyrics,retryLyricsStatus,lyricScrollEase,introCountdown,interludeCountdown} from './lyrics.mjs';
+import {normalizeStoredLyrics,normalizeLyricsQuality,retryLyricsStatus,lyricScrollEase,introCountdown,interludeCountdown} from './lyrics.mjs';
 import {Mixer,Artwork,IconButton,ArtistLinks,KaraokeReadyStatus,ProviderLyricsStatus} from './components';
 import {Button,ScreenHeader,Slider,StepperPanel,LoadingState,ErrorState} from './design-system';
 import {effectiveVolume} from './mixer.mjs';
@@ -50,6 +51,7 @@ export function LiveCatalog({onOriginal,originalPlaying,originalActive,onKaraoke
  const mixer={music:songSettings.music,vocals:songSettings.vocals,musicMuted:songSettings.musicMuted,vocalsMuted:songSettings.vocalsMuted,onMusic:(music:number)=>updateSongSettings({music}),onVocals:(vocals:number)=>updateSongSettings({vocals}),onToggleMusic:()=>updateSongSettings({musicMuted:!songSettingsRef.current.musicMuted}),onToggleVocals:()=>updateSongSettings({vocalsMuted:!songSettingsRef.current.vocalsMuted})};
  const mediaTicket=useRef<string|undefined>(undefined);
   const [error,setError]=useState('');const [busy,setBusy]=useState(false);const [job,setJob]=useState<Job|null>(()=>selected.pairOperationId?{state:'ready',pairOperationId:selected.pairOperationId,retryable:false,lyricsFormat:selected.lyricsFormat}:null);const [resolvedFormat,setResolvedFormat]=useState<LiveTrack['lyricsFormat']>(selected.lyricsFormat);const alignmentGate=useRef(selected.lyricsFormat==='TEXT'||selected.lyricsFormat===null||(selected.lyricsFormat!=='LRC'&&selected.providerLyricsFormat==='TEXT'));const [waitingForLyrics,setWaitingForLyrics]=useState(!!selected.pairOperationId&&alignmentGate.current);const [alignmentMissing,setAlignmentMissing]=useState(false);const alignmentAttempts=useRef(0);const [alignmentPhase,setAlignmentPhase]=useState<LyricsCheckPhase>('checking');const [previewFormat,setPreviewFormat]=useState<LiveTrack['providerLyricsFormat']>(selected.providerLyricsFormat);const [previewChecking,setPreviewChecking]=useState(!selected.pairOperationId&&!selected.providerLyricsFormat);const [providerLyrics,setLyrics]=useState<Line[]>([]);const [lyricState,setLyricState]=useState('');const [canSubscribe,setCanSubscribe]=useState(false);const [lyricPair,setLyricPair]=useState('');const [lyricRetry,setLyricRetry]=useState(0);const [lyricLoading,setLyricLoading]=useState(false);const [position,setPosition]=useState(0);const [length,setLength]=useState(0);const [playing,setPlaying]=useState(false);const [playerReady,setPlayerReady]=useState(false);const [loadingAudio,setLoadingAudio]=useState(false);
+ const [quality,setQuality]=useState<QualityIdentity|null>(null);
  const comparisonModeEnabled=comparisonEnabled(location.hash,selected.providerTrackId);
  const [comparison,setComparison]=useState<Comparison|null>(null),[comparisonMode,setComparisonMode]=useState<ComparisonMode>('aligned');
  const lyrics=comparisonModeEnabled&&comparison?comparison[comparisonMode]:providerLyrics;
@@ -138,7 +140,7 @@ export function LiveCatalog({onOriginal,originalPlaying,originalActive,onKaraoke
  async function load(){attempts++;controller=new AbortController();const c=controller;const deadline=window.setTimeout(()=>c.abort(),18000);setLyricLoading(true);
  let retryable=false;
  try{if(mediaTicket.current&&attempts>1){const refreshed=await api!.playback(lyricPair,selected.providerTrackId,getTelegramToken()??token.current?.value,c.signal);if(refreshed.pairOperationId!==lyricPair)throw Error(trUi('Дорожки изменились. Повторите загрузку.'));mediaTicket.current=validMediaTicket(refreshed.mediaTicket);}const payload=await api!.storedLyrics(lyricPair,undefined,c.signal,mediaTicket.current);if(disposed)return;const result=normalizeStoredLyrics(payload,Math.round(length*1000));
- if(result.lines.length){setLyrics(result.lines);setLyricState('');setCanSubscribe(false);setResolvedFormat('LRC');onLyricsAvailable('LRC',lyricPair);}
+ if(result.lines.length){setQuality(normalizeLyricsQuality(payload));setLyrics(result.lines);setLyricState('');setCanSubscribe(false);setResolvedFormat('LRC');onLyricsAvailable('LRC',lyricPair);}
  else if(result.state==='pending_alignment'){retryable=true;setCanSubscribe(false);setLyricState(trUi(attempts<10?'Синхронизируем текст…':'Текст пока не готов'));}
  else if(result.state==='absent'){setResolvedFormat('NONE');onLyricsAvailable('NONE',lyricPair);setCanSubscribe(true);setLyricState(trUi('Текст отсутствует в базе'));}
  else if(result.state==='transient_error'){retryable=true;setCanSubscribe(false);setLyricState(trUi('Текст пока не готов'));}
@@ -146,7 +148,7 @@ export function LiveCatalog({onOriginal,originalPlaying,originalActive,onKaraoke
  }catch(e){if(disposed)return;const status=e instanceof Error&&'status' in e?Number(e.status):c.signal.aborted?408:0;retryable=retryLyricsStatus(status);const pending=e instanceof Error&&'lyricsProvenance' in e&&e.lyricsProvenance==='pending';setCanSubscribe(false);setLyricState(pending?trUi('Текст пока не готов'):status===401||status===403?trUi('Нет доступа к тексту (HTTP ')+status+trUi('). Откройте караоке заново.'):status===404?trUi('Не удалось найти текст (HTTP 404)'):status===0?trUi('Не удалось загрузить текст: сеть или CORS'):status===408?trUi('Время ожидания текста истекло'):trUi('Не удалось проверить наличие текста (HTTP ')+status+')');}
  finally{clearTimeout(deadline);if(!disposed){setLyricLoading(false);if(retryable&&attempts<10)timer=window.setTimeout(()=>void load(),15000);}}
  }
- setLyricState('');setCanSubscribe(false);void load();
+ setQuality(null);setLyricState('');setCanSubscribe(false);void load();
  return()=>{disposed=true;controller?.abort();clearTimeout(timer);};
  },[playerReady,lyricPair,selected.providerTrackId,length,lyricRetry]);
  useEffect(()=>{audio.current?.setVolumes(effectiveVolume(mixer.music,mixer.musicMuted),effectiveVolume(mixer.vocals,mixer.vocalsMuted))},[mixer.music,mixer.vocals,mixer.musicMuted,mixer.vocalsMuted]);
@@ -236,6 +238,7 @@ export function LiveCatalog({onOriginal,originalPlaying,originalActive,onKaraoke
  {!comparisonModeEnabled&&playerReady&&(!songEnded||videoMode)&&<div className="karaoke-video-trigger-host" ref={setVideoTriggerHost}/>}
  {playerReady&&<div className="karaoke-video-close-host" ref={setVideoCloseHost}/>}
  </header>
+ {quality&&playerReady&&!videoMode&&!comparisonModeEnabled&&lyricPair&&<LyricsQualityAction key={lyricPair+quality.generatedResultId} identity={quality} authorized={telegramAuthorized} onLogin={onTelegramLogin} getPosition={()=>Math.min(Math.round(length*1000),Math.round((audio.current?.position??position)*1000))} onSubmit={async draft=>{const token=getTelegramToken();if(!token||!api)throw Error('authentication_required');const result=await api.lyricsFeedback({...draft,generatedResultId:quality.generatedResultId,pairOperationId:lyricPair},token,AbortSignal.timeout(20000));if(result?.accepted!==true)throw Error('feedback_not_accepted');if(result.quality?.generatedResultId===quality.generatedResultId&&typeof result.quality.feedbackRequired==='boolean')setQuality(current=>current?.generatedResultId===quality.generatedResultId?{...current,feedbackRequired:result.quality.feedbackRequired}:current);}}/>}
  {comparisonModeEnabled&&playerReady&&!videoMode&&<LyricsComparison comparison={comparison} mode={comparisonMode} onMode={setComparisonMode} status={comparisonStatus} onRetry={()=>setComparisonRetry(n=>n+1)}/>}
  {!comparisonModeEnabled&&playerReady&&<VideoKaraoke key={videoAccount.current??'guest'} accountToken={videoAccount.current} telegramMode={telegramMode} triggerHost={videoTriggerHost} closeHost={videoCloseHost} ref={videoTransport} onRecordControl={setVideoControl} onTransportReady={v=>{videoSeekReady.current=v;setVideoTransportReady(v)}} audio={audio} lyrics={lyrics} seekRevision={videoSeekRevision} playing={playing} title={selected.title} artist={selected.artist} disabled={pitchBusy||loadingAudio||(songEnded&&!videoMode)} onMode={v=>{videoLock.current=v;setVideoMode(v);if(!v){videoSeekReady.current=false;seekEpoch.current++;setVideoTransportReady(false)}}} onPrepare={async()=>{const a=audio.current;if(!a)throw Error(trUi("Аудио не готово"));const at=a.position,version=selectionVersion.current;pausePlayback();await seekQueue.current;if(audio.current!==a||version!==selectionVersion.current||!videoLock.current)return;await a.seek(at);if(audio.current!==a||version!==selectionVersion.current||!videoLock.current)return;a.prepareRecordingOutput();setPosition(a.position);setError('')}} onStart={startPlayback} onStop={pausePlayback}/>}
  {seekHintAvailable&&<div className={"lyric-seek-hint-wrap"+(seekHintVisible?"":" is-hidden")} aria-hidden={!seekHintVisible}><div className="lyric-seek-hint-clip"><p id="lyric-seek-hint" className="lyric-seek-hint"><MousePointer2 size={13} aria-hidden="true"/>{trUi("Нажмите на любую строку, чтобы перейти к ней")}</p></div></div>}</div>

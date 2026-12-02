@@ -2,16 +2,18 @@ import {t as trUi} from './i18n.mjs';
 export function normalizeStoredLyrics(payload,durationMs){
  if(!payload||!['available','absent','transient_error'].includes(payload.state)||!['LRC','TEXT'].includes(payload.format)||!Array.isArray(payload.lines))throw Error(trUi('Некорректный ответ текста'));
  // Generated timing is a separate strict contract, not provider LRC.
- if(payload.state==='available'&&payload.format==='LRC'&&payload.timingOrigin==='aligned'){
+ if(payload.state==='available'&&payload.format==='LRC'&&['aligned','community'].includes(payload.timingOrigin)){
   const text=typeof payload.text==='string'?payload.text.trim():'';
   const fallback={state:'transient_error',lines:[],text:''};
-  if(payload.source!=='yandex'||payload.timing!=='line'||payload.reviewRequired!==true||!text||!/^[a-f0-9]{40}$/.test(payload.modelRevision??'')||!/^[a-f0-9]{64}$/.test(payload.sourceBaseHash??''))return fallback;
+  const quality=normalizeLyricsQuality(payload);
+  const external=quality&&payload.generatedWithoutSdkText===true&&payload.sdkLyricsFormatAtGeneration==='NONE'&&['external','asr'].includes(payload.source);
+  if((payload.source!=='yandex'&&!external)||(payload.timingOrigin==='community'&&!quality)||payload.timing!=='line'||payload.reviewRequired!==true||!text||!/^[a-f0-9]{40}$/.test(payload.modelRevision??'')||!/^[a-f0-9]{64}$/.test(payload.sourceBaseHash??''))return fallback;
   const source=payload.text.split(/\r\n|\n|\r/u).filter(l=>l.trim());
   if(source.length<1||source.length>1000||source.length!==payload.lines.length)return fallback;
   let previous=-1;
   for(let i=0;i<source.length;i++){
    const l=payload.lines[i];
-   if(!l||l.text!==source[i]||l.startOrigin!=='aligned'||l.endMs!==null||!Number.isSafeInteger(l.startMs)||l.startMs<=previous||l.startMs>=durationMs)return fallback;
+   if(!l||l.text!==source[i]||l.startOrigin!==payload.timingOrigin||l.endMs!==null||!Number.isSafeInteger(l.startMs)||l.startMs<=previous||l.startMs>=durationMs)return fallback;
    previous=l.startMs;
   }
   return {state:payload.state,lines:payload.lines.map(l=>({text:l.text,startMs:l.startMs,endMs:null})),text:''};
@@ -54,3 +56,9 @@ export function videoIntroCountdown(firstStartMs,positionSeconds,rate=1){
  return remaining>0&&remaining<=3?Math.ceil(remaining):null;
 }
 
+
+/** Only explicit server-issued revision identity enables feedback. */
+export function normalizeLyricsQuality(payload){
+ if(!payload||payload.state!=='available'||payload.format!=='LRC'||typeof payload.generatedResultId!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(payload.generatedResultId)||typeof payload.feedbackRequired!=='boolean'||!['NONE','TEXT'].includes(payload.sdkLyricsFormatAtGeneration)||payload.generatedWithoutSdkText!==(payload.sdkLyricsFormatAtGeneration==='NONE'))return null;
+ return {generatedResultId:payload.generatedResultId,feedbackRequired:payload.feedbackRequired};
+}
