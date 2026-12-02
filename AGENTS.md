@@ -24,6 +24,12 @@ Russian is the primary release language until the owner requests otherwise. Ever
 
 For an explicitly requested description-only update to an already published version, use `Release-Notes-Approved: <published-version>` to edit the existing release body through Actions without retagging or creating a release. Do not use this trailer on ordinary docs changes.
 
+## Public README is a mandatory release deliverable — owner decision 2026-12-02
+
+The root `README.md` is an end-user promotional landing page in Russian, not a developer guide or chronological change log. Keep it concise, visually structured and focused on the major available product capabilities, user benefits, Telegram Mini App launch, and support. Use current approved brand graphics; do not link the Brandbook, Media Kit, developer tooling or installation commands from the public README. Technical details belong in the appropriate technical docs and chronological changes in CHANGELOG.md / release notes. Do not present unreleased or device-unverified features as universally available.
+
+Every explicitly authorized formal release MUST update root `README.md` in the same release revision before publication: reconcile the feature overview with what is actually shipped, update the displayed release version and release link, remove obsolete claims, and verify all user-facing links and graphics. Do not publish a formal release if README is stale or missing its update. Keep this requirement separate from normal build-numbered deployments; it never grants release authorization.
+
 ## Informative release descriptions
 Start every release with direct, verified Telegram Mini App and web links, plus the English translation link. Add relevant public feature routes, concise how-to steps, documentation, changelog and feedback links inside the matching collapsed sections; explain benefits, defaults, compatibility, privacy and known limitations. Prefer tag-pinned documentation links; never invent a route or claim live acceptance from CI alone. Update both languages together. An explicitly approved notes-only edit can target an already published version independently of the current package version; never create a release or move a tag in that mode.
 
