@@ -28,3 +28,7 @@ Changes isolated to `public/panel/` select `panel` scope on main pushes (and pan
 ## Optional Cloudflare Pages mirror — preparation 2026-12-03
 
 See [hosting-scale.md](hosting-scale.md). The disabled-by-default cloudflare-mirror job downloads the exact verified production-build after successful full GitHub Pages publication; no second compile or duplicate test suites. Architecture-only and panel-only overlays do not replace the application on the mirror. Verify production entry parity and expected version after upload; report mirror failure independently. Activating the mirror and changing the Mini App URL are separate owner decisions. The existing formal release authorization and Pages gates remain unchanged.
+
+## App update notifications — owner decision 2026-12-03
+
+`notify-app-update` is disabled unless `ANYMINUS_APP_UPDATE_NOTICES_ENABLED=true`. The same variable controls the packaged client setting. With opt-in, send a narrow production-build event only after the existing verified deployment succeeds and the optional mirror passes parity. No formal release permission, additional build or per-user HTTP polling; retain version.json for artifact validation. Publisher configuration requires separate approval. CI verifies the default disabled path, ticket contract and socket event delivery; enabled update notice path remains separately testable when explicitly opted in.
