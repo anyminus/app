@@ -147,7 +147,7 @@ function clearPending(){try{const p=JSON.parse(sessionStorage.getItem(PENDING)||
 function oauthError(code:string){return trUi('Не удалось подтвердить вход через Telegram. Попробуйте ещё раз.')+' ['+code+']'}
 function exchangeError(e:unknown){if(e&&typeof e==='object'&&'status' in e){const status=Number(e.status);const code='apiCode' in e?e.apiCode:null;return oauthError(typeof code==='string'&&/^[a-z_]{1,64}$/.test(code)?code:'HTTP '+status)}return oauthError('exchange_failed')}
 function b64(bytes:Uint8Array){return btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/g,'')}
-function safeHash(value:unknown){return typeof value==='string'&&/^#\/(?:profile|track\/\d{1,20})$/.test(value)?value:'#/profile'}
+function safeHash(value:unknown){return typeof value==='string'&&/^#\/(?:profile|admin-access|track\/\d{1,20})$/.test(value)?value:'#/profile'}
 function validSession(response:any):response is {accessToken:string;expiresIn:number;tokenType:'Bearer';name?:string;photoUrl?:string}{
  return typeof response?.accessToken==='string'&&!!response.accessToken&&Number.isFinite(response.expiresIn)&&response.expiresIn>0&&response.expiresIn<=86400&&response.tokenType==='Bearer';
 }
@@ -395,7 +395,7 @@ export function useTelegramAuth(){
    if(c.signal.aborted||version!==generation.current)return;
    const url=new URL(result.url);
    if(url.origin!=='https://oauth.telegram.org'||url.pathname!=='/auth'||url.username||url.password||url.hash||typeof result.state!=='string'||!result.state||url.searchParams.get('state')!==result.state||url.searchParams.get('code_challenge')!==challenge||url.searchParams.get('code_challenge_method')!=='S256'||url.searchParams.get('redirect_uri')!==CALLBACK||!Number.isFinite(result.expiresIn)||result.expiresIn<=0||result.expiresIn>600)throw Error(trUi('Некорректный ответ Telegram'));
-   const pending:Pending={state:result.state,verifier,returnHash:trackId&&/^\d{1,20}$/.test(trackId)?'#/track/'+trackId:'#/profile',returnPath:returnPath(location.pathname),expires:Date.now()+result.expiresIn*1000};
+   const pending:Pending={state:result.state,verifier,returnHash:location.hash==='#/admin-access'?'#/admin-access':trackId&&/^\d{1,20}$/.test(trackId)?'#/track/'+trackId:'#/profile',returnPath:returnPath(location.pathname),expires:Date.now()+result.expiresIn*1000};
    persistPending(pending);
    if(!popup){location.assign(url.href);return}
    clearTimeout(timer);

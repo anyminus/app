@@ -398,3 +398,5 @@ test('avatar encoding strips Safari EXIF, Photoshop and comment markers before u
  assert.throws(()=>cleanAvatarJpeg(prefix+btoa('not an image')));
  const tooBig=[...bytes];tooBig[9]=3;assert.throws(()=>cleanAvatarJpeg(prefix+btoa(String.fromCharCode(...tooBig))));
 });
+
+test('explicit admin access uses existing profile without changing ordinary deep links',()=>{assert.deepEqual(parseRoute('#/admin-access'),{page:'profile',id:''});assert.deepEqual(parseRoute('#/profile'),{page:'profile',id:''});assert.equal(parseRoute('#/admin-access/other').page,'home')});
