@@ -515,7 +515,7 @@ test('known plain track waits for actual aligned LRC before downloading stems',a
  await page.goto('/');await page.getByRole('button',{name:'Plain waiting',exact:true}).click();
  await expect.poll(()=>reads).toBeGreaterThan(0);await expect(page.getByRole('region',{name:'Плеер караоке'})).toHaveCount(0);expect(api.media).toBe(0);
  format='LRC';const first=reads;await page.getByRole('button',{name:'Повторить загрузку текста',exact:true}).click();await expect.poll(()=>reads).toBeGreaterThan(first);await expect(page.getByRole('region',{name:'Плеер караоке'})).toHaveCount(0);expect(api.media).toBe(0);
- valid=true;await page.getByRole('button',{name:'Повторить загрузку текста',exact:true}).click();await expect(page.getByRole('button',{name:'Aligned test line',exact:true})).toBeVisible({timeout:10000});expect(api.media).toBe(2);expect(api.enqueued).toBe(0);
+ valid=true;await page.getByRole('button',{name:'Повторить загрузку текста',exact:true}).click();await expect(page.getByRole('button',{name:'Aligned test line',exact:true})).toBeVisible({timeout:10000});await expect.poll(()=>api.media,{timeout:10000}).toBe(2);expect(api.enqueued).toBe(0);
 });
 
 test('new separation with pending source lyrics waits until validated timed result',async({page})=>{
