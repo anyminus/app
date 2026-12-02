@@ -63,3 +63,6 @@ The editor compares against the values at opening; untouched name, username and 
 
 ## 2026-12-02 — acceptance update
 CI 46772313821 (JPEG fix) and 46773518796 (independent contexts, unchanged fields and repeat sign-in) passed and Pages deployment succeeded. The owner confirmed profile synchronization in actual use on 2026-12-02. Separate physical confirmation of a fresh photo save after the JPEG fix and full sign-out/sign-in restoration remains unrecorded; automated coverage is green. No new development required unless acceptance reveals a defect.
+
+## 2026-12-02 — repeated login after explicit logout
+Physical acceptance revealed an expired/rejected signed Mini App launch after logout. Logout still removes active bearer/alias and persisted device credential; stale in-flight requests cannot activate the old account. A rejected launch switches the existing retry action to a fresh Telegram Mini App direct link, invoked only on the user's next click. If Telegram has supplied a different launch signature in the meantime, validate it directly instead. No age/signature checks are relaxed; no credentials are retained for re-entry. E2E reproduces the stale launch, verifies no repeated rejected request and tests a new signed launch. Native same-bot reopening behavior requires an actual Telegram client check.

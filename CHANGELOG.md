@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Handle a rejected Mini App launch after logout by offering a fresh Telegram launch instead of retrying the same rejected payload; preserve logout credential cleanup.
+
 - Migrate remaining standard catalog, playlist, song-end and profile sync actions to shared Button; add destructive variant and accessible contextual help dismissal.
 
 - Preserve untouched profile fields during concurrent editing, cancel outstanding identity requests on account exit and test independent sessions and re-login.

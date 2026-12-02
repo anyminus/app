@@ -1,6 +1,7 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+ "Открыть мини-приложение заново":["Reopen the mini app","Mini-App erneut öffnen","Volver a abrir la miniapp","Ανοίξτε ξανά τη μικροεφαρμογή"],
  "Не удалось принять фото или username. Выберите фото повторно.":["Photo or username was rejected. Choose the photo again.","Foto oder Benutzername abgelehnt. Foto erneut wählen.","Foto o usuario rechazado. Elige la foto de nuevo.","Η φωτογραφία ή το όνομα απορρίφθηκε. Επιλέξτε ξανά φωτογραφία."],
  "Сессия истекла. Откройте приложение заново.":["Session expired. Reopen the app.","Sitzung abgelaufen. App erneut öffnen.","Sesión caducada. Abre la aplicación de nuevo.","Η συνεδρία έληξε. Ανοίξτε ξανά την εφαρμογή."],
  "Слишком много попыток. Попробуйте позже.":["Too many attempts. Try again later.","Zu viele Versuche. Später erneut versuchen.","Demasiados intentos. Inténtalo más tarde.","Πάρα πολλές προσπάθειες. Δοκιμάστε αργότερα."],
