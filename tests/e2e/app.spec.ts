@@ -44,16 +44,31 @@ const pkg=JSON.parse(readFileSync(new URL('../../package.json',import.meta.url),
 const appVersion=buildVersion(pkg.version,process.env.GITHUB_RUN_NUMBER,process.env.GITHUB_RUN_ATTEMPT);
 test('home and profile display the package version',async({page})=>{await mockApi(page);await page.goto('/#/home');await expect(page.locator('.brand-header .app-version')).toHaveText('v'+appVersion);await page.getByRole('navigation').getByRole('button',{name:'Профиль',exact:true}).click();await expect(page.getByText('ANYMINUS '+appVersion,{exact:true})).toBeVisible()});
 
-test('published release notice is global, does not reload automatically, and supports later or explicit reload',async({page})=>{
- await mockApi(page);let published=appVersion;let requests=0;
- await page.route(/\/version\.json(?:\?|$)/,r=>{requests++;return r.fulfill({json:{schemaVersion:1,version:published,highlights:['Новый темп','Переход к артисту']}})});
- await page.goto('/#/home');const notice=page.getByRole('complementary',{name:'Уведомление об обновлении'});await expect.poll(()=>requests).toBeGreaterThan(0);await expect(notice).toHaveCount(0);
+test('shared socket delivers release notices without version polling or automatic reload',async({page})=>{
+ await mockApi(page);let requests=0,connections=0;
+ let socket:{send(message:string):void}|undefined;
+ await page.route(/\/version\.json(?:\?|$)/,r=>{requests++;return r.fulfill({json:{schemaVersion:1,version:'999.9.9',highlights:[]}})});
+ await page.route(/^https:\/\/[^/]+\/demo\/notifications\/ticket$/,async r=>{
+  const req=r.request(),headers={'Access-Control-Allow-Origin':req.headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'content-type, authorization','Access-Control-Allow-Methods':'POST, OPTIONS'};
+  if(req.method()==='OPTIONS')return r.fulfill({status:204,headers});
+  expect(req.postDataJSON()).toEqual({trackIds:[],appUpdates:true});expect(req.headers().authorization).toBeUndefined();
+  return r.fulfill({json:{ticket:'test.ticket'},headers});
+ });
+ await page.routeWebSocket(/^wss:\/\/[^/]+\/demo\/notifications\/ws$/,ws=>{
+  socket=ws;connections++;ws.onMessage(message=>{if(message==='ping')ws.send('pong')});ws.send(JSON.stringify({type:'subscribed',v:1}));
+ });
+ await page.goto('/#/home');const notice=page.getByRole('complementary',{name:'Уведомление об обновлении'});
+ await expect.poll(()=>connections).toBe(1);await expect(notice).toHaveCount(0);
  await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
- published='999.1.0';await page.waitForTimeout(3100);await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
- await expect(notice).toContainText('v999.1.0');await expect(notice).toContainText('Новый темп');await expect(notice).toContainText('Переход к артисту');await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();await expect(page).toHaveURL(/#\/track\/101$/);
+ const publish=(version:string)=>socket!.send(JSON.stringify({type:'app.updated',v:1,version,highlights:['Новый темп','Переход к артисту']}));
+ if(pkg.anyminusChannel!=='production'){publish('999.1.0');await expect(notice).toHaveCount(0);expect(requests).toBe(0);return}
+ publish('999.1.0');await expect(notice).toContainText('v999.1.0');await expect(notice).toContainText('Новый темп');await expect(notice).toContainText('Переход к артисту');await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();await expect(page).toHaveURL(/#\/track\/101$/);
  await notice.getByRole('button',{name:'Позже'}).click();await expect(notice).toHaveCount(0);
- published='999.2.0';await page.waitForTimeout(3100);await page.evaluate(()=>window.dispatchEvent(new Event('online')));await expect(notice).toContainText('v999.2.0');
- published=appVersion;await Promise.all([page.waitForEvent('load'),notice.getByRole('button',{name:'Обновить страницу'}).click()]);await expect(page).toHaveURL(/#\/track\/101$/);await expect(notice).toHaveCount(0);
+ publish('999.1.0');publish('999.0.0');publish('invalid');
+ await page.evaluate(()=>{window.dispatchEvent(new Event('focus'));window.dispatchEvent(new Event('online'))});
+ await page.waitForTimeout(1200);expect(requests).toBe(0);expect(connections).toBe(1);await expect(notice).toHaveCount(0);
+ publish('999.2.0');await expect(notice).toContainText('v999.2.0');
+ await Promise.all([page.waitForEvent('load'),notice.getByRole('button',{name:'Обновить страницу'}).click()]);await expect(page).toHaveURL(/#\/track\/101$/);await expect(notice).toHaveCount(0);expect(requests).toBe(0);
 });
 test('built Pages artifact exposes exactly its packaged version',async({request})=>{const r=await request.get('/version.json');expect(r.ok()).toBeTruthy();const manifest=await r.json();expect(manifest).toMatchObject({schemaVersion:1,version:appVersion});expect(manifest.highlights.length).toBeLessThanOrEqual(2)});
 
