@@ -15,3 +15,16 @@ test('public architecture embeds the generated Archify viewer instead of the car
   await page.locator('#next').click();
   await expect(page.locator('#sceneCode')).toContainText('VERIFY');
 });
+
+test('all nine public journey chapters are navigable with reduced motion',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.goto('/architecture/');
+ for(let i=0;i<9;i++){
+  await page.locator('#progress button').nth(i).click();
+  await expect(page.locator('#sceneCode')).toContainText(String(i+1).padStart(2,'0'));
+  await expect(page.locator('#next')).toBeVisible();
+  expect(await page.locator('body').evaluate(el=>el.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+ }
+ await page.locator('#next').click();
+ await expect(page.locator('#stack')).toBeInViewport();
+});

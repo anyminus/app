@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Replace the public architecture technology grid with a pinned Archify viewer and update the overview for current karaoke, automatic LRC, account and recording capabilities. Keep app semver unchanged; documentation preview and CI pending.
+- Replace the public architecture technology grid with a pinned Archify viewer and update the overview for current karaoke, automatic LRC, account and recording capabilities. Keep app semver unchanged; documentation preview and CI pending. Redesign all nine 3D journey scenes using locally bundled Three.js, layered hardware models and chapter-specific moving signal paths; preserve touch and keyboard controls.
 
 ## 0.8.5 — owner-approved release consolidation
 
