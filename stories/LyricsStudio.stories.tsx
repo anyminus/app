@@ -6,5 +6,5 @@ function Example({failure=false}:{failure?:boolean}){const [position,setPosition
 const meta={title:'Player/Lyrics Studio',component:Example,decorators:[Story=><div className="app dark" style={{width:340,minHeight:0}}><Story/></div>]} satisfies Meta<typeof Example>;
 export default meta;
 export const Timed:StoryObj<typeof meta>={};
-export const Error:StoryObj<typeof meta>={args:{failure:true}};
+export const SubmissionError:StoryObj<typeof meta>={args:{failure:true}};
 export const Light:StoryObj<typeof meta>={decorators:[Story=><div className="app light" style={{width:340,minHeight:0}}><Story/></div>]};
