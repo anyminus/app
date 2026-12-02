@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- Recover from a stale ready-catalog playback grant (HTTP 404) by rechecking track status once, clearing the cached pair only on a confirmed non-ready response, and returning to the existing song detail or current ready pair. No automatic separation, media-policy change or version bump. Regression test added; CI pending.
+- Recover from a stale ready-catalog playback grant (HTTP 404) by rechecking track status once, clearing the cached pair only on a confirmed non-ready response, and returning to the existing song detail or current ready pair. No automatic separation, media-policy change or version bump. Regression test added; PR CI #509 passed; merged-tree CI pending.
+
+- Show only the saved @username as the profile identity heading, with a localized fallback when absent; keep the avatar, editing and account synchronization unchanged. Storybook and E2E updated; CI pending.
 
 - Add an explicit fullscreen control to the public Archify atlas, preserving the embedded map and supporting a viewport fallback.
 

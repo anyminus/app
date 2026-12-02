@@ -290,6 +290,8 @@ const dictionary={
  "Язык приложения": ["App language","App-Sprache","Idioma de la app","Γλώσσα εφαρμογής"],
  "Как в телефоне": ["System language","Systemsprache","Idioma del dispositivo","Γλώσσα συσκευής"],
  "Гость": ["Guest","Gast","Invitado","Επισκέπτης"],
+ "Пользователь": ["User","Benutzer","Usuario","Χρήστης"],
+ "Username не задан": ["No username set","Kein Benutzername festgelegt","Sin nombre de usuario","Δεν έχει οριστεί όνομα χρήστη"],
  "Назад": ["Back","Zurück","Atrás","Πίσω"],
  "Артист": ["Artist","Künstler","Artista","Καλλιτέχνης"],
  "Артисты": ["Artists","Künstler","Artistas","Καλλιτέχνες"],
