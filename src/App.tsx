@@ -115,7 +115,8 @@ function AppContent({telegram,query,setQuery}:{telegram:ReturnType<typeof useTel
  useEffect(()=>{const update=()=>{const p=readLanguagePreference(storage);setLanguageChoice(p);setLanguage(applyLanguage(p))};update();return storage.subscribe('anyminus:language',update)},[storage]);
  useEffect(()=>setAnalyticsTokenProvider(telegram.getToken),[telegram.getToken]);
  const original=useOriginalPlayer();
- const release=useReleaseNotice(appVersion,anyminusChannel==='production');
+ const appUpdatesEnabled=anyminusChannel==='production'&&import.meta.env.VITE_APP_UPDATE_NOTICES_ENABLED==='true';
+ const release=useReleaseNotice(appVersion,appUpdatesEnabled);
  useEffect(()=>{try{for(const k of ['favorites','history','ready','playlists','favorite-playlists'])localStorage.removeItem('anyminus:'+k);sessionStorage.removeItem('anyminus:api-origin')}catch{}},[]);
  const [route,setRoute]=useState(()=>parseRoute(location.hash));
  const [stemCacheInfo,setStemCacheInfo]=useState({bytes:0,count:0,complete:0,available:true}),[cacheBusy,setCacheBusy]=useState(false),[cacheError,setCacheError]=useState(false);
@@ -233,7 +234,7 @@ function AppContent({telegram,query,setQuery}:{telegram:ReturnType<typeof useTel
  function dismissKaraoke(id:string){setKaraokeNotices(old=>{if(!old[id])return old;const next={...old};delete next[id];return next})}
  const confirmRowReady=useCallback((track:LiveTrack)=>{for(const item of visibleRows.current)if(item.providerTrackId===track.providerTrackId)verifiedRows.current.set(item,{...item,pairOperationId:track.pairOperationId,lyricsFormat:track.lyricsFormat,readyObserved:true});remember([track])},[remember]);
  const updateKaraoke=useCallback((id:string,state:'waiting'|'ready'|'failed',track?:LiveTrack)=>{if(track&&state==='ready')confirmRowReady(track);setKaraokeNotices(old=>{const entry=old[id];if(!entry||entry.state==='ready'||entry.state===state)return old;return {...old,[id]:{...entry,state,track:track??entry.track}}})},[confirmRowReady,setKaraokeNotices]);
- useKaraokeWatch(karaokeNotices,trackPage?route.id:null,telegram.getToken,updateKaraoke,release.receive);
+ useKaraokeWatch(karaokeNotices,trackPage?route.id:null,telegram.getToken,updateKaraoke,release.receive,appUpdatesEnabled);
  const karaokePending=Object.values(karaokeNotices).filter(s=>s?.state==='waiting'||s?.state==='failed');
  const karaokeReady=Object.values(karaokeNotices).filter(s=>s?.state==='ready'&&s.track?.providerTrackId!==(trackPage?route.id:null));
  function toggleLyricsSubscription(t:LiveTrack){if(!lyricsSubscriptions[t.providerTrackId]&&!telegram.getToken()){setAuthRequired('lyrics:'+t.providerTrackId);return}setLyricsSubscriptions(old=>{if(old[t.providerTrackId]){const next={...old};delete next[t.providerTrackId];return next}if(Object.keys(old).length>=1000)return old;return {...old,[t.providerTrackId]:{track:t,state:'waiting'}}})}
