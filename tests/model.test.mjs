@@ -403,14 +403,8 @@ test('explicit admin access uses existing profile without changing ordinary deep
 
 
 // Hosting and request-budget regressions (part of the existing unit suite).
-import {releaseCheckInterval} from '../src/release-version.mjs';
 import {probeHosting,hostingParity} from '../scripts/check-hosting.mjs';
 import {nextHostingRoute} from '../scripts/hosting-failover.mjs';
-test('release polling jitter remains within 4.5–5.5 minutes',()=>{
- assert.equal(releaseCheckInterval(0),270000);
- assert.equal(releaseCheckInterval(.5),300000);
- assert.equal(releaseCheckInterval(1),330000);
-});
 test('public artist-credit cache reuses only successful responses and respects cancellation',async()=>{
  let calls=0;
  const api=createDemoApi('https://api.example.test',async()=>{calls++;return Response.json({items:[{providerTrackId:'123',artistCredits:[]}]})});
@@ -454,4 +448,13 @@ test('failover requires repeated failures and approved reserve, recovers with hy
  step(healthy,healthy,420000);assert.equal(state.active,'primary');
  step(bad,bad,450000);step(bad,bad,480000);step(bad,bad,510000);
  assert.equal(state.active,'primary');
+});
+
+test('public-only unified ticket does not create a guest auth session',async()=>{
+ const calls=[];const api=createDemoApi('https://api.example.test',async(url,init)=>{calls.push({url,init});return Response.json({ticket:'test.ticket'})});
+ await api.readyTicket([],undefined);
+ assert.equal(calls.length,1);assert.equal(new URL(calls[0].url).pathname,'/demo/notifications/ticket');
+ assert.deepEqual(JSON.parse(calls[0].init.body),{trackIds:[],appUpdates:true});assert.equal(calls[0].init.headers.Authorization,undefined);
+ await api.readyTicket(['123'],'session');
+ assert.equal(calls[1].init.headers.Authorization,'Bearer session');
 });
