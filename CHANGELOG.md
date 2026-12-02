@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reuse the existing Telegram profile login for the explicit administrator access link; send the verified session only as a top-level HTTPS POST. No changes to normal profile UI, public playback or release version.
+
 ## 0.8.5 — owner-approved release consolidation
 
 - Freeze the application source at the successful main baseline 31785b2 (workflow #492); release metadata only, no runtime logic changes. Publication gated by a fresh full CI and Pages run. Physical device acceptance remains separate.
