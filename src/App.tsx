@@ -261,12 +261,12 @@ function AppContent({telegram,query,setQuery}:{telegram:ReturnType<typeof useTel
    let next=normalizeJob(await api.status(id,token,signal));
    let track=t;
    if(next.state==='none'||canRetryKaraoke(next)){
-    if(!track.durationMs&&!(next.state==='failed'&&next.jobId)){const meta=await api.metadata(id,token,signal);if(meta?.providerTrackId!==id)throw Error(trUi('Некорректные метаданные песни'));const hint=providerLyricsHint(meta);if(hint==='NONE'){remember([{...track,providerLyricsFormat:'NONE'}]);throw Error(trUi('Текст отсутствует'))}track={...track,durationMs:meta.durationMs,title:meta.title,artist:meta.artist};}
+    if(!track.durationMs&&!(next.state==='failed'&&next.jobId)){const meta=await api.metadata(id,token,signal);if(meta?.providerTrackId!==id)throw Error(trUi('Некорректные метаданные песни'));const hint=providerLyricsHint(meta);if(hint==='NONE'){remember([{...track,providerLyricsFormat:'NONE'}]);throw Error(trUi('Текст отсутствует'))}track={...track,durationMs:meta.durationMs,title:meta.title,artist:meta.artist,providerLyricsFormat:hint??track.providerLyricsFormat};}
     if(telegramToken!==null&&telegram.getToken()!==token)throw Error(trUi('Войдите через Telegram снова'));
     next=await submitKaraoke(api,next,track,token,signal);
    }
    if(next.state==='queued'||next.state==='running'){watchKaraoke(track);return}
-   if(next.state==='ready'&&validPairId(next.pairOperationId)){confirmRowReady({...track,pairOperationId:next.pairOperationId,lyricsFormat:next.lyricsFormat,readyObserved:true});return}
+   if(next.state==='ready'&&validPairId(next.pairOperationId)){const readyTrack={...track,pairOperationId:next.pairOperationId,lyricsFormat:next.lyricsFormat,readyObserved:true};confirmRowReady(readyTrack);if(next.lyricsFormat==='TEXT'||next.lyricsFormat===null||(track.providerLyricsFormat==='TEXT'&&next.lyricsFormat!=='LRC'))watchKaraoke(readyTrack);return}
    throw Error(trUi('Не удалось добавить в очередь. Попробуйте ещё раз.'));
   }catch(e){
    if(e instanceof Error&&'status' in e&&e.status===401){api.invalidateAuth();if(!telegram.getToken())setAuthRequired(id);else setQueueErrors(old=>({...old,[id]:trUi('Не удалось добавить в очередь. Попробуйте ещё раз.')}));return}
