@@ -304,3 +304,7 @@ Supersedes earlier transport and capture-control placement: normal karaoke and v
 
 ## Final design-system audit — pass 3 (0.8.0, 2026-12-02)
 Remove CSS selectors and old status palette used exclusively by the retired approximate TEXT player. Reuse existing touch tokens where they equal the prior standard transport/header/search-history dimensions; do not change the compact exceptions or approved visual references. Favorites song/playlist buttons expose the selected state using native aria-pressed, consistent with artist tabs. Extend the route/scale matrix to home, favorites, history, orders, lyrics requests and playlists (960 additional route-size cases). Test the opaque text, muted, accent and success/warning/error/info colors against base/card/raised surfaces at 4.5:1. This is not a full contrast audit of image backgrounds or translucent text, nor full populated-screen coverage. CI pending. Profile re-entry and avatar saving accepted by the owner; existing iOS/Android assistive-technology and touch measurements remain open. No new brand assets, palette or visual references.
+
+
+## Owner decision — 2026-12-02
+Dedicated VoiceOver and TalkBack testing is removed from the active design-system acceptance scope and supersedes earlier screen-reader device-test requirements. Keep automated accessibility, ARIA semantics, keyboard/focus, touch geometry, contrast, responsive layout and ordinary physical-device checks unchanged. No accessibility features or tests are removed from the application.
