@@ -33,8 +33,18 @@
 .tab-bar button.active{background:var(--am-nav-selected);color:var(--accent);font-weight:650}
 .tab-bar.ds-sliding-nav button{position:relative;z-index:1}
 .tab-bar.ds-sliding-nav button.active{background:transparent}
-.ds-nav-highlight{position:absolute;z-index:0;pointer-events:none;left:4px;top:4px;bottom:4px;width:calc((100% - 6px) / var(--ds-nav-count) - 2px);transform:translateX(calc(var(--ds-nav-index) * (100% + 2px)));transition:transform 320ms cubic-bezier(.2,.8,.2,1);border-radius:var(--am-radius-full)}
-.ds-nav-highlight-fill{display:block;width:100%;height:100%;border-radius:inherit;background:var(--am-nav-selected)}
+.ds-nav-highlight,.ds-nav-glass{position:absolute;pointer-events:none;left:4px;top:4px;bottom:4px;width:calc((100% - 6px) / var(--ds-nav-count) - 2px);transform:translateX(calc(var(--ds-nav-index) * (100% + 2px)));border-radius:var(--am-radius-full);transform-origin:center}
+.ds-nav-highlight{z-index:0}
+.ds-nav-highlight-fill{display:block;width:100%;height:100%;border-radius:inherit;background:var(--am-nav-selected);transform-origin:center}
+.ds-nav-glass{z-index:2;opacity:0;box-sizing:border-box;background:linear-gradient(145deg,color-mix(in srgb,var(--text) 9%,transparent),transparent 42%,color-mix(in srgb,var(--accent) 5%,transparent)),color-mix(in srgb,var(--card) 26%,transparent);border:1px solid color-mix(in srgb,var(--text) 17%,transparent);box-shadow:inset 0 1px 1px color-mix(in srgb,var(--text) 19%,transparent),inset 0 -1px 1px color-mix(in srgb,var(--text) 9%,transparent),0 3px 12px #0002}
+.ds-sliding-nav[data-lens-moving="true"] .ds-nav-glass{-webkit-backdrop-filter:blur(.7px) brightness(1.35) saturate(1.25);backdrop-filter:blur(.7px) brightness(1.35) saturate(1.25);will-change:transform,opacity}
+.ds-nav-glass-glyphs{position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0;clip-path:inset(50%);color:var(--text)}
+.ds-nav-glass-glyph{position:absolute;display:grid;place-items:center;transform-origin:center;filter:drop-shadow(calc(-1px * var(--ds-glass-fringe,0)) 0 rgba(112,166,255,.55)) drop-shadow(calc(1px * var(--ds-glass-fringe,0)) 0 rgba(255,209,124,.48))}
+.ds-nav-glass-glyph svg{stroke-width:2.5}
+.ds-sliding-nav[data-lens-moving="true"] .ds-nav-highlight,.ds-sliding-nav[data-lens-moving="true"] .ds-nav-highlight-fill{will-change:transform,opacity}
+.ds-sliding-nav[data-lens-moving="true"] button.active{color:var(--text)}
+.ds-sliding-nav button:focus-visible{z-index:4}
+
 .tab-bar .ds-nav-label{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;color:inherit}
 body:not(.karaoke-open) .app:not(.is-player) .content{padding-bottom:calc(var(--am-nav-height) + var(--am-nav-gap) + var(--am-safe-bottom) + 14px)}
 .original-mini{bottom:calc(var(--am-nav-height) + var(--am-nav-gap) + var(--am-safe-bottom) + 4px);width:min(calc(100% - 16px),calc(var(--am-shell-width) - 16px));border:1px solid var(--border);border-radius:var(--am-radius-lg);background:var(--raised);padding:6px 8px 3px}
@@ -72,7 +82,7 @@ body:not(.karaoke-open) .app.has-original-player:not(.is-player) .toast{bottom:c
 .karaoke-pitch .pitch-buttons button{border-radius:var(--am-radius-sm)}
 html[data-telegram-fullscreen] body:not(.karaoke-open) .app:before{content:"";position:fixed;z-index:7;top:0;left:50%;transform:translateX(-50%);width:min(100%,var(--am-shell-width));height:var(--am-content-top);background:var(--base);pointer-events:none}
 @media(max-width:350px){.original-mini-row{gap:1px}.artist-profile-actions button{font-size:12px}}
-@media(prefers-reduced-motion:reduce){.tab-bar button,.ds-nav-highlight{transition:none}.ds-nav-highlight-fill{transform:none!important}}
+@media(prefers-reduced-motion:reduce){.tab-bar button{transition:none}.ds-nav-highlight{transform:translateX(calc(var(--ds-nav-index) * (100% + 2px)))!important}.ds-nav-highlight-fill{transform:none!important;opacity:1!important}.ds-nav-glass,.ds-nav-glass-glyphs{display:none!important}.ds-sliding-nav[data-lens-moving="true"] button.active{color:var(--accent)}}
 
 /* Sound settings: help is the dotted parameter label, independent of controls. */
 .audio-settings-v2 .audio-toggle-row>.context-help-label{flex:1 1 auto;min-width:0;text-align:left}

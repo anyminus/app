@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Rework the rejected sliding tab animation using the owner's two recordings: a transient glass lens with two-axis shape recovery, translucent rim and clipped magnified glyphs, followed by the unchanged selected capsule. Preserve reduced motion and navigation; CI/device comparison pending.
+
 ## 0.8.8 — automatic lyric synchronization
 
 - Broaden the eligible karaoke catalog with automatic timing preparation for songs with existing plain lyrics. Karaoke availability depends on completed timing preparation; lyrics transcription for songs without any text remains in development. Backend live coverage and device acceptance are not established by frontend CI.

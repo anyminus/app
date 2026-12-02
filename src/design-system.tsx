@@ -1,18 +1,19 @@
 import {keepTitleWords} from './titleTypography.mjs';
 import appIconUrl from './brand/app-icon-v1.3.svg';
 import {tryOpenExternalInMiniApp} from './miniAppLinks.mjs';
-import {useLayoutEffect,useRef} from 'react';
+import {Children,isValidElement,useLayoutEffect,useRef} from 'react';
+import {useNavigationGlass} from './navigationGlass';
 import type {ComponentPropsWithoutRef,CSSProperties,FormEventHandler,KeyboardEvent,ReactNode,Ref} from 'react';
 import {Search,X,LoaderCircle,Check,UserRound,ChevronRight,ExternalLink,Instagram,Music2} from 'lucide-react';
 export function SettingsGroup({title,children}:{title:string;children:ReactNode}){
  return <section className="ds-settings-group"><h2 className="ds-section-label">{title}</h2><div className="ds-settings-surface">{children}</div></section>
 }
+type NavigationItemProps={active:boolean;label:string;icon:ReactNode;onClick:()=>void};
 export function NavigationBar({activeIndex,count,children,style,className='',...props}:ComponentPropsWithoutRef<'nav'>&{activeIndex:number;count:number}){
- const fill=useRef<HTMLSpanElement>(null),previous=useRef(activeIndex);
- useLayoutEffect(()=>{const changed=previous.current!==activeIndex;previous.current=activeIndex;if(!changed||activeIndex<0||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;const animation=fill.current?.animate?.([{transform:'scaleX(1)',offset:0},{transform:'scaleX(1.13)',offset:.38},{transform:'scaleX(.98)',offset:.78},{transform:'scaleX(1)',offset:1}],{duration:320,easing:'ease-out'});return ()=>animation?.cancel()},[activeIndex]);
- return <nav {...props} className={'tab-bar ds-sliding-nav'+(count===5?' five-tabs':'')+(className?' '+className:'')} style={{...style,'--ds-nav-index':Math.max(0,activeIndex),'--ds-nav-count':count} as CSSProperties}>{activeIndex>=0&&<span className="ds-nav-highlight" aria-hidden="true"><span ref={fill} className="ds-nav-highlight-fill"/></span>}{children}</nav>
+ const {nav,pill,fill,glass,glyphs}=useNavigationGlass(activeIndex,count);
+ return <nav {...props} ref={nav} className={'tab-bar ds-sliding-nav'+(count===5?' five-tabs':'')+(className?' '+className:'')} style={{...style,'--ds-nav-index':Math.max(0,activeIndex),'--ds-nav-count':count} as CSSProperties}>{activeIndex>=0&&<><span ref={pill} className="ds-nav-highlight" aria-hidden="true"><span ref={fill} className="ds-nav-highlight-fill"/></span><span ref={glass} className="ds-nav-glass" aria-hidden="true"/><span ref={glyphs} className="ds-nav-glass-glyphs" aria-hidden="true">{Children.toArray(children).map((child,i)=>isValidElement<NavigationItemProps>(child)&&child.type===NavigationItem?<span key={i} data-lens-glyph="true" className="ds-nav-glass-glyph">{child.props.icon}</span>:null)}</span></>}{children}</nav>
 }
-export function NavigationItem({active,label,icon,onClick}:{active:boolean;label:string;icon:ReactNode;onClick:()=>void}){
+export function NavigationItem({active,label,icon,onClick}:NavigationItemProps){
  return <button type="button" className={active?'active':''} aria-current={active?'page':undefined} onClick={onClick}><span className="ds-nav-indicator" aria-hidden="true">{icon}</span><span className="ds-nav-label">{label}</span></button>
 }
 

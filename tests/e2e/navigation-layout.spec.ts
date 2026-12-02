@@ -23,17 +23,25 @@ test('floating tab bar respects bottom safe area and five-tab mode',async({page}
  for(const button of await nav.getByRole('button').all()){const r=await button.boundingBox();expect(r!.width).toBeGreaterThanOrEqual(44);expect(r!.height).toBeGreaterThanOrEqual(44)}
 });
 
-test('one elastic tab indicator follows navigation and respects reduced motion',async({page})=>{
+test('glass navigation deforms, magnifies glyphs, retargets and respects reduced motion',async({page})=>{
  await mockApi(page);await page.setViewportSize({width:390,height:844});await page.goto('/#/profile');
- const nav=page.getByRole('navigation',{name:'Навигация'}),pill=nav.locator('.ds-nav-highlight'),fill=pill.locator('.ds-nav-highlight-fill');
- await expect(pill).toHaveCount(1);await expect(pill).toHaveCSS('transition-duration','0.32s');
+ const nav=page.getByRole('navigation',{name:'Навигация'}),pill=nav.locator('.ds-nav-highlight'),fill=pill.locator('.ds-nav-highlight-fill'),glass=nav.locator('.ds-nav-glass'),glyphs=nav.locator('.ds-nav-glass-glyphs');
+ await expect(pill).toHaveCount(1);await expect(glass).toHaveCSS('pointer-events','none');await expect(glyphs).toHaveCSS('pointer-events','none');
  const aligned=async()=>{const b=(await nav.locator('button[aria-current="page"]').boundingBox())!,p=(await pill.boundingBox())!;return Math.max(Math.abs(p.x-b.x),Math.abs(p.width-b.width))};
  await expect.poll(aligned).toBeLessThanOrEqual(1);
- await nav.getByRole('button',{name:'Главная',exact:true}).click();await expect(nav.getByRole('button',{name:'Главная',exact:true})).toHaveAttribute('aria-current','page');
- await expect.poll(aligned).toBeLessThanOrEqual(1);await expect(pill).toHaveCount(1);
- await nav.getByRole('button',{name:'Поиск',exact:true}).click();await nav.getByRole('button',{name:'Профиль',exact:true}).click();
- await expect(nav.getByRole('button',{name:'Профиль',exact:true})).toHaveAttribute('aria-current','page');await expect.poll(aligned).toBeLessThanOrEqual(1);
- await page.emulateMedia({reducedMotion:'reduce'});await expect(pill).toHaveCSS('transition-duration','0s');await nav.getByRole('button',{name:'Главная',exact:true}).click();await expect.poll(aligned).toBeLessThanOrEqual(1);await expect(fill).toHaveCSS('transform','none');await expect.poll(()=>fill.evaluate(el=>el.getAnimations().length)).toBe(0);
+ const motion=await nav.evaluate(async el=>{
+  const p=el.querySelector<HTMLElement>('.ds-nav-highlight')!,g=el.querySelector<HTMLElement>('.ds-nav-glass')!,glyph=el.querySelector<HTMLElement>('.ds-nav-glass-glyphs')!;
+  const before=p.getBoundingClientRect(),target=el.querySelector<HTMLButtonElement>('button')!;target.click();
+  let width=1,height=1,opacity=0,moved=false,clipped=false;
+  await new Promise<void>(resolve=>{
+   const begin=performance.now();const tick=()=>{const r=g.getBoundingClientRect(),alpha=Number(getComputedStyle(g).opacity);if(el.getAttribute('data-lens-moving')==='true'){width=Math.max(width,r.width/before.width);height=Math.max(height,r.height/before.height);opacity=Math.max(opacity,alpha);moved ||= Math.abs(p.getBoundingClientRect().x-before.x)>2;clipped ||= alpha>.5&&getComputedStyle(glyph).clipPath!=='none'&&glyph.style.clipPath!==''}if(performance.now()-begin>720)resolve();else requestAnimationFrame(tick)};requestAnimationFrame(tick);
+  });return {width,height,opacity,moved,clipped};
+ });
+ expect(motion.width).toBeGreaterThan(1.12);expect(motion.height).toBeGreaterThan(1.18);expect(motion.opacity).toBeGreaterThan(.6);expect(motion.moved).toBe(true);expect(motion.clipped).toBe(true);
+ await expect(nav.getByRole('button',{name:'Главная',exact:true})).toHaveAttribute('aria-current','page');await expect(nav).not.toHaveAttribute('data-lens-moving','true');await expect.poll(aligned).toBeLessThanOrEqual(1);
+ await nav.getByRole('button',{name:'Любимое',exact:true}).click();await nav.getByRole('button',{name:'Профиль',exact:true}).click();
+ await expect(nav.getByRole('button',{name:'Профиль',exact:true})).toHaveAttribute('aria-current','page');await expect(nav).not.toHaveAttribute('data-lens-moving','true');await expect.poll(aligned).toBeLessThanOrEqual(1);await expect(glass).toHaveCSS('opacity','0');
+ await page.emulateMedia({reducedMotion:'reduce'});await nav.getByRole('button',{name:'Главная',exact:true}).click();await expect.poll(aligned).toBeLessThanOrEqual(1);await expect(fill).toHaveCSS('transform','none');await expect(glass).toHaveCSS('display','none');await expect(nav).not.toHaveAttribute('data-lens-moving','true');
 });
 
 test('shared settings preserve native controls and keyboard operation',async({page})=>{

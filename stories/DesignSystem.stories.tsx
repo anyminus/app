@@ -18,7 +18,7 @@ export const Settings:StoryObj<typeof meta>={args:{title:'Appearance',children:<
 export const Light:StoryObj<typeof meta>={...Settings,decorators:[Story=><div className="app light" style={{minHeight:0,padding:12}}><Story/></div>]};
 function NavigationExample({fiveTabs=false}:{fiveTabs?:boolean}){const [active,setActive]=useState(1);const icons=fiveTabs?[House,Search,Heart,ListMusic,UserRound]:[House,Search,Heart,UserRound];const labels=fiveTabs?['Home','Search','Favorites','Playlists','Profile']:['Home','Search','Favorites','Profile'];return <NavigationBar activeIndex={active} count={icons.length} aria-label="Navigation" style={{position:'relative',left:'auto',bottom:'auto',transform:'none',width:'100%'}}>{icons.map((Icon,i)=><NavigationItem key={i} label={labels[i]} icon={<Icon size={20}/>} active={i===active} onClick={()=>setActive(i)}/>)}</NavigationBar>}
 export const Navigation:StoryObj<typeof meta>={args:{title:'Navigation',children:<NavigationExample/>}};
-export const NavigationFiveTabs:StoryObj<typeof meta>={args:{title:'Five-tab navigation',children:<NavigationExample fiveTabs/>}};
+export const NavigationFiveTabs:StoryObj<typeof meta>={args:{title:'Five-tab glass navigation',children:<NavigationExample fiveTabs/>}};
 
 export const NavigationLight:StoryObj<typeof meta>={...Navigation,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};
 

@@ -28,9 +28,9 @@ Keep the lavender brand and dark/light palette. Borrow clear hierarchy and group
 
 The CI run #295 (historical development label 0.8.0) failed on a 77.5px two-artist-line search row (76px maximum). Reduce search-only vertical padding from 4px to 2px; preserve typography and the original E2E constraints. CI #297 completed successfully; physical-device acceptance remains pending.
 
-## Animated floating navigation (0.8.5 Unreleased)
+## Glass-like floating navigation (0.8.8 Unreleased)
 
-Owner video reference: a single selected capsule slides across the existing tab bar with 320ms eased transform and a subtle 13% horizontal stretch, settling through a 2% compression. Shared NavigationBar keeps the active item accessible, supports equal-width four/five-tab layouts, retargets on rapid selection, and disables motion under prefers-reduced-motion. Preserve the existing nav color tokens, height, labels, focus, safe areas, route stack and playback. Storybook Navigation, NavigationLight, NavigationFiveTabs; E2E verifies indicator geometry, quick switches and reduced motion. CI and device acceptance pending.
+Owner comparison recordings supersede the first 320ms slider. The 30fps reference shows approximately 230ms travel and longer elastic recovery, with a larger translucent lens, specular rim, moving icon magnification and edge color splitting. Implement a bounded ~570ms motion: rapid translation, two-axis stretching/compression, low-opacity base, an independent glass overlay and a clipped decorative glyph layer with local magnification/edge displacement. Retarget from the current sample; no layout reads per animation frame and no loop at rest. Existing selected color/shape, tab labels, route stack, safe areas, accessible focus and four/five-tab dimensions are unchanged. Reduced Motion snaps immediately. This is a WebKit-oriented approximation, not Apple's native optical Liquid Glass shader; compare on iPhone before visual acceptance. Storybook Navigation/NavigationLight/NavigationFiveTabs and E2E motion geometry/recovery updated. CI pending.
 
 ## Floating navigation (0.7.8)
 
