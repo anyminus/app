@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Prepare dual-host deployment and capacity optimization: lazy-load the karaoke screen, use cacheable five-minute release checks with jitter, cache bounded public artist credits, and prepare Cloudflare Pages cache headers. Add an opt-in mirror of the verified production artifact, read-only entry parity checks and failover decision policy with regression tests. No host cutover or new release; CI, measured bundle reduction, external router and live failover acceptance pending.
+
 - Refine glass navigation per owner feedback: shorten the full motion from 570 to 400ms, eliminate the extra final bounce and use continuous shape-preserving cubic interpolation for smoother settling. Keep the existing glass treatment and navigation geometry. CI/device comparison pending.
 
 - Bound song-detail lyrics readiness checks and request deadlines; show a static paused/failed status instead of an indefinite spinner, hide the misleading reload action during automatic checks, and offer a read-only readiness check after stopping. Existing lyrics requests and playback remain unchanged. Storybook and E2E updated; PR CI and Storybook checks passed; integrated Pages build pending.
