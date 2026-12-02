@@ -1,0 +1,13 @@
+# Cloudflare Pages: stable paths revalidate; Vite content-hashed assets can be cached.
+/
+  Cache-Control: public, max-age=0, must-revalidate
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
+/version.json
+  Cache-Control: public, max-age=60, must-revalidate
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/signalsmith-worklet.js
+  Cache-Control: public, max-age=0, must-revalidate
+/music-bleed-worklet.js
+  Cache-Control: public, max-age=0, must-revalidate
