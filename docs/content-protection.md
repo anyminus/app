@@ -24,3 +24,7 @@ Status: baseline recorded; regression work started. New tests, live transport/co
 ## Required media protocol 2 (owner decision)
 
 The new player sends `X-AnyMinus-Media-Protocol: 2` on playback grant requests and each stem download, including range retry. Once the strict API contract is activated, old clients cannot obtain grants or audio; previously issued legacy grants are invalid for new downloads. No fallback to a legacy media protocol. The protocol is a compatibility fence, not browser attestation or DRM. Existing already-downloaded files cannot be recalled. Keep the release 0.8.5 baseline separate until all gates pass; do not activate strict access before the protocol-aware client is available. Tests and live acceptance pending.
+
+## Physical baseline acceptance — 2026-12-02
+
+Owner reported all eight checks passed on release 0.8.5 before protection rollout: uncached song, independent mixer, simultaneous pitch/tempo, pause/seek/lyrics, recorded video with processed voice, second consecutive recording, video and isolated voice save, CarPlay including mixer/pitch. Stable release CI #493 passed and published v0.8.5. This is baseline acceptance only, not acceptance of protocol 2 or new access controls. Repeat these checks on the protocol-aware deployment before strict cutover.
