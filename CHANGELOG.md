@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix the username-only profile CI regression: replace obsolete display-name heading assertions with verified session identity, unique username heading, account refresh and persisted editable name checks. Keep auth, playback recovery and cross-device synchronization assertions. CI pending.
+
 - Publish the architecture independently over the last successful Pages artifact, preserving all non-architecture files and keeping application/release gates separate.
 
 - Replace the architecture header jump link with a five-language selector; localize the public journey, service descriptions and Archify maps.
