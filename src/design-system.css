@@ -210,6 +210,7 @@ body:not(.karaoke-open) .app.has-original-player:not(.is-player) .lyrics-notific
 .ds-profile-summary .profile-card{background:transparent;border-radius:0;padding:var(--am-space-4);gap:var(--am-space-3)}
 .ds-profile-summary .avatar{width:64px;height:64px}
 .ds-profile-summary .profile-card h2{font-size:var(--am-font-section);overflow-wrap:anywhere}
+.ds-profile-identity{display:grid;gap:var(--am-space-2);min-width:0;text-align:start}
 .ds-profile-account{padding:0 var(--am-space-4) var(--am-space-4)}
 .ds-profile-account>.telegram-login-panel{margin:0;gap:var(--am-space-2)}
 .ds-profile-account .telegram-login{border-radius:var(--am-radius-lg)}
@@ -309,7 +310,7 @@ html,body{overscroll-behavior-y:none}
 /* Single page title with browser back controls; Mini App uses the standalone title. */
 .screen-header>.ds-page-header-title{min-width:0;font-size:var(--am-font-section);letter-spacing:-.03em;text-align:center;overflow-wrap:anywhere}
 
-.ds-identity-photo{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px}.ds-identity-photo .avatar{width:88px;height:88px;overflow:hidden}.ds-identity-file{display:grid;position:relative;place-items:center;min-height:var(--am-touch);padding:8px 14px;border:1px solid var(--border);border-radius:12px;color:var(--text);cursor:pointer}.ds-identity-file input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.ds-identity-file:focus-within{outline:2px solid var(--accent)}.ds-profile-username{font-size:15px;color:var(--muted);overflow-wrap:anywhere;text-align:center}
+.ds-identity-photo{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px}.ds-identity-photo .avatar{width:88px;height:88px;overflow:hidden}.ds-identity-file{display:grid;position:relative;place-items:center;min-height:var(--am-touch);padding:8px 14px;border:1px solid var(--border);border-radius:12px;color:var(--text);cursor:pointer}.ds-identity-file input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.ds-identity-file:focus-within{outline:2px solid var(--accent)}.ds-profile-username{font-size:var(--am-font-secondary);line-height:1.25;color:var(--muted);overflow-wrap:anywhere;text-align:start}
 
 /* Compact labelled actions retain breathing room; icon-only controls use their own square targets. */
 .ds-playlists .playlist-controls>.secondary,.artist-profile-actions>.primary,.artist-profile-actions>.secondary,.artist-actions>.primary,.artist-actions>.secondary,.ds-headphone-survey-actions>button{padding-inline:var(--am-button-inset-compact)}
