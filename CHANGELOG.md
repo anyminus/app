@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.8.5 — owner-approved release consolidation
+
+- Freeze the application source at the successful main baseline 31785b2 (workflow #492); release metadata only, no runtime logic changes. Publication gated by a fresh full CI and Pages run. Physical device acceptance remains separate.
+
 - Remove unused approximate-lyrics CSS and reuse existing touch-size tokens without changing approved geometry. Expose favorites tab selection to assistive technology; expand route/text-size and semantic-palette contrast tests. Record owner acceptance of Telegram profile re-entry and avatar persistence. CI pending.
 
 - Align favorite/share with catalog order on the right of normal and video karaoke transport, move mixer left, retain centered play/record, move the large capture close action into the header and sound-settings gear into the camera toolbar below. Update Storybook, player coaching, geometry regressions and design documentation; no audio or recording logic changes.
