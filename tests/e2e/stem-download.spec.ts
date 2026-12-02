@@ -18,7 +18,7 @@ test('stem progress survives background interruption and resumes the byte range'
  await mockApi(page);
  const wav=Buffer.alloc(44+384000);wav.write('RIFF');wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(24000,24);wav.writeUInt32LE(48000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(384000,40);
  await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/vocals$/,async r=>{
-  const headers={'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true','Access-Control-Allow-Headers':'range','Access-Control-Expose-Headers':'Content-Range','Accept-Ranges':'bytes'};
+  const headers={'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true','Access-Control-Allow-Headers':'range, x-anyminus-media-protocol','Access-Control-Expose-Headers':'Content-Range','Accept-Ranges':'bytes'};
   if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers});
   const range=r.request().headers().range;if(range){const start=Number(range.match(/^bytes=(\d+)-$/)?.[1]);expect(start).toBe(100000);return r.fulfill({status:206,body:wav.subarray(start),contentType:'audio/wav',headers:{...headers,'Content-Range':'bytes '+start+'-'+(wav.length-1)+'/'+wav.length,'Content-Length':String(wav.length-start)}})}
   return r.fulfill({body:wav,contentType:'audio/wav',headers:{...headers,'Content-Length':String(wav.length)}});
@@ -60,7 +60,7 @@ test('partial stem checkpoint survives page reload and resumes missing bytes',as
  await mockApi(page);
  const wav=Buffer.alloc(44+384000);wav.write('RIFF');wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(24000,24);wav.writeUInt32LE(48000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(384000,40);
  await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/vocals$/,async r=>{
-  const headers={'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true','Access-Control-Allow-Headers':'range','Access-Control-Expose-Headers':'Content-Range','Accept-Ranges':'bytes'};
+  const headers={'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true','Access-Control-Allow-Headers':'range, x-anyminus-media-protocol','Access-Control-Expose-Headers':'Content-Range','Accept-Ranges':'bytes'};
   if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers});
   const range=r.request().headers().range;if(range){const start=Number(range.match(/^bytes=(\d+)-$/)?.[1]);expect(start).toBe(100000);return r.fulfill({status:206,body:wav.subarray(start),contentType:'audio/wav',headers:{...headers,'Content-Range':'bytes '+start+'-'+(wav.length-1)+'/'+wav.length,'Content-Length':String(wav.length-start)}})}
   return r.fulfill({body:wav,contentType:'audio/wav',headers:{...headers,'Content-Length':String(wav.length)}});

@@ -20,3 +20,7 @@ Baseline: source release 0.8.5, pre-release verified application commit 31785b2,
 5. Roll out behind independently controllable transport/access policies; preserve a protected rollback path and do not enable strict policy until the above gates and compatible client coverage are confirmed.
 
 Status: baseline recorded; regression work started. New tests, live transport/config verification and device acceptance are pending. No runtime or production changes in this checkpoint.
+
+## Required media protocol 2 (owner decision)
+
+The new player sends `X-AnyMinus-Media-Protocol: 2` on playback grant requests and each stem download, including range retry. Once the strict API contract is activated, old clients cannot obtain grants or audio; previously issued legacy grants are invalid for new downloads. No fallback to a legacy media protocol. The protocol is a compatibility fence, not browser attestation or DRM. Existing already-downloaded files cannot be recalled. Keep the release 0.8.5 baseline separate until all gates pass; do not activate strict access before the protocol-aware client is available. Tests and live acceptance pending.

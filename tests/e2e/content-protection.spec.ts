@@ -38,8 +38,9 @@ test('bounded byte ranges preserve both complete compressed inputs to the existi
  await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/(instrumental|vocals)$/,async route=>{
   const request=route.request(),role=new URL(request.url()).pathname.split('/').at(-1) as keyof typeof tracks;
   const body=tracks[role];
-  const headers={'Access-Control-Allow-Origin':request.headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true','Access-Control-Allow-Headers':'range,x-anyminus-media-ticket','Access-Control-Expose-Headers':'Content-Range,Accept-Ranges','Accept-Ranges':'bytes','Cache-Control':'private, no-store'};
+  const headers={'Access-Control-Allow-Origin':request.headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true','Access-Control-Allow-Headers':'range,x-anyminus-media-ticket,x-anyminus-media-protocol','Access-Control-Expose-Headers':'Content-Range,Accept-Ranges','Accept-Ranges':'bytes','Cache-Control':'private, no-store'};
   if(request.method()==='OPTIONS')return route.fulfill({status:204,headers});
+  expect(request.headers()['x-anyminus-media-protocol']).toBe('2');
   const range=request.headers().range;
   if(!range)return route.fulfill({status:200,body,contentType:'audio/wav',headers:{...headers,'Content-Length':String(body.length)}});
   const start=Number(range.match(/^bytes=(\d+)-$/)?.[1]);

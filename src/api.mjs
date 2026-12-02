@@ -1,5 +1,7 @@
 import {t as trUi} from './i18n.mjs';
 export function apiOrigin(value){if(typeof value!=='string'||!value.trim())return null;const u=new URL(value);if(u.protocol!=='https:'||u.origin!==value||u.username||u.password)throw new Error(trUi('Укажите точный HTTPS origin без пути'));return u.origin;}
+export const MEDIA_PROTOCOL='2';
+export const MEDIA_PROTOCOL_HEADER='X-AnyMinus-Media-Protocol';
 export class ApiError extends Error{constructor(status,retryAfter=0,path=''){super(status===429?trUi('Слишком много запросов (HTTP 429). Повторите через ')+Math.max(1,Math.ceil(retryAfter/1000))+trUi(' сек.'):status===0?trUi('Сеть или CORS недоступны'):'API HTTP '+status);this.status=status;this.retryAfter=retryAfter;this.path=path}}
 export function retryAfterMs(value,now=Date.now()){if(value===null||value===undefined||!String(value).trim())return 30000;const raw=String(value).trim();if(/^\d+$/.test(raw)){const n=Number(raw)*1000;return Number.isFinite(n)?Math.max(1000,n):30000}const date=Date.parse(raw);return Number.isFinite(date)?Math.max(1000,date-now):30000}
 function abortable(promise,signal){if(!signal)return promise;if(signal.aborted)return Promise.reject(signal.reason);return new Promise((resolve,reject)=>{const abort=()=>reject(signal.reason);signal.addEventListener('abort',abort,{once:true});promise.then(resolve,reject).finally(()=>signal.removeEventListener('abort',abort))})}
@@ -75,7 +77,7 @@ export function createDemoApi(origin,fetcher=fetch){
  requeue:(jobId,token,signal)=>{if(!token||!validPairId(jobId))throw Error(trUi('Некорректные метаданные песни'));return call('/demo/queue/requeue',{method:'POST',body:{pairOperationId:jobId},token,signal})},
  statusByOperation:(operationId,token,signal)=>call('/demo/karaoke/status-by-operation',{query:{operationId},token,signal}),
  enqueue:(track,token,signal)=>{if(!token)throw Error(trUi('Требуется сессия'));if(!/^\d{1,20}$/.test(track.providerTrackId)||!Number.isSafeInteger(track.durationMs)||track.durationMs<1000||track.durationMs>900000)throw Error(trUi('Некорректные метаданные песни'));return call('/demo/karaoke',{method:'POST',body:{providerTrackId:track.providerTrackId,title:track.title,artist:track.artist,durationMs:track.durationMs},token,signal})},
- playback:(pairId,providerTrackId,token,signal)=>call('/demo/catalog/playback',{method:'POST',body:{pairOperationId:pairId,providerTrackId,mediaTicket:true},token,signal,credentials:'include'}),
+ playback:(pairId,providerTrackId,token,signal)=>call('/demo/catalog/playback',{method:'POST',body:{pairOperationId:pairId,providerTrackId,mediaTicket:true},token,signal,credentials:'include',headers:{[MEDIA_PROTOCOL_HEADER]:MEDIA_PROTOCOL}}),
  /** @param {string} pairId @param {string|undefined} token @param {AbortSignal|undefined} signal @param {string} [mediaTicket] */
  storedLyrics:(pairId,token,signal,mediaTicket=undefined)=>call('/demo/catalog/media/'+encodeURIComponent(pairId)+'/lyrics',{query:{aligned:'1'},token,signal,credentials:'include',headers:mediaTicket?{'X-AnyMinus-Media-Ticket':mediaTicket}:{}}),
  artwork:(id)=>/^\d{1,20}$/.test(id)?origin+'/demo/artwork/'+id:null

@@ -1,4 +1,5 @@
 import {t as trUi} from './i18n.mjs';
+import {MEDIA_PROTOCOL,MEDIA_PROTOCOL_HEADER} from './api.mjs';
 import {readStem,writeStem,removeStem,STEM_LIMIT} from './stemCache';
 const LIMIT=STEM_LIMIT,IDLE_MS=45000,CHECKPOINT_BYTES=1024*1024,CHECKPOINT_MS=3000;
 export type DownloadPhase='connecting'|'loading'|'waiting'|'retrying'|'done'|'decoding';
@@ -73,7 +74,7 @@ export class StemDownload {
    try{
     if(needsRenew){await renew();needsRenew=false;check(signal);if(attempt.signal.aborted)throw Error(trUi('Загрузка приостановлена'))}
     arm();const offset=s.received;s.phase=offset?'retrying':'loading';emit(true);
-    const res=await fetch(url,{credentials:'include',cache:'no-store',redirect:'error',signal:attempt.signal,headers:{...(offset?{Range:'bytes='+offset+'-'}:{}),...(this.mediaTicket?{'X-AnyMinus-Media-Ticket':this.mediaTicket}:{})}});
+    const res=await fetch(url,{credentials:'include',cache:'no-store',redirect:'error',signal:attempt.signal,headers:{[MEDIA_PROTOCOL_HEADER]:MEDIA_PROTOCOL,...(offset?{Range:'bytes='+offset+'-'}:{}),...(this.mediaTicket?{'X-AnyMinus-Media-Ticket':this.mediaTicket}:{})}});
     if(!res.ok||!res.body){await res.body?.cancel().catch(()=>{});if(res.status===416&&offset&&s.total===offset){await this.discard(s,url);throw Error(trUi('Проверяем полноту дорожки повторно'))}if(res.status>=400&&res.status<500&&![401,403,404,408,429].includes(res.status))throw new PermanentError(trUi('Дорожка недоступна (HTTP ')+res.status+')');throw Error(trUi('Сервер не отдал дорожку (HTTP ')+res.status+')')}
     reader=res.body.getReader();
     let expectedEnd:number|null=null;
