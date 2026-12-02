@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Select the latest successful prior main reference by workflow run number rather than artifact list order; verified both Controls PNGs match the previously successful #468 artifact. Keep all visual gates and named reference permissions unchanged.
+
 - Extend large-text checks to settings, profile and search (480 screen checks), consolidate duplicate control dimensions into shared tokens, and keep the native dialog example focused on its single shared opener. Document compact control exceptions; CI and physical acceptance pending.
 
 - Unify native dialog dismissal and accessible naming for contextual help, recording settings and preview while preserving their existing lifecycle. Add shared native dialog Storybook registration and keyboard/backdrop coverage.
