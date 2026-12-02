@@ -242,3 +242,19 @@ test('stale ready playback 404 rechecks catalog and returns to song details with
  await expect(page.getByRole('button',{name:/^(Создать караоке|Войти через Telegram)$/})).toBeVisible();
  await expect(page.getByText('API HTTP 404',{exact:true})).toHaveCount(0);expect(grants).toBe(1);expect(api.media).toBe(0);expect(api.enqueued).toBe(0);
 });
+
+
+test('terminal lyric preparation failure stops spinner and manual check is read-only',async({page})=>{
+ const api=await mockApi(page);let checks=0;
+ const cors=(origin:string)=>({'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Credentials':'true','Access-Control-Allow-Headers':'content-type, authorization, x-anyminus-media-protocol, x-anyminus-media-ticket','Access-Control-Allow-Methods':'GET, POST, OPTIONS'});
+ await page.route(/^https:\/\/[^/]+\/demo\/karaoke\/status(?:\?|$)/,async r=>{const h=cors(r.request().headers().origin||'http://127.0.0.1:4173');return r.fulfill(r.request().method()==='OPTIONS'?{status:204,headers:h}:{json:{state:'ready',pairOperationId:'00000000-0000-4000-8000-000000000001',lyricsFormat:null},headers:h})});
+ await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/lyrics(?:\?|$)/,async r=>{const h=cors(r.request().headers().origin||'http://127.0.0.1:4173');if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:h});checks++;return r.fulfill({status:503,json:{state:'transient_error',format:'LRC',lines:[],preparationState:'failed'},headers:h})});
+ await page.route(/^https:\/\/[^/]+\/demo\/catalog(?:\?|$)/,async r=>r.fulfill({json:{items:[{providerTrackId:'101',title:'Test song one',artist:'Test artist',durationSeconds:8,pairOperationId:'00000000-0000-4000-8000-000000000001',lyricsFormat:null}],nextCursor:null},headers:cors(r.request().headers().origin||'http://127.0.0.1:4173')}));
+ await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();
+ await expect(page.getByText('Не удалось подготовить текст',{exact:true})).toBeVisible();
+ await expect(page.getByText('Проверяем готовность текста…',{exact:true})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Повторить загрузку текста'})).toHaveCount(0);
+ await page.getByRole('button',{name:'Проверить готовность текста'}).click();
+ await expect.poll(()=>checks).toBe(2);await expect(page.getByText('Не удалось подготовить текст',{exact:true})).toBeVisible();
+ expect(api.enqueued).toBe(0);expect(api.media).toBe(0);
+});

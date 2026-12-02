@@ -1,6 +1,10 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+ "Проверяем готовность текста…":["Checking lyrics readiness…","Liedtext-Verfügbarkeit wird geprüft…","Comprobando disponibilidad de la letra…","Έλεγχος διαθεσιμότητας στίχων…"],
+ "Проверить готовность текста":["Check lyrics readiness","Liedtext-Verfügbarkeit prüfen","Comprobar disponibilidad de la letra","Έλεγχος διαθεσιμότητας στίχων"],
+ "Не удалось подготовить текст":["Lyrics preparation failed","Liedtext konnte nicht vorbereitet werden","No se pudo preparar la letra","Αποτυχία προετοιμασίας στίχων"],
+ "Можно выбрать другую песню и вернуться позже.":["Choose another song and return later.","Wähle einen anderen Song und komme später zurück.","Elige otra canción y vuelve más tarde.","Επιλέξτε άλλο τραγούδι και επιστρέψτε αργότερα."],
  "Открыть мини-приложение заново":["Reopen the mini app","Mini-App erneut öffnen","Volver a abrir la miniapp","Ανοίξτε ξανά τη μικροεφαρμογή"],
  "Не удалось принять фото или username. Выберите фото повторно.":["Photo or username was rejected. Choose the photo again.","Foto oder Benutzername abgelehnt. Foto erneut wählen.","Foto o usuario rechazado. Elige la foto de nuevo.","Η φωτογραφία ή το όνομα απορρίφθηκε. Επιλέξτε ξανά φωτογραφία."],
  "Сессия истекла. Откройте приложение заново.":["Session expired. Reopen the app.","Sitzung abgelaufen. App erneut öffnen.","Sesión caducada. Abre la aplicación de nuevo.","Η συνεδρία έληξε. Ανοίξτε ξανά την εφαρμογή."],

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Bound song-detail lyrics readiness checks and request deadlines; show a static paused/failed status instead of an indefinite spinner, hide the misleading reload action during automatic checks, and offer a read-only readiness check after stopping. Existing lyrics requests and playback remain unchanged. Storybook and E2E updated; CI pending.
+
 ## 0.8.8 — automatic lyric synchronization
 
 - Broaden the eligible karaoke catalog with automatic timing preparation for songs with existing plain lyrics. Karaoke availability depends on completed timing preparation; lyrics transcription for songs without any text remains in development. Backend live coverage and device acceptance are not established by frontend CI.
