@@ -684,14 +684,14 @@ html:has(.app[data-channel="experimental"])::after{content:"";position:fixed;top
 .karaoke-video-mode .video-camera-toolbar .video-camera-tool{width:calc(var(--am-touch)*1.2);height:calc(var(--am-touch)*1.2);min-width:calc(var(--am-touch)*1.2);min-height:calc(var(--am-touch)*1.2)}
 .karaoke-video-mode .video-mode-settings svg,.karaoke-video-mode .video-camera-tool svg{width:26.4px;height:26.4px;flex:none}
 .karaoke-video-mode .video-camera-toolbar{flex-direction:column;align-items:flex-end}
-.karaoke-screen .karaoke-header:has(.video-mode-close),.karaoke-video-mode .karaoke-header:has(.video-mode-close){padding-block:0;min-height:calc(var(--am-touch)*1.2)}
+.karaoke-screen .karaoke-header:has(.video-mode-close),.karaoke-video-mode .karaoke-header:has(.video-mode-close){padding-block:0;border-bottom:0;min-height:calc(var(--am-touch)*1.2)}
 .karaoke-header .karaoke-video-close-host:not(:empty) .video-mode-close{display:grid;place-items:center;align-self:stretch;touch-action:manipulation;color:#fff;border-radius:50%;background:#10101980;flex:0 0 calc(var(--am-touch)*1.2);min-width:calc(var(--am-touch)*1.2);width:calc(var(--am-touch)*1.2);min-height:calc(var(--am-touch)*1.2);height:auto;padding:0}
 .karaoke-header .video-mode-close svg{width:32px;height:32px;flex:none}
 /* Match the catalog action order, 44px targets and 8px gap. In portrait the
    16px player inset plus 4px transport inset matches the 20px catalog inset. */
 @media(orientation:portrait){
  .karaoke-transport{padding-inline:4px}
- .karaoke-screen:has(.video-capture-panel) .karaoke-transport{margin-inline:-4px;padding-inline:0}
+ .karaoke-screen:has(.video-capture-panel) .karaoke-transport{margin-inline:-4px;padding-inline:0;max-width:none}
 }
 .karaoke-transport .transport-right .icon-button{flex:0 1 var(--am-touch);max-width:var(--am-touch)}
 @media(orientation:landscape) and (max-height:650px){.karaoke-transport .transport-right .icon-button{max-width:38px}}

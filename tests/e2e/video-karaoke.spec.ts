@@ -464,7 +464,7 @@ test('grouped recording settings prioritize full-width levels and hide advanced 
  await expect(panel.locator(':scope > details.ds-settings-disclosure')).toHaveCount(5);await expect(panel.locator(':scope > details.ds-settings-disclosure[open]')).toHaveCount(0);await expect(music).toHaveCount(0);await page.locator('[data-settings-group="levels"]>summary').press('Enter');await expect(music).toBeInViewport({ratio:1});await expect(voice).toBeInViewport({ratio:1});await expect(advanced).not.toHaveAttribute('open','');
  const box=(await panel.boundingBox())!,ml=(await music.boundingBox())!,vl=(await voice.boundingBox())!;
  expect(ml.width).toBeGreaterThan(box.width*.78);expect(vl.width).toBeGreaterThan(box.width*.78);expect(vl.y).toBeGreaterThan(ml.y+ml.height);expect(Math.abs(ml.x-vl.x)).toBeLessThan(2);
- await expect(music).toHaveCSS('--progress','70%');await expect(voice).toHaveCSS('--progress','100%');await music.fill('32');await expect(music).toHaveCSS('--progress','32%');
+ await expect(music).toHaveValue('70');await expect(music).toHaveCSS('--am-slider-fraction','0.7');await expect(voice).toHaveValue('100');await expect(voice).toHaveCSS('--am-slider-fraction','1');await music.fill('32');await expect(music).toHaveValue('32');await expect(music).toHaveCSS('--am-slider-fraction','0.32');
  await advanced.locator(':scope>summary').press('Enter');await expect(advanced).toHaveAttribute('open','');await expect(panel.locator('.video-sync-diagnostics')).not.toHaveAttribute('open','');
  await panel.getByRole('button',{name:'Вручную',exact:true}).click();const slider=panel.getByRole('slider',{name:'Компенсация задержки в миллисекундах'});await slider.scrollIntoViewIfNeeded();await expect(slider).toBeInViewport({ratio:1});
 });
