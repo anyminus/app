@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Recover from a stale ready-catalog playback grant (HTTP 404) by rechecking track status once, clearing the cached pair only on a confirmed non-ready response, and returning to the existing song detail or current ready pair. No automatic separation, media-policy change or version bump. Regression test added; CI pending.
+
 - Add an explicit fullscreen control to the public Archify atlas, preserving the embedded map and supporting a viewport fallback.
 
 - Route CI by verified changed-file scope, build the Pages artifact once, avoid unrelated product UI checks for architecture/docs, and retain full verification for product/shared/release changes.
