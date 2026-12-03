@@ -1,5 +1,6 @@
 import type {Meta,StoryObj} from '@storybook/react';
 import {KaraokeReadyStatus,ProviderLyricsStatus} from '../src/components';
+import {LyricsProposalHistory} from '../src/LyricsProposalHistory';
 import {LyricsStudio} from '../src/LyricsStudio';
 import {LyricsQualityFeedback} from '../src/LyricsQualityFeedback';
 import {LyricsPreparationStatus} from '../src/LyricsPreparationStatus';
@@ -16,3 +17,6 @@ export const QualityFeedbackLight:StoryObj<typeof meta>={...QualityFeedback,deco
 
 export const Studio:StoryObj<typeof meta>={args:{format:'LRC'},render:()=> <LyricsStudio revisionId="00000000-0000-4000-8000-000000000001" pairId="00000000-0000-4000-8000-000000000002" trackId="123" accountId="storybook" title="AnyMinus" artist="Demo" getToken={()=>'storybook'} onClose={()=>{}} load={async()=>({revision:{id:'00000000-0000-4000-8000-000000000001',pairId:'00000000-0000-4000-8000-000000000002',trackId:'123',active:true,publishedBefore:true,sdkFormat:'NONE',durationMs:10000},lyrics:{state:'available',format:'LRC',timing:'line',timingOrigin:'aligned',text:'Synthetic line one\nSynthetic line two',lines:[{text:'Synthetic line one',startMs:500,startOrigin:'aligned',endMs:null},{text:'Synthetic line two',startMs:3000,startOrigin:'aligned',endMs:null}]}})} loadMedia={async()=>{throw Error('fixture')}} send={async()=>({accepted:true,proposalId:'storybook'})}/>};
 export const StudioLight:StoryObj<typeof meta>={...Studio,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};
+
+export const ProposalHistory:StoryObj<typeof meta>={args:{format:'LRC'},render:()=> <LyricsProposalHistory getToken={()=>'storybook'} load={async()=>({items:[{id:'00000000-0000-4000-8000-000000000001',parentRevision:'00000000-0000-4000-8000-000000000002',trackId:'123',proposalState:'accepted',active:true,createdAt:'2026-01-01T10:00:00Z'},{id:'00000000-0000-4000-8000-000000000003',parentRevision:'00000000-0000-4000-8000-000000000002',trackId:'124',proposalState:'pending',active:false,createdAt:'2026-01-02T10:00:00Z'}]})} onClose={()=>{}} onTrack={()=>{}} trackTitle={id=>'Demo '+id}/>};
+export const ProposalHistoryLight:StoryObj<typeof meta>={...ProposalHistory,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};

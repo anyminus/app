@@ -93,6 +93,7 @@ export function createDemoApi(origin,fetcher=fetch){
  playback:(pairId,providerTrackId,token,signal)=>call('/demo/catalog/playback',{method:'POST',body:{pairOperationId:pairId,providerTrackId,mediaTicket:true},token,signal,credentials:'include',headers:{[MEDIA_PROTOCOL_HEADER]:MEDIA_PROTOCOL}}),
  lyricsQualityEditor:(revision,token,signal)=>call('/demo/lyrics-quality/editor',{query:{revision},token,signal}),
  lyricsQualityEditorAudio:(revision,role,token,signal)=>call('/demo/lyrics-quality/editor-media',{query:{revision,role},token,signal,responseType:'audio'}),
+ lyricsQualityMyProposals:(before,beforeId,token,signal)=>call('/demo/lyrics-quality/my-proposals',{query:before&&beforeId?{before,beforeId}:{},token,signal}),
  lyricsQualityPropose:(body,token,signal)=>call('/demo/lyrics-quality/propose',{method:'POST',body,token,signal}),
  lyricsQualityFeedback:(body,token,signal)=>call('/demo/lyrics-quality/feedback',{method:'POST',body,token,signal}),
  /** @param {string} pairId @param {string|undefined} token @param {AbortSignal|undefined} signal @param {string} [mediaTicket] */

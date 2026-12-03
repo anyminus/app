@@ -1,6 +1,14 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+ "Мои исправления LRC":["My LRC corrections","Meine LRC-Korrekturen","Mis correcciones LRC","Οι διορθώσεις μου LRC"],
+ "Не удалось загрузить историю исправлений.":["Could not load correction history.","Korrekturverlauf konnte nicht geladen werden.","No se pudo cargar el historial de correcciones.","Δεν φορτώθηκε το ιστορικό διορθώσεων."],
+ "Отправленных исправлений пока нет.":["No submitted corrections yet.","Noch keine eingereichten Korrekturen.","Aún no hay correcciones enviadas.","Δεν υπάρχουν υποβληθείσες διορθώσεις."],
+ "На модерации":["Under review","In Prüfung","En moderación","Υπό έλεγχο"],
+ "Принято · активная версия":["Accepted · active version","Akzeptiert · aktive Version","Aceptada · versión activa","Εγκρίθηκε · ενεργή έκδοση"],
+ "Принято":["Accepted","Akzeptiert","Aceptada","Εγκρίθηκε"],
+ "Отклонено":["Rejected","Abgelehnt","Rechazada","Απορρίφθηκε"],
+ "Ещё исправления":["More corrections","Weitere Korrekturen","Más correcciones","Περισσότερες διορθώσεις"],
  "Поделиться приложением":["Share app","App teilen","Compartir aplicación","Κοινοποίηση εφαρμογής"],
  "Караоке прямо в Telegram":["Karaoke right in Telegram","Karaoke direkt in Telegram","Karaoke en Telegram","Καραόκε απευθείας στο Telegram"],
  "Готовим ссылку для приглашения…":["Preparing your invite link…","Einladungslink wird vorbereitet…","Preparando el enlace de invitación…","Προετοιμασία συνδέσμου πρόσκλησης…"],
