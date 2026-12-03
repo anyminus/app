@@ -6,6 +6,17 @@ Open https://anyminus.github.io/app/storybook/ after successful Pages deployment
 ## Local commands
 Run npm install, npm run build, npm run build-storybook, npx playwright install chromium, npm run test:ui-contract. Download the last successful main visual-baseline-v1 artifact into visual-baselines/ before npm run test:visual. Do not regenerate references to silence unexpected failures. During 0.x development, intentional story changes can be declared by the developer without separate owner confirmation (see the policy below). npm run storybook opens the interactive development catalog on port 6006.
 
+## Обязательный preflight Storybook и эталонов (2026-12-03)
+
+Перед любым удалённым CI классифицировать diff как UI / non-UI. Для UI до запуска:
+1. Проверить актуальность stories, обязательных args, shared component coverage, interaction tests, доступных имён, локализации и тем.
+2. Собрать Storybook, проверить реальные IDs из index.json и сопоставить все ожидаемые снимки (включая отдельные interaction screenshots) с PNG последнего успешного main baseline. Явно перечислить новые, переименованные и намеренно изменённые снимки; отсутствие ожидаемого эталона не должно впервые обнаруживаться после длительного E2E.
+3. Выполнить локальные typecheck, build-storybook, test:ui-contract и затронутые E2E/visual checks, просмотреть actual/diff. Если среда недоступна — зафиксировать ограничение, выполнить доступную статическую предпроверку и использовать один необходимый удалённый gate, без повторных заведомо обречённых прогонов.
+4. Заранее проверить, что штатный механизм Visual-Update на main для 0.x охватывает каждый намеренный снимок; interaction snapshots не считаются автоматически покрытыми именем story. Если механизм не поддерживает конкретный снимок, исправить поддержку с узким списком и защитой остальных PNG до CI. Для major >=1 действуют отдельное согласование и manual dispatch.
+5. Не изменять допуски и не удалять проверки ради зелёного CI. PR/failed run никогда не становится доверенным baseline. Фиксировать результат preflight, точный SHA, причину необходимого CI и факт прохождения финальных проверок. Для non-UI явно указать N/A.
+
+Это дополнение к обязательным правилам AGENTS.md; применяется до первого запуска, а не после падения сборки.
+
 ## CI contract
 - Existing build/unit/E2E checks remain mandatory. On main and PRs targeting main, shard 1 also runs the UI contract and visual suite before any Pages deployment.
 - Each shared exported component is registered to a Storybook example. All exported stories get screenshot tests; open sheet, sound disclosure and recording survey have additional interaction/state snapshots. Fixed Chromium, UTC, reduced motion, CSS-pixel screenshots, 0.1% changed pixel tolerance. This is visual comparison, not a full end-to-end feature proof.
