@@ -2,7 +2,9 @@ import {test,expect,type Page} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 import sharp from 'sharp';
 const source=readFileSync(new URL('../../stories/DesignSystem.stories.tsx',import.meta.url),'utf8');
-const stories=[...source.matchAll(/^export const (\w+)\s*:/gm)].map(m=>m[1]);
+const sharingSource=readFileSync(new URL('../../stories/TelegramSharing.stories.tsx',import.meta.url),'utf8');
+const sharingStories=[...sharingSource.matchAll(/^export const (\w+)\s*:/gm)].map(m=>m[1]);
+const stories=[...source.matchAll(/^export const (\w+)\s*:/gm)].map(m=>m[1]).concat(sharingStories);
 const slug=(name:string)=>name.replace(/([a-z0-9])([A-Z])/g,'$1-$2').toLowerCase();
 async function open(page:Page,name:string){
  // Resolve the actual generated story ID, rather than approximating Storybook's
@@ -10,7 +12,7 @@ async function open(page:Page,name:string){
  const response=await page.request.get('/storybook/index.json');
  expect(response.ok(),'Storybook index is available').toBe(true);
  const index=await response.json() as {entries:Record<string,{id:string;type:string;title:string}>};
- const prefix='design-system-settings-and-navigation--';
+ const prefix=sharingStories.includes(name)?'design-system-telegram-sharing--':'design-system-settings-and-navigation--';
  const normalize=(value:string)=>value.toLowerCase().replace(/[^a-z0-9]/g,'');
  const candidates=Object.values(index.entries).filter(entry=>entry.type==='story'&&entry.id.startsWith(prefix)&&normalize(entry.id.slice(prefix.length))===normalize(name));
  expect(candidates.map(entry=>entry.id),'Unique generated Storybook ID for '+name).toHaveLength(1);
@@ -40,6 +42,12 @@ for(const name of stories)test('Storybook '+name,async({page})=>{
  const actionButtons=page.locator('#storybook-root button:is(.primary,.secondary,.danger-button)');
  for(const button of await actionButtons.all()){if(await button.isVisible()){const inset=await button.evaluate(el=>{const s=getComputedStyle(el);return [parseFloat(s.paddingLeft),parseFloat(s.paddingRight)]});expect(inset[0],name+' left button padding').toBeGreaterThanOrEqual(12);expect(inset[1],name+' right button padding').toBeGreaterThanOrEqual(12);expect(inset[0],name+' symmetric button padding').toBeCloseTo(inset[1],1)}}
 
+ if(name==='SongFinishedWithShare'){await expect(page.locator('.karaoke-end-share')).toBeVisible();await expect(page.locator('.karaoke-end-panel').getByRole('button')).toHaveCount(4);}
+ if(sharingStories.includes(name)){
+  const dialog=page.getByRole('dialog',{name:'Поделиться приложением'});
+  if(name==='ShareInviteHomeEntry'){await page.getByRole('button',{name:'Поделиться приложением',exact:true}).first().click();await expect(dialog.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue(/^https:\/\/t\.me\/anyminusbot\?startapp=sh1_/);await dialog.getByRole('button',{name:'Закрыть',exact:true}).click();await expect(dialog).toHaveCount(0);}
+  else{await expect(dialog).toBeVisible();await expect(dialog.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue(name==='ShareInviteTracked'||name==='ShareInviteLight'?/^https:\/\/t\.me\/anyminusbot\?startapp=sh1_/: 'https://t.me/anyminusbot?startapp&mode=fullscreen');if(name==='ShareInviteUnavailable')await expect(dialog.getByRole('button',{name:'Повторить',exact:true})).toBeVisible();}
+ }
  if(name==='SongFinished'||name==='SongFinishedLight'){await expect(page.locator('.karaoke-end-replay')).toBeVisible();await expect(page.locator('.karaoke-end-artist')).toBeVisible();await expect(page.locator('.karaoke-end-search')).toBeVisible();await expect(page.locator('.video-karaoke-trigger')).toHaveCount(0);}
  if(['VideoCaptureLayout','VideoCaptureLayoutCompact','PlayerTransport','PlayerTransportLight'].includes(name)){await expect(page.getByRole('button',{name:/^(Back|Forward) ten seconds$/})).toHaveCount(0);const transport=page.locator('.karaoke-transport');await expect(transport.locator('.play-main')).toHaveCount(1);const mix=transport.getByRole('button',{name:'Mixer',exact:true}),fav=transport.getByRole('button',{name:'Favorite',exact:true}),share=transport.getByRole('button',{name:'Share',exact:true});await expect(transport.locator('.transport-left > button')).toHaveAttribute('aria-label','Mixer');await expect(transport.locator('.transport-right > button').nth(0)).toHaveAttribute('aria-label','Favorite');await expect(transport.locator('.transport-right > button').nth(1)).toHaveAttribute('aria-label','Share');const m=(await mix.boundingBox())!,f=(await fav.boundingBox())!,s=(await share.boundingBox())!,p=(await transport.locator('.play-main').boundingBox())!;expect(m.x+m.width).toBeLessThanOrEqual(p.x);expect(f.x).toBeGreaterThanOrEqual(p.x+p.width);expect(s.x-f.x-f.width).toBeCloseTo(8,0);await mix.click();await expect(mix).toHaveAttribute('aria-expanded','false');await mix.click();await fav.click();await expect(fav).toHaveAttribute('aria-pressed','true');await fav.click();if(name.startsWith('VideoCapture')){const header=page.locator('.karaoke-header'),close=header.getByRole('button',{name:'Close',exact:true}),settings=page.locator('.video-camera-toolbar').getByRole('button',{name:'Sound settings',exact:true});const h=(await header.boundingBox())!,c=(await close.boundingBox())!,g=(await settings.boundingBox())!;expect(c.y).toBeCloseTo(h.y,0);expect(c.height).toBeCloseTo(h.height,0);expect(g.y).toBeGreaterThanOrEqual(h.y+h.height-1);await expect(transport.getByRole('button',{name:'Close',exact:true})).toHaveCount(0);}}
  if(name==='PullRefresh'){await expect(page.locator('.ds-pull-refresh')).toHaveCount(0);await expect(page.getByRole('heading',{name:'Catalog',exact:true})).toHaveCount(1);}

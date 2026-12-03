@@ -27,6 +27,10 @@ fi
 # An explicit commit trailer records the exact stories that may change.
 version=$(node -p "require('./package.json').version")
 requested=$(git log -1 --format=%B | git interpret-trailers --parse | sed -n 's/^Visual-Update: //p')
+if [[ "${1:-}" == --preflight ]]; then
+  node scripts/check-visual-preflight.mjs "$reference" "$requested"
+  exit 0
+fi
 if [[ "${VISUAL_APPROVED:-false}" == true || ( -z "$reference" && "${VISUAL_BOOTSTRAP:-false}" == true ) ]]; then
   echo 'Explicitly approved reference capture' >> "$GITHUB_STEP_SUMMARY"
   npm run test:visual -- --update-snapshots
@@ -43,7 +47,7 @@ elif [[ -n "$reference" ]]; then
     pattern=''
     allowed=()
     for story in "${stories[@]}"; do
-      if ! grep -Eq "^export const ${story}[[:space:]]*:" stories/DesignSystem.stories.tsx; then
+      if ! grep -Eq "^export const ${story}[[:space:]]*:" stories/DesignSystem.stories.tsx stories/TelegramSharing.stories.tsx; then
         echo "Unknown Storybook export: $story" >&2
         exit 1
       fi
