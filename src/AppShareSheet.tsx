@@ -17,8 +17,8 @@ type Prepared=NonNullable<ReturnType<typeof normalizePreparedShare>>;
 
 export function ShareInviteActions({placement,locale,token,mode,trackId=null,onDone,notify,prepare=defaultPrepare,report=defaultReport}:Props){
  const [prepared,setPrepared]=useState<Prepared|null>(null),[busy,setBusy]=useState(!!token),[failed,setFailed]=useState(false),[sending,setSending]=useState(false),[retry,setRetry]=useState(0);
- const request=useRef<{key:string;id:string}|null>(null),inSend=useRef(false),mounted=useRef(false);
- useEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[]);
+ const request=useRef<{key:string;id:string}|null>(null),inSend=useRef(false),mounted=useRef(false),sendTimer=useRef(0),sendAttempt=useRef(0);
+ useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;clearTimeout(sendTimer.current);sendAttempt.current++}},[]);
  useEffect(()=>{
   setPrepared(null);setFailed(false);
   if(!token){setBusy(false);return}
@@ -46,6 +46,7 @@ export function ShareInviteActions({placement,locale,token,mode,trackId=null,onD
  };
  function copy(){
   if(busy||inSend.current)return;
+  if(typeof navigator.clipboard?.writeText!=='function'){notify(trUi('Не удалось скопировать. Выделите ссылку вручную.'));return}
   void navigator.clipboard.writeText(url).then(()=>{reportResult('copied');notify(trUi('Ссылка скопирована'));onDone()}).catch(()=>notify(trUi('Не удалось скопировать. Выделите ссылку вручную.')));
  }
  function send(){
@@ -53,14 +54,19 @@ export function ShareInviteActions({placement,locale,token,mode,trackId=null,onD
   const native=nativeShareClient();
   if(mode==='mini'&&prepared?.messageId&&prepared.expiresAt&&prepared.expiresAt>Date.now()/1000&&supportsPreparedShare(native)){
    inSend.current=true;setSending(true);
+   const attempt=++sendAttempt.current;let settled=false;
+   // A missing callback is unknown, never a failed or successful send.
+   sendTimer.current=window.setTimeout(()=>{if(sendAttempt.current===attempt&&mounted.current){inSend.current=false;setSending(false)}},60000);
    try{
     native!.shareMessage!(prepared.messageId,(sent)=>{
-     inSend.current=false;if(mounted.current)setSending(false);
-     if(sent===true){reportResult('sent');if(mounted.current){notify(trUi('Сообщение отправлено'));onDone()}}
+     if(settled)return;settled=true;
+     const active=sendAttempt.current===attempt&&mounted.current;
+     if(active){clearTimeout(sendTimer.current);inSend.current=false;setSending(false)}
+     if(sent===true){reportResult('sent');if(active){notify(trUi('Сообщение отправлено'));onDone()}}
      else if(sent===false)reportResult('failed');
     });
     return;
-   }catch{inSend.current=false;setSending(false)}
+   }catch{settled=true;clearTimeout(sendTimer.current);inSend.current=false;setSending(false)}
   }
   // The URL share dialog has no reliable send callback. Never record a sent message from it.
   const telegramUrl='https://t.me/share/url?url='+encodeURIComponent(url);
@@ -70,7 +76,7 @@ export function ShareInviteActions({placement,locale,token,mode,trackId=null,onD
  return <>
   {busy?<p className="metadata" role="status">{trUi('Готовим ссылку для приглашения…')}</p>:<>
    <ShareLinkField url={url} label={trUi('Ссылка для отправки')}/>
-   {prepared?<p className="metadata">{trUi('Ссылка содержит анонимную метку приглашения для статистики.')}</p>:<p className="metadata" role="status">{trUi('Обычная ссылка без статистики приглашений.')}</p>}
+   {prepared?<p className="metadata">{trUi('Код приглашения в ссылке позволяет учесть, кто пригласил пользователя.')}</p>:<p className="metadata" role="status">{trUi('Обычная ссылка без статистики приглашений.')}</p>}
    {failed&&<Button variant="secondary" onClick={()=>setRetry(x=>x+1)}>{trUi('Повторить')}</Button>}
   </>}
   <Button variant="secondary" disabled={busy||sending} onClick={copy}><Copy size={20}/>{trUi('Копировать ссылку')}</Button>

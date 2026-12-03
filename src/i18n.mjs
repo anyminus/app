@@ -4,7 +4,7 @@ const dictionary={
  "Поделиться приложением":["Share app","App teilen","Compartir aplicación","Κοινοποίηση εφαρμογής"],
  "Караоке прямо в Telegram":["Karaoke right in Telegram","Karaoke direkt in Telegram","Karaoke en Telegram","Καραόκε απευθείας στο Telegram"],
  "Готовим ссылку для приглашения…":["Preparing your invite link…","Einladungslink wird vorbereitet…","Preparando el enlace de invitación…","Προετοιμασία συνδέσμου πρόσκλησης…"],
- "Ссылка содержит анонимную метку приглашения для статистики.":["The link contains an opaque invite code for analytics.","Der Link enthält einen zufälligen Einladungscode für Statistiken.","El enlace incluye un código de invitación para las estadísticas.","Ο σύνδεσμος περιέχει έναν κωδικό πρόσκλησης για στατιστικά."],
+ "Код приглашения в ссылке позволяет учесть, кто пригласил пользователя.":["The invite code in the link lets us attribute who invited a user.","Der Einladungscode im Link zeigt, wer einen Nutzer eingeladen hat.","El código de invitación del enlace permite identificar quién invitó al usuario.","Ο κωδικός πρόσκλησης στον σύνδεσμο επιτρέπει να καταγραφεί ποιος προσκάλεσε τον χρήστη."],
  "Обычная ссылка без статистики приглашений.":["Standard link without invite analytics.","Standardlink ohne Einladungsstatistik.","Enlace normal sin estadísticas de invitación.","Απλός σύνδεσμος χωρίς στατιστικά προσκλήσεων."],
  "Отправить в Telegram":["Send in Telegram","In Telegram senden","Enviar en Telegram","Αποστολή στο Telegram"],
  "Сообщение отправлено":["Message sent","Nachricht gesendet","Mensaje enviado","Το μήνυμα στάλθηκε"],
