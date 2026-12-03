@@ -1,4 +1,5 @@
 import {t as trUi} from './i18n.mjs';
+/** @returns {{state:string,lines:{text:string,startMs:number,endMs:number|null}[],text:string,quality?:{generatedResultId:string,feedbackRequired:boolean}}} */
 export function normalizeStoredLyrics(payload,durationMs){
  if(!payload||!['available','absent','transient_error'].includes(payload.state)||!['LRC','TEXT'].includes(payload.format)||!Array.isArray(payload.lines))throw Error(trUi('Некорректный ответ текста'));
  // Generated timing is a separate strict contract, not provider LRC.
