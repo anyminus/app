@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a separate invitation to sing the recorded track from the video result screen, without uploading the local recording.
+
 - Prepare user-initiated Telegram referral sharing from the home header, profile, normal song sharing and song completion. Preserve existing links with playback settings; show explicit untracked fallback if no referral is issued. Add native prepared-message support and signed-launch attribution client. Artwork/campaign approval, source builds, runtime and real-device validation pending; no new formal release.
 
 - Refine glass navigation per owner feedback: shorten the full motion from 570 to 400ms, eliminate the extra final bounce and use continuous shape-preserving cubic interpolation for smoother settling. Keep the existing glass treatment and navigation geometry. CI/device comparison pending.

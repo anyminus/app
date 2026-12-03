@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import type {Meta,StoryObj} from '@storybook/react';
-import {AppShareSheet} from '../src/AppShareSheet';
+import {AppShareSheet,VideoResultInvite} from '../src/AppShareSheet';
 import {AppBrandIcon,IconButton,SettingsLink} from '../src/design-system';
 import {Share2,UserRound} from 'lucide-react';
 const meta={title:'Design System/Telegram sharing',component:AppShareSheet,decorators:[Story=><div className="app dark" style={{width:360,minHeight:520,padding:16}}><Story/></div>]} satisfies Meta<typeof AppShareSheet>;
@@ -14,3 +14,11 @@ export const ShareInviteUnavailable:StoryObj<typeof meta>={args:{...ShareInviteT
 export const ShareInviteLight:StoryObj<typeof meta>={...ShareInviteTracked,decorators:[Story=><div className="app light" style={{width:320,minHeight:520,padding:12}}><Story/></div>]};
 function HomeExample(){const [open,setOpen]=useState(false);return <><header className="brand-header"><div className="logo"><AppBrandIcon size={28}/> ANYMINUS<span>.</span><small className="app-version">v0.8.8</small></div><div className="ds-profile-actions"><IconButton label="Поделиться приложением" onClick={()=>setOpen(true)}><Share2/></IconButton><IconButton label="Профиль"><UserRound/></IconButton></div></header><SettingsLink icon={<Share2/>} label="Поделиться приложением" onClick={()=>setOpen(true)}/>{open&&<AppShareSheet placement="home" locale="ru" token="storybook-only" mode="mini" onClose={()=>setOpen(false)} notify={()=>{}} prepare={prepare} report={report}/>}</>}
 export const ShareInviteHomeEntry:StoryObj<typeof meta>={...ShareInviteTracked,render:()=><HomeExample/>};
+
+function VideoResultInviteExample(){
+ const [open,setOpen]=useState(false);
+ const prepareVideo=async()=>({code,url:'https://t.me/anyminusbot?startapp=sh1_'+code+'_t_520',messageId:null,expiresAt:null});
+ return <><div className="video-karaoke-panel video-result-panel"><div className="video-karaoke-actions video-result-actions"><button type="button">Просмотреть</button><button type="button">Сохранить видео</button><button type="button">Поделиться</button><VideoResultInvite onShare={()=>setOpen(true)}/><button type="button">Закрыть</button><span>Видео и аудиодорожки не отправляются на сервер</span></div></div>{open&&<AppShareSheet placement="video_result" trackId="520" locale="ru" token="storybook-only" mode="mini" onClose={()=>setOpen(false)} notify={()=>{}} prepare={prepareVideo} report={report}/>}</>;
+}
+export const ShareInviteVideoEntry:StoryObj<typeof meta>={...ShareInviteTracked,render:()=><VideoResultInviteExample/>};
+export const ShareInviteVideoEntryLight:StoryObj<typeof meta>={...ShareInviteVideoEntry,decorators:[Story=><div className="app light" style={{width:320,minHeight:520,padding:12}}><Story/></div>]};
