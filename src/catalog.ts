@@ -12,7 +12,7 @@ export type ArtistCredit={author_id:string;name:string};
 export type LiveTrack={readyObserved?:boolean;providerLyricsFormat?:'TEXT'|'LRC'|'NONE';lyricsFormat?:'TEXT'|'LRC'|'NONE'|null;providerTrackId:string;title:string;artist:string;artistCredits?:ArtistCredit[];durationMs:number|null;pairOperationId:string|null;metadataUnavailable?:boolean;coverUrl?:string|null};
 export function isTrackId(id:unknown):id is string{return typeof id==='string'&&/^\d{1,20}$/.test(id)}
 export function useCatalog(query:string|null,artist:string|null=null,authorId?:string,onSearchRequest?:(query:string)=>void,getTelegramToken?:()=>string|null){
- const [items,setItems]=useState<LiveTrack[]>([]),[cursor,setCursor]=useState<string|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(false),[retry,setRetry]=useState(0);
+ const [items,setItems]=useState<LiveTrack[]>([]),[cursor,setCursor]=useState<string|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(query===null&&artist===null),[retry,setRetry]=useState(0);
  const [artists,setArtists]=useState<ArtistCredit[]>([]);
  const ctrl=useRef<AbortController|null>(null);
  // The server hashes this seed against every ready track before pagination.
@@ -20,6 +20,9 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
  const homeSeed=useRef<string|undefined>(undefined);
  const seenHomeCursors=useRef(new Set<string>());
  const moreBusy=useRef(false);
+ // Public session-only snapshot. Reload still chooses a fresh server shuffle.
+ // Retain the same seed, loaded pages and cursor when navigating back briefly.
+ const homeSnapshot=useRef<{seed:string;items:LiveTrack[];cursor:string|null;seen:string[];loadedAt:number}|null>(null);
  // Follow every catalog cursor automatically and publish matching tracks as each page arrives.
  // No parallel requests, no per-track status calls, and abort immediately on navigation.
  async function loadArtist(signal:AbortSignal){
@@ -50,9 +53,54 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
    seen.add(candidate);next=candidate;
   }while(true);
  }
- useEffect(()=>{const c=new AbortController();ctrl.current=c;moreBusy.current=false;seenHomeCursors.current.clear();homeSeed.current=query===null&&artist===null?crypto.randomUUID():undefined;const seed=homeSeed.current;setItems([]);setArtists([]);setCursor(null);setError('');if(artist===null&&query!==null&&query.trim().length<2){setLoading(false);return()=>{c.abort();ctrl.current?.abort()}}setLoading(true);const t=window.setTimeout(async()=>{try{if(artist!==null){await loadArtist(c.signal);return}if(query!==null)onSearchRequest?.(query);const r=query===null?await api.catalog(null,c.signal,seed):await api.search(query,c.signal,getTelegramToken?.()??undefined);if(!c.signal.aborted){setItems(normalizeTracks(r,query===null,true));if(query!==null)setArtists(normalizeArtistCredits(r.artists));setCursor(query===null&&typeof r.nextCursor==='string'?r.nextCursor:null);}}catch(e){if(!c.signal.aborted)setError(e instanceof Error?e.message:trUi('API недоступен'))}finally{if(!c.signal.aborted)setLoading(false)}},artist!==null||query===null?0:650);return()=>{clearTimeout(t);c.abort();ctrl.current?.abort()}},[query,artist,authorId,retry,onSearchRequest,getTelegramToken]);
- async function more(){if(artist!==null||query!==null||!cursor||loading||moreBusy.current)return;moreBusy.current=true;const seed=homeSeed.current;const c=new AbortController();ctrl.current=c;setLoading(true);setError('');try{const r=await api.catalog(cursor,c.signal,seed);if(!c.signal.aborted){setItems(old=>{const seen=new Set(old.map(t=>t.providerTrackId));return [...old,...(normalizeTracks(r,true) as LiveTrack[]).filter(t=>{if(seen.has(t.providerTrackId))return false;seen.add(t.providerTrackId);return true})]});seenHomeCursors.current.add(cursor);const next=typeof r.nextCursor==='string'&&isTrackId(r.nextCursor)&&!seenHomeCursors.current.has(r.nextCursor)?r.nextCursor:null;setCursor(next)}}catch(e){if(!c.signal.aborted)setError(e instanceof Error?e.message:trUi('API недоступен'))}finally{if(ctrl.current===c){moreBusy.current=false;if(!c.signal.aborted)setLoading(false)}}}
- return {items,artists,cursor,error,loading,retry:()=>setRetry(v=>v+1),more};
+ useEffect(()=>{
+  const c=new AbortController();ctrl.current=c;moreBusy.current=false;
+  seenHomeCursors.current.clear();setArtists([]);setError('');
+  const home=query===null&&artist===null;
+  const cached=home?homeSnapshot.current:null;
+  if(cached&&Date.now()-cached.loadedAt<60000){
+   homeSeed.current=cached.seed;seenHomeCursors.current=new Set(cached.seen);
+   setItems(cached.items);setCursor(cached.cursor);setLoading(false);
+   return()=>{c.abort();ctrl.current?.abort()};
+  }
+  if(home)homeSnapshot.current=null;
+  homeSeed.current=home?crypto.randomUUID():undefined;
+  const seed=homeSeed.current;setItems([]);setCursor(null);
+  if(artist===null&&query!==null&&query.trim().length<2){setLoading(false);return()=>{c.abort();ctrl.current?.abort()}}
+  setLoading(true);
+  const t=window.setTimeout(async()=>{
+   try{
+    if(artist!==null){await loadArtist(c.signal);return}
+    if(query!==null)onSearchRequest?.(query);
+    const r=query===null?await boundedRead(local=>api.catalog(null,local,seed),c.signal,12000,'/demo/catalog'):await api.search(query,c.signal,getTelegramToken?.()??undefined);
+    if(c.signal.aborted)return;
+    const tracks=normalizeTracks(r,query===null,true) as LiveTrack[];
+    const next=home&&isTrackId(r.nextCursor)?r.nextCursor:null;
+    if(home&&seed)homeSnapshot.current={seed,items:tracks,cursor:next,seen:[],loadedAt:Date.now()};
+    setItems(tracks);if(query!==null)setArtists(normalizeArtistCredits(r.artists));setCursor(next);
+   }catch(e){if(!c.signal.aborted)setError(e instanceof Error?e.message:trUi('API недоступен'))}
+   finally{if(!c.signal.aborted)setLoading(false)}
+  },artist!==null||query===null?0:650);
+  return()=>{clearTimeout(t);c.abort();ctrl.current?.abort()};
+ },[query,artist,authorId,retry,onSearchRequest,getTelegramToken]);
+ async function more(){
+  if(artist!==null||query!==null||!cursor||loading||moreBusy.current)return;
+  moreBusy.current=true;const seed=homeSeed.current;const c=new AbortController();ctrl.current=c;setLoading(true);setError('');
+  try{
+   const r=await boundedRead(local=>api.catalog(cursor,local,seed),c.signal,12000,'/demo/catalog');
+   if(c.signal.aborted)return;
+   const prior=homeSnapshot.current;
+   if(!prior||prior.seed!==seed)return;
+   const seen=new Set(prior.items.map(t=>t.providerTrackId));
+   const merged=[...prior.items,...(normalizeTracks(r,true) as LiveTrack[]).filter(t=>{if(seen.has(t.providerTrackId))return false;seen.add(t.providerTrackId);return true})];
+   seenHomeCursors.current.add(cursor);
+   const next=isTrackId(r.nextCursor)&&!seenHomeCursors.current.has(r.nextCursor)?r.nextCursor:null;
+   homeSnapshot.current={...prior,items:merged,cursor:next,seen:[...seenHomeCursors.current]};
+   setItems(merged);setCursor(next);
+  }catch(e){if(!c.signal.aborted)setError(e instanceof Error?e.message:trUi('API недоступен'))}
+  finally{if(ctrl.current===c){moreBusy.current=false;if(!c.signal.aborted)setLoading(false)}}
+ }
+ return {items,artists,cursor,error,loading,retry:()=>{if(query===null&&artist===null)homeSnapshot.current=null;setRetry(v=>v+1)},more};
 }
 function transient(e:unknown){return e instanceof ApiError&&(e.status===0||e.status===408||[500,502,503,504].includes(e.status))}
 function delay(ms:number,signal:AbortSignal){return new Promise<void>((resolve,reject)=>{if(signal.aborted){reject(signal.reason);return}const abort=()=>{clearTimeout(timer);reject(signal.reason)};const timer=window.setTimeout(()=>{signal.removeEventListener('abort',abort);resolve()},ms);signal.addEventListener('abort',abort,{once:true})})}
