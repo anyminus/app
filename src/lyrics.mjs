@@ -16,12 +16,21 @@ export function normalizeStoredLyrics(payload,durationMs){
    if(!l||l.text!==source[i]||l.startOrigin!=='aligned'||l.endMs!==null||!Number.isSafeInteger(l.startMs)||l.startMs<=previous||l.startMs>=durationMs)return fallback;
    previous=l.startMs;
   }
-  return {state:payload.state,lines:payload.lines.map(l=>({text:l.text,startMs:l.startMs,endMs:null})),text:''};
+  const quality=normalizedLyricsQuality(payload);
+  return {state:payload.state,lines:payload.lines.map(l=>({text:l.text,startMs:l.startMs,endMs:null})),text:'',...(quality?{quality}:{})};
  }
  const lines=payload.state==='available'&&payload.format==='LRC'&&payload.timing==='line'?payload.lines.filter(l=>l&&typeof l.text==='string'&&l.text.trim()&&Number.isSafeInteger(l.startMs)&&l.startMs>=0&&l.startMs<durationMs&&l.startOrigin==='source').map(l=>({text:l.text,startMs:l.startMs,endMs:Number.isSafeInteger(l.endMs)&&l.endMs>=l.startMs?Math.min(l.endMs,durationMs):null})).sort((a,b)=>a.startMs-b.startMs):[];
  // Legacy TEXT is an internal source, never a playable untimed mode.
  if(payload.state==='available'&&payload.format==='TEXT')return {state:typeof payload.text==='string'&&payload.text.trim()?'pending_alignment':'transient_error',lines:[],text:''};
  return {state:payload.state==='available'&&!lines.length?'transient_error':payload.state,lines,text:''};
+}
+export function normalizedLyricsQuality(payload){
+ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+ if(!uuid.test(payload?.generatedResultId??'')||!['works','reported','unreviewed','recheck_pending'].includes(payload.reviewState)||typeof payload.feedbackRequired!=='boolean')return null;
+ const none=payload.sdkLyricsFormatAtGeneration==='NONE'&&payload.generatedWithoutSdkText===true&&(payload.source==='asr'||payload.source==='external');
+ const text=payload.sdkLyricsFormatAtGeneration==='TEXT'&&payload.generatedWithoutSdkText===false&&payload.source==='yandex'&&!payload.feedbackRequired;
+ if(!none&&!text)return null;
+ return {generatedResultId:payload.generatedResultId,feedbackRequired:none&&payload.feedbackRequired};
 }
 export function retryLyricsStatus(status){return status===0||status===408||status===429||status>=500}
 

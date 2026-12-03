@@ -407,3 +407,14 @@ test('explicit admin access uses existing profile without changing ordinary deep
  assert.equal(normalizeStoredLyrics({...p,source:'external'},1000).lines.length,1);
  for(const bad of [{...p,generatedWithoutSdkText:false},{...p,generatedResultId:'bad'},{...p,asrRevision:'bad'},{...p,reviewState:'needs_rework'},{...p,feedbackRequired:undefined},{...p,lines:[{...p.lines[0],startMs:1000}]}])assert.equal(normalizeStoredLyrics(bad,1000).lines.length,0);
  });
+
+test('quality metadata is preserved only for verified aligned revisions and feedback uses authenticated exact body',async()=>{
+ const id='00000000-0000-4000-8000-000000000001';const p={state:'available',format:'LRC',source:'external',timing:'line',timingOrigin:'aligned',reviewRequired:true,modelRevision:'a'.repeat(40),sourceBaseHash:'b'.repeat(64),generatedResultId:id,sdkLyricsFormatAtGeneration:'NONE',generatedWithoutSdkText:true,reviewState:'unreviewed',feedbackRequired:true,text:'Synthetic',lines:[{text:'Synthetic',startMs:100,endMs:null,startOrigin:'aligned'}]};
+ assert.deepEqual(normalizeStoredLyrics(p,1000).quality,{generatedResultId:id,feedbackRequired:true});
+ assert.equal(normalizeStoredLyrics({...p,generatedResultId:'invalid'},1000).quality,undefined);
+ assert.deepEqual(normalizeStoredLyrics({...p,source:'yandex',sdkLyricsFormatAtGeneration:'TEXT',generatedWithoutSdkText:false,feedbackRequired:false},1000).quality,{generatedResultId:id,feedbackRequired:false});
+ assert.equal(normalizeStoredLyrics({...p,source:'yandex',sdkLyricsFormatAtGeneration:'TEXT',generatedWithoutSdkText:false},1000).quality,undefined);
+ const body={generatedResultId:id,pairOperationId:id,idempotencyKey:id,rating:3,reasons:['text_ahead'],comment:'',positionMs:200};
+ const api=createDemoApi('https://api.example.test',async(url,init)=>{assert.equal(new URL(url).pathname,'/demo/lyrics-quality/feedback');assert.equal(init.method,'POST');assert.equal(init.headers.Authorization,'Bearer test-token');assert.deepEqual(JSON.parse(init.body),body);return Response.json({accepted:true})});
+ assert.equal((await api.lyricsQualityFeedback(body,'test-token')).accepted,true);
+});
