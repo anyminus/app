@@ -428,7 +428,7 @@ test('NONE creation capability and preparation reason survive catalog and status
  assert.equal(normalizeJob({state:'ready',karaokeUnavailableReason:'lyrics_quality_blocked'}).karaokeUnavailableReason,'lyrics_quality_blocked');
 });
 
-import {decodeStudio,validStudioLines,studioProposal,offsetStudio,insertStudioLine} from '../src/lyrics-studio.mjs';
+import {decodeStudio,validStudioLines,studioProposal,offsetStudio,insertStudioLine,validStudioPosition,splitStudioLine,mergeStudioLines,studioLoop} from '../src/lyrics-studio.mjs';
 test('approved community revision is playable but private or malformed correction fails closed',()=>{
  const id='00000000-0000-4000-8000-000000000001';const p={state:'available',format:'LRC',source:'external',timing:'line',timingOrigin:'community',reviewRequired:true,modelRevision:'a'.repeat(40),sourceBaseHash:'b'.repeat(64),generatedResultId:id,sdkLyricsFormatAtGeneration:'NONE',generatedWithoutSdkText:true,reviewState:'works',feedbackRequired:false,text:'Synthetic',lines:[{text:'Synthetic',startMs:100,endMs:null,startOrigin:'community'}]};
  assert.equal(normalizeStoredLyrics(p,1000).lines.length,1);assert.equal(normalizeStoredLyrics({...p,reviewState:'unreviewed'},1000).lines.length,0);assert.equal(normalizeStoredLyrics({...p,generatedResultId:undefined},1000).lines.length,0);assert.equal(normalizeStoredLyrics({...p,lines:[{...p.lines[0],startOrigin:'aligned'}]},1000).lines.length,0);
@@ -436,3 +436,19 @@ test('approved community revision is playable but private or malformed correctio
  const base=decodeStudio(envelope,id,id,'123').lines;assert.throws(()=>decodeStudio({...envelope,revision:{...envelope.revision,publishedBefore:false}},id,id,'123'));assert.throws(()=>decodeStudio(envelope,id,id,'456'));assert.equal(studioProposal(base,base,1000),null);assert.equal(studioProposal(offsetStudio(base,-200),base,1000),null);assert.deepEqual(studioProposal(offsetStudio(base,50),base,1000).lines,[{text:'Synthetic',startMs:150}]);assert.equal(validStudioLines(insertStudioLine(base,0,1000),1000),false);
 });
 test('protected editor audio uses authenticated bounded binary transport',async()=>{const id='00000000-0000-4000-8000-000000000001';const api=createDemoApi('https://api.example.test',async(url,init)=>{assert.equal(new URL(url).pathname,'/demo/lyrics-quality/editor-media');assert.equal(new URL(url).searchParams.get('revision'),id);assert.equal(init.headers.Authorization,'Bearer test-token');return new Response(new Uint8Array([1,2,3]),{headers:{'content-type':'audio/mpeg','content-length':'3'}})});const b=await api.lyricsQualityEditorAudio(id,'vocals','test-token');assert.equal(b.size,3);const bad=createDemoApi('https://api.example.test',async()=>new Response('{}',{headers:{'content-type':'application/json'}}));await assert.rejects(bad.lyricsQualityEditorAudio(id,'vocals','test-token'));});
+
+test('unified editor preserves immutable base, repetition and timing bounds',()=>{
+ const base=[{text:'one two three',startMs:1000},{text:'repeat',startMs:3000},{text:'repeat',startMs:5000}];
+ assert.equal(validStudioPosition(base,1,1000,7000),false);
+ assert.equal(validStudioPosition(base,1,2500,7000),true);
+ assert.equal(validStudioPosition(base,2,7000,7000),false);
+ const split=splitStudioLine(base,0,7000);
+ assert.deepEqual(split.map(l=>[l.text,l.startMs]),[['one two',1000],['three',2000],['repeat',3000],['repeat',5000]]);
+ assert.deepEqual(mergeStudioLines(split,0),base);
+ assert.equal(splitStudioLine(base,1,7000),base);
+ assert.equal(mergeStudioLines(base,2),base);
+ assert.deepEqual(studioLoop(base,0,7000),{from:0,to:3000});
+ assert.deepEqual(studioLoop(base,2,7000),{from:4000,to:7000});
+ assert.equal(studioLoop(base,3,7000),null);
+ assert.deepEqual(base.map(l=>l.startMs),[1000,3000,5000]);
+});

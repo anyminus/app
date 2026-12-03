@@ -31,3 +31,30 @@ export function insertStudioLine(lines,index,duration){
  if(end-start<2)return lines;
  return [...lines.slice(0,index+1),{text:'',startMs:start+Math.floor((end-start)/2)},...lines.slice(index+1)];
 }
+
+/** @param {StudioLine[]} lines @param {number} index @param {number} startMs @param {number} duration */
+export function validStudioPosition(lines,index,startMs,duration){
+ return !!lines[index]&&Number.isSafeInteger(startMs)&&startMs>=0&&startMs<duration&&(index===0||startMs>lines[index-1].startMs)&&(index===lines.length-1||startMs<lines[index+1].startMs);
+}
+/** @param {StudioLine[]} lines @param {number} index @param {number} duration */
+export function splitStudioLine(lines,index,duration){
+ const line=lines[index],words=line?.text.trim().split(/\s+/u)??[];
+ if(words.length<2)return lines;
+ const next=insertStudioLine(lines,index,duration);
+ if(next===lines)return lines;
+ const cut=Math.ceil(words.length/2);
+ return next.map((l,i)=>i===index?{...l,text:words.slice(0,cut).join(' ')}:i===index+1?{...l,text:words.slice(cut).join(' ')}:l);
+}
+/** @param {StudioLine[]} lines @param {number} index */
+export function mergeStudioLines(lines,index){
+ if(!lines[index]||!lines[index+1])return lines;
+ const text=lines[index].text+' '+lines[index+1].text;
+ if(text.length>4096)return lines;
+ return lines.flatMap((l,i)=>i===index?[{...l,text}]:i===index+1?[]:[l]);
+}
+/** @param {StudioLine[]} lines @param {number} index @param {number} duration */
+export function studioLoop(lines,index,duration){
+ const line=lines[index];if(!line||!Number.isSafeInteger(duration)||duration<1||!validStudioPosition(lines,index,line.startMs,duration))return null;
+ const from=Math.max(0,line.startMs-1000),to=Math.min(duration,Math.max(line.startMs+500,Math.min(lines[index+1]?.startMs??line.startMs+3000,line.startMs+8000)));
+ return to>from?{from,to}:null;
+}

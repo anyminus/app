@@ -1,6 +1,16 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+ "Текст требует доработки":["Lyrics need correction","Text muss korrigiert werden","La letra necesita correcciones","Οι στίχοι χρειάζονται διόρθωση"],
+ "Подготавливаем текст песни":["Preparing lyrics","Liedtext wird vorbereitet","Preparando la letra","Προετοιμασία στίχων"],
+ "Разделить строку":["Split line","Zeile teilen","Dividir línea","Διαχωρισμός στίχου"],
+ "Объединить со следующей":["Merge with next","Mit nächster Zeile verbinden","Unir con la siguiente","Συγχώνευση με τον επόμενο"],
+ "Невозможно добавить строку между этими таймкодами.":["No room between these timestamps.","Kein Platz zwischen diesen Zeitmarken.","No hay espacio entre estos tiempos.","Δεν υπάρχει χώρος μεταξύ των χρόνων."],
+ "Закончить редактирование":["Finish editing","Bearbeitung beenden","Terminar edición","Ολοκλήρωση επεξεργασίας"],
+ "Таймкод должен быть в пределах песни и соседних строк.":["Timestamp must be within the song and adjacent lines.","Zeitmarke muss innerhalb des Liedes und benachbarter Zeilen liegen.","El tiempo debe estar dentro de la canción y entre las líneas.","Ο χρόνος πρέπει να είναι εντός του τραγουδιού και των γειτονικών στίχων."],
+ "Повтор фрагмента":["Loop section","Abschnitt wiederholen","Repetir fragmento","Επανάληψη αποσπάσματος"],
+ "Отключить повтор":["Stop looping","Wiederholung beenden","Desactivar repetición","Διακοπή επανάληψης"],
+ "Отбросить несохранённые изменения?":["Discard unsaved changes?","Ungespeicherte Änderungen verwerfen?","¿Descartar cambios sin guardar?","Απόρριψη μη αποθηκευμένων αλλαγών;"],
  "Исправить текст и таймкоды":["Correct lyrics and timestamps","Text und Zeitmarken korrigieren","Corregir letra y marcas de tiempo","Διόρθωση στίχων και χρονισμού"],
  "Черновик":["Draft","Entwurf","Borrador","Πρόχειρο"],
  "Сохраняется на устройстве":["Saved on device","Auf dem Gerät gespeichert","Guardado en el dispositivo","Αποθηκεύεται στη συσκευή"],
