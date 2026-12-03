@@ -1,6 +1,7 @@
 import {artistPath,parseRoute} from './model.mjs';
 import {decodeRecordingPreset,recordingPresetPath} from './recordingPresetModel.mjs';
 import {sharedTrackPath,validateSharedPlayback,validateSharedTime} from './sharedPlayback.mjs';
+import {parseTrackedShareStart} from './shareReferral.mjs';
 const idPattern=/^\d{1,20}$/;
 const prefix='am1_';
 /** @param {string} payload @returns {string|null} */
@@ -19,6 +20,7 @@ export function miniAppShareUrl(path){
 /** Convert a public Telegram start parameter to an allowlisted, canonical SPA route. @param {unknown} value @returns {string|null} */
 export function miniAppStartPath(value){
  if(typeof value!=='string'||value.length>512||!/^[A-Za-z0-9_-]+$/.test(value))return null;
+ const referral=parseTrackedShareStart(value);if(referral)return referral.trackId?sharedTrackPath(referral.trackId):'/home';
  if(value.startsWith('rp1_'))return decodeRecordingPreset(value)?recordingPresetPath(value):null;
  if(value==='profile')return '/profile';
  if(value==='lyrics_ab_62663933')return '/track/62663933?lyrics_ab=1';

@@ -1,6 +1,14 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+ "Поделиться приложением":["Share app","App teilen","Compartir aplicación","Κοινοποίηση εφαρμογής"],
+ "Караоке прямо в Telegram":["Karaoke right in Telegram","Karaoke direkt in Telegram","Karaoke en Telegram","Καραόκε απευθείας στο Telegram"],
+ "Готовим ссылку для приглашения…":["Preparing your invite link…","Einladungslink wird vorbereitet…","Preparando el enlace de invitación…","Προετοιμασία συνδέσμου πρόσκλησης…"],
+ "Ссылка содержит анонимную метку приглашения для статистики.":["The link contains an opaque invite code for analytics.","Der Link enthält einen zufälligen Einladungscode für Statistiken.","El enlace incluye un código de invitación para las estadísticas.","Ο σύνδεσμος περιέχει έναν κωδικό πρόσκλησης για στατιστικά."],
+ "Обычная ссылка без статистики приглашений.":["Standard link without invite analytics.","Standardlink ohne Einladungsstatistik.","Enlace normal sin estadísticas de invitación.","Απλός σύνδεσμος χωρίς στατιστικά προσκλήσεων."],
+ "Отправить в Telegram":["Send in Telegram","In Telegram senden","Enviar en Telegram","Αποστολή στο Telegram"],
+ "Сообщение отправлено":["Message sent","Nachricht gesendet","Mensaje enviado","Το μήνυμα στάλθηκε"],
+ "Не удалось открыть Telegram":["Could not open Telegram","Telegram konnte nicht geöffnet werden","No se pudo abrir Telegram","Δεν ήταν δυνατό το άνοιγμα του Telegram"],
  "Проверяем готовность текста…":["Checking lyrics readiness…","Liedtext-Verfügbarkeit wird geprüft…","Comprobando disponibilidad de la letra…","Έλεγχος διαθεσιμότητας στίχων…"],
  "Проверить готовность текста":["Check lyrics readiness","Liedtext-Verfügbarkeit prüfen","Comprobar disponibilidad de la letra","Έλεγχος διαθεσιμότητας στίχων"],
  "Не удалось подготовить текст":["Lyrics preparation failed","Liedtext konnte nicht vorbereitet werden","No se pudo preparar la letra","Αποτυχία προετοιμασίας στίχων"],

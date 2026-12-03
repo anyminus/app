@@ -1,4 +1,5 @@
 import {miniAppStartPath} from './miniAppLinks.mjs';
+import {parseTrackedShareStart} from './shareReferral.mjs';
 import {t as trUi} from './i18n.mjs';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {api} from './catalog';
@@ -414,5 +415,22 @@ export function useTelegramAuth(){
   }catch(e){if(version===generation.current)setError(e instanceof Error&&'status' in e&&e.status===503?trUi('Вход через Telegram пока не настроен.'):trUi('Не удалось открыть вход через Telegram. Попробуйте ещё раз.'))}
   finally{clearTimeout(timer);if(popup&&!popup.closed){try{if(popup.location.href==='about:blank')popup.close()}catch{}}if(version===generation.current)setBusy(false)}
  }
+ // Referral attribution is independent of route rendering and profile hydration.
+ // The server verifies the signed Telegram start_param and deduplicates replay.
+ const reportedLaunch=useRef<string|null>(null);
+ useEffect(()=>{
+  if(mode!=='mini'||!session)return;
+  const data=miniInitData(),params=new URLSearchParams(data),signature=launchSignature(data);
+  if(!signature||reportedLaunch.current===signature||!parseTrackedShareStart(params.get('start_param')))return;
+  const token=getToken();if(!token)return;
+  const controller=new AbortController();let timer=0,attempt=0;
+  const report=()=>{
+   attempt++;
+   void api.shareLaunch(data,token,controller.signal).then(value=>{if(!controller.signal.aborted&&value?.accepted===true)reportedLaunch.current=signature}).catch(e=>{
+    if(!controller.signal.aborted&&attempt<3&&[0,429,503].includes(e?.status))timer=window.setTimeout(report,attempt*2000);
+   });
+  };
+  report();return()=>{clearTimeout(timer);controller.abort()};
+ },[mode,session?.token,getToken]);
  return {session,busy,error,mode,login,logout,getToken,needsFreshLaunch};
 }

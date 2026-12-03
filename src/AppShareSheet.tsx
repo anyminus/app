@@ -1,0 +1,87 @@
+import {useEffect,useRef,useState} from 'react';
+import {Copy,Share2,X} from 'lucide-react';
+import {AppBrandIcon,BottomSheet,Button,IconButton} from './design-system';
+import {ShareLinkField} from './ShareLinkField';
+import {api} from './catalog';
+import {nativeShareClient,normalizePreparedShare,plainShareUrl,supportsPreparedShare} from './shareReferral.mjs';
+import {t as trUi} from './i18n.mjs';
+
+export type SharePlacement='home'|'profile'|'track'|'song_end'|'video_result';
+type PrepareInput={requestId:string;placement:SharePlacement;locale:string;trackId:string|null};
+type Prepare=(input:PrepareInput,token:string,signal:AbortSignal)=>Promise<unknown>;
+type Report=(code:string,kind:'sent'|'failed'|'copied',token:string,signal:AbortSignal)=>Promise<unknown>;
+type Props={placement:SharePlacement;locale:string;token:string|null;mode:'mini'|'checking'|'browser';trackId?:string|null;onDone:()=>void;notify:(message:string)=>void;prepare?:Prepare;report?:Report};
+const defaultPrepare:Prepare=(input,token,signal)=>api.sharePrepare(input,token,signal);
+const defaultReport:Report=(code,kind,token,signal)=>api.shareResult(code,kind,token,signal);
+type Prepared=NonNullable<ReturnType<typeof normalizePreparedShare>>;
+
+export function ShareInviteActions({placement,locale,token,mode,trackId=null,onDone,notify,prepare=defaultPrepare,report=defaultReport}:Props){
+ const [prepared,setPrepared]=useState<Prepared|null>(null),[busy,setBusy]=useState(!!token),[failed,setFailed]=useState(false),[sending,setSending]=useState(false),[retry,setRetry]=useState(0);
+ const request=useRef<{key:string;id:string}|null>(null),inSend=useRef(false),mounted=useRef(false);
+ useEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[]);
+ useEffect(()=>{
+  setPrepared(null);setFailed(false);
+  if(!token){setBusy(false);return}
+  const controller=new AbortController();
+  const timeout=window.setTimeout(()=>controller.abort(),12000);
+  setBusy(true);
+  const key=JSON.stringify([token,placement,locale,trackId]);
+  try{
+   if(request.current?.key!==key)request.current={key,id:crypto.randomUUID()};
+   const input={requestId:request.current.id,placement,locale,trackId};
+   void prepare(input,token,controller.signal).then(value=>{
+    if(controller.signal.aborted)return;
+    const next=normalizePreparedShare(value,trackId);
+    if(!next){setFailed(true);return}
+    setPrepared(next);
+   }).catch(()=>{if(!controller.signal.aborted)setFailed(true)}).finally(()=>{if(!controller.signal.aborted){clearTimeout(timeout);setBusy(false)}});
+  }catch{clearTimeout(timeout);setBusy(false);setFailed(true)}
+  const expired=()=>{if(mounted.current){setFailed(true);setBusy(false)}};
+  controller.signal.addEventListener('abort',expired,{once:true});
+  return()=>{clearTimeout(timeout);controller.signal.removeEventListener('abort',expired);controller.abort()};
+ },[token,placement,locale,trackId,prepare,retry]);
+ const url=prepared?.url??plainShareUrl(trackId);
+ const reportResult=(kind:'sent'|'failed'|'copied')=>{
+  if(token&&prepared)void report(prepared.code,kind,token,AbortSignal.timeout(8000)).catch(()=>{/* delivery evidence remains unknown, never fabricated */});
+ };
+ function copy(){
+  if(busy||inSend.current)return;
+  void navigator.clipboard.writeText(url).then(()=>{reportResult('copied');notify(trUi('Ссылка скопирована'));onDone()}).catch(()=>notify(trUi('Не удалось скопировать. Выделите ссылку вручную.')));
+ }
+ function send(){
+  if(busy||inSend.current)return;
+  const native=nativeShareClient();
+  if(mode==='mini'&&prepared?.messageId&&prepared.expiresAt&&prepared.expiresAt>Date.now()/1000&&supportsPreparedShare(native)){
+   inSend.current=true;setSending(true);
+   try{
+    native!.shareMessage!(prepared.messageId,(sent)=>{
+     inSend.current=false;if(mounted.current)setSending(false);
+     if(sent===true){reportResult('sent');if(mounted.current){notify(trUi('Сообщение отправлено'));onDone()}}
+     else if(sent===false)reportResult('failed');
+    });
+    return;
+   }catch{inSend.current=false;setSending(false)}
+  }
+  // The URL share dialog has no reliable send callback. Never record a sent message from it.
+  const telegramUrl='https://t.me/share/url?url='+encodeURIComponent(url);
+  if(mode==='mini'&&typeof native?.openTelegramLink==='function'){try{native.openTelegramLink(telegramUrl);return}catch{}}
+  try{window.open(telegramUrl,'_blank','noopener,noreferrer')}catch{notify(trUi('Не удалось открыть Telegram'))}
+ }
+ return <>
+  {busy?<p className="metadata" role="status">{trUi('Готовим ссылку для приглашения…')}</p>:<>
+   <ShareLinkField url={url} label={trUi('Ссылка для отправки')}/>
+   {prepared?<p className="metadata">{trUi('Ссылка содержит анонимную метку приглашения для статистики.')}</p>:<p className="metadata" role="status">{trUi('Обычная ссылка без статистики приглашений.')}</p>}
+   {failed&&<Button variant="secondary" onClick={()=>setRetry(x=>x+1)}>{trUi('Повторить')}</Button>}
+  </>}
+  <Button variant="secondary" disabled={busy||sending} onClick={copy}><Copy size={20}/>{trUi('Копировать ссылку')}</Button>
+  <Button variant="primary" busy={sending} disabled={busy||sending} onClick={send}><Share2 size={20}/>{trUi('Отправить в Telegram')}</Button>
+ </>;
+}
+export function AppShareSheet(props:Omit<Props,'onDone'>&{onClose:()=>void}){
+ const label=trUi('Поделиться приложением');
+ return <BottomSheet label={label} onClose={props.onClose}>
+  <div className="sheet-title"><h2>{label}</h2><IconButton label={trUi('Закрыть')} onClick={props.onClose}><X/></IconButton></div>
+  <div className="share-preview"><AppBrandIcon size={64}/><div><strong>AnyMinus Karaoke</strong><p className="metadata">{trUi('Караоке прямо в Telegram')}</p></div></div>
+  <ShareInviteActions {...props} onDone={props.onClose}/>
+ </BottomSheet>;
+}
