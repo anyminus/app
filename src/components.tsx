@@ -8,13 +8,25 @@ import {artistPath} from './model.mjs';
 import type { CSSProperties } from 'react';
 import {coverFor,originalCoverFor,type ArtistCredit} from './catalog';
 export type Track={karaokeUnavailableReason?:'lyrics_generation_pending'|'lyrics_quality_review'|'lyrics_quality_blocked';externalLyricsEligible?:boolean;providerLyricsFormat?:'TEXT'|'LRC'|'NONE';lyricsFormat?:'TEXT'|'LRC'|'NONE'|null;id:string;title:string;artist:string;artistId:string;artistCredits?:ArtistCredit[];durationSeconds:number;ready:boolean;genre:string;color:string;artworkUrl?:string|null};
-// Public artwork is embedded as an ordinary image (no canvas/pixel access needed). Observe each tile; reuse the browser HTTP cache.
+// A single viewport observer serves all cover tiles. No image request is made
+// before intersection; each tile unregisters on visibility or unmount.
+const visibleCovers=new Map<Element,()=>void>();
+let coverObserver:IntersectionObserver|undefined;
+function observeCover(el:Element,show:()=>void){
+ if(typeof IntersectionObserver==='undefined'){show();return()=>{}}
+ if(!coverObserver)coverObserver=new IntersectionObserver(entries=>{
+  for(const entry of entries){if(!entry.isIntersecting)continue;const reveal=visibleCovers.get(entry.target);visibleCovers.delete(entry.target);coverObserver?.unobserve(entry.target);reveal?.()}
+ },{root:null,rootMargin:'0px',threshold:0});
+ visibleCovers.set(el,show);coverObserver.observe(el);
+ return()=>{visibleCovers.delete(el);coverObserver?.unobserve(el)};
+}
+// Public artwork is embedded as an ordinary image; reuse the browser HTTP cache.
 export function LazyCover({src,title,fallback,onImageLoaded}:{src:string;title:string;fallback?:string|null;onImageLoaded?:(src:string)=>void}){
  const host=useRef<HTMLSpanElement>(null);
  const [visible,setVisible]=useState(false),[loaded,setLoaded]=useState(false),[failed,setFailed]=useState(false),[usingFallback,setUsingFallback]=useState(false);
  const actual=usingFallback&&fallback?fallback:src;
  function failedImage(){if(!usingFallback&&fallback&&fallback!==src){setLoaded(false);setUsingFallback(true);}else setFailed(true);}
- useEffect(()=>{const el=host.current;if(!el)return;if(typeof IntersectionObserver==='undefined'){setVisible(true);return}const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){setVisible(true);observer.disconnect()}},{root:null,rootMargin:'0px',threshold:0});observer.observe(el);return()=>observer.disconnect()},[]);
+ useEffect(()=>{const el=host.current;if(el)return observeCover(el,()=>setVisible(true))},[]);
  return <span ref={host} className="cover-slot" data-cover-state={failed?'unavailable':loaded?'loaded':visible?'loading':'deferred'}>{visible&&!failed&&<img key={actual} src={actual} alt="" aria-hidden="true" loading="eager" decoding="async" draggable={false} referrerPolicy="no-referrer" className={'cover-image'+(loaded?' loaded':'')} ref={img=>{if(img?.complete&&img.naturalWidth>0){setLoaded(true);onImageLoaded?.(img.currentSrc||img.src)}}} onLoad={e=>{setLoaded(true);onImageLoaded?.(e.currentTarget.currentSrc||e.currentTarget.src)}} onError={failedImage}/>}</span>;
 }
 export function Artwork({color,title,large=false,round=false,src,trackId,onImageLoaded}:{color:string;title:string;large?:boolean;round?:boolean;src?:string|null;trackId?:string;onImageLoaded?:(src:string)=>void}){return <div className={'artwork '+(large?'large ':'')+(round?'round':'')} style={{'--art':color} as CSSProperties} aria-label={title}><span className="art-ring"/><Music2 size={large?64:22} strokeWidth={1.4}/>{large&&<small>ANYMINUS / SESSION</small>}{(src||trackId)&&<LazyCover key={(src??'')+':'+(trackId??'')} src={(large&&trackId?originalCoverFor(trackId):null)??src??coverFor(trackId!)??''} title={title} fallback={trackId?(large?src??coverFor(trackId):coverFor(trackId)):null} onImageLoaded={onImageLoaded}/>}</div>}

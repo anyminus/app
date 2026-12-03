@@ -556,3 +556,42 @@ for(const state of ['found','not_found','unavailable','disabled'] as const)test(
  if(state==='found'){await expect(create).toBeEnabled();await create.click();await expect(page.getByText('Караоке готовится…',{exact:true})).toBeVisible();expect(api.enqueued).toBe(1);expect(api.media).toBe(0)}
  else{await expect(create).toHaveCount(0);if(state!=='disabled'){await page.getByRole('button',{name:'Повторить проверку',exact:true}).click();await expect.poll(()=>checked).toBe(2)}expect(api.enqueued).toBe(0)}
 });
+
+test('home reuses loaded pages on tab return and preserves the server shuffle cursor',async({page})=>{
+ await mockApi(page);
+ const calls:{seed:string|null;cursor:string|null}[]=[];
+ const pair='00000000-0000-4000-8000-000000000001';
+ await page.route(/^https:\/\/[^/]+\/demo\/catalog(?:\?|$)/,r=>{
+  const u=new URL(r.request().url()),seed=u.searchParams.get('seed'),cursor=u.searchParams.get('cursor');
+  calls.push({seed,cursor});
+  const id=cursor?'901':'101';
+  return r.fulfill({json:{items:[{providerTrackId:id,title:'Cached home '+id,artist:'Artist',durationSeconds:8,pairOperationId:pair}],nextCursor:cursor?null:'101'},headers:{'Access-Control-Allow-Origin':'*'}});
+ });
+ await page.goto('/#/home');
+ await expect(page.getByRole('button',{name:'Cached home 101',exact:true})).toBeVisible();
+ await page.getByRole('navigation').getByRole('button',{name:'Профиль',exact:true}).click();
+ await page.getByRole('navigation').getByRole('button',{name:'Главная',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Cached home 101',exact:true})).toBeVisible();
+ expect(calls).toHaveLength(1);
+ await page.getByRole('button',{name:'Загрузить ещё',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Cached home 901',exact:true})).toBeVisible();
+ expect(calls[1]).toEqual({seed:calls[0].seed,cursor:'101'});
+ await page.getByRole('navigation').getByRole('button',{name:'Поиск',exact:true}).click();
+ await page.getByRole('navigation').getByRole('button',{name:'Главная',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Cached home 901',exact:true})).toBeVisible();
+ expect(calls).toHaveLength(2);
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Cached home 101',exact:true})).toBeVisible();
+ expect(calls).toHaveLength(3);expect(calls[2].seed).not.toBe(calls[0].seed);
+});
+test('karaoke player chunk is not requested on home before a song is opened',async({page})=>{
+ await mockApi(page);
+ const playerChunks:string[]=[];
+ page.on('request',r=>{if(/\/assets\/LiveCatalog-[^/]+\.js(?:\?|$)/.test(r.url()))playerChunks.push(r.url())});
+ await page.goto('/#/home');
+ await expect(page.getByRole('button',{name:'Test song one',exact:true})).toBeVisible();
+ expect(playerChunks).toHaveLength(0);
+ await page.getByRole('button',{name:'Test song one',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible({timeout:15000});
+ expect(playerChunks.length).toBeGreaterThan(0);
+});
