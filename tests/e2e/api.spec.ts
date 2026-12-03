@@ -325,7 +325,7 @@ test('guest creation dialog requests a fresh native Telegram launch without subm
  const dialog=page.getByRole('dialog',{name:'Необходима авторизация'});await expect(dialog.getByRole('alert')).toBeVisible();const before=attempts;
  await page.evaluate(()=>{const app=Reflect.get(window,'Telegram').WebApp;app.openTelegramLink=(url:string)=>Reflect.set(window,'__creationFreshLink',url)});
  const reopen=dialog.getByRole('button',{name:'Открыть мини-приложение заново',exact:true});
- await reopen.click();expect(await page.evaluate(()=>Reflect.get(window,'__creationFreshLink'))).toBe('https://t.me/anyminusbot?startapp=track_102&mode=fullscreen');
+ await reopen.click();expect(await page.evaluate(()=>Reflect.get(window,'__creationFreshLink'))).toBe('https://t.me/anyminusbot?startapp=track_102');
  expect(attempts).toBe(before);
  await page.evaluate(()=>{const app=Reflect.get(window,'Telegram').WebApp;app.initData=app.initData.replace('hash=test-only','hash=fresh-creation-launch')});
  await reopen.click();await expect.poll(()=>attempts).toBeGreaterThan(before);
