@@ -124,7 +124,8 @@ jobs:
         if: needs.scope.outputs.mode == 'full' && (github.ref == 'refs/heads/main' || github.base_ref == 'main')
         env:
           GH_TOKEN: ${{ github.token }}
-          VISUAL_BOOTSTRAP: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' && contains(github.event.head_commit.message, 'Visual-Baseline-Bootstrap: 0.7.63') }}
+          VISUAL_BOOTSTRAP: >-
+            ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' && contains(github.event.head_commit.message, 'Visual-Baseline-Bootstrap: 0.7.63') }}
           VISUAL_APPROVED: ${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.approve_visual_baseline == true }}
         run: bash scripts/visual-baseline.sh --preflight
       - uses: actions/upload-artifact@v4
