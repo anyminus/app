@@ -216,7 +216,7 @@ test('guest Mini App copies and sends only Telegram links, including artist and 
  await expect(link).toHaveValue(/^https:\/\/t\.me\/anyminusbot\?startapp=am1_/);
  const withOptions=await link.inputValue();await page.getByRole('button',{name:'Копировать ссылку',exact:true}).click();
  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__linkCopied'))).toBe(withOptions);
- await share.click();const plain=await link.inputValue();await page.getByRole('button',{name:'Отправить…',exact:true}).click();
+ await share.click();const plain=await link.inputValue();await page.getByRole('button',{name:/^(Отправить…|Отправить в Telegram)$/}).click();
  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__linkSent'))).toBe(plain);
  await page.goto('/#/artist/Test%20artist');await page.getByRole('button',{name:'Поделиться артистом',exact:true}).click();
  await expect(link).toHaveValue(/^https:\/\/t\.me\/anyminusbot\?startapp=am1_/);

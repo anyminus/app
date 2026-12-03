@@ -400,3 +400,14 @@ test('avatar encoding strips Safari EXIF, Photoshop and comment markers before u
 });
 
 test('explicit admin access uses existing profile without changing ordinary deep links',()=>{assert.deepEqual(parseRoute('#/admin-access'),{page:'profile',id:''});assert.deepEqual(parseRoute('#/profile'),{page:'profile',id:''});assert.equal(parseRoute('#/admin-access/other').page,'home')});
+
+import {parseTrackedShareStart,trackedShareUrl,normalizePreparedShare,plainShareUrl} from '../src/shareReferral.mjs';
+test('tracked sharing preserves public navigation and rejects noncanonical server links',()=>{
+ const code='0123456789abcdef0123456789abcdef';
+ const url=trackedShareUrl(code,'520');
+ assert.deepEqual(parseTrackedShareStart('sh1_'+code+'_t_520'),{code,trackId:'520'});
+ assert.equal(parseTrackedShareStart('sh1_'+code+'_t_520?user=1'),null);
+ assert.equal(normalizePreparedShare({code,url:'https://example.com',messageId:null},'520'),null);
+ assert.deepEqual(normalizePreparedShare({code,url,messageId:'x',expiresAt:1},'520',2000),{code,url,messageId:null,expiresAt:null});
+ assert.equal(plainShareUrl('520'),'https://t.me/anyminusbot?startapp=track_520&mode=fullscreen');
+});
