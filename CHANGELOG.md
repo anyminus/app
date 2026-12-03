@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Prepare an isolated engagement progress calculation and roadmap; no runtime/UI integration, publication or new release yet.
+
 - Added a separate invitation to sing the recorded track from the video result screen, without uploading the local recording.
 
 - Prepare user-initiated Telegram referral sharing from the home header, profile, normal song sharing and song completion. Preserve existing links with playback settings; show explicit untracked fallback if no referral is issued. Add native prepared-message support and signed-launch attribution client. Artwork/campaign approval, source builds, runtime and real-device validation pending; no new formal release.
