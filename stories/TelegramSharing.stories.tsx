@@ -4,7 +4,7 @@ import {AppShareSheet,VideoResultInvite,type SharePlacement} from '../src/AppSha
 import {trackedShareUrl} from '../src/shareReferral.mjs';
 import {AppBrandIcon,IconButton,SettingsLink} from '../src/design-system';
 import {Share2,UserRound} from 'lucide-react';
-const meta={title:'Design System/Telegram sharing',component:AppShareSheet,argTypes:{trackId:{control:'text',type:{name:'string'}},navigation:{control:'text',description:'Public am1 artist or track-settings payload; use controls to exercise extended navigation without changing the existing default visual baseline.'}},decorators:[Story=><div className="app dark" style={{width:360,minHeight:520,padding:16}}><Story/></div>]} satisfies Meta<typeof AppShareSheet>;
+const meta={title:'Design System/Telegram sharing',component:AppShareSheet,argTypes:{trackId:{control:'text',type:{name:'string'}},navigation:{control:'text',description:'Public am1 artist, playlist or track-settings payload; use controls to exercise extended navigation without changing the existing default visual baseline.'}},decorators:[Story=><div className="app dark" style={{width:360,minHeight:520,padding:16}}><Story/></div>]} satisfies Meta<typeof AppShareSheet>;
 export default meta;
 const code='0123456789abcdef0123456789abcdef';
 const prepare=async(input:{placement:SharePlacement;trackId:string|null;navigation?:string})=>({code,url:trackedShareUrl(code,input.trackId,input.navigation??null),messageId:null,expiresAt:null});

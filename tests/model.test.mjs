@@ -449,3 +449,14 @@ test('combined file and link capability is feature-detected and rejects unavaila
  const nav={share:async()=>{},canShare:x=>x.files[0]===file&&x.url===url};
  assert.equal(canShareVideoLink(nav,file,url),true);assert.equal(canShareVideoLink({},file,url),false);assert.equal(canShareVideoLink({...nav,canShare:()=>false},file,url),false);
 });
+
+import {encodeSharePlaylist} from '../src/share-navigation.mjs';
+test('public playlist snapshots contain only bounded public track ids and open a read-only route',()=>{
+ const ids=['520','42'],payload=encodeSharePlaylist(ids),code='0123456789abcdef0123456789abcdef';
+ assert.ok(payload);assert.equal(miniAppStartPath(payload),'/shared-playlist/'+payload);
+ assert.equal(miniAppStartPath(new URL(trackedShareUrl(code,null,payload)).searchParams.get('startapp')),'/shared-playlist/'+payload);
+ assert.equal(parseRoute('#/shared-playlist/'+payload).page,'shared-playlist');
+ assert.equal(encodeSharePlaylist(['520','520']),null);
+ assert.equal(encodeSharePlaylist(['private-id']),null);
+ assert.equal(encodeSharePlaylist(Array.from({length:31},(_,i)=>String(i+1))),null);
+});

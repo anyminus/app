@@ -173,7 +173,7 @@ test('existing tracked share story supports public artist and playback navigatio
  const entry=Object.values(index.entries).find((e:any)=>e.type==='story'&&e.id==='design-system-telegram-sharing--share-invite-tracked') as {id:string}|undefined;
  expect(entry).toBeTruthy();
  const code='0123456789abcdef0123456789abcdef';
- for(const [placement,trackId,payload] of [['artist',null,['a','Artist','42']],['track_settings','520',['t','520',null,39]]] as const){
+ for(const [placement,trackId,payload] of [['artist',null,['a','Artist','42']],['track_settings','520',['t','520',null,39]],['playlist',null,['p',['520','42']]]] as const){
   const navigation='am1_'+Buffer.from(JSON.stringify(payload)).toString('base64url');
   const args='placement:'+placement+';navigation:'+navigation+(trackId?';trackId:'+trackId:'');
   await page.goto('/storybook/iframe.html?id='+entry!.id+'&viewMode=story&args='+encodeURIComponent(args));

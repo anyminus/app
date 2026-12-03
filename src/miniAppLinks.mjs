@@ -2,6 +2,7 @@ import {artistPath,parseRoute} from './model.mjs';
 import {decodeRecordingPreset,recordingPresetPath} from './recordingPresetModel.mjs';
 import {sharedTrackPath,validateSharedPlayback,validateSharedTime} from './sharedPlayback.mjs';
 import {parseTrackedShareStart} from './shareReferral.mjs';
+import {parseShareNavigation} from './share-navigation.mjs';
 const idPattern=/^\d{1,20}$/;
 const prefix='am1_';
 /** @param {string} payload @returns {string|null} */
@@ -21,6 +22,7 @@ export function miniAppShareUrl(path){
 export function miniAppStartPath(value){
  if(typeof value!=='string'||value.length>512||!/^[A-Za-z0-9_-]+$/.test(value))return null;
  const referral=parseTrackedShareStart(value);if(referral)return referral.navigation?miniAppStartPath(referral.navigation):referral.trackId?sharedTrackPath(referral.trackId):'/home';
+ if(parseShareNavigation(value)?.kind==='playlist')return '/shared-playlist/'+value;
  if(value.startsWith('rp1_'))return decodeRecordingPreset(value)?recordingPresetPath(value):null;
  if(value==='profile')return '/profile';
  if(value==='lyrics_ab_62663933')return '/track/62663933?lyrics_ab=1';

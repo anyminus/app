@@ -6,7 +6,7 @@ import {api} from './catalog';
 import {nativeShareClient,normalizePreparedShare,plainShareUrl,supportsPreparedShare,supportsStoryShare,requestStoryEditor,canShareVideoLink} from './shareReferral.mjs';
 import {t as trUi} from './i18n.mjs';
 
-export type SharePlacement='home'|'profile'|'track'|'song_end'|'video_result'|'artist'|'track_settings';
+export type SharePlacement='home'|'profile'|'track'|'song_end'|'video_result'|'artist'|'track_settings'|'playlist';
 type PrepareInput={requestId:string;placement:SharePlacement;locale:string;trackId:string|null;navigation?:string};
 type Prepare=(input:PrepareInput,token:string,signal:AbortSignal)=>Promise<unknown>;
 type Report=(code:string,kind:'sent'|'failed'|'copied',token:string,signal:AbortSignal)=>Promise<unknown>;
@@ -113,10 +113,11 @@ export function VideoResultInvite({disabled,onShare}:{disabled?:boolean;onShare:
  return <button type="button" className="video-result-invite" disabled={disabled} onClick={onShare}><Share2 size={16}/>{trUi('Поделиться песней')}</button>;
 }
 export function AppShareSheet(props:Omit<Props,'onDone'>&{onClose:()=>void}){
- const label=trUi('Поделиться приложением');
+ const label=trUi(props.placement==='playlist'?'Поделиться подборкой':'Поделиться приложением');
  return <BottomSheet label={label} onClose={props.onClose}>
   <div className="sheet-title"><h2>{label}</h2><IconButton label={trUi('Закрыть')} onClick={props.onClose}><X/></IconButton></div>
   <div className="share-preview"><AppBrandIcon size={64}/><div><strong>AnyMinus Karaoke</strong><p className="metadata">{trUi('Караоке прямо в Telegram')}</p></div></div>
+  {props.placement==='playlist'&&<p className="metadata">{trUi('В ссылку входят только песни подборки, без имени и личных данных владельца.')}</p>}
   <ShareInviteActions {...props} onDone={props.onClose}/>
  </BottomSheet>;
 }
