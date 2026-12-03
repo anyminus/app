@@ -167,3 +167,16 @@ for(const name of ['SliderRanges','SliderRangesLight'])test(name+' native track 
  const uncontrolled=page.getByRole('slider',{name:'Uncontrolled'});await uncontrolled.fill('20');await check('Uncontrolled','20',.2);
  await page.getByRole('button',{name:'Set values'}).click();await check('Размер текста','29',5/16);await check('Song position','120',1);await check('Voice gain','100',1);await check('Vocal offset','6',1);await check('Master target','-8',1);
 });
+
+test('existing tracked share story supports public artist and playback navigation through args',async({page})=>{
+ const index=await (await page.request.get('/storybook/index.json')).json();
+ const entry=Object.values(index.entries).find((e:any)=>e.type==='story'&&e.id==='design-system-telegram-sharing--share-invite-tracked') as {id:string}|undefined;
+ expect(entry).toBeTruthy();
+ const code='0123456789abcdef0123456789abcdef';
+ for(const [placement,trackId,payload] of [['artist',null,['a','Artist','42']],['track_settings','520',['t','520',null,39]]] as const){
+  const navigation='am1_'+Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const args='placement:'+placement+';navigation:'+navigation+(trackId?';trackId:'+trackId:'');
+  await page.goto('/storybook/iframe.html?id='+entry!.id+'&viewMode=story&args='+encodeURIComponent(args));
+  await expect(page.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue('https://t.me/anyminusbot?startapp=sh2_'+code+'_'+navigation);
+ }
+});

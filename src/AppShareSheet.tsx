@@ -6,16 +6,16 @@ import {api} from './catalog';
 import {nativeShareClient,normalizePreparedShare,plainShareUrl,supportsPreparedShare} from './shareReferral.mjs';
 import {t as trUi} from './i18n.mjs';
 
-export type SharePlacement='home'|'profile'|'track'|'song_end'|'video_result';
-type PrepareInput={requestId:string;placement:SharePlacement;locale:string;trackId:string|null};
+export type SharePlacement='home'|'profile'|'track'|'song_end'|'video_result'|'artist'|'track_settings';
+type PrepareInput={requestId:string;placement:SharePlacement;locale:string;trackId:string|null;navigation?:string};
 type Prepare=(input:PrepareInput,token:string,signal:AbortSignal)=>Promise<unknown>;
 type Report=(code:string,kind:'sent'|'failed'|'copied',token:string,signal:AbortSignal)=>Promise<unknown>;
-type Props={placement:SharePlacement;locale:string;token:string|null;mode:'mini'|'checking'|'browser';trackId?:string|null;onDone:()=>void;notify:(message:string)=>void;prepare?:Prepare;report?:Report};
+type Props={placement:SharePlacement;locale:string;token:string|null;mode:'mini'|'checking'|'browser';trackId?:string|null;navigation?:string|null;onDone:()=>void;notify:(message:string)=>void;prepare?:Prepare;report?:Report};
 const defaultPrepare:Prepare=(input,token,signal)=>api.sharePrepare(input,token,signal);
 const defaultReport:Report=(code,kind,token,signal)=>api.shareResult(code,kind,token,signal);
 type Prepared=NonNullable<ReturnType<typeof normalizePreparedShare>>;
 
-export function ShareInviteActions({placement,locale,token,mode,trackId=null,onDone,notify,prepare=defaultPrepare,report=defaultReport}:Props){
+export function ShareInviteActions({placement,locale,token,mode,trackId=null,navigation=null,onDone,notify,prepare=defaultPrepare,report=defaultReport}:Props){
  const [prepared,setPrepared]=useState<Prepared|null>(null),[busy,setBusy]=useState(!!token),[failed,setFailed]=useState(false),[sending,setSending]=useState(false),[retry,setRetry]=useState(0);
  const request=useRef<{key:string;id:string}|null>(null),inSend=useRef(false),mounted=useRef(false),sendTimer=useRef(0),sendAttempt=useRef(0);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;clearTimeout(sendTimer.current);sendAttempt.current++}},[]);
@@ -25,13 +25,13 @@ export function ShareInviteActions({placement,locale,token,mode,trackId=null,onD
   const controller=new AbortController();
   const timeout=window.setTimeout(()=>controller.abort(),12000);
   setBusy(true);
-  const key=JSON.stringify([token,placement,locale,trackId]);
+  const key=JSON.stringify([token,placement,locale,trackId,navigation]);
   try{
    if(request.current?.key!==key)request.current={key,id:crypto.randomUUID()};
-   const input={requestId:request.current.id,placement,locale,trackId};
+   const input={requestId:request.current.id,placement,locale,trackId,...(navigation?{navigation}:{})};
    void prepare(input,token,controller.signal).then(value=>{
     if(controller.signal.aborted)return;
-    const next=normalizePreparedShare(value,trackId);
+    const next=normalizePreparedShare(value,trackId,Date.now(),navigation);
     if(!next){setFailed(true);return}
     setPrepared(next);
    }).catch(()=>{if(!controller.signal.aborted)setFailed(true)}).finally(()=>{if(!controller.signal.aborted){clearTimeout(timeout);setBusy(false)}});
@@ -39,8 +39,8 @@ export function ShareInviteActions({placement,locale,token,mode,trackId=null,onD
   const expired=()=>{if(mounted.current){setFailed(true);setBusy(false)}};
   controller.signal.addEventListener('abort',expired,{once:true});
   return()=>{clearTimeout(timeout);controller.signal.removeEventListener('abort',expired);controller.abort()};
- },[token,placement,locale,trackId,prepare,retry]);
- const url=prepared?.url??plainShareUrl(trackId);
+ },[token,placement,locale,trackId,navigation,prepare,retry]);
+ const url=prepared?.url??plainShareUrl(trackId,navigation);
  const reportResult=(kind:'sent'|'failed'|'copied')=>{
   if(token&&prepared)void report(prepared.code,kind,token,AbortSignal.timeout(8000)).catch(()=>{/* delivery evidence remains unknown, never fabricated */});
  };

@@ -415,3 +415,19 @@ test('tracked sharing preserves public navigation and rejects noncanonical serve
  assert.deepEqual(normalizePreparedShare({code,url,messageId:'x',expiresAt:1},'520',2000),{code,url,messageId:null,expiresAt:null});
  assert.equal(plainShareUrl('520'),'https://t.me/anyminusbot?startapp=track_520');
 });
+
+test('extended Telegram invitations preserve public artist and playback targets and exact fallback',()=>{
+ const code='0123456789abcdef0123456789abcdef';
+ const preset={music:85,vocals:15,musicMuted:false,vocalsMuted:false,pitch:2,speed:1.2};
+ for(const [path,id] of [[artistPath('Дельфин','42'),null],[sharedTrackPath('520',preset,39),'520']]){
+  const ordinary=miniAppShareUrl(path),navigation=new URL(ordinary).searchParams.get('startapp');
+  const url=trackedShareUrl(code,id,navigation);
+  assert.equal(miniAppStartPath(new URL(url).searchParams.get('startapp')),path);
+  assert.equal(plainShareUrl(id,navigation),ordinary);
+  assert.equal(normalizePreparedShare({code,url},id,1000,navigation).url,url);
+  assert.equal(normalizePreparedShare({code,url:trackedShareUrl(code,id)},id,1000,navigation),null);
+ }
+ const privatePath='am1_'+Buffer.from(JSON.stringify(['p','private-id'])).toString('base64url');
+ assert.equal(trackedShareUrl(code,null,privatePath),null);
+ assert.equal(miniAppStartPath('sh2_'+code+'_'+privatePath),null);
+});

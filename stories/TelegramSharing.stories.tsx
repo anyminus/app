@@ -1,12 +1,13 @@
 import {useState} from 'react';
 import type {Meta,StoryObj} from '@storybook/react';
-import {AppShareSheet,VideoResultInvite} from '../src/AppShareSheet';
+import {AppShareSheet,VideoResultInvite,type SharePlacement} from '../src/AppShareSheet';
+import {trackedShareUrl} from '../src/shareReferral.mjs';
 import {AppBrandIcon,IconButton,SettingsLink} from '../src/design-system';
 import {Share2,UserRound} from 'lucide-react';
-const meta={title:'Design System/Telegram sharing',component:AppShareSheet,decorators:[Story=><div className="app dark" style={{width:360,minHeight:520,padding:16}}><Story/></div>]} satisfies Meta<typeof AppShareSheet>;
+const meta={title:'Design System/Telegram sharing',component:AppShareSheet,argTypes:{navigation:{control:'text',description:'Public am1 artist or track-settings payload; use controls to exercise extended navigation without changing the existing default visual baseline.'}},decorators:[Story=><div className="app dark" style={{width:360,minHeight:520,padding:16}}><Story/></div>]} satisfies Meta<typeof AppShareSheet>;
 export default meta;
 const code='0123456789abcdef0123456789abcdef';
-const prepare=async()=>({code,url:'https://t.me/anyminusbot?startapp=sh1_'+code,messageId:null,expiresAt:null});
+const prepare=async(input:{placement:SharePlacement;trackId:string|null;navigation?:string})=>({code,url:trackedShareUrl(code,input.trackId,input.navigation??null),messageId:null,expiresAt:null});
 const report=async()=>({accepted:true});
 export const ShareInviteTracked:StoryObj<typeof meta>={args:{placement:'home',locale:'ru',token:'storybook-only',mode:'mini',onClose:()=>{},notify:()=>{},prepare,report}};
 export const ShareInviteGuest:StoryObj<typeof meta>={args:{...ShareInviteTracked.args,token:null}};
