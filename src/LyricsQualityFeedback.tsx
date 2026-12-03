@@ -5,10 +5,10 @@ import './lyrics-quality-feedback.css';
 
 export type LyricsQualityIdentity={generatedResultId:string;feedbackRequired:boolean};
 type FeedbackBody={generatedResultId:string;pairOperationId:string;idempotencyKey:string;rating:number;reasons:string[];comment:string;positionMs:number|null};
-type Props={quality:LyricsQualityIdentity;pairId:string;title:string;artist:string;getPosition:()=>number;getToken:()=>string|null;onLogin:()=>void;send:(body:FeedbackBody,token:string,signal:AbortSignal)=>Promise<{accepted:boolean}>};
+type Props={quality:LyricsQualityIdentity;pairId:string;title:string;artist:string;getPosition:()=>number;getToken:()=>string|null;onLogin:()=>void;onEdit?:()=>void;send:(body:FeedbackBody,token:string,signal:AbortSignal)=>Promise<{accepted:boolean}>};
 const ratings=['Непригодно для караоке','Петь неудобно','Заметные ошибки','Незначительные ошибки','Идеально'];
 const reasonLabels=[['wrong_words','Неверные слова'],['missing_lines','Пропущенные строки'],['extra_lines','Лишние строки'],['text_ahead','Текст опережает музыку'],['text_behind','Текст отстаёт от музыки'],['other','Другая ошибка']];
-export function LyricsQualityFeedback({quality,pairId,title,artist,getPosition,getToken,onLogin,send}:Props){
+export function LyricsQualityFeedback({quality,pairId,title,artist,getPosition,getToken,onLogin,onEdit,send}:Props){
  const [open,setOpen]=useState(false),[rating,setRating]=useState(0),[reasons,setReasons]=useState<string[]>([]),[comment,setComment]=useState(''),[position,setPosition]=useState<number|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[sent,setSent]=useState(false);
  const pending=useRef<FeedbackBody|null>(null),request=useRef<AbortController|null>(null);
  useEffect(()=>()=>request.current?.abort(),[]);
@@ -32,5 +32,6 @@ export function LyricsQualityFeedback({quality,pairId,title,artist,getPosition,g
  {position!==null&&<p className="metadata">{t('Позиция песни')}: {Math.floor(position/60000)}:{String(Math.floor(position/1000)%60).padStart(2,'0')}</p>}
  {error&&<ErrorState inline>{error}</ErrorState>}
  <Button type="submit" disabled={!rating||busy} busy={busy}>{t('Отправить оценку')}</Button></div>}
+ {onEdit&&!busy&&<Button variant="secondary" onClick={()=>{close();onEdit()}}>{t('Исправить текст и таймкоды')}</Button>}
  </BottomSheet>}</>;
 }
