@@ -50,7 +50,7 @@ test('logout with a stale Telegram launch offers a fresh native launch and never
  const reopen=page.getByRole('button',{name:'Открыть мини-приложение заново',exact:true});
  await expect(reopen).toBeVisible();expect(authCalls).toBe(2);
  await reopen.click();
- expect(await page.evaluate(()=>Reflect.get(window,'__freshMiniLinks'))).toEqual(['https://t.me/anyminusbot?startapp=profile&mode=fullscreen']);
+ expect(await page.evaluate(()=>Reflect.get(window,'__freshMiniLinks'))).toEqual(['https://t.me/anyminusbot?startapp=profile']);
  expect(authCalls).toBe(2);
  stale=false;
  await page.evaluate(()=>{const app=Reflect.get(window,'Telegram').WebApp;app.initData=app.initData.replace('hash=test-only','hash=fresh-launch')});

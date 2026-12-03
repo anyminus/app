@@ -4,7 +4,7 @@ import {mockApi} from './fixture';
 test('home app share uses the server-issued Telegram link and exposes the attribution notice',async({page})=>{
  await mockApi(page,'accepted');
  const code='0123456789abcdef0123456789abcdef';
- const url='https://t.me/anyminusbot?startapp=sh1_'+code+'&mode=fullscreen';
+ const url='https://t.me/anyminusbot?startapp=sh1_'+code;
  const requests:unknown[]=[];
  await page.route(/^https:\/\/[^/]+\/v1\/share\/prepare$/,async route=>{
   const req=route.request(),headers={'Access-Control-Allow-Origin':req.headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'content-type, authorization','Access-Control-Allow-Methods':'POST, OPTIONS'};
@@ -30,6 +30,6 @@ test('guest share exposes an ordinary link without inventing an attributed invit
  await page.goto('/#/home');
  await page.getByRole('button',{name:'Поделиться приложением',exact:true}).click();
  const sheet=page.getByRole('dialog',{name:'Поделиться приложением'});
- await expect(sheet.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue('https://t.me/anyminusbot?startapp&mode=fullscreen');
+ await expect(sheet.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue('https://t.me/anyminusbot?startapp');
  await expect(sheet.getByText('Обычная ссылка без статистики приглашений.')).toBeVisible();
 });

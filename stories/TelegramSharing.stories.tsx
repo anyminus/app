@@ -6,7 +6,7 @@ import {Share2,UserRound} from 'lucide-react';
 const meta={title:'Design System/Telegram sharing',component:AppShareSheet,decorators:[Story=><div className="app dark" style={{width:360,minHeight:520,padding:16}}><Story/></div>]} satisfies Meta<typeof AppShareSheet>;
 export default meta;
 const code='0123456789abcdef0123456789abcdef';
-const prepare=async()=>({code,url:'https://t.me/anyminusbot?startapp=sh1_'+code+'&mode=fullscreen',messageId:null,expiresAt:null});
+const prepare=async()=>({code,url:'https://t.me/anyminusbot?startapp=sh1_'+code,messageId:null,expiresAt:null});
 const report=async()=>({accepted:true});
 export const ShareInviteTracked:StoryObj<typeof meta>={args:{placement:'home',locale:'ru',token:'storybook-only',mode:'mini',onClose:()=>{},notify:()=>{},prepare,report}};
 export const ShareInviteGuest:StoryObj<typeof meta>={args:{...ShareInviteTracked.args,token:null}};

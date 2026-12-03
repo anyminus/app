@@ -5,17 +5,17 @@ import {parseTrackedShareStart} from './shareReferral.mjs';
 const idPattern=/^\d{1,20}$/;
 const prefix='am1_';
 /** @param {string} payload @returns {string|null} */
-export function miniAppRecordingPresetUrl(payload){return decodeRecordingPreset(payload)?'https://t.me/anyminusbot?startapp='+payload+'&mode=fullscreen':null;}
+export function miniAppRecordingPresetUrl(payload){return decodeRecordingPreset(payload)?'https://t.me/anyminusbot?startapp='+payload:null;}
 /** Encode only public navigation data, never a session, user ID or private data. @param {string} path @returns {string|null} */
 export function miniAppShareUrl(path){
  const route=parseRoute('#'+path);
  if(route.page==='track'&&idPattern.test(route.id)){
-  if(!route.settings&&route.time===undefined)return 'https://t.me/anyminusbot?startapp=track_'+route.id+'&mode=fullscreen';
+  if(!route.settings&&route.time===undefined)return 'https://t.me/anyminusbot?startapp=track_'+route.id;
  }else if(route.page!=='artist'||!route.id.trim()||route.id.length>500)return null;
  const payload=route.page==='track'?['t',route.id,route.settings??null,route.time??null]:['a',route.id,route.author_id??null];
  const encoded=prefix+btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(payload)))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
  if(encoded.length>512)return null;
- return 'https://t.me/anyminusbot?startapp='+encoded+'&mode=fullscreen';
+ return 'https://t.me/anyminusbot?startapp='+encoded;
 }
 /** Convert a public Telegram start parameter to an allowlisted, canonical SPA route. @param {unknown} value @returns {string|null} */
 export function miniAppStartPath(value){

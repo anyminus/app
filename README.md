@@ -10,7 +10,7 @@
 
 <p align="center">Любимые песни, караоке с оригинальной музыкой и собственные музыкальные видео — прямо в Telegram.</p>
 
-<p align="center"><a href="https://t.me/anyminusbot?startapp&amp;mode=fullscreen"><b>▶ Открыть AnyMinus в Telegram</b></a></p>
+<p align="center"><a href="https://t.me/anyminusbot?startapp"><b>▶ Открыть AnyMinus в Telegram</b></a></p>
 
 ---
 
@@ -40,7 +40,7 @@
 
 ## Как начать
 
-1. [Открой AnyMinus в Telegram](https://t.me/anyminusbot?startapp&mode=fullscreen).
+1. [Открой AnyMinus в Telegram](https://t.me/anyminusbot?startapp).
 2. Найди любимую песню и выбери караоке.
 3. Настрой звук, пой и записывай свои выступления.
 
@@ -55,7 +55,7 @@
 <p align="center"><b>Твоя песня. Твой голос. Твоё исполнение.</b></p>
 
 <p align="center">
-  <a href="https://t.me/anyminusbot?startapp&amp;mode=fullscreen"><b>Начать петь</b></a> ·
+  <a href="https://t.me/anyminusbot?startapp"><b>Начать петь</b></a> ·
   <a href="https://t.me/anyminusbot?start=support">Поддержка</a> ·
   <a href="docs/releases/v0.8.8.md">Что нового в 0.8.8</a>
 </p>

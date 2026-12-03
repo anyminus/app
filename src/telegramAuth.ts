@@ -375,7 +375,7 @@ export function useTelegramAuth(){
   // Only an explicit user action can request a new Telegram launch. A rejected
   // signed payload cannot be refreshed by reloading the same WebView.
   if(mode==='mini'&&!ref.current&&needsFreshLaunch&&rejectedLaunch.current===(launchSignature(miniInitData())??'')){
-   const target='https://t.me/anyminusbot?startapp='+(trackId&&/^\d{1,20}$/.test(trackId)?'track_'+trackId:'profile')+'&mode=fullscreen';
+   const target='https://t.me/anyminusbot?startapp='+(trackId&&/^\d{1,20}$/.test(trackId)?'track_'+trackId:'profile');
    const app=webApp();try{if(app?.openTelegramLink){app.openTelegramLink(target);return}}catch{}
    window.location.assign(target);return;
   }
