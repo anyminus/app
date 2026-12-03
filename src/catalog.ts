@@ -94,6 +94,56 @@ async function providerMetadata(id:string,signal:AbortSignal):Promise<LiveTrack>
  if(!match||!match.title.trim()||!match.artist.trim())throw Error(trUi('Метаданные песни недоступны'));
  return match;
 }
+// Resolve saved IDs together: scan ready catalog pages once, then request only
+// the remaining provider metadata. This path never queues karaoke or downloads media.
+export async function loadSavedTrackMetadata(ids:string[],parent:AbortSignal,onItems:(items:LiveTrack[])=>void,onFailure:(id:string)=>void,isKnown:(id:string)=>boolean){
+ const pending=new Set(ids.filter(id=>isTrackId(id)&&!isKnown(id)));
+ if(!pending.size||parent.aborted)return;
+ const controller=new AbortController(),signal=controller.signal;
+ const abort=()=>controller.abort(parent.reason);
+ parent.addEventListener('abort',abort,{once:true});if(parent.aborted)abort();
+ const deadline=window.setTimeout(()=>controller.abort(),45000);
+ let limited=false;
+ const publish=(items:LiveTrack[])=>{
+  if(signal.aborted)return;
+  const matches=items.filter(t=>pending.has(t.providerTrackId)&&t.title.trim()&&t.artist.trim()&&!t.metadataUnavailable);
+  for(const t of matches)pending.delete(t.providerTrackId);
+  if(matches.length)onItems(matches);
+ };
+ try{
+  try{
+   await boundedRead(async local=>{
+    let cursor:string|null=null;const seen=new Set<string>();
+    for(let page=0;page<12&&pending.size;page++){
+     const raw=await api.catalog(cursor,local);
+     if(local.aborted||signal.aborted)return;
+     publish(normalizeTracks(raw,true) as LiveTrack[]);
+     const next=raw.nextCursor;
+     if(!isTrackId(next)||seen.has(next))break;
+     seen.add(next);cursor=next;
+    }
+   },signal,5000,'/demo/catalog');
+  }catch(e){if(e instanceof ApiError&&e.status===429)limited=true}
+  const missing=[...pending];let index=0;
+  async function worker(){
+   while(!signal.aborted&&!limited&&index<missing.length){
+    const id=missing[index++];
+    if(isKnown(id)){pending.delete(id);continue}
+    try{
+     const track=await retryRead(()=>boundedRead(local=>providerMetadata(id,local),signal,10000),signal);
+     publish([track]);
+    }catch(e){
+     if(e instanceof ApiError&&e.status===429)limited=true;
+     if(!signal.aborted&&!parent.aborted&&!limited){pending.delete(id);onFailure(id)}
+    }
+   }
+  }
+  await Promise.all(Array.from({length:Math.min(3,missing.length)},()=>worker()));
+ }finally{
+  clearTimeout(deadline);parent.removeEventListener('abort',abort);
+  if(!parent.aborted)for(const id of pending)if(!isKnown(id))onFailure(id);
+ }
+}
 export async function recoverTrackMetadata(id:string,signal:AbortSignal):Promise<LiveTrack>{
  if(!isTrackId(id))throw Error(trUi('Песня не найдена'));
  // Prefer the stored catalog; the provider is a fallback.
