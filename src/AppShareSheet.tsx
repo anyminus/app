@@ -68,6 +68,13 @@ export function ShareInviteActions({placement,locale,token,mode,trackId=null,onD
     return;
    }catch{settled=true;clearTimeout(sendTimer.current);inSend.current=false;setSending(false)}
   }
+  // Preserve the OS share sheet for plain links, including guests and older SDKs.
+  // Its resolution is not proof of Telegram delivery, so do not report a send.
+  if(typeof navigator.share==='function'){
+   inSend.current=true;setSending(true);
+   void navigator.share({title:'AnyMinus Karaoke',url}).then(()=>{if(mounted.current)onDone()}).catch(()=>{/* user cancelled or OS rejected the share */}).finally(()=>{inSend.current=false;if(mounted.current)setSending(false)});
+   return;
+  }
   // The URL share dialog has no reliable send callback. Never record a sent message from it.
   const telegramUrl='https://t.me/share/url?url='+encodeURIComponent(url);
   if(mode==='mini'&&typeof native?.openTelegramLink==='function'){try{native.openTelegramLink(telegramUrl);return}catch{}}

@@ -250,7 +250,7 @@ test('ready artist row retains confirmed timed lyrics after a partial catalog re
 test('unknown lyric capability does not hide the create action or prevent explicit row enqueue',async({page})=>{
  const mock=await mockApi(page,'accepted');const headers={'Access-Control-Allow-Origin':'*'};
  await page.route(/^https:\/\/[^/]+\/demo\/artists\/popular(?:\?|$)/,r=>r.fulfill({json:{artistId:'42',name:'Test',items:[{providerTrackId:'107',title:'Unknown capability song',artist:'Test',durationMs:8000},{providerTrackId:'106',title:'Confirmed absent song',artist:'Test',durationMs:8000,providerLyricsFormat:'NONE'}],nextCursor:null},headers}));
- await page.route(/^https:\/\/[^/]+\/demo\/karaoke\/status(?:\?|$)/,r=>r.fulfill({json:{state:mock.enqueued?'queued':'none'},headers}));
+ await page.route(/^https:\/\/[^/]+\/demo\/karaoke\/status(?:\?|$)/,r=>{const cors={'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'authorization, content-type','Access-Control-Allow-Methods':'GET, OPTIONS'};return r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:cors}):r.fulfill({json:{state:mock.enqueued?'queued':'none'},headers:cors})});
  await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён',{exact:true})).toHaveClass('ds-visually-hidden');
  await page.evaluate(()=>{location.hash='#/artist/Test?author_id=42'});
  const row=page.locator('.track-row').filter({hasText:'Unknown capability song'}),action=row.getByRole('button',{name:'Создать караоке',exact:true});
