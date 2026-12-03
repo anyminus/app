@@ -180,3 +180,18 @@ test('existing tracked share story supports public artist and playback navigatio
   await expect(page.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue('https://t.me/anyminusbot?startapp=sh2_'+code+'_'+navigation);
  }
 });
+
+test('video result story sends file and invitation only after explicit native share action',async({page})=>{
+ await page.addInitScript(()=>{
+  Object.defineProperty(navigator,'canShare',{configurable:true,value:(data:ShareData)=>!!data.files?.length&&typeof data.url==='string'});
+  Object.defineProperty(navigator,'share',{configurable:true,value:async(data:ShareData)=>{Reflect.set(window,'__videoInviteShare',{url:data.url,file:data.files?.[0]?.name})}});
+ });
+ const index=await (await page.request.get('/storybook/index.json')).json();
+ const entry=Object.values(index.entries).find((e:any)=>e.type==='story'&&e.id==='design-system-telegram-sharing--share-invite-video-entry') as {id:string}|undefined;expect(entry).toBeTruthy();
+ await page.goto('/storybook/iframe.html?id='+entry!.id+'&viewMode=story');
+ await page.getByRole('button',{name:'Поделиться песней',exact:true}).click();
+ const button=page.getByRole('button',{name:'Поделиться видео со ссылкой'});await expect(button).toBeVisible();
+ expect(await page.evaluate(()=>Reflect.get(window,'__videoInviteShare'))).toBeUndefined();
+ await button.click();
+ await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__videoInviteShare'))).toEqual({url:'https://t.me/anyminusbot?startapp=sh1_0123456789abcdef0123456789abcdef_t_520',file:'fixture.mp4'});
+});

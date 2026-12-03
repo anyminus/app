@@ -431,3 +431,21 @@ test('extended Telegram invitations preserve public artist and playback targets 
  assert.equal(trackedShareUrl(code,null,privatePath),null);
  assert.equal(miniAppStartPath('sh2_'+code+'_'+privatePath),null);
 });
+
+import {validStoryMediaUrl,supportsStoryShare,requestStoryEditor,canShareVideoLink} from '../src/shareReferral.mjs';
+test('story editor is limited to approved public asset and canonical invitation; no posting confirmation',()=>{
+ const code='0123456789abcdef0123456789abcdef',url=trackedShareUrl(code),media='https://anyminus.github.io/app/brand/story-v1.jpg';
+ const calls=[],native={isVersionAtLeast:v=>v==='7.8',shareToStory:(...args)=>calls.push(args)};
+ assert.equal(validStoryMediaUrl(media),media);
+ for(const x of ['http://anyminus.github.io/app/a.jpg','https://other.invalid/app/a.mp4','https://anyminus.github.io/app/a.jpg?key=private','blob:video'])assert.equal(validStoryMediaUrl(x),null);
+ assert.equal(supportsStoryShare(native,media),true);
+ assert.equal(requestStoryEditor(native,media,url),true);assert.equal(calls.length,1);assert.equal(calls[0][1].widget_link.url,url);
+ assert.equal(requestStoryEditor(native,media,'https://evil.invalid'),false);
+ assert.equal(requestStoryEditor({...native,isVersionAtLeast:()=>false},media,url),false);
+ assert.equal(calls.length,1);
+});
+test('combined file and link capability is feature-detected and rejects unavailable native share',()=>{
+ const file=new File(['fixture'],'a.mp4',{type:'video/mp4'}),url=trackedShareUrl('0123456789abcdef0123456789abcdef');
+ const nav={share:async()=>{},canShare:x=>x.files[0]===file&&x.url===url};
+ assert.equal(canShareVideoLink(nav,file,url),true);assert.equal(canShareVideoLink({},file,url),false);assert.equal(canShareVideoLink({...nav,canShare:()=>false},file,url),false);
+});
