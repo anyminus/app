@@ -272,7 +272,8 @@ function AppContent({telegram,query,setQuery}:{telegram:ReturnType<typeof useTel
  }
  async function queueFromRow(t:LiveTrack){
   const id=t.providerTrackId;
-  if(!api||!isTrackId(id)||t.pairOperationId||(t.providerLyricsFormat==='NONE'&&t.externalLyricsEligible!==true)||queueLocks.current.has(id)||karaokeNotices[id]?.state==='waiting')return;
+  if(!api||!isTrackId(id)||t.pairOperationId||queueLocks.current.has(id)||karaokeNotices[id]?.state==='waiting')return;
+  if(!t.providerLyricsFormat||t.providerLyricsFormat==='NONE'){open(t);return}
   if(!telegram.getToken()){setAuthRequired(id);return}
   queueLocks.current.add(id);setQueueBusy(old=>({...old,[id]:true}));setQueueErrors(old=>({...old,[id]:''}));
   const signal=AbortSignal.timeout(25000);

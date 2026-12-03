@@ -3,7 +3,7 @@ import {KaraokeReadyStatus,ProviderLyricsStatus} from '../src/components';
 import {LyricsProposalHistory} from '../src/LyricsProposalHistory';
 import {LyricsStudio} from '../src/LyricsStudio';
 import {LyricsQualityFeedback} from '../src/LyricsQualityFeedback';
-import {LyricsPreparationStatus} from '../src/LyricsPreparationStatus';
+import {ExternalLyricsBetaNotice,LyricsPreparationStatus,type ExternalLyricsBetaState} from '../src/LyricsPreparationStatus';
 const meta={title:'Player/Lyrics preparation',component:KaraokeReadyStatus,decorators:[Story=><div className="app dark" style={{width:320,minHeight:0,padding:12}}><Story/></div>]} satisfies Meta<typeof KaraokeReadyStatus>;
 export default meta;
 export const States:StoryObj<typeof meta>={args:{format:'TEXT'},render:()=> <div style={{display:'grid',gap:12}}><KaraokeReadyStatus format="TEXT" announce/><KaraokeReadyStatus format="LRC"/><KaraokeReadyStatus format="NONE"/><div><ProviderLyricsStatus format="TEXT" createLabel/><ProviderLyricsStatus format="LRC" createLabel/></div></div>};
@@ -20,3 +20,6 @@ export const StudioLight:StoryObj<typeof meta>={...Studio,decorators:[Story=><di
 
 export const ProposalHistory:StoryObj<typeof meta>={args:{format:'LRC'},render:()=> <LyricsProposalHistory getToken={()=>'storybook'} load={async()=>({items:[{id:'00000000-0000-4000-8000-000000000001',parentRevision:'00000000-0000-4000-8000-000000000002',trackId:'123',proposalState:'accepted',active:true,createdAt:'2026-01-01T10:00:00Z'},{id:'00000000-0000-4000-8000-000000000003',parentRevision:'00000000-0000-4000-8000-000000000002',trackId:'124',proposalState:'pending',active:false,createdAt:'2026-01-02T10:00:00Z'}]})} onClose={()=>{}} onTrack={()=>{}} trackTitle={id=>'Demo '+id}/>};
 export const ProposalHistoryLight:StoryObj<typeof meta>={...ProposalHistory,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};
+
+export const ExternalTextBeta:StoryObj<typeof meta>={args:{format:'TEXT'},render:()=> <div style={{display:'grid',gap:12}}>{(['checking','found','not_found','unavailable','disabled'] as ExternalLyricsBetaState[]).map(state=><section key={state} data-beta-state={state}><ExternalLyricsBetaNotice state={state} onRetry={()=>{}}/></section>)}</div>};
+export const ExternalTextBetaLight:StoryObj<typeof meta>={...ExternalTextBeta,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};

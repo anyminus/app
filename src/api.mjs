@@ -82,6 +82,8 @@ export function createDemoApi(origin,fetcher=fetch){
  profileIdentity:(token,patch,signal)=>{if(!token)throw new ApiError(401,0,'/v1/profile/identity');return call('/v1/profile/identity',{method:patch===null?'GET':'POST',...(patch===null?{}:{body:patch}),token,signal})},
  recordingAudioPreferences:(token,patch,signal)=>call('/v1/profile/recording-audio',{method:patch===null?'GET':'POST',...(patch===null?{}:{body:{patch}}),token,signal}),
  telegramExchange:(code,state,verifier,signal)=>call('/v1/auth/telegram/exchange',{method:'POST',body:{code,state,verifier},signal}),
+ /** @param {string} id @param {string} token @param {AbortSignal} [signal] */
+ lyricsPreflight:(id,token,signal)=>call('/demo/track-metadata/'+encodeURIComponent(id)+'?lyricsPreflight=1',{token,signal}),
  metadata:(id,token,signal,verifyLyrics=false)=>call('/demo/track-metadata/'+encodeURIComponent(id)+(verifyLyrics?'?verifyLyrics=1':''),{token,signal}),
  lyrics:(id,durationMs,signal,telegramToken)=>call('/demo/lyrics',{query:{id,format:'LRC',durationMs},signal,token:telegramToken}),
  /** @param {string[]} trackIds @param {string} token @param {AbortSignal} [signal] */
