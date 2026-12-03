@@ -74,7 +74,7 @@ export function LiveCatalog({onOriginal,originalPlaying,originalActive,onKaraoke
  const [videoMode,setVideoMode]=useState(false);const [videoControl,setVideoControl]=useState<VideoControlState>({phase:'idle',blocked:true});const videoAccount=useRef(recordingAccountToken);if(!videoMode)videoAccount.current=recordingAccountToken;const videoLock=useRef(false);const videoTransport=useRef<VideoTransport|null>(null);const [videoTransportReady,setVideoTransportReady]=useState(false);const videoSeekReady=useRef(false);const seekEpoch=useRef(0);const videoSeekRevision=useRef(0);const seekPending=useRef(0);
  const [pitch,setPitch]=useState(startingPlayback.pitch);const [speed,setSpeed]=useState(startingPlayback.speed);const [pitchBusy,setPitchBusy]=useState(false);const [pitchAvailable,setPitchAvailable]=useState(false);const pitchLock=useRef(false);
  const token=useRef<{value:string;expires:number}|null>(null);const audio=useRef<RemoteAudio|null>(null);const selectionAbort=useRef<AbortController|null>(null);const polling=useRef<number>(0);const playLock=useRef(false);const selectionVersion=useRef(0);const opening=useRef(false);const recoveringPlayback=useRef(false);const mixerRef=useRef(mixer);mixerRef.current=mixer;
- function showError(e:unknown){if(e instanceof Error&&'apiCode' in e){if(e.apiCode==='external_lyrics_not_found'||e.apiCode==='external_lyrics_beta_disabled'||e.apiCode==='external_lyrics_unavailable'||e.apiCode==='lyrics_preflight_unavailable'){setExternalPreflight(e.apiCode==='external_lyrics_not_found'?'not_found':e.apiCode==='external_lyrics_beta_disabled'?'disabled':'unavailable');setError('');return}}if(e instanceof Error&&'status' in e&&e.status===401){token.current=null;api.invalidateAuth()}setError(e instanceof Error?e.message+('apiCode' in e&&typeof e.apiCode==='string'?' ('+e.apiCode+')':''):trUi('API недоступен'));}
+ function showError(e:unknown){if(e instanceof Error&&'apiCode' in e){if(e.apiCode==='external_lyrics_not_found'||e.apiCode==='external_lyrics_beta_disabled'||e.apiCode==='external_lyrics_unavailable'||e.apiCode==='lyrics_preflight_unavailable'){setExternalPreflight(e.apiCode==='external_lyrics_not_found'?'not_found':e.apiCode==='external_lyrics_beta_disabled'?'disabled':'unavailable');if(previewFormat==='NONE'){setError('')}else{setError(trUi('Не удалось проверить возможность создания караоке. Попробуйте ещё раз.'))}return}}if(e instanceof Error&&'status' in e&&e.status===401){token.current=null;api.invalidateAuth()}setError(e instanceof Error?e.message+('apiCode' in e&&typeof e.apiCode==='string'?' ('+e.apiCode+')':''):trUi('API недоступен'));}
  useEffect(()=>()=>{selectionVersion.current++;selectionAbort.current?.abort();clearTimeout(polling.current);audio.current?.dispose();token.current=null},[]);
  async function session(signal:AbortSignal){if(!api)throw Error(trUi('Нет API'));const authenticated=getTelegramToken();if(authenticated)return authenticated;if(token.current&&token.current.expires>Date.now()+30000)return token.current.value;const r=await api.auth(signal);if(typeof r.accessToken!=='string'||!Number.isFinite(r.expiresIn)||r.expiresIn<=0)throw Error(trUi('Некорректный ответ авторизации'));token.current={value:r.accessToken,expires:Date.now()+r.expiresIn*1000};return token.current.value;}
  function warmAudio(){if(audio.current)return audio.current;if(originalActive)return null;const a=new RemoteAudio();try{a.prepare();audio.current=a;return a}catch{a.dispose();return null}}
@@ -135,12 +135,12 @@ export function LiveCatalog({onOriginal,originalPlaying,originalActive,onKaraoke
    const key=await session(c.signal);const meta=await api.lyricsPreflight(selected.providerTrackId,key,c.signal);
    if(disposed||c.signal.aborted)return;
    if(meta?.providerTrackId!==selected.providerTrackId)throw Error('track identity');
-   const format=providerLyricsHint(meta);
-   if(format){setPreviewFormat(format);onProviderLyricsResolved?.(format)}
+   const format=meta.providerLyricsFormat==='LRC'||meta.providerLyricsFormat==='TEXT'||meta.providerLyricsFormat==='NONE'?meta.providerLyricsFormat:providerLyricsHint(meta);
+   if(format){setPreviewFormat(format);if(format!=='NONE'||selected.providerLyricsFormat==='NONE')onProviderLyricsResolved?.(format)}
    if(format==='NONE'){
     const state=meta.externalLyricsPreflight;
     setExternalPreflight(state==='found'&&meta.externalLyricsEligible===true?'found':state==='not_found'||state==='disabled'?state:'unavailable');
-   }else if(!format)setExternalPreflight('unavailable');
+   }else if(!format){setPreviewFormat(undefined);setExternalPreflight('unavailable')}
   }catch{if(!disposed)setExternalPreflight('unavailable')}finally{clearTimeout(deadline);if(!disposed)setPreviewChecking(false)}})();
   return()=>{disposed=true;c.abort();clearTimeout(deadline)};
  },[selected.providerTrackId,selected.pairOperationId,selected.providerLyricsFormat,job?.state,preflightRetry]);

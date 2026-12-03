@@ -292,9 +292,9 @@ function AppContent({telegram,query,setQuery}:{telegram:ReturnType<typeof useTel
    let next=normalizeJob(await api.status(id,token,signal));
    let track=t;
    if(next.state==='none'||canRetryKaraoke(next)){
-    if(!track.durationMs&&!(next.state==='failed'&&next.jobId)){const meta=await api.metadata(id,token,signal);if(meta?.providerTrackId!==id)throw Error(trUi('Некорректные метаданные песни'));const hint=providerLyricsHint(meta);if(hint==='NONE'&&meta.externalLyricsEligible!==true){remember([{...track,providerLyricsFormat:'NONE',externalLyricsEligible:false}]);throw Error(trUi('Текст отсутствует'))}track={...track,durationMs:meta.durationMs,title:meta.title,artist:meta.artist,providerLyricsFormat:hint??track.providerLyricsFormat,externalLyricsEligible:meta.externalLyricsEligible===true};}
+    if(!track.durationMs&&!(next.state==='failed'&&next.jobId)){const meta=await api.metadata(id,token,signal);if(meta?.providerTrackId!==id)throw Error(trUi('Некорректные метаданные песни'));const hint=providerLyricsHint(meta);if(hint==='NONE'){open({...track,providerLyricsFormat:'NONE',externalLyricsEligible:false});return}track={...track,durationMs:meta.durationMs,title:meta.title,artist:meta.artist,providerLyricsFormat:hint??track.providerLyricsFormat,externalLyricsEligible:meta.externalLyricsEligible===true};}
     if(telegramToken!==null&&telegram.getToken()!==token)throw Error(trUi('Войдите через Telegram снова'));
-    if(track.providerLyricsFormat==='NONE'&&next.externalLyricsEligible!==true){remember([{...track,externalLyricsEligible:false}]);throw Error(trUi('Текст отсутствует'))}
+    if(track.providerLyricsFormat==='NONE'){open({...track,externalLyricsEligible:false});return}
     next=await submitKaraoke(api,next,track,token,signal);
    }
    if(next.state==='queued'||next.state==='running'){watchKaraoke(track);return}
