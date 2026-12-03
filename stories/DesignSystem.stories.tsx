@@ -1,6 +1,7 @@
 import {keepTitleWords} from '../src/titleTypography.mjs';
 import {useLayoutEffect,useRef,useState} from 'react';
 import {SongEndPanel} from '../src/SongEndPanel';
+import {SavedTrackPlaceholder} from '../src/SavedTrackPlaceholder';
 import {ContextHelp} from '../src/ContextHelp';
 import {AvatarCropEditor} from '../src/AvatarCropEditor';
 import {ProfileIdentityEditor} from '../src/ProfileIdentityEditor';
@@ -128,3 +129,7 @@ export const SliderRangesLight:StoryObj<typeof meta>={...SliderRanges,decorators
 function PlayerTransportExample(){const [mixer,setMixer]=useState(true),[liked,setLiked]=useState(false),[playing,setPlaying]=useState(false);return <div className="karaoke-dock" style={{position:'static'}}><div className="karaoke-transport"><div className="transport-side transport-left"><IconButton label="Mixer" aria-expanded={mixer} onClick={()=>setMixer(v=>!v)}><MicVocal size={21}/></IconButton></div><button type="button" className="play-main" aria-label={playing?'Pause':'Play'} onClick={()=>setPlaying(v=>!v)}>{playing?<Pause fill="currentColor"/>:<Play fill="currentColor"/>}</button><div className="transport-side transport-right"><IconButton label="Favorite" active={liked} onClick={()=>setLiked(v=>!v)}><Heart size={19} fill={liked?'currentColor':'none'}/></IconButton><IconButton label="Share"><Share2 size={18}/></IconButton></div></div></div>}
 export const PlayerTransport:StoryObj<typeof meta>={args:{title:'Karaoke transport',children:<PlayerTransportExample/>}};
 export const PlayerTransportLight:StoryObj<typeof meta>={...PlayerTransport,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};
+
+function SavedTrackRecoveryExample(){const [failed,setFailed]=useState(true);return <><TrackRowLayout artwork={<div style={{width:52,height:52,borderRadius:12,background:'var(--raised)'}}/>} actions={<IconButton label="Favorite"><Heart/></IconButton>}><button className="track-title">Song title</button><span className="metadata">Artist</span></TrackRowLayout><SavedTrackPlaceholder/><SavedTrackPlaceholder failed={failed} onRetry={()=>setFailed(false)}/></>}
+export const SavedTrackRecovery:StoryObj<typeof meta>={args:{title:'Saved songs · loading and recovery',children:<SavedTrackRecoveryExample/>}};
+export const SavedTrackRecoveryLight:StoryObj<typeof meta>={...SavedTrackRecovery,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};

@@ -12,6 +12,10 @@ Owner decision: the account card heading is the saved `@username`, not the displ
 
 The owner's final screenshot clarification supersedes username-only presentation: use the editable display name as the primary heading, with the saved `@username` below in muted secondary typography, aligned to the same leading edge. Hide the username row when unset. Center the two-line identity block beside the existing 64px avatar; retain the compact 16px button spacing and visually hidden routine statuses. Errors and recovery controls remain visible. Storybook/E2E updated; verification pending.
 
+## Saved-song metadata recovery (0.8.8 Unreleased, 2026-12-03)
+
+Favorites, performance history and playlist rows reuse existing TrackSkeleton, ErrorState and Button components while a saved track's title/artist is unavailable. Render one placeholder per unresolved position, never a numeric ID; keep already cached rows and history dates visible. Localized error/retry is shown after bounded reads fail; retry is disabled while the current queue is active. Storybook: SavedTrackRecovery and SavedTrackRecoveryLight. E2E: guest cold cache, transient/permanent failure, manual retry, persistence, duplicate history IDs and playlist order. Verification and new baseline capture pending.
+
 ## Principles
 
 Keep the lavender brand and dark/light palette. Borrow clear hierarchy and grouped lists from Apple HIG and selected-state indicators and semantic tokens from Material Design 3. Keep visual effects inexpensive during audio and camera use. Preserve native Telegram controls.

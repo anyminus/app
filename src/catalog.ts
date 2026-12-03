@@ -11,6 +11,7 @@ export const originalCoverFor=(id:string,artist=false)=>originalArtworkUrl(origi
 export type ArtistCredit={author_id:string;name:string};
 export type LiveTrack={readyObserved?:boolean;providerLyricsFormat?:'TEXT'|'LRC'|'NONE';lyricsFormat?:'TEXT'|'LRC'|'NONE'|null;providerTrackId:string;title:string;artist:string;artistCredits?:ArtistCredit[];durationMs:number|null;pairOperationId:string|null;metadataUnavailable?:boolean;coverUrl?:string|null};
 export function isTrackId(id:unknown):id is string{return typeof id==='string'&&/^\d{1,20}$/.test(id)}
+export function hasTrackMetadata(track:LiveTrack|undefined|null):track is LiveTrack{return !!track&&!track.metadataUnavailable&&typeof track.title==='string'&&!!track.title.trim()&&typeof track.artist==='string'&&!!track.artist.trim()}
 export function useCatalog(query:string|null,artist:string|null=null,authorId?:string,onSearchRequest?:(query:string)=>void,getTelegramToken?:()=>string|null){
  const [items,setItems]=useState<LiveTrack[]>([]),[cursor,setCursor]=useState<string|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(false),[retry,setRetry]=useState(0);
  const [artists,setArtists]=useState<ArtistCredit[]>([]);
@@ -87,12 +88,39 @@ async function findCatalogTrack(id:string,parent:AbortSignal,maxPages=8):Promise
  }
  }finally{clearTimeout(timeout);parent.removeEventListener('abort',abort)}
 }
+async function readProviderMetadata(id:string,token:string,signal:AbortSignal):Promise<LiveTrack>{
+ const raw=await api.metadata(id,token,signal);
+ const match=normalizeTracks({items:[{...raw,providerTrackId:id}]})[0] as LiveTrack|undefined;
+ if(!hasTrackMetadata(match))throw Error(trUi('Метаданные песни недоступны'));
+ return match;
+}
 async function providerMetadata(id:string,signal:AbortSignal):Promise<LiveTrack>{
  const auth=await api.auth(signal);
- const raw=await api.metadata(id,auth.accessToken,signal);
- const match=normalizeTracks({items:[{...raw,providerTrackId:id}]})[0] as LiveTrack|undefined;
- if(!match||!match.title.trim()||!match.artist.trim())throw Error(trUi('Метаданные песни недоступны'));
- return match;
+ return readProviderMetadata(id,auth.accessToken,signal);
+}
+// Public song metadata is independent of Telegram profile authentication.
+// Hydrate unique missing IDs through one shared demo session, with at most
+// three concurrent requests. Do not scan the ready catalog separately per ID.
+let savedMetadataRetryAt=0;
+export async function loadSavedTrackMetadata(ids:string[],signal:AbortSignal,needsTrack:(id:string)=>boolean,onTrack:(track:LiveTrack)=>void,onFailure:(id:string)=>void):Promise<void>{
+ const pending=[...new Set(ids)].filter(id=>isTrackId(id)&&needsTrack(id));
+ if(!pending.length||signal.aborted)return;
+ let index=0,limited=false;
+ function fail(id:string){if(!signal.aborted&&needsTrack(id))onFailure(id)}
+ function limit(error:unknown){if(error instanceof ApiError&&error.status===429){limited=true;savedMetadataRetryAt=Math.max(savedMetadataRetryAt,Date.now()+Math.max(1000,Number(error.retryAfter)||30000))}}
+ if(Date.now()<savedMetadataRetryAt){pending.forEach(fail);return}
+ let token:string;
+ try{token=(await retryRead(()=>api.auth(signal),signal)).accessToken}
+ catch(error){limit(error);pending.forEach(fail);return}
+ async function worker(){
+  while(!signal.aborted&&!limited&&index<pending.length){
+   const id=pending[index++];if(!needsTrack(id))continue;
+   try{const track=await boundedRead(local=>retryRead(()=>readProviderMetadata(id,token,local),local),signal,10000);if(!signal.aborted)onTrack(track)}
+   catch(error){if(signal.aborted)return;limit(error);fail(id)}
+  }
+ }
+ await Promise.all(Array.from({length:Math.min(3,pending.length)},()=>worker()));
+ if(limited&&!signal.aborted)pending.slice(index).forEach(fail);
 }
 export async function recoverTrackMetadata(id:string,signal:AbortSignal):Promise<LiveTrack>{
  if(!isTrackId(id))throw Error(trUi('Песня не найдена'));

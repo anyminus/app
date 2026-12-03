@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Hydrate missing saved-song metadata without requiring a Telegram session, using one demo session, deduplicated IDs, up to three concurrent bounded reads and one retry for transient failures. Reuse local metadata snapshots; show skeletons and localized recovery instead of numeric track IDs in favorites, history and playlists, preserving order and dates. Storybook and E2E cases added; build, visual baselines and deployment not yet verified.
+
 - Prepare user-initiated Telegram referral sharing from the home header, profile, normal song sharing and song completion. Preserve existing links with playback settings; show explicit untracked fallback if no referral is issued. Add native prepared-message support and signed-launch attribution client. Artwork/campaign approval, source builds, runtime and real-device validation pending; no new formal release.
 
 - Refine glass navigation per owner feedback: shorten the full motion from 570 to 400ms, eliminate the extra final bounce and use continuous shape-preserving cubic interpolation for smoother settling. Keep the existing glass treatment and navigation geometry. CI/device comparison pending.
