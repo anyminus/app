@@ -292,6 +292,7 @@ function AppContent({telegram,query,setQuery}:{telegram:ReturnType<typeof useTel
    throw Error(trUi('Не удалось добавить в очередь. Попробуйте ещё раз.'));
   }catch(e){
    if(e instanceof Error&&'status' in e&&e.status===401){api.invalidateAuth();if(!telegram.getToken())setAuthRequired(id);else setQueueErrors(old=>({...old,[id]:trUi('Не удалось добавить в очередь. Попробуйте ещё раз.')}));return}
+   if(e instanceof Error&&'apiCode' in e&&['external_lyrics_not_found','external_lyrics_beta_disabled','external_lyrics_unavailable','lyrics_preflight_unavailable'].includes(String(e.apiCode))){setQueueErrors(old=>({...old,[id]:trUi(e.apiCode==='external_lyrics_not_found'||e.apiCode==='external_lyrics_beta_disabled'?'Создание караоке для этой песни пока недоступно.':'Не удалось проверить возможность создания караоке. Попробуйте ещё раз.')}));return}
    setQueueErrors(old=>({...old,[id]:e instanceof Error&&e.message===trUi('Текст отсутствует')?e.message:trUi('Не удалось добавить в очередь. Попробуйте ещё раз.')+(e instanceof Error&&'apiCode' in e&&typeof e.apiCode==='string'?' ('+e.apiCode+')':'')}));
   }finally{queueLocks.current.delete(id);setQueueBusy(old=>{const next={...old};delete next[id];return next})}
  }
