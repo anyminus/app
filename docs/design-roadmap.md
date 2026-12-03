@@ -340,3 +340,6 @@ The owner approved a dark app-matched base (#101019, existing .app --base) with 
 - Объединённое обновление только ранее согласованных эталонов SliderRanges, SliderRangesLight, CanvasLyricMotion, CanvasLyricMotionCompact, VideoCaptureLayout, VideoCaptureLayoutCompact, PlayerTransport, PlayerTransportLight. Сначала полный CI main, затем интеграция lyrics-unified-timed с новой успешной базой. Не отключать visual/E2E gates; без релиза.
 
 - CI #488: обе части E2E, Storybook и визуальная регрессия успешно пройдены. Ветка таймкодов интегрирует проверенную main, отдельная проверка PR и итоговый Pages deploy обязательны.
+
+## 03.12.2026 — приглашение после видеозаписи (0.8.8 Unreleased)
+- [~] Отдельная кнопка «Поделиться песней» в результатах видео; существующая отправка локального файла, сохранение и стемы не изменены. Storybook ShareInviteVideoEntry/ShareInviteVideoEntryLight и E2E проверяют открытие ссылки и сохранность результата. CI и физические устройства ещё не подтверждены.

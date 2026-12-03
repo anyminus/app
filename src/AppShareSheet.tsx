@@ -90,6 +90,10 @@ export function ShareInviteActions({placement,locale,token,mode,trackId=null,onD
   <Button variant="primary" busy={sending} disabled={busy||sending} onClick={send}><Share2 size={20}/>{trUi('Отправить в Telegram')}</Button>
  </>;
 }
+/** A separate invitation action: never uploads or attaches the recording. */
+export function VideoResultInvite({disabled,onShare}:{disabled?:boolean;onShare:()=>void}){
+ return <button type="button" className="video-result-invite" disabled={disabled} onClick={onShare}><Share2 size={16}/>{trUi('Поделиться песней')}</button>;
+}
 export function AppShareSheet(props:Omit<Props,'onDone'>&{onClose:()=>void}){
  const label=trUi('Поделиться приложением');
  return <BottomSheet label={label} onClose={props.onClose}>
