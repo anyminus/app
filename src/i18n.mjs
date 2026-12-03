@@ -1,6 +1,7 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+ "Текст будет найден или распознан автоматически.":["Lyrics will be found or transcribed automatically.","Der Liedtext wird automatisch gefunden oder transkribiert.","La letra se buscará o transcribirá automáticamente.","Οι στίχοι θα βρεθούν ή θα αναγνωριστούν αυτόματα."],
  "Оценить синхронизацию":["Rate synchronization","Synchronisation bewerten","Valorar sincronización","Αξιολόγηση συγχρονισμού"],
  "Сообщить об ошибке текста":["Report lyrics error","Textfehler melden","Informar de un error en la letra","Αναφορά λάθους στους στίχους"],
  "Оцените качество синхронизации":["Rate timing quality","Qualität der Synchronisation bewerten","Valora la sincronización","Αξιολογήστε τον συγχρονισμό"],

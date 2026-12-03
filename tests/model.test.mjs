@@ -418,3 +418,12 @@ test('quality metadata is preserved only for verified aligned revisions and feed
  const api=createDemoApi('https://api.example.test',async(url,init)=>{assert.equal(new URL(url).pathname,'/demo/lyrics-quality/feedback');assert.equal(init.method,'POST');assert.equal(init.headers.Authorization,'Bearer test-token');assert.deepEqual(JSON.parse(init.body),body);return Response.json({accepted:true})});
  assert.equal((await api.lyricsQualityFeedback(body,'test-token')).accepted,true);
 });
+
+test('NONE creation capability and preparation reason survive catalog and status normalization',()=>{
+ const t={providerTrackId:'123',title:'Synthetic',artist:'Demo',durationMs:2000,providerLyricsFormat:'NONE',externalLyricsEligible:true};
+ assert.equal(normalizeTracks({items:[t]})[0].externalLyricsEligible,true);
+ assert.equal(normalizeTracks({items:[{...t,karaokeStatus:{state:'ready',pairOperationId:'00000000-0000-4000-8000-000000000001',karaokeAvailable:false,karaokeUnavailableReason:'lyrics_generation_pending'}}]})[0].karaokeUnavailableReason,'lyrics_generation_pending');
+ assert.equal(normalizeJob({state:'none',externalLyricsEligible:false}).externalLyricsEligible,false);
+ assert.equal(normalizeJob({state:'none',externalLyricsEligible:'true'}).externalLyricsEligible,undefined);
+ assert.equal(normalizeJob({state:'ready',karaokeUnavailableReason:'lyrics_quality_blocked'}).karaokeUnavailableReason,'lyrics_quality_blocked');
+});
