@@ -180,7 +180,7 @@ import {appShareUrl,appShareTarget,miniAppShareUrl,miniAppStartPath,tryOpenExter
 test('Telegram Mini App share links keep public routes and optional playback settings',()=>{
  const preset={music:80,vocals:25,musicMuted:false,vocalsMuted:true,pitch:-2,speed:1.2};
  for(const path of [sharedTrackPath('123'),sharedTrackPath('123',preset),sharedTrackPath('123',null,39),sharedTrackPath('123',preset,0),artistPath('Дельфин','42'),artistPath('Океан Ельзи')]){
-  const url=new URL(miniAppShareUrl(path));assert.equal(url.origin,'https://t.me');assert.equal(url.pathname,'/anyminusbot');assert.equal(url.searchParams.get('mode'),'fullscreen');const start=url.searchParams.get('startapp');assert.match(start,/^[A-Za-z0-9_-]{1,512}$/);assert.equal(miniAppStartPath(start),path);
+  const url=new URL(miniAppShareUrl(path));assert.equal(url.origin,'https://t.me');assert.equal(url.pathname,'/anyminusbot');assert.equal(url.searchParams.has('mode'),false);const start=url.searchParams.get('startapp');assert.match(start,/^[A-Za-z0-9_-]{1,512}$/);assert.equal(miniAppStartPath(start),path);
  }
  assert.equal(miniAppStartPath('profile'),'/profile');assert.equal(miniAppStartPath('track_123'),'/track/123');
  for(const start of ['https://evil.test','track_123x','am1_bad','x'.repeat(513),'am1_'+btoa(JSON.stringify(['t','123',null,901])).replace(/=+$/,''),'am1_'+btoa(JSON.stringify(['a','name','bad'])).replace(/=+$/,'')])assert.equal(miniAppStartPath(start),null);
@@ -400,6 +400,21 @@ test('avatar encoding strips Safari EXIF, Photoshop and comment markers before u
 });
 
 test('explicit admin access uses existing profile without changing ordinary deep links',()=>{assert.deepEqual(parseRoute('#/admin-access'),{page:'profile',id:''});assert.deepEqual(parseRoute('#/profile'),{page:'profile',id:''});assert.equal(parseRoute('#/admin-access/other').page,'home')});
+
+import {parseTrackedShareStart,trackedShareUrl,normalizePreparedShare,plainShareUrl} from '../src/shareReferral.mjs';
+test('tracked sharing preserves public navigation and rejects noncanonical server links',()=>{
+ const code='0123456789abcdef0123456789abcdef';
+ const url=trackedShareUrl(code,'520');
+ assert.equal(url,'https://t.me/anyminusbot?startapp=sh1_'+code+'_t_520');
+ assert.equal(plainShareUrl(),'https://t.me/anyminusbot?startapp');
+ assert.deepEqual(normalizePreparedShare({code,url:url+'&mode=fullscreen',messageId:'old',expiresAt:100},'520',1000),{code,url,messageId:null,expiresAt:null});
+ assert.equal(normalizePreparedShare({code,url:url+'&mode=fullscreen&x=1'},'520'),null);
+ assert.deepEqual(parseTrackedShareStart('sh1_'+code+'_t_520'),{code,trackId:'520'});
+ assert.equal(parseTrackedShareStart('sh1_'+code+'_t_520?user=1'),null);
+ assert.equal(normalizePreparedShare({code,url:'https://example.com',messageId:null},'520'),null);
+ assert.deepEqual(normalizePreparedShare({code,url,messageId:'x',expiresAt:1},'520',2000),{code,url,messageId:null,expiresAt:null});
+ assert.equal(plainShareUrl('520'),'https://t.me/anyminusbot?startapp=track_520');
+});
 
  test('server-approved NONE-derived result preserves strict identity and timing checks',()=>{
  const p={state:'available',format:'LRC',source:'asr',timing:'line',timingOrigin:'aligned',reviewRequired:true,modelRevision:'a'.repeat(40),asrRevision:'c'.repeat(40),sourceBaseHash:'b'.repeat(64),generatedResultId:'00000000-0000-4000-8000-000000000001',sdkLyricsFormatAtGeneration:'NONE',generatedWithoutSdkText:true,reviewState:'works',feedbackRequired:false,text:'Synthetic line',lines:[{text:'Synthetic line',startMs:100,endMs:null,startOrigin:'aligned'}]};

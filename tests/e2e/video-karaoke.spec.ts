@@ -828,7 +828,7 @@ test('Mini App recording presets share and copy only Telegram launch links',asyn
  await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeEnabled();await page.getByRole('button',{name:'Настройки звука',exact:true}).click();
  await page.getByRole('button',{name:'Поделиться настройками звука',exact:true}).click();
  const input=page.getByRole('textbox',{name:'Ссылка на настройки звука',exact:true}),link=await input.inputValue(),url=new URL(link);
- expect(url.origin).toBe('https://t.me');expect(url.pathname).toBe('/anyminusbot');expect(url.searchParams.get('mode')).toBe('fullscreen');expect(url.searchParams.get('startapp')).toMatch(/^rp1_[A-Za-z0-9_-]+$/);
+ expect(url.origin).toBe('https://t.me');expect(url.pathname).toBe('/anyminusbot');expect(url.searchParams.has('mode')).toBe(false);expect(url.searchParams.get('startapp')).toMatch(/^rp1_[A-Za-z0-9_-]+$/);
  await expect(page.getByRole('textbox',{name:'Ссылка на настройки для Telegram',exact:true})).toHaveCount(0);
  await page.getByRole('button',{name:'Поделиться',exact:true}).click();await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__presetShared'))).toBe(link);
  await page.getByRole('button',{name:'Копировать ссылку',exact:true}).click();await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__presetCopied'))).toBe(link);

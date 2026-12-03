@@ -1,6 +1,14 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+ "Поделиться приложением":["Share app","App teilen","Compartir aplicación","Κοινοποίηση εφαρμογής"],
+ "Караоке прямо в Telegram":["Karaoke right in Telegram","Karaoke direkt in Telegram","Karaoke en Telegram","Καραόκε απευθείας στο Telegram"],
+ "Готовим ссылку для приглашения…":["Preparing your invite link…","Einladungslink wird vorbereitet…","Preparando el enlace de invitación…","Προετοιμασία συνδέσμου πρόσκλησης…"],
+ "Код приглашения в ссылке позволяет учесть, кто пригласил пользователя.":["The invite code in the link lets us attribute who invited a user.","Der Einladungscode im Link zeigt, wer einen Nutzer eingeladen hat.","El código de invitación del enlace permite identificar quién invitó al usuario.","Ο κωδικός πρόσκλησης στον σύνδεσμο επιτρέπει να καταγραφεί ποιος προσκάλεσε τον χρήστη."],
+ "Обычная ссылка без статистики приглашений.":["Standard link without invite analytics.","Standardlink ohne Einladungsstatistik.","Enlace normal sin estadísticas de invitación.","Απλός σύνδεσμος χωρίς στατιστικά προσκλήσεων."],
+ "Отправить в Telegram":["Send in Telegram","In Telegram senden","Enviar en Telegram","Αποστολή στο Telegram"],
+ "Сообщение отправлено":["Message sent","Nachricht gesendet","Mensaje enviado","Το μήνυμα στάλθηκε"],
+ "Не удалось открыть Telegram":["Could not open Telegram","Telegram konnte nicht geöffnet werden","No se pudo abrir Telegram","Δεν ήταν δυνατό το άνοιγμα του Telegram"],
  "Текст требует доработки":["Lyrics need correction","Text muss korrigiert werden","La letra necesita correcciones","Οι στίχοι χρειάζονται διόρθωση"],
  "Подготавливаем текст песни":["Preparing lyrics","Liedtext wird vorbereitet","Preparando la letra","Προετοιμασία στίχων"],
  "Разделить строку":["Split line","Zeile teilen","Dividir línea","Διαχωρισμός στίχου"],
