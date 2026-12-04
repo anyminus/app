@@ -11,10 +11,18 @@ function owner(hash,fallback='home'){
  if(page==='playlist')return 'playlists';
  return fallback;
 }
-export function createTabHistory(initialHash){
+export function createTabHistory(initialHash,restored=null){
  let current=clean(initialHash),active=owner(current);
  const stacks=Object.fromEntries(roots.map(tab=>[tab,[rootHash(tab)]]));
  if(current!==rootHash(active))stacks[active].push(current);
+ // Restore only the current tab's bounded route chain, and only for the
+ // exact current hash. Cold links and malformed snapshots keep the fallback.
+ if(restored&&restored.current===current&&roots.includes(restored.active)){
+  const s=restored.stack;
+  if(Array.isArray(s)&&s.length>=1&&s.length<=24&&s[0]===rootHash(restored.active)&&s.at(-1)===current&&s.every(h=>typeof h==='string'&&h.startsWith('#/')&&h.length<=8192)&&s.slice(1).every(h=>!roots.includes(parseRoute(h).page)&&owner(h,restored.active)===restored.active)){
+   active=restored.active;stacks[active]=s.slice();
+  }
+ }
  function trim(){const s=stacks[active];if(s.length>24)s.splice(1,s.length-24)}
  function leave(){
   const s=stacks[active];
@@ -24,6 +32,7 @@ export function createTabHistory(initialHash){
  return {
   get active(){return active},
   get current(){return current},
+  snapshot(){return {current,active,stack:stacks[active].slice()}},
   peek(){const s=stacks[active];return s.at(-2)??'#/home'},
   push(hash){
    const next=clean(hash);if(next===current)return current;
