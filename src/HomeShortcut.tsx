@@ -1,60 +1,76 @@
-import {useEffect,useState} from 'react';
+import {createContext,useContext,useEffect,useState,type ReactNode} from 'react';
 import {House} from 'lucide-react';
-import {Button,SettingsLink} from './design-system';
+import {BottomSheet,Button,SettingsLink} from './design-system';
 import {t as trUi} from './i18n.mjs';
 
 export type HomeScreenStatus='unsupported'|'unknown'|'added'|'missed';
 type Status=HomeScreenStatus|'checking';
 export type HomeShortcutSdk={isVersionAtLeast?:(version:string)=>boolean;checkHomeScreenStatus?:(callback:(status:HomeScreenStatus)=>void)=>void;addToHomeScreen?:()=>void;onEvent?:(event:string,callback:()=>void)=>void;offEvent?:(event:string,callback:()=>void)=>void};
 type Props={mode:'mini'|'checking'|'browser';sdk?:HomeShortcutSdk};
-const offerKey='anyminus:home-shortcut-offer-v1';
+// v1 recorded a display, not installation. Do not treat it as confirmation.
+const offerKey='anyminus:home-shortcut-offer-v2',addedKey='anyminus:home-shortcut-confirmed-v2';
+const memory=new Set<string>();
+function saved(key:string){try{return memory.has(key)||localStorage.getItem(key)==='1'}catch{return memory.has(key)}}
+function save(key:string){memory.add(key);try{localStorage.setItem(key,'1')}catch{}}
+
 function native():HomeShortcutSdk|undefined{return (window as Window & {Telegram?:{WebApp?:HomeShortcutSdk}}).Telegram?.WebApp}
 function supported(app:HomeShortcutSdk|undefined):app is HomeShortcutSdk & Required<Pick<HomeShortcutSdk,'checkHomeScreenStatus'|'addToHomeScreen'>>{
  try{return !!app&&typeof app.checkHomeScreenStatus==='function'&&typeof app.addToHomeScreen==='function'&&(!app.isVersionAtLeast||app.isVersionAtLeast('8.0'))}catch{return false}
 }
 function validStatus(value:unknown):value is HomeScreenStatus{return value==='unsupported'||value==='unknown'||value==='added'||value==='missed'}
-function useHomeShortcut({mode,sdk}:Props){
- const [status,setStatus]=useState<Status>('checking');
+function useNativeHomeShortcut({mode,sdk,refreshKey}:Props&{refreshKey?:string}){
+ const [status,setStatus]=useState<Status>('checking'),[confirmed,setConfirmed]=useState(()=>saved(addedKey));
  useEffect(()=>{
   if(mode!=='mini'){setStatus('unsupported');return}
   let active=true,sequence=0,timeout=0,probe=0,attempt=0,bound:HomeShortcutSdk|undefined;
-  const added=()=>{sequence++;window.clearTimeout(timeout);if(active)setStatus('added')};
+  const confirm=()=>{if(!sdk)save(addedKey);setConfirmed(true)};
+  const added=()=>{sequence++;window.clearTimeout(timeout);if(active){confirm();setStatus('added')}};
   function unbind(){try{bound?.offEvent?.('homeScreenAdded',added);bound?.offEvent?.('activated',check)}catch{}bound=undefined}
   function check(){
    if(!active)return;
    window.clearTimeout(timeout);window.clearTimeout(probe);
    const id=++sequence,app=sdk??native();
+   setStatus('checking');
    if(!supported(app)){
     if(!app?.checkHomeScreenStatus&&attempt++<20&&!sdk){probe=window.setTimeout(check,250);return}
     setStatus('unsupported');return
    }
    if(bound!==app){unbind();if(app.onEvent&&app.offEvent){bound=app;try{app.onEvent('homeScreenAdded',added);app.onEvent('activated',check)}catch{unbind()}}}
-   timeout=window.setTimeout(()=>{if(active&&id===sequence){sequence++;setStatus('unsupported')}},2500);
-   try{app.checkHomeScreenStatus(value=>{if(active&&id===sequence){window.clearTimeout(timeout);setStatus(validStatus(value)?value:'unsupported')}})}
-   catch{window.clearTimeout(timeout);if(active&&id===sequence)setStatus('unsupported')}
+   timeout=window.setTimeout(()=>{if(active&&id===sequence){sequence++;setStatus('unknown')}},2500);
+   try{app.checkHomeScreenStatus(value=>{if(active&&id===sequence){window.clearTimeout(timeout);if(value==='added')confirm();setStatus(validStatus(value)?value:'unknown')}})}
+   catch{window.clearTimeout(timeout);if(active&&id===sequence)setStatus('unknown')}
   }
   const visible=()=>{if(document.visibilityState==='visible')check()};
   check();window.addEventListener('focus',check);document.addEventListener('visibilitychange',visible);
   return()=>{active=false;sequence++;window.clearTimeout(timeout);window.clearTimeout(probe);window.removeEventListener('focus',check);document.removeEventListener('visibilitychange',visible);unbind()};
- },[mode,sdk]);
+ },[mode,sdk,refreshKey]);
  function request(){
   const app=sdk??native();
   if(mode!=='mini'||(status!=='missed'&&status!=='unknown')||!supported(app))return false;
   try{app.addToHomeScreen();return true}catch{return false}
  }
- return {status:mode==='mini'?status:'unsupported',request};
+ return {status:mode==='mini'?status:'unsupported' as const,request,confirmed};
 }
+const ShortcutContext=createContext<ReturnType<typeof useNativeHomeShortcut>|null>(null);
+// Mounted across all routes, for guests and authenticated Mini App users.
+export function HomeShortcutProvider({mode,refreshKey,children}:Props&{refreshKey:string;children:ReactNode}){
+ const value=useNativeHomeShortcut({mode,refreshKey});return <ShortcutContext.Provider value={value}>{children}</ShortcutContext.Provider>
+}
+function useHomeShortcut(props:Props){const shared=useContext(ShortcutContext);const local=useNativeHomeShortcut({...props,mode:shared?'browser':props.mode});return shared??local}
+
 export function ProfileHomeShortcut(props:Props){
  const {status,request}=useHomeShortcut(props),[failed,setFailed]=useState(false);
  if(status!=='missed'&&status!=='unknown')return null;
  return <><SettingsLink icon={<House size={20}/>} label={trUi('Добавить на главный экран')} onClick={()=>setFailed(!request())}/>{failed&&<p className="metadata" role="status">{trUi('Не удалось открыть добавление ярлыка. Попробуй ещё раз.')}</p>}</>
 }
-function mayOffer(persist:boolean){if(!persist)return true;try{return localStorage.getItem(offerKey)!=='1'}catch{return false}}
-export function HomeShortcutOffer({persist=true,...props}:Props&{persist?:boolean}){
- const {status,request}=useHomeShortcut(props),[eligible]=useState(()=>mayOffer(persist)),[dismissed,setDismissed]=useState(false),[failed,setFailed]=useState(false);
- const show=eligible&&!dismissed&&status==='missed';
- useEffect(()=>{if(show&&persist){try{localStorage.setItem(offerKey,'1')}catch{setDismissed(true)}}},[show,persist]);
+function mayOffer(persist:boolean){return !persist||(!saved(offerKey)&&!saved(addedKey))}
+export function HomeShortcutOffer({persist=true,presentation='inline',...props}:Props&{persist?:boolean;presentation?:'inline'|'sheet'}){
+ const {status,request,confirmed}=useHomeShortcut(props),[eligible]=useState(()=>mayOffer(persist)),[dismissed,setDismissed]=useState(false),[failed,setFailed]=useState(false);
+ const show=eligible&&!dismissed&&(!persist||!confirmed)&&(status==='missed'||status==='unknown');
+ useEffect(()=>{if(show&&persist)save(offerKey)},[show,persist]);
  if(!show)return null;
  const title=trUi('Твоё караоке всегда под рукой');
- return <section className="home-shortcut-prompt" aria-label={title}><strong>{title}</strong><p className="metadata">{trUi('Добавь AnyMinus на главный экран телефона, чтобы открывать его одним нажатием.')}</p><Button variant="secondary" onClick={()=>{if(request())setDismissed(true);else setFailed(true)}}>{trUi('Добавить на экран')}</Button><Button variant="secondary" onClick={()=>setDismissed(true)}>{trUi('Позже')}</Button>{failed&&<p role="status" className="metadata">{trUi('Не удалось открыть добавление ярлыка. Попробуй ещё раз.')}</p>}</section>
+ const actions=<><p className="metadata">{trUi('Добавь AnyMinus на главный экран телефона, чтобы открывать его одним нажатием.')}</p><Button variant="secondary" onClick={()=>{if(request())setDismissed(true);else setFailed(true)}}>{trUi('Добавить на экран')}</Button><Button variant="secondary" onClick={()=>setDismissed(true)}>{trUi('Позже')}</Button>{failed&&<p role="status" className="metadata">{trUi('Не удалось открыть добавление ярлыка. Попробуй ещё раз.')}</p>}</>;
+ if(presentation==='sheet')return <BottomSheet label={title} onClose={()=>setDismissed(true)}><h2>{title}</h2>{actions}</BottomSheet>;
+ return <section className="home-shortcut-prompt" aria-label={title}><strong>{title}</strong>{actions}</section>
 }
