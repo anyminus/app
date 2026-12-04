@@ -16,7 +16,7 @@ export function LyricsProposalHistory({getToken,load,onClose,onTrack,trackTitle}
   finally{if(request.current===c){request.current=null;if(!c.signal.aborted)setBusy(false)}}
  }
  useEffect(()=>{void refresh();return()=>{request.current?.abort();request.current=null}},[]);
- const label=t('Мои исправления LRC');
+ const label=t('Мои исправления текстов');
  return <BottomSheet label={label} onClose={onClose}><DialogHeading title={label} closeLabel={t('Закрыть')} onClose={onClose}/>
  <div style={{maxHeight:'60dvh',overflowY:'auto',display:'grid',gap:12}}>
  {busy&&!loaded&&<LoadingState inline>{t('Загрузка…')}</LoadingState>}{error&&<ErrorState inline>{error}</ErrorState>}

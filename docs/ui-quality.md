@@ -88,3 +88,7 @@ Add home, favorites, history, orders, lyrics requests and playlist routes to the
 ## Scope exception — owner decision 2026-12-02
 
 For independently classified standalone architecture or allowlisted Markdown changes, skip the full product UI contract, E2E and visual matrix. Only relevant architecture E2E runs for architecture changes. Scope is fail-closed against a verified baseline; all product UI changes and formal releases retain existing checks. A scoped build does not become a new visual reference. The same compiled artifact is used by both E2E shards, visual tests and Pages. See [CI policy](ci-policy.md).
+
+## Product / Senior UX/UI review (обязательно с 04.12.2026)
+
+До кода и перед публикацией выполнить [продуктовый UX/UI review](product-ux-review.md), включая обоснование приоритетов действий и проверяемые критерии. В отчёте отделять продуктовую гипотезу, статическую проверку, визуальную проверку и фактическую приёмку.

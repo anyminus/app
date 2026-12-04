@@ -375,3 +375,9 @@ html,body{overscroll-behavior-y:none}
 
 /* Inline text and artwork actions keep their specific layout; independent catalog actions use the shared target. */
 .ds-profile-save-error{font-size:var(--am-font-secondary);line-height:1.4;overflow-wrap:anywhere}
+
+/* Profile identity: editing is contextual, not a primary full-width CTA. */
+.ds-profile-edit-link{display:flex;align-items:center;justify-self:start;gap:var(--am-space-2);min-width:0;max-width:100%;min-height:var(--am-touch);padding:0;text-align:start;color:var(--accent);font-size:var(--am-font-secondary);font-weight:500;line-height:1.3;border-radius:var(--am-radius-sm)}
+.ds-profile-edit-link>span{min-width:0;overflow-wrap:anywhere}
+.ds-profile-edit-link:active:not(:disabled){opacity:.75}
+.ds-profile-account:not(:has(> :not(.ds-visually-hidden))){padding:0}

@@ -2,6 +2,7 @@ export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'Engli
 export const languageKey='anyminus:language';
 const dictionary={
  "Мои исправления LRC":["My LRC corrections","Meine LRC-Korrekturen","Mis correcciones LRC","Οι διορθώσεις μου LRC"],
+ "Мои исправления текстов":["My lyric corrections","Meine Liedtextkorrekturen","Mis correcciones de letras","Οι διορθώσεις στίχων μου"],
  "Не удалось загрузить историю исправлений.":["Could not load correction history.","Korrekturverlauf konnte nicht geladen werden.","No se pudo cargar el historial de correcciones.","Δεν φορτώθηκε το ιστορικό διορθώσεων."],
  "Отправленных исправлений пока нет.":["No submitted corrections yet.","Noch keine eingereichten Korrekturen.","Aún no hay correcciones enviadas.","Δεν υπάρχουν υποβληθείσες διορθώσεις."],
  "На модерации":["Under review","In Prüfung","En moderación","Υπό έλεγχο"],

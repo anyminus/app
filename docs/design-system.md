@@ -328,3 +328,7 @@ The documentation journey uses individually designed 3D scenes rather than gener
 
 ## Video-result invitation (0.8.8 Unreleased, 2026-12-03)
 The existing result action grid offers a separate localized `VideoResultInvite` action. It opens the common invitation sheet for the current public track, with placement video_result; no recording upload or combined file delivery claim. Reuse existing compact action styles, dark/light stories ShareInviteVideoEntry and ShareInviteVideoEntryLight, and verify that the local file URL survives dismissal. CI/device acceptance pending.
+
+## Profile contextual actions — 2026-12-04
+
+The edit action is a contextual, labelled pencil action inside the identity block; minimum touch height is 44 CSS px. Keep avatar and identity centered, username below name, routine status visually hidden, and recovery controls visible. Correction history is an authenticated standard menu row following lyrics requests, with a localized user-facing label rather than LRC jargon. Existing handlers and stats are unchanged. This supersedes the older full-width edit button spacing rule. See [mandatory product UX review](product-ux-review.md). Updated profile stories and geometry assertions; runtime/visual verification pending.
