@@ -6,6 +6,13 @@ To restore: reconcile all stories with current application components, add missi
 
 # Scope-based CI and non-duplication
 
+## Ускоренная публикация простых изменений — решение владельца 2026-12-05
+
+По умолчанию для небольших, обратимых и изолированных исправлений использовать короткую схему: актуальный main → минимальный diff и целевая проверка логики → один fast-forward push после команды владельца на публикацию → один штатный Pages workflow с автоматически выбранным scope → подтверждение deploy и проверка затронутого сценария. Отдельная ветка с полным предварительным CI, дублирующий PR-run, preflight и ручной dispatch для такого случая не требуются. Если обязательная проверка выполняется внутри основного workflow, не запускать её отдельно. Прямой push не означает обход gates: Pages публикует только после штатных обязательных проверок. Использовать узкие scopes только там, где их уже доказывает классификатор; не считать любое небольшое изменение App.tsx/CSS автоматически изолированным.
+
+Примеры кандидатов: текст интерфейса, небольшая визуальная правка, локальная кнопка или исправление поведения уведомления без изменения общих контрактов. Авторизация, безопасность, платежи, персональные данные, синхронизация и контракты хранения, аудио/видео, общий роутинг, зависимости, CI, формальный релиз и неоднозначный diff — обычная схема с применимыми проверками. При смешанной задаче выбирать более строгий scope. Сверять актуальный HEAD и не затирать параллельные изменения. Чистые разрешённые Markdown-правки без runtime/build inputs не требуют сборки. При ошибке читать конкретный failed job, исправлять причину и повторять только необходимую проверку/публикацию; не запускать серию одинаковых сборок. Не менять source semver и не создавать релиз без отдельной команды. В отчёте различать push, CI, Pages deploy и реальную проверку функции.
+
+
 **Normative policy — owner decisions 2026-12-02 and 2026-12-04.** Optimized CI is the default in main, not an experiment. This document supersedes older workflow instructions in other docs. Do not return to serial E2E → visual → package, duplicate compilation, duplicate remote checks or indiscriminate UI runs. No change to release authorization or underlying required quality/security gates.
 
 ## Runner and billing policy
