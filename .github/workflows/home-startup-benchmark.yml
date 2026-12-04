@@ -1,0 +1,106 @@
+name: Home startup paired benchmark (existing artifacts only)
+on:
+  push:
+    branches: [diagnostics/home-startup-benchmark]
+    paths: ['.github/workflows/home-startup-benchmark.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: production-build
+          run-id: 47314609152
+          github-token: ${{ github.token }}
+          path: before
+      - uses: actions/download-artifact@v4
+        with:
+          name: production-build
+          run-id: 47316843031
+          github-token: ${{ github.token }}
+          path: after
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install only browser test harness
+        run: |
+          npm install --no-save --no-audit --no-fund @playwright/test@1.51.1
+          npx playwright install chromium
+      - name: Compare exact artifacts with the same simulated mobile link
+        run: |
+          node --input-type=module <<'JS'
+          import {chromium} from '@playwright/test';
+          import {createServer} from 'node:http';
+          import {readFileSync,existsSync,statSync} from 'node:fs';
+          import {resolve,extname,sep} from 'node:path';
+          import {gzipSync} from 'node:zlib';
+          import assert from 'node:assert/strict';
+          const roots=Object.fromEntries(['before','after'].map(key=>{
+            const root=resolve(key),candidate=existsSync(root+'/index.html')?root:root+'/dist';
+            assert.ok(existsSync(candidate+'/index.html'));return [key,candidate]
+          }));
+          const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.gif':'image/gif','.webmanifest':'application/manifest+json'};
+          const memo=new Map();
+          const server=createServer((req,res)=>{
+            try{
+              const url=new URL(req.url,'http://127.0.0.1'),parts=url.pathname.split('/').filter(Boolean),key=parts.shift(),root=roots[key];
+              if(!root)throw Error('unknown');
+              const path=resolve(root,parts.join('/')||'index.html');
+              if(!path.startsWith(root+sep)||!statSync(path).isFile())throw Error('missing');
+              let record=memo.get(path);
+              if(!record){const type=mime[extname(path)]||'application/octet-stream',raw=readFileSync(path),compress=/text\/|json|svg\+xml/.test(type);record={type,data:compress?gzipSync(raw):raw,compress};memo.set(path,record)}
+              res.writeHead(200,{'Content-Type':record.type,'Cache-Control':'no-store','Content-Length':record.data.length,...(record.compress?{'Content-Encoding':'gzip'}:{})});res.end(record.data);
+            }catch{res.writeHead(404);res.end()}
+          });
+          await new Promise(r=>server.listen(0,'127.0.0.1',r));
+          const base='http://127.0.0.1:'+server.address().port;
+          const browser=await chromium.launch();
+          const results=[];
+          try{
+            for(const key of ['before','after','after','before','before','after','after','before','before','after']){
+              const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true,locale:'ru-RU',serviceWorkers:'block'});
+              try{
+                const page=await ctx.newPage(),cdp=await ctx.newCDPSession(page),calls=[],errors=[];
+                page.on('pageerror',e=>errors.push(String(e).slice(0,200)));
+                await cdp.send('Network.enable');
+                await cdp.send('Network.setCacheDisabled',{cacheDisabled:true});
+                await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:80,downloadThroughput:600000,uploadThroughput:150000,connectionType:'cellular4g'});
+                await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
+                await page.addInitScript(()=>{
+                  window.__bench={};
+                  const scan=()=>{
+                    const rows=Array.from(document.querySelectorAll('.track-row')).filter(x=>x.textContent.includes('Bench song '));
+                    for(const n of [20,60])if(rows.length>=n&&!window.__bench['dom'+n]){
+                      window.__bench['dom'+n]=performance.now();requestAnimationFrame(()=>requestAnimationFrame(()=>window.__bench['paint'+n]=performance.now()));
+                    }
+                  };
+                  new MutationObserver(scan).observe(document,{subtree:true,childList:true,characterData:true});
+                });
+                await page.route('https://**/*',async route=>{
+                  const req=route.request(),u=new URL(req.url()),headers={'Access-Control-Allow-Origin':'*','Timing-Allow-Origin':'*','Cache-Control':'no-store'};
+                  if(u.pathname==='/demo/catalog'&&req.method()==='GET'){
+                    const cursor=u.searchParams.get('cursor')||'0',limit=u.searchParams.get('limit'),seed=u.searchParams.get('seed');calls.push({cursor,limit,seed});
+                    const start=Number(cursor),items=Array.from({length:20},(_,i)=>({providerTrackId:String(start+i+1),title:'Bench song '+String(start+i+1).padStart(3,'0'),artist:'Bench artist',durationMs:180000,durationSeconds:180,pairOperationId:'00000000-0000-4000-8000-000000000001'}));
+                    await new Promise(r=>setTimeout(r,350));
+                    return route.fulfill({status:200,headers,json:{items,nextCursor:start<40?String(start+20):null}});
+                  }
+                  if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:{...headers,'Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'*'}});
+                  if(req.resourceType()==='image')return route.fulfill({status:200,headers,contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'});
+                  return route.fulfill({status:404,headers,json:{}});
+                });
+                await page.goto(base+'/'+key+'/',{waitUntil:'commit',timeout:20000});
+                await page.waitForFunction(()=>window.__bench?.paint60>0,{},{timeout:20000});
+                const timing=await page.evaluate(()=>({...window.__bench,resources:performance.getEntriesByType('resource').filter(r=>r.name.includes('/demo/catalog?')||r.name.includes('/assets/index-')).map(r=>({name:r.name.includes('/demo/catalog?')?'api':r.name.endsWith('.js')?'js':'css',start:Math.round(r.startTime),end:Math.round(r.responseEnd),transfer:r.transferSize}))}));
+                assert.deepEqual(calls.map(x=>x.cursor),['0','20','40']);assert.ok(calls.every(x=>x.limit==='20'&&x.seed===calls[0].seed));assert.ok(calls[0].seed);
+                const result={key,...timing,requests:calls.length,pageErrors:errors};console.log('TRIAL '+JSON.stringify(result));results.push(result);
+              }finally{await ctx.close()}
+            }
+            const median=values=>values.slice().sort((a,b)=>a-b)[Math.floor(values.length/2)];
+            const summary=Object.fromEntries(['before','after'].map(key=>[key,Object.fromEntries(['dom20','paint20','dom60','paint60'].map(metric=>{const values=results.filter(r=>r.key===key).map(r=>r[metric]);return [metric,{median:Math.round(median(values)),min:Math.round(Math.min(...values)),max:Math.round(Math.max(...values))}]}))]));
+            console.log('BENCHMARK '+JSON.stringify(summary));
+          }finally{await browser.close();await new Promise(r=>server.close(r))}
+          JS
