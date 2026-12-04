@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Speed up Smart Latency recording calibration with three distinct acoustic signals, 20 ms gaps and the existing 2 s delay search; update localized recording help and repeat-take tests.
+
 - Remove redundant ready-karaoke database labels from shared song lists; preserve actionable lyric and queue states, history timestamps and row actions. CI/device validation pending.
 
 - Reset shortcut reminder and historical confirmation suppression for a new one-time acceptance campaign. Current native installation status still prevents redundant prompts; unrelated notifications are unchanged.

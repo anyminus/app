@@ -158,8 +158,30 @@ test('rider leaves silence and brief noise alone and detects maximum-gain limit'
  const a=measureSignal(new Float32Array([.5,-.5,.5,-.5])),b=measureSignal(new Float32Array([-.5,.5,-.5,.5]));assert(Math.abs(combineStereo(a,b).rmsDb+6.0206)<.001);
 });
 
-import {probeSamples,estimateLatency} from '../src/latencyProbe.mjs';
-test('smart latency measures two matched probes and rejects absent or inconsistent returns',()=>{const rate=4000,ref=probeSamples(rate),offsets=[600,9800],buf=new Float32Array(19000);for(const offset of offsets)for(let j=0;j<ref.length;j++)buf[offset+rate*.42+j]=ref[j]*.3;const found=estimateLatency(buf,ref,offsets,rate);assert.equal(found?.ms,420);assert.equal(estimateLatency(new Float32Array(19000),ref,offsets,rate),null);buf.fill(0);for(let k=0;k<2;k++)for(let j=0;j<ref.length;j++)buf[offsets[k]+(k===0?1600:2400)+j]=ref[j];assert.equal(estimateLatency(buf,ref,offsets,rate),null)});
+import {probePlan,estimateLatency} from '../src/latencyProbe.mjs';
+test('smart latency uses three compact distinguishable probes and rejects missing or inconsistent returns',()=>{
+ for(const rate of [4000,4410,4800]){
+  const {references,offsets,count,maxLag}=probePlan(rate);
+  assert.equal(references.length,3);assert.equal(offsets.length,3);
+  assert.equal(maxLag,rate*2);assert(count/rate<2.6);
+  for(let i=1;i<3;i++)assert.equal(offsets[i]-offsets[i-1]-references[i-1].length,Math.round(rate*.02));
+  const capture=(delays,missing=-1,echo=0,noise=0)=>{
+   const buf=new Float32Array(count);let seed=17;
+   for(let j=0;j<count;j++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;buf[j]=noise*(seed/4294967296*2-1)}
+   for(let i=0;i<3;i++)if(i!==missing)for(let j=0;j<references[i].length;j++){
+    const k=offsets[i]+Math.round(rate*delays[i]/1000)+j;buf[k]+=.3*references[i][j];
+    const e=k+Math.round(rate*.075);if(e<count)buf[e]+=echo*.3*references[i][j];
+   }
+   return buf;
+  };
+  for(const lag of [20,420,1800,2000])assert.equal(estimateLatency(capture([lag,lag,lag]),references,offsets,rate)?.ms,lag);
+  assert.equal(estimateLatency(capture([420,420,420],-1,.3,.002),references,offsets,rate)?.ms,420);
+  assert.equal(estimateLatency(capture([410,420,430]),references,offsets,rate)?.ms,420);
+  assert.equal(estimateLatency(capture([400,600,400]),references,offsets,rate),null);
+  for(let missing=0;missing<3;missing++)assert.equal(estimateLatency(capture([420,420,420],missing),references,offsets,rate),null);
+  assert.equal(estimateLatency(new Float32Array(count),references,offsets,rate),null);
+ }
+});
 
 import {createMasterMeter} from '../src/masteringModel.mjs';
 test('mastering meter measures stereo tone, applies fixed gain, respects headroom and silence',()=>{

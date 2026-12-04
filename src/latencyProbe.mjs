@@ -1,8 +1,22 @@
-// Matched filter for two acoustic probes. All times use the render sample clock.
-export function probeSamples(rate,seconds=.12){
+// Three distinguishable acoustic chirps. All times use the render sample clock.
+// Different sweeps allow overlapping lag-search windows without matching another signal.
+export function probeSamples(rate,index=0,seconds=.12){
  const n=Math.round(rate*seconds),a=new Float32Array(n);
- for(let j=0;j<n;j++){const t=j/rate;a[j]=.13*Math.sin(2*Math.PI*(450*t+4500*t*t))*Math.sin(Math.PI*j/(n-1))**2}
+ for(let j=0;j<n;j++){
+  const t=j/rate;let phase;
+  if(index===0)phase=450*t+540*t*t/seconds;
+  else if(index===1)phase=1530*t-540*t*t/seconds;
+  else{const half=seconds/2;if(t<=half)phase=450*t+540*t*t/half;else{const u=t-half;phase=990*half+1530*u-540*u*u/half}}
+  a[j]=.13*Math.sin(2*Math.PI*phase)*Math.sin(Math.PI*j/(n-1))**2;
+ }
  return a;
+}
+// 120 ms chirps, 20 ms silent gaps, and the original two-second lag search.
+export function probePlan(rate){
+ const references=[0,1,2].map(index=>probeSamples(rate,index));
+ const offsets=references.map((_,i)=>Math.round(rate*.15)+i*(references[0].length+Math.round(rate*.02)));
+ const maxLag=Math.floor(rate*2),count=offsets[2]+maxLag+references[2].length+32;
+ return {references,offsets,count,maxLag};
 }
 export function detectProbe(samples,reference,offset,maxLag){
  let energy=0;for(const x of reference)energy+=x*x;
@@ -13,9 +27,11 @@ export function detectProbe(samples,reference,offset,maxLag){
  for(let j=0;j<scores.length;j++)if(Math.abs(j-bestLag)>reference.length/4)second=Math.max(second,scores[j]);
  return best>=.38&&best>=second*1.18?{lag:bestLag,confidence:best}:null;
 }
-export function estimateLatency(samples,reference,offsets,rate){
- const maxLag=Math.floor(rate*2);const hits=offsets.map(offset=>detectProbe(samples,reference,offset,maxLag));
- if(hits.length!==2||hits.some(h=>!h))return null;
- const a=hits[0],b=hits[1];if(Math.abs(a.lag-b.lag)*1000/rate>25)return null;
- return {ms:Math.round((a.lag+b.lag)*500/rate),confidence:Math.min(a.confidence,b.confidence)};
+export function estimateLatency(samples,references,offsets,rate){
+ if(references.length!==3||offsets.length!==3)return null;
+ const maxLag=Math.floor(rate*2),hits=offsets.map((offset,i)=>detectProbe(samples,references[i],offset,maxLag));
+ if(hits.some(h=>!h))return null;
+ const lags=hits.map(h=>h.lag);
+ if((Math.max(...lags)-Math.min(...lags))*1000/rate>25)return null;
+ return {ms:Math.round(lags.reduce((sum,lag)=>sum+lag,0)*1000/(3*rate)),confidence:Math.min(...hits.map(h=>h.confidence))};
 }
