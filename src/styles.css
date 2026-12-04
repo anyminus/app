@@ -703,3 +703,6 @@ html:has(.app[data-channel="experimental"])::after{content:"";position:fixed;top
 /* Owner-approved shortcut illustration: compact in either theme, only inside the exit sheet. */
 .home-shortcut-illustration{position:relative;width:100%;margin-inline:auto;min-width:0;align-self:center}.home-shortcut-illustration picture{display:block}.home-shortcut-illustration img{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:var(--am-radius-md)}.home-shortcut-illustration .home-shortcut-motion-control{position:absolute;inset:auto var(--am-space-1) var(--am-space-1) auto;background:var(--card);color:var(--text);border:1px solid var(--border);width:var(--am-touch);height:var(--am-touch)}
 @media(prefers-reduced-motion:reduce){.home-shortcut-illustration .home-shortcut-motion-control{display:none}}
+
+/* Ready notification actions retain the existing semantic theme tokens. */
+.karaoke-notice-heading,.karaoke-notice-dismiss-all{display:flex;align-items:center;justify-content:flex-start;gap:4px;min-height:44px;text-align:left;padding:0;white-space:normal;overflow-wrap:anywhere;min-width:0}.karaoke-notice-heading>svg{flex:none}.karaoke-notice-dismiss-all{justify-self:start;color:var(--muted);font-size:12px;font-weight:650}.karaoke-notice-heading:focus-visible,.karaoke-notice-dismiss-all:focus-visible{outline:2px solid var(--accent);outline-offset:2px}

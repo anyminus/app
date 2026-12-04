@@ -467,6 +467,8 @@ const dictionary={
  "Караоке без текста": ["Karaoke without lyrics","Karaoke ohne Liedtext","Karaoke sin letra","Καραόκε χωρίς στίχους"],
  "Караоке · текст не подтверждён": ["Karaoke · lyrics unverified","Karaoke · Text unbestätigt","Karaoke · letra sin confirmar","Καραόκε · μη επιβεβαιωμένοι στίχοι"],
  "Караоке в базе": ["Karaoke in catalog","Karaoke im Katalog","Karaoke en el catálogo","Καραόκε στον κατάλογο"],
+ "Новые караоке": ["New karaoke","Neue Karaoke-Songs","Nuevos karaokes","Νέα καραόκε"],
+ "Закрыть все": ["Dismiss all","Alle schließen","Cerrar todos","Κλείσιμο όλων"],
  "Не удалось подтвердить готовность": ["Could not confirm readiness","Status konnte nicht bestätigt werden","No se pudo confirmar la disponibilidad","Δεν επιβεβαιώθηκε η διαθεσιμότητα"],
  "Караоке готовится…": ["Preparing karaoke…","Karaoke wird vorbereitet…","Preparando karaoke…","Προετοιμασία καραόκε…"],
  "Удалить уведомление:": ["Remove notification:","Benachrichtigung entfernen:","Eliminar aviso:","Διαγραφή ειδοποίησης:"],
