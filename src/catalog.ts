@@ -3,8 +3,9 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {apiOrigin,createDemoApi,normalizeTracks,normalizeArtistCredits,normalizeJob,ApiError} from './api.mjs';
 import {trackArtworkUrl,artistArtworkUrl,originalArtworkUrl} from './artwork.mjs';
 import {matchesArtist} from './model.mjs';
+import {fetchWithHomeStartup,homeStartupSeed} from './homeStartup.mjs';
 export const origin=apiOrigin(import.meta.env.VITE_DEMO_API_ORIGIN||'https://anyminus-demo-search-dev.demo-search.workers.dev')!;
-export const api=createDemoApi(origin);
+export const api=createDemoApi(origin,fetchWithHomeStartup);
 export const coverFor=(id:string,provided?:string|null)=>trackArtworkUrl(origin,id,provided);
 export const artistCoverFor=(id:string)=>artistArtworkUrl(origin,id);
 export const originalCoverFor=(id:string,artist=false)=>originalArtworkUrl(origin,id,artist);
@@ -66,7 +67,7 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
    return()=>{c.abort();ctrl.current?.abort()};
   }
   if(home)homeSnapshot.current=null;
-  homeSeed.current=home?crypto.randomUUID():undefined;
+  homeSeed.current=home?(homeStartupSeed(origin)??crypto.randomUUID()):undefined;
   const seed=homeSeed.current;setItems([]);setCursor(null);
   if(artist===null&&query!==null&&query.trim().length<2){setLoading(false);return()=>{c.abort();ctrl.current?.abort()}}
   setLoading(true);

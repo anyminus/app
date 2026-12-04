@@ -4,7 +4,7 @@ import {appShareUrl,openSupportChat} from './miniAppLinks.mjs';
 import {ShareLinkField} from './ShareLinkField';
 import {parseShareNavigation,encodeSharePlaylist} from './share-navigation.mjs';
 import {AppShareSheet,ShareInviteActions,type SharePlacement} from './AppShareSheet';
-import {RecordingPresetImport} from './RecordingPreset';
+const LazyRecordingPresetImport=lazy(()=>import('./RecordingPreset').then(m=>({default:m.RecordingPresetImport})));
 import {useProfileStorage,useProfileStored} from './profileStorage';
 import {AccountProfileGate,AccountSyncStatus,useAccountProfileGate} from './AccountProfileGate';
 import {t as trUi,languages,readLanguagePreference,setLanguagePreference,applyLanguage,getLanguage} from './i18n.mjs';
@@ -47,8 +47,11 @@ import {useTelegramBack} from './useTelegramBack';
 import {usePortraitOnly,PortraitNotice} from './portraitOnly';
 import {normalizePerformanceHistory,appendPerformance,formatPerformanceTime,type PerformanceEntry} from './performanceHistory.mjs';
 import {setAnalyticsTokenProvider} from './analytics';
-import {SortableTrackList} from './SortableTrackList';
-import {PlaylistManager,type Playlist} from './PlaylistManager';
+import type {Playlist} from './PlaylistManager';
+const LazySortableTrackList=lazy(()=>import('./SortableTrackList').then(m=>({default:m.SortableTrackList})));
+const LazyPlaylistManager=lazy(()=>import('./PlaylistManager').then(m=>({default:m.PlaylistManager})));
+function SortableTrackList(props:React.ComponentProps<typeof LazySortableTrackList>){return <Suspense fallback={<LoadingState>{trUi('Загрузка…')}</LoadingState>}><LazySortableTrackList {...props}/></Suspense>}
+function PlaylistManager(props:React.ComponentProps<typeof LazyPlaylistManager>){return <Suspense fallback={<LoadingState>{trUi('Загрузка…')}</LoadingState>}><LazyPlaylistManager {...props}/></Suspense>}
 import {registerProfileTap,toggleFavoritePlaylist,pruneFavoritePlaylists} from './playlists.mjs';
 type Entity={type:'track'|'artist';id:string;authorId?:string;title:string;subtitle:string;color:string;artworkUrl?:string|null;playback?:PlaybackSettings;time?:number};
 function ProfileAvatar({photoUrl,token}:{photoUrl?:string;token?:string}){
@@ -391,7 +394,7 @@ function AppContent({telegram,query,setQuery}:{telegram:ReturnType<typeof useTel
  {route.page==='profile'&&profileEdit&&telegram.session&&<ProfileIdentityEditor name={displayName} identity={profileIdentity.value} onClose={()=>setProfileEdit(false)} onSave={async(clean,patch)=>{if(Object.keys(patch).length)await profileIdentity.save(patch);if(clean!==null)setName(clean)}}/>}
  {route.page==='profile'&&logoutConfirm&&telegram.session&&<BottomSheet label={trUi('Выйти из аккаунта')} onClose={()=>setLogoutConfirm(false)}><h2>{trUi('Выйти из аккаунта')}</h2><p>{trUi('Выйти из текущего аккаунта?')}</p><Button variant="secondary" className="ds-sign-out" onClick={()=>{setLogoutConfirm(false);setProposalHistory(false);telegram.logout()}}>{trUi('Выйти')}</Button><Button variant="primary" onClick={()=>setLogoutConfirm(false)}>{trUi('Отмена')}</Button></BottomSheet>}
  {authRequired&&<BottomSheet onClose={()=>setAuthRequired(null)} label={trUi('Необходима авторизация')}><div className="sheet-title"><h2>{trUi('Необходима авторизация')}</h2><IconButton label={trUi('Закрыть')} onClick={()=>setAuthRequired(null)}><X/></IconButton></div><p>{trUi(authRequired==='support'?'Для обращения в поддержку войдите через Telegram.':authRequired.startsWith('lyrics:')?'Для подачи заявки на текст войдите через Telegram.':'Для создания караоке войдите через Telegram.')}</p><Button variant="primary" disabled={telegram.busy||telegram.mode==='checking'} onClick={()=>void telegram.login(authRequired==='support'?undefined:authRequired.startsWith('lyrics:')?authRequired.slice(7):authRequired)}>{telegram.busy?trUi('Вход…'):telegram.mode==='mini'?trUi(telegram.needsFreshLaunch?'Открыть мини-приложение заново':'Повторить'):trUi('Войти через Telegram')}</Button>{telegram.error&&<ErrorState>{telegram.error}</ErrorState>}<Button variant="secondary" onClick={()=>{setAuthRequired(null);navigate('profile')}}>{trUi('Перейти в профиль')}</Button><Button variant="secondary" onClick={()=>setAuthRequired(null)}>{trUi('Отмена')}</Button></BottomSheet>}
- <RecordingPresetImport token={telegram.session?.token??null} ready={telegram.mode!=='checking'&&!telegram.busy} onApplied={()=>notify('Настройки звука применены')}/>
+ {location.hash.startsWith('#/recording-preset?')&&<Suspense fallback={null}><LazyRecordingPresetImport token={telegram.session?.token??null} ready={telegram.mode!=='checking'&&!telegram.busy} onApplied={()=>notify('Настройки звука применены')}/></Suspense>}
  {shortcutAfterExit&&!trackPage&&!landscapeBlocked&&!promotion&&!share&&!authRequired&&!profileEdit&&!logoutConfirm&&!proposalHistory&&<HomeShortcutOffer mode={telegram.mode} presentation="sheet"/>}
  {toast&&<Toast>{trUi(toast)}</Toast>}</div></HomeShortcutProvider>
 }

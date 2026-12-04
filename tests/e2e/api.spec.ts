@@ -668,3 +668,18 @@ test('failed silent home prefetch preserves first page and resumes at list end',
  await expect(page.locator('[data-home-catalog-end]')).toHaveCount(0);
  expect(calls).toBe(3);
 });
+
+
+test('home starts the first 20-song request before the app bundle and consumes it once',async({page})=>{
+ await mockApi(page);const calls:string[]=[];let release!:()=>void;
+ const gate=new Promise<void>(resolve=>{release=resolve});
+ await page.route('**/assets/index-*.js',async route=>{await gate;await route.continue()});
+ await page.route(/^https:\/\/[^/]+\/demo\/catalog(?:\?|$)/,route=>{
+  const url=new URL(route.request().url());calls.push(url.search);
+  expect(url.searchParams.get('limit')).toBe('20');expect(url.searchParams.get('seed')).toBeTruthy();expect(url.searchParams.has('cursor')).toBe(false);
+  return route.fulfill({json:{items:[{providerTrackId:'101',title:'Early catalog song',artist:'Artist',durationSeconds:8,pairOperationId:'00000000-0000-4000-8000-000000000001'}],nextCursor:null},headers:{'Access-Control-Allow-Origin':'*'}});
+ });
+ try{await page.goto('/',{waitUntil:'commit'});await expect.poll(()=>calls.length).toBe(1);await expect(page.locator('#root')).toBeEmpty()}finally{release()}
+ await expect(page.getByRole('button',{name:'Early catalog song',exact:true})).toBeVisible();
+ expect(calls).toHaveLength(1);
+});

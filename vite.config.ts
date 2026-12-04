@@ -1,6 +1,8 @@
 import {defineConfig} from 'vite';
 import react from '@vitejs/plugin-react';
 import {readFileSync} from 'node:fs';
+import {gzipSync} from 'node:zlib';
+import {homeStartupScript} from './src/homeStartup.mjs';
 import {createRequire} from 'node:module';
 import {version,anyminusChannel} from './package.json';
 import {buildVersion} from './src/build-version.mjs';
@@ -18,8 +20,17 @@ export default defineConfig({base:'./',define:{__ANYMINUS_VERSION__:JSON.stringi
   const value=config.env.VITE_DEMO_API_ORIGIN||'https://anyminus-demo-search-dev.demo-search.workers.dev';
   try{const u=new URL(value);if(u.protocol==='https:'&&u.origin===value&&!u.username&&!u.password)catalogOrigin=u.origin}catch{/* invalid API configuration remains handled by the app */}
  },
- transformIndexHtml(){return catalogOrigin?[{tag:'link',attrs:{rel:'preconnect',href:catalogOrigin,crossorigin:'anonymous'},injectTo:'head-prepend'}]:[]},
- generateBundle(){
+ transformIndexHtml:{order:'pre',handler(){return catalogOrigin?[
+  {tag:'link',attrs:{rel:'preconnect',href:catalogOrigin,crossorigin:'anonymous'},injectTo:'head-prepend'},
+  {tag:'script',children:homeStartupScript(catalogOrigin),injectTo:'head-prepend'}
+ ]:[]}},
+ generateBundle(_options,bundle){
+  const entry=Object.values(bundle).find(x=>x.type==='chunk'&&x.isEntry&&x.facadeModuleId?.endsWith('/index.html'));
+  if(entry?.type==='chunk'){
+   const seen=new Set<string>();let raw=0,gzip=0;
+   const visit=(file:string)=>{if(seen.has(file))return;seen.add(file);const chunk=bundle[file];if(chunk?.type!=='chunk')return;raw+=Buffer.byteLength(chunk.code);gzip+=gzipSync(chunk.code).length;for(const imported of chunk.imports)visit(imported)};
+   visit(entry.fileName);console.info('[home-startup] static JavaScript: '+raw+' bytes, '+gzip+' gzip bytes, '+seen.size+' chunks');
+  }
   this.emitFile({type:'asset',fileName:'version.json',source:manifest()});
   this.emitFile({type:'asset',fileName:'signalsmith-worklet.js',source:worklet()});
  },

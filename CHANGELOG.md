@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Start the initial 20-song home catalog request while the application bundle downloads; consume it once and defer playlist/edit ordering and recording preset UI modules. Preserve ordinary retry and pagination. CI and device timings pending.
+
 - Expand the home-screen shortcut illustration to the full available dialog content width, preserving the approved artwork, aspect ratio and existing actions. CI/device validation pending.
 
 - Remove the home catalog load-more button; automatically append at the invisible list-end marker after the silent initial warm-up. Keep retry only on actual errors and leave artist pagination unchanged.

@@ -536,3 +536,30 @@ test('home catalog page size is explicit without shrinking unseeded scans',async
  await api.catalog('100',undefined);
  assert.deepEqual(urls.map(u=>[u.searchParams.get('limit'),u.searchParams.get('seed'),u.searchParams.get('cursor')]),[['20','seed-1',null],['20','seed-1','20'],['100',null,'100']]);
 });
+
+
+import {runInNewContext} from 'node:vm';
+import {homeStartupScript,homeStartupSeed,takeHomeStartupResponse} from '../src/homeStartup.mjs';
+test('early home request starts once and hands the original response to the API client',async()=>{
+ const origin='https://api.example.test',seed='seed-startup',calls=[],events=new Map(),timers=new Map();
+ let aborted=false,timerId=0;
+ const response=new Response(JSON.stringify({items:[],nextCursor:null}));
+ const win={location:{hash:'#/home',search:''},crypto:{randomUUID:()=>seed},fetch:(url,init)=>{calls.push({url,init});init.signal.addEventListener('abort',()=>{aborted=true});return Promise.resolve(response)},addEventListener:(type,fn)=>events.set(type,fn),removeEventListener:(type,fn)=>{if(events.get(type)===fn)events.delete(type)},setTimeout:fn=>{timers.set(++timerId,fn);return timerId},clearTimeout:id=>timers.delete(id)};
+ const run=()=>runInNewContext(homeStartupScript(origin),{window:win,URL,URLSearchParams,AbortController});
+ run();run();
+ assert.equal(calls.length,1);assert.equal(homeStartupSeed(origin,win),seed);
+ const {url,init}=calls[0];assert.equal(url,origin+'/demo/catalog?limit=20&seed='+seed);assert.equal(init.credentials,'omit');
+ assert.equal(takeHomeStartupResponse(url,{...init,credentials:'include'},win),null);
+ assert.equal(takeHomeStartupResponse(url+'&cursor=2',init,win),null);
+ const parent=new AbortController();
+ assert.equal(await takeHomeStartupResponse(url,{...init,signal:parent.signal},win),response);
+ assert.equal(homeStartupSeed(origin,win),undefined);assert.equal(takeHomeStartupResponse(url,init,win),null);assert.equal(timers.size,0);
+ parent.abort();assert.equal(aborted,true);
+ // Deep links never issue an unsolicited home request; route exit clears a pending warm-up.
+ win.location.hash='#/track/1';run();assert.equal(calls.length,1);
+ win.location.hash='#/home';win.location.search='?code=test';run();assert.equal(calls.length,1);
+ win.location.search='';run();assert.equal(calls.length,2);
+ win.location.hash='#/profile';events.get('hashchange')();assert.equal(homeStartupSeed(origin,win),undefined);assert.equal(calls[1].init.signal.aborted,true);
+ win.location.hash='#/home';run();const timer=[...timers.values()][0];timer();assert.equal(homeStartupSeed(origin,win),undefined);assert.equal(calls[2].init.signal.aborted,true);
+ assert.throws(()=>homeStartupScript('https://api.example.test/path'));
+});
