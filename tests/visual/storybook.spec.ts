@@ -23,7 +23,16 @@ async function open(page:Page,name:string){
 for(const name of stories)test('Storybook '+name,async({page})=>{
  await open(page,name);
  if(['ProfileScreen','ProfileWithoutUsername','ProfileCompactLight','ProfileTablet'].includes(name))await expect(page.getByRole('button',{name:/^(Добавить на главный экран|Add to home screen)$/})).toBeVisible();
- if(name==='HomeShortcutExitDark'||name==='HomeShortcutExitLight')await expect(page.getByRole('dialog',{name:/^(Твоё караоке всегда под рукой|Your karaoke is always within reach)$/})).toBeVisible();
+ if(name==='HomeShortcutExitDark'||name==='HomeShortcutExitLight'){
+  const sheet=page.getByRole('dialog',{name:/^(Твоё караоке всегда под рукой|Your karaoke is always within reach)$/}),image=sheet.locator('.home-shortcut-illustration img');
+  await expect(sheet).toBeVisible();
+  await expect(image).toBeVisible();
+  await expect.poll(()=>image.evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth===358&&img.currentSrc.includes('home-shortcut-poster-v1'))).toBe(true);
+  await expect(sheet.locator('.home-shortcut-motion-control')).toBeHidden();
+  const illustration=(await image.boundingBox())!,add=(await sheet.getByRole('button',{name:/^(Добавить на экран|Add to home screen)$/}).boundingBox())!;
+  expect(illustration.y+illustration.height).toBeLessThanOrEqual(add.y);
+  expect(illustration.width).toBeLessThanOrEqual(180);
+ }
  if(name==='HomeShortcutOfferDark'||name==='HomeShortcutOfferLight')await expect(page.getByRole('region',{name:/^(Твоё караоке всегда под рукой|Your karaoke is always within reach)$/})).toBeVisible();
  if(name==='Controls'||name==='ControlsLight'){const danger=page.getByRole('button',{name:'Delete playlist',exact:true});await expect(danger).toHaveClass('danger-button');const bounds=await danger.boundingBox();expect(bounds!.height).toBeGreaterThanOrEqual(48);await expect(danger).toHaveCSS('padding-left','16px');await expect(danger).toHaveCSS('padding-right','16px');}
 
@@ -205,3 +214,5 @@ for(const name of ['ProfileScreen','ProfileCompactLight'])test(name+' privacy no
 for(const name of ['HomeShortcutOfferDark','HomeShortcutOfferLight'])test(name+' one-time offer interaction',async({page})=>{await open(page,name);const offer=page.getByRole('region',{name:/^(Твоё караоке всегда под рукой|Your karaoke is always within reach)$/});await expect(offer).toBeVisible();for(const button of await offer.getByRole('button').all())expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);await offer.getByRole('button',{name:/^(Позже|Later)$/}).click();await expect(offer).toHaveCount(0);await expect(page.locator('.karaoke-end-replay')).toBeVisible()});
 
 for(const name of ['HomeShortcutExitDark','HomeShortcutExitLight'])test(name+' exit sheet dismissal',async({page})=>{await open(page,name);const sheet=page.getByRole('dialog',{name:/^(Твоё караоке всегда под рукой|Your karaoke is always within reach)$/});await expect(sheet).toBeVisible();await sheet.getByRole('button',{name:/^(Позже|Later)$/}).click();await expect(sheet).toHaveCount(0)});
+
+test('HomeShortcutExitDark supports motion pause and resume',async({page})=>{await page.emulateMedia({reducedMotion:'no-preference'});await open(page,'HomeShortcutExitDark');const image=page.locator('.home-shortcut-illustration img'),control=page.locator('.home-shortcut-motion-control');const ready=(name:string)=>expect.poll(()=>image.evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth===358&&img.currentSrc.includes(name))).toBe(true);await ready('home-shortcut-animation-v1');await expect(control).toBeVisible();const size=(await control.boundingBox())!;expect(size.width).toBeGreaterThanOrEqual(44);expect(size.height).toBeGreaterThanOrEqual(44);await control.click();await ready('home-shortcut-poster-v1');await expect(control).toHaveAccessibleName(/^(Продолжить анимацию|Resume animation)$/);await control.click();await ready('home-shortcut-animation-v1');await page.emulateMedia({reducedMotion:'reduce'});await ready('home-shortcut-poster-v1');await expect(control).toBeHidden()});

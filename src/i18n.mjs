@@ -1,6 +1,8 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+ "Приостановить анимацию":["Pause animation","Animation anhalten","Pausar animación","Παύση κίνησης"],
+ "Продолжить анимацию":["Resume animation","Animation fortsetzen","Reanudar animación","Συνέχιση κίνησης"],
  "Добавить на главный экран":["Add to home screen","Zum Startbildschirm hinzufügen","Añadir a pantalla de inicio","Προσθήκη στην αρχική οθόνη"],
  "Твоё караоке всегда под рукой":["Your karaoke is always within reach","Dein Karaoke immer griffbereit","Tu karaoke siempre a mano","Το καραόκε σου πάντα κοντά"],
  "Добавь AnyMinus на главный экран телефона, чтобы открывать его одним нажатием.":["Add AnyMinus to your phone's home screen to open it with one tap.","Füge AnyMinus zum Startbildschirm hinzu und öffne es mit einem Tippen.","Añade AnyMinus a la pantalla de inicio del móvil para abrirlo con un toque.","Πρόσθεσε το AnyMinus στην αρχική οθόνη του κινητού για άνοιγμα με ένα πάτημα."],

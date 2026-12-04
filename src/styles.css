@@ -699,3 +699,7 @@ html:has(.app[data-channel="experimental"])::after{content:"";position:fixed;top
 
 /* Optional one-time completion offer; preserve the primary player actions. */
 .karaoke-lyrics.song-ended:has(.home-shortcut-prompt){align-items:safe center}.home-shortcut-prompt{display:grid;gap:var(--am-space-2);min-width:0;padding:var(--am-space-3);border:1px solid var(--border);border-radius:var(--am-radius-md);background:var(--raised);overflow-wrap:anywhere}.home-shortcut-prompt p{margin:0}.karaoke-end-panel .home-shortcut-prompt .secondary{justify-content:center;text-align:center;min-width:0;white-space:normal}
+
+/* Owner-approved shortcut illustration: compact in either theme, only inside the exit sheet. */
+.home-shortcut-illustration{position:relative;width:min(100%,180px,30dvh);margin-inline:auto;min-width:0;align-self:center}.home-shortcut-illustration picture{display:block}.home-shortcut-illustration img{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:var(--am-radius-md)}.home-shortcut-illustration .home-shortcut-motion-control{position:absolute;inset:auto var(--am-space-1) var(--am-space-1) auto;background:var(--card);color:var(--text);border:1px solid var(--border);width:var(--am-touch);height:var(--am-touch)}
+@media(prefers-reduced-motion:reduce){.home-shortcut-illustration .home-shortcut-motion-control{display:none}}

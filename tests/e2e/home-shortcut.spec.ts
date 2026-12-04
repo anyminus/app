@@ -37,6 +37,11 @@ test('native Back offers once after karaoke even when prior v1 offer was recorde
  const song=page.getByRole('button',{name:'Test song one',exact:true}),sheet=page.getByRole('dialog',{name:'Твоё караоке всегда под рукой'});
  await song.click();await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:15000});
  await page.evaluate(()=>Reflect.get(window,'__testNativeBack').press());await expect(sheet).toBeVisible();
+ const illustration=sheet.locator('.home-shortcut-illustration img');
+ await expect(illustration).toBeVisible();
+ await expect.poll(()=>illustration.evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth===358&&img.currentSrc.includes('home-shortcut-animation-v1'))).toBe(true);
+ const picture=(await illustration.boundingBox())!,add=(await sheet.getByRole('button',{name:'Добавить на экран',exact:true}).boundingBox())!;
+ expect(picture.y+picture.height).toBeLessThanOrEqual(add.y);
  await sheet.getByRole('button',{name:'Позже',exact:true}).click();await expect(sheet).toHaveCount(0);
  await song.click();await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:15000});
  await page.evaluate(()=>Reflect.get(window,'__testNativeBack').press());await expect(song).toBeVisible();await expect(sheet).toHaveCount(0);

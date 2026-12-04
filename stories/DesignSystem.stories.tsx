@@ -135,5 +135,5 @@ export const PlayerTransportLight:StoryObj<typeof meta>={...PlayerTransport,deco
 export const HomeShortcutOfferDark:StoryObj<typeof meta>={args:{title:'Home screen shortcut after karaoke',children:<SongEndPanel artist="Artist name" onReplay={()=>{}} onArtist={()=>{}} onSearch={()=>{}} onShare={()=>{}} shortcutOffer={<HomeShortcutOffer mode="mini" sdk={shortcutDemoSdk} persist={false}/>}/>}};
 export const HomeShortcutOfferLight:StoryObj<typeof meta>={...HomeShortcutOfferDark,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};
 
-export const HomeShortcutExitDark:StoryObj<typeof meta>={args:{title:'Home shortcut after leaving karaoke',children:<HomeShortcutOffer mode="mini" sdk={shortcutDemoSdk} presentation="sheet" persist={false}/>}};
+export const HomeShortcutExitDark:StoryObj<typeof meta>={args:{title:'Home shortcut with instructional animation',children:<HomeShortcutOffer mode="mini" sdk={shortcutDemoSdk} presentation="sheet" persist={false}/>}};
 export const HomeShortcutExitLight:StoryObj<typeof meta>={...HomeShortcutExitDark,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};

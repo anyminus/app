@@ -1,6 +1,8 @@
 import {createContext,useContext,useEffect,useState,type ReactNode} from 'react';
-import {House} from 'lucide-react';
-import {BottomSheet,Button,SettingsLink} from './design-system';
+import {House,Pause,Play} from 'lucide-react';
+import {BottomSheet,Button,IconButton,SettingsLink} from './design-system';
+import shortcutAnimation from './brand/home-shortcut-animation-v1.gif';
+import shortcutPoster from './brand/home-shortcut-poster-v1.jpg';
 import {t as trUi} from './i18n.mjs';
 
 export type HomeScreenStatus='unsupported'|'unknown'|'added'|'missed';
@@ -63,6 +65,17 @@ export function ProfileHomeShortcut(props:Props){
  if(status!=='missed'&&status!=='unknown')return null;
  return <><SettingsLink icon={<House size={20}/>} label={trUi('Добавить на главный экран')} onClick={()=>setFailed(!request())}/>{failed&&<p className="metadata" role="status">{trUi('Не удалось открыть добавление ярлыка. Попробуй ещё раз.')}</p>}</>
 }
+// The approved illustration is decorative; the dialog text and native button explain the action.
+function HomeShortcutIllustration(){
+ const [paused,setPaused]=useState(false);
+ return <div className="home-shortcut-illustration">
+  <picture>
+   <source media="(prefers-reduced-motion: reduce)" srcSet={shortcutPoster}/>
+   <img src={paused?shortcutPoster:shortcutAnimation} alt="" width={358} height={358} decoding="async"/>
+  </picture>
+  <IconButton className="home-shortcut-motion-control" label={trUi(paused?'Продолжить анимацию':'Приостановить анимацию')} onClick={()=>setPaused(v=>!v)}>{paused?<Play size={18}/>:<Pause size={18}/>}</IconButton>
+ </div>;
+}
 function mayOffer(persist:boolean){return !persist||(!saved(offerKey)&&!saved(addedKey))}
 export function HomeShortcutOffer({persist=true,presentation='inline',...props}:Props&{persist?:boolean;presentation?:'inline'|'sheet'}){
  const {status,request,confirmed}=useHomeShortcut(props),[eligible]=useState(()=>mayOffer(persist)),[dismissed,setDismissed]=useState(false),[failed,setFailed]=useState(false);
@@ -70,7 +83,7 @@ export function HomeShortcutOffer({persist=true,presentation='inline',...props}:
  useEffect(()=>{if(show&&persist)save(offerKey)},[show,persist]);
  if(!show)return null;
  const title=trUi('Твоё караоке всегда под рукой');
- const actions=<><p className="metadata">{trUi('Добавь AnyMinus на главный экран телефона, чтобы открывать его одним нажатием.')}</p><Button variant="secondary" onClick={()=>{if(request())setDismissed(true);else setFailed(true)}}>{trUi('Добавить на экран')}</Button><Button variant="secondary" onClick={()=>setDismissed(true)}>{trUi('Позже')}</Button>{failed&&<p role="status" className="metadata">{trUi('Не удалось открыть добавление ярлыка. Попробуй ещё раз.')}</p>}</>;
+ const actions=<><p className="metadata">{trUi('Добавь AnyMinus на главный экран телефона, чтобы открывать его одним нажатием.')}</p>{presentation==='sheet'&&<HomeShortcutIllustration/>}<Button variant="secondary" onClick={()=>{if(request())setDismissed(true);else setFailed(true)}}>{trUi('Добавить на экран')}</Button><Button variant="secondary" onClick={()=>setDismissed(true)}>{trUi('Позже')}</Button>{failed&&<p role="status" className="metadata">{trUi('Не удалось открыть добавление ярлыка. Попробуй ещё раз.')}</p>}</>;
  if(presentation==='sheet')return <BottomSheet label={title} onClose={()=>setDismissed(true)}><h2>{title}</h2>{actions}</BottomSheet>;
  return <section className="home-shortcut-prompt" aria-label={title}><strong>{title}</strong>{actions}</section>
 }
