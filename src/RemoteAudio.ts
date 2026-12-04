@@ -243,14 +243,14 @@ export class RemoteAudio {
  }
  const musicExport=ctx.createMediaStreamDestination(),voiceExport=ctx.createMediaStreamDestination();
   const destination=ctx.createMediaStreamDestination(),music=ctx.createGain(),voice=ctx.createGain();music.connect(musicExport);voice.connect(voiceExport);
- const masterLimiter=ctx.createDynamicsCompressor();masterLimiter.threshold.value=-1.5;masterLimiter.knee.value=0;masterLimiter.ratio.value=20;masterLimiter.attack.value=.003;masterLimiter.release.value=.06;masterLimiter.connect(destination);
- // Insert fixed headroom only for system AEC; retain the existing graph in other modes.
- const mixHeadroom=bleed==='system'?ctx.createGain():null;if(mixHeadroom){mixHeadroom.gain.value=.5;mixHeadroom.connect(masterLimiter)}
- const mixTarget=mixHeadroom??masterLimiter;
+ const masterLimiter=ctx.createDynamicsCompressor();masterLimiter.threshold.value=-2;masterLimiter.knee.value=0;masterLimiter.ratio.value=20;masterLimiter.attack.value=.003;masterLimiter.release.value=.2;masterLimiter.connect(destination);
+ // Fixed mix headroom reduces master gain reduction (and audible backing ducking).
+ const mixHeadroom=ctx.createGain();mixHeadroom.gain.value=bleed==='system'?.5:.7;mixHeadroom.connect(masterLimiter);
+ const mixTarget=mixHeadroom;
  // Independent branch gain and peak protection, with a final overload safety stage.
  // The master may attenuate summed peaks only; optional vocal monitoring is a separate branch.
  const musicLimiter=ctx.createDynamicsCompressor(),voiceLimiter=ctx.createDynamicsCompressor();
- for(const limiter of [musicLimiter,voiceLimiter]){limiter.threshold.value=-1;limiter.knee.value=0;limiter.ratio.value=20;limiter.attack.value=.003;limiter.release.value=.08;}
+ for(const limiter of [musicLimiter,voiceLimiter]){limiter.threshold.value=-1;limiter.knee.value=0;limiter.ratio.value=20;limiter.attack.value=.003;limiter.release.value=.18;}
  const initialGains=recordingGains(levels);music.gain.value=initialGains.music;voice.gain.value=initialGains.voice;
  const setLevels=(value:RecordingLevels)=>{const gains=recordingGains(value);for(const [node,level] of [[music,gains.music],[voice,gains.voice]] as const){node.gain.cancelScheduledValues(ctx.currentTime);node.gain.setTargetAtTime(level,ctx.currentTime,.015)}};
  // Listening-only gain after the shared mix bus, never in the recorded path.
@@ -269,7 +269,7 @@ export class RemoteAudio {
   }
  };
  if(hifi==='music'&&currentAudioSession()!==session)activeHiFi='standard';
- const diagnostics=this.recordingDiagnostics(microphone.getAudioTracks()[0]),delayMs=calibration?Math.min(2000,calibration.ms+(smart.enabled&&levels.voice>0?6:0)+(boostListening?6:0)):resolveDelay(settings,diagnostics);
+ const diagnostics=this.recordingDiagnostics(microphone.getAudioTracks()[0]),delayMs=calibration?Math.min(2000,calibration.ms+(levels.voice>0?6:0)+(boostListening?6:0)):resolveDelay(settings,diagnostics);
  const delay=delayMs>0?ctx.createDelay(2):null;
  if(delay){delay.delayTime.value=delayMs/1000;output.connect(delay);delay.connect(musicLimiter);}else output.connect(musicLimiter);musicLimiter.connect(music);music.connect(mixTarget);// Keep the direct mic path intact and add bounded parallel wet paths only to
  // the voice limiter. Monitoring, if explicitly enabled, taps this processed vocal bus.

@@ -1,6 +1,6 @@
 // Stereo/mono gated K-weighted loudness (BS.1770-style 400 ms blocks,
 // 100 ms hop, absolute -70 LUFS gate and relative -10 LU gate).
-// Peak guard uses sample peaks with 2 dB margin, not certified true peak.
+// Peak guard uses samples and a 4x cubic intersample estimate with 2 dB margin; not a certified true-peak meter.
 const db=x=>10*Math.log10(Math.max(x,1e-20));
 const loudness=p=>-.691+db(p);
 const mean=a=>a.reduce((s,x)=>s+x,0)/a.length;
@@ -19,11 +19,12 @@ export function createMasterMeter(rate,channels,target=defaultMasterTarget){
  target=boundedMasterTarget(target);
  if(!Number.isFinite(rate)||rate<8000||rate>192000||![1,2].includes(channels))throw Error('Unsupported mastering audio format');
  const hop=Math.round(rate*.1),filters=Array.from({length:channels},()=>kFilter(rate)),blocks=[],recent=[];
- let peak=0,total=0,count=0,frames=0;
+ let peak=0,interPeak=0,total=0,count=0,frames=0;
+ const history=Array.from({length:channels},()=>[0,0,0]);
  return {push(planes){
   if(planes.length!==channels||planes.some(x=>x.length!==planes[0].length))throw Error('Invalid audio planes');
   for(let j=0;j<planes[0].length;j++){
-   let power=0;for(let c=0;c<channels;c++){const x=planes[c][j];if(!Number.isFinite(x))throw Error('Invalid PCM');peak=Math.max(peak,Math.abs(x));const y=filters[c](x);power+=y*y}
+   let power=0;for(let c=0;c<channels;c++){const x=planes[c][j];if(!Number.isFinite(x))throw Error('Invalid PCM');peak=Math.max(peak,Math.abs(x));const h=history[c];if(frames>=3){const [a,b,d]=h;for(const t of [.25,.5,.75]){const v=.5*((2*b)+(-a+d)*t+(2*a-5*b+4*d-x)*t*t+(-a+3*b-3*d+x)*t*t*t);interPeak=Math.max(interPeak,Math.abs(v))}}h[0]=h[1];h[1]=h[2];h[2]=x;const y=filters[c](x);power+=y*y}
    total+=power;count++;frames++;
    if(count===hop){recent.push(total/count);if(recent.length>4)recent.shift();if(recent.length===4)blocks.push(mean(recent));total=0;count=0}
   }
@@ -33,7 +34,7 @@ export function createMasterMeter(rate,channels,target=defaultMasterTarget){
   if(!absolute.length||peak===0)return {lufs:null,peakDb:peak?20*Math.log10(peak):null,gainDb:0,estimatedLufs:null,limited:false};
   const relative=loudness(mean(absolute))-10,gated=absolute.filter(x=>loudness(x)>=relative),lufs=loudness(mean(gated));
   const peakDb=20*Math.log10(peak),desired=target-lufs;
-  const gainDb=Math.min(12,desired,-2-peakDb);
+  const gainDb=Math.min(12,desired,-2-20*Math.log10(Math.max(peak,interPeak)));
   return {lufs,peakDb,gainDb,estimatedLufs:lufs+gainDb,limited:gainDb<desired-.1};
  }};
 }

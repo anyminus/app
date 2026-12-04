@@ -17,23 +17,23 @@ export function attachSmartVocal(ctx:AudioContext,mic:AudioNode,music:AudioNode,
  }
  const musicMeter=stereoMeter(music),outputMeter=stereoMeter(recordedVoice);
  // Compression FIRST; rider makeup is not immediately cancelled by this compressor.
- compressor.threshold.value=-20;compressor.knee.value=10;compressor.ratio.value=2.5;compressor.attack.value=.01;compressor.release.value=.1;
- // Parallel dry/processed paths share the same input; only one path is active.
- const dry=ctx.createGain(),wet=ctx.createGain();
- mic.connect(voiceMeter);mic.connect(dry);dry.connect(preamp);
- mic.connect(compressor);compressor.connect(riderGain);riderGain.connect(wet);wet.connect(preamp);
+ compressor.threshold.value=-20;compressor.knee.value=10;compressor.ratio.value=2.5;compressor.attack.value=.015;compressor.release.value=.35;
+ // The compressor and microphone calibration remain active with Smart Vocal Mix off.
+ // Only the slow music-relative correction is disabled. Meter dry compressed vocal before FX.
+ const dryMeter=ctx.createAnalyser();dryMeter.fftSize=4096;const drySamples=new Float32Array(4096);
+ mic.connect(voiceMeter);mic.connect(compressor);compressor.connect(dryMeter);compressor.connect(riderGain);riderGain.connect(preamp);
  let settings=initial,rider=createVocalRider(),closed=false,last=ctx.currentTime,ticks=0;
- dry.gain.value=initial.enabled?0:1;wet.gain.value=initial.enabled?1:0;
- const set=(next:SmartVocalSettings)=>{if(closed)return;const changed=next.enabled!==settings.enabled;settings=next;if(changed){rider=createVocalRider();riderGain.gain.cancelScheduledValues(ctx.currentTime);riderGain.gain.setTargetAtTime(1,ctx.currentTime,.025);for(const [node,gain] of [[dry,next.enabled?0:1],[wet,next.enabled?1:0]] as const){node.gain.cancelScheduledValues(ctx.currentTime);node.gain.setTargetAtTime(gain,ctx.currentTime,.02)}}};
+ const set=(next:SmartVocalSettings)=>{if(!closed)settings=next;};
  const timer=window.setInterval(()=>{
   if(closed||ctx.state!=='running')return;
   const now=ctx.currentTime,dt=(now-last)*1000;if(dt<=0)return;last=now;
-  if(dt>500)rider=createVocalRider();
+  // Ignore scheduling stalls without discarding the learned microphone gain.
   voiceMeter.getFloatTimeDomainData(voiceSamples);
-  const voice=measureSignal(voiceSamples),backing=musicMeter.read(),recorded=outputMeter.read();
-  const result=rider.step({voiceDb:voice.rmsDb,peakDb:voice.peakDb,musicDb:backing.rmsDb,outputVoiceDb:recorded.rmsDb,outputPeakDb:recorded.peakDb,appliedGainDb:gainToDb(riderGain.gain.value),offsetDb:settings.offsetDb,enabled:settings.enabled,...readLevels()},dt);
-  riderGain.gain.cancelScheduledValues(now);riderGain.gain.setTargetAtTime(dbToGain(result.gainDb),now,.045);
+  dryMeter.getFloatTimeDomainData(drySamples);
+  const voice=measureSignal(voiceSamples),dry=measureSignal(drySamples),backing=musicMeter.read(),recorded=outputMeter.read();
+  const result=rider.step({voiceDb:voice.rmsDb,peakDb:voice.peakDb,dryVoiceDb:dry.rmsDb,musicDb:backing.rmsDb,outputVoiceDb:recorded.rmsDb,outputPeakDb:recorded.peakDb,appliedGainDb:gainToDb(riderGain.gain.value),offsetDb:settings.offsetDb,enabled:settings.enabled,...readLevels()},dt);
+  riderGain.gain.cancelScheduledValues(now);riderGain.gain.setTargetAtTime(dbToGain(result.gainDb),now,.12);
   if(++ticks%4===0)onReading({voiceDb:voice.rmsDb,outputVoiceDb:recorded.rmsDb,musicDb:backing.rmsDb,gainDb:result.gainDb,active:result.active,targetDb:result.targetDb,clipping:voice.peakDb>=-.5,limited:result.limited});
  },50);
- return {set,close(){if(closed)return;closed=true;clearInterval(timer);musicMeter.close();outputMeter.close();try{mic.disconnect(voiceMeter);mic.disconnect(dry);mic.disconnect(compressor)}catch{}for(const n of [voiceMeter,riderGain,compressor,dry,wet])n.disconnect()}};
+ return {set,close(){if(closed)return;closed=true;clearInterval(timer);musicMeter.close();outputMeter.close();try{mic.disconnect(voiceMeter);mic.disconnect(compressor)}catch{}for(const n of [voiceMeter,dryMeter,riderGain,compressor])n.disconnect()}};
 }

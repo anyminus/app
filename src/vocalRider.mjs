@@ -1,4 +1,4 @@
-// Closed-loop vocal rider. RMS dBFS, not LUFS and not a voice classifier.
+// Dry-signal vocal leveler and slow musical balance. RMS dBFS, not LUFS.
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 export const dbToGain=db=>10**(db/20);
 export const gainToDb=g=>20*Math.log10(Math.max(1e-6,g));
@@ -11,40 +11,42 @@ export function combineStereo(a,b){
  return {rmsDb:10*Math.log10(Math.max(1e-12,(10**(a.rmsDb/10)+10**(b.rmsDb/10))/2)),peakDb:Math.max(a.peakDb,b.peakDb)};
 }
 export function createVocalRider(){
- let gainDb=0,music=-24,voiceOut=-60,noise=-65,activeMs=0,holdMs=0,initialized=false;
+ let base=0,balance=0,music=-24,dry=-60,noise=-65,activeMs=0,voicedMs=0,idleMs=0,initialized=false;
  return {step(input,dtMs=50){
   const dt=clamp(dtMs,10,100)/1000;
-  const {voiceDb,peakDb,musicDb,outputVoiceDb,outputPeakDb,appliedGainDb=gainDb,offsetDb=2,enabled=true,voiceTrim=1,manualBoostDb=0}=input;
-  if(![voiceDb,peakDb,musicDb,outputVoiceDb,outputPeakDb,appliedGainDb,offsetDb,voiceTrim,manualBoostDb].every(Number.isFinite)||!enabled||voiceTrim<=0){gainDb=0;activeMs=0;holdMs=0;initialized=false;return {gainDb:0,active:false,targetDb:-22,noiseDb:noise,limited:false}}
+  const {voiceDb,peakDb,musicDb,outputVoiceDb,outputPeakDb,appliedGainDb=base+balance,offsetDb=2,enabled=true,voiceTrim=1,manualBoostDb=0,dryVoiceDb=outputVoiceDb-appliedGainDb-gainToDb(voiceTrim)-manualBoostDb}=input;
   const smooth=(a,b,t)=>a+(b-a)*(1-Math.exp(-dt/t));
-  // Learn the noise floor only from quiet inactive frames; do not follow singing.
-  if(voiceDb<-52&&holdMs===0)noise=smooth(noise,clamp(voiceDb,-80,-52),2.5);
-  const threshold=clamp(noise+9,-58,-43);
-  const candidate=voiceDb>threshold;
-  activeMs=candidate?activeMs+dt*1000:0;
-  if(activeMs>=100)holdMs=300;else holdMs=Math.max(0,holdMs-dt*1000);
-  const active=holdMs>0;
-  // At 100% manual voice, the target is backing + offset; lower manual levels
-  // intentionally reduce the target. Manual boost raises the requested target.
-  music=smooth(music,Math.max(-55,musicDb),.55);
-  const trimDb=gainToDb(Math.min(1,Math.max(.001,voiceTrim/.65)));
-  const target=clamp((musicDb<-52?-24:clamp(music+clamp(offsetDb,-6,6),-34,-12))+trimDb+clamp(manualBoostDb,0,12),-65,-12);
-  if(candidate&&active){
-   if(!initialized){voiceOut=outputVoiceDb;initialized=true}else voiceOut=smooth(voiceOut,outputVoiceDb,.15);
-   // Correct the measured POST-fader error, not the raw microphone.
-   // Bounded integral-like update, with a deadband and faster attenuation.
-   const error=target-voiceOut;
-   const step=Math.abs(error)<1?0:clamp(error*.55,-36*dt,24*dt);
-   gainDb=clamp(gainDb+step,-18,24);
-   // Reserve headroom on observed output peaks; branch and master compressors
-   // remain the transient safety net. Avoid runaway when the limiter is active.
-   const ceiling=appliedGainDb+Math.max(-18,Math.min(24,-2-outputPeakDb));
-   gainDb=clamp(Math.min(gainDb,ceiling),-18,24);
-  }else if(!candidate){
-   initialized=false;
-   // Never boost idle microphone; return quickly to unity.
-   gainDb=smooth(gainDb,0,.12);
+  const move=(a,b,up,down,dead=0)=>Math.abs(b-a)<=dead?a:a+clamp(b-a,-down*dt,up*dt);
+  if(![voiceDb,peakDb,musicDb,dryVoiceDb,voiceTrim,manualBoostDb,offsetDb].every(Number.isFinite)||voiceTrim<=0){
+   base=balance=0;activeMs=voicedMs=idleMs=0;initialized=false;return {gainDb:0,active:false,targetDb:-24,noiseDb:noise,limited:false};
   }
-  return {gainDb:clamp(gainDb,-18,24),active,targetDb:target,noiseDb:noise,limited:active&&gainDb>=23.8&&target-voiceOut>2};
+  if(voiceDb<-52&&idleMs>2000)noise=smooth(noise,clamp(voiceDb,-80,-52),2.5);
+  const candidate=voiceDb>clamp(noise+12,-55,-43);
+  activeMs=candidate?activeMs+dt*1000:0;
+  idleMs=candidate?0:idleMs+dt*1000;
+  const active=activeMs>=150;
+  music=smooth(music,clamp(musicDb,-55,-10),2);
+  const trimDb=gainToDb(voiceTrim);
+  const baseTarget=-24;
+  const targetBalance=enabled?clamp(clamp(music+clamp(offsetDb,-6,6),-34,-12)-baseTarget,-6,6):0;
+  if(active){
+   if(!initialized){dry=dryVoiceDb;initialized=true;}else dry=smooth(dry,dryVoiceDb,.8);
+   voicedMs+=dt*1000;
+   // Acquire quiet microphones quickly in the first voiced phrase; never learn from silence.
+   const acquire=voicedMs<1800;
+   const wanted=clamp(baseTarget-dry,-12,24);
+   base=move(base,wanted,acquire?18:2,acquire?18:8,acquire?.5:2);
+   balance=move(balance,targetBalance,2,6,enabled?1:0);
+  }else if(!candidate&&idleMs>2000){
+   // Hold calibration across words and phrases; after a long pause return output gain to unity.
+   // Keep the learned level so the next phrase does not need a fresh calibration.
+   if(idleMs>10000){base=move(base,0,2,2);balance=move(balance,0,2,2);if(Math.abs(base)<.1){initialized=false;voicedMs=0;}}
+  }
+  if(!enabled)balance=move(balance,0,2,6);
+  // Fade positive gain out only in long silence; do not react to individual syllables.
+  const idleScale=idleMs<=2000?1:Math.max(0,1-(idleMs-2000)/1000);
+  const gainDb=clamp((base+balance)>0?(base+balance)*idleScale:base+balance,-12,30);
+  const targetDb=baseTarget+targetBalance+trimDb+clamp(manualBoostDb,0,12);
+  return {gainDb,active,targetDb,noiseDb:noise,limited:active&&base>=23.8&&baseTarget-dry>26};
  }};
 }

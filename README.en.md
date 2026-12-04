@@ -30,7 +30,7 @@ Turn your phone into a personal karaoke studio. Open the full-screen camera, fol
 
 ## 🎙️ Sound like you're at a karaoke bar
 
-Adjust your vocal volume and add echo and reverb. Smart audio processing helps balance your voice with the music, while headphone monitoring lets you hear yourself as you record.
+Adjust your vocal volume and add echo and reverb. Smart audio processing helps maintain a steady vocal level and gently balance your voice with the music, while headphone monitoring lets you hear yourself as you record.
 
 Save your finished video, backing track and recorded vocals separately. Share your performances with friends or post them on your favorite social networks.
 

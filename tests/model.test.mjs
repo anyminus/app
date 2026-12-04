@@ -125,36 +125,35 @@ test('audio watchdog ignores normal clock, hidden tabs and scheduling gaps',()=>
 test('audio watchdog detects repeated short stalls or a long stall',()=>{const w=createOutputWatchdog();for(let n=0;n<=1600;n+=80)assert.equal(w.sample(n/1000,n),false);for(let n=1680;n<=1920;n+=80)assert.equal(w.sample(1.6,n),false);assert.equal(w.sample(1.68,2000),false);for(let n=2080;n<=2320;n+=80)assert.equal(w.sample(1.68,n),false);assert.equal(w.sample(1.76,2400),true);const x=createOutputWatchdog();let fault=false;for(let n=0;n<4000;n+=80)fault=x.sample(Math.min(n/1000,1.6),n)||fault;assert.equal(fault,true)});
 
 import {createVocalRider,measureSignal,combineStereo} from '../src/vocalRider.mjs';
-function riderSimulation(rider,input,frames=120){
- let applied=0,result;
- for(let n=0;n<frames;n++){
-  const raw=input.voiceDb,trim=20*Math.log10(input.voiceTrim??.65),boost=input.manualBoostDb??0;
-  // Simplified compressor before gain; represent actual post-fader measurement.
-  const compressed=raw>-20?-20+(raw+20)/2.5:raw;
-  const output=compressed+applied+trim+boost;
-  result=rider.step({...input,outputVoiceDb:output,outputPeakDb:Math.min(-1,output+10),appliedGainDb:applied},50);
-  applied+=(result.gainDb-applied)*.65;
- }
- return {...result,applied};
+function riderFrame(rider,input={}){
+ const voiceDb=input.voiceDb??-42;
+ const dryVoiceDb=voiceDb>-20?-20+(voiceDb+20)/2.5:voiceDb;
+ return rider.step({voiceDb,peakDb:voiceDb+10,musicDb:-24,dryVoiceDb,outputVoiceDb:-20,outputPeakDb:-10,voiceTrim:1,...input},50);
 }
-test('closed-loop rider compensates quiet and very quiet recorded voice, without attenuating backing',()=>{
- for(const voiceDb of [-35,-43]){
-  const result=riderSimulation(createVocalRider(),{voiceDb,peakDb:voiceDb+10,musicDb:-24,voiceTrim:.65});
-  assert(result.active);assert(result.gainDb>12&&result.gainDb<=24);assert(Math.abs(voiceDb+result.applied+20*Math.log10(.65)-result.targetDb)<3.5);
+function riderSimulation(rider,input={},frames=120){let result;for(let i=0;i<frames;i++)result=riderFrame(rider,input);return result;}
+test('quiet microphone is audible with Smart Vocal Mix on or off',()=>{
+ for(const enabled of [true,false]){
+  const r=riderSimulation(createVocalRider(),{voiceDb:-43,enabled});
+  assert(r.active);assert(r.gainDb>=16&&r.gainDb<=24);assert(Math.abs(-43+r.gainDb-r.targetDb)<4);
  }
 });
-test('closed-loop rider attenuates loud vocal, honors trim, and resets during silence',()=>{
- const loud=riderSimulation(createVocalRider(),{voiceDb:-8,peakDb:-.1,musicDb:-27,voiceTrim:.65});
- assert(loud.active&&loud.gainDb<-3&&loud.gainDb>=-18);
- const trim=riderSimulation(createVocalRider(),{voiceDb:-32,peakDb:-22,musicDb:-24,voiceTrim:.325});assert(trim.targetDb<-27&&trim.targetDb>-29);
- const rider=createVocalRider();riderSimulation(rider,{voiceDb:-35,peakDb:-25,musicDb:-24,voiceTrim:.65});
- for(let n=0;n<50;n++){const r=rider.step({voiceDb:-70,peakDb:-60,musicDb:-24,voiceTrim:.65,outputVoiceDb:-70,outputPeakDb:-60},50);if(n===49){assert(!r.active);assert(Math.abs(r.gainDb)<.1)}}
- assert.equal(rider.step({voiceDb:-35,peakDb:-20,musicDb:-24,voiceTrim:.65,outputVoiceDb:-39,outputPeakDb:-24,enabled:false}).gainDb,0);
+test('rider holds gain across phrases and only slowly follows backing',()=>{
+ const rider=createVocalRider(),r=riderSimulation(rider,{voiceDb:-43});
+ for(let i=0;i<30;i++)assert(Math.abs(riderFrame(rider,{voiceDb:-70}).gainDb-r.gainDb)<.01);
+ let last=r.gainDb;
+ for(let i=0;i<20;i++){const next=riderFrame(rider,{voiceDb:-43,musicDb:i%2?-10:-38}).gainDb;assert(Math.abs(next-last)<=.51);last=next;}
 });
-test('rider leaves silence and brief noise alone and detects maximum-gain limit',()=>{
- const rider=createVocalRider();for(let n=0;n<100;n++){const r=rider.step({voiceDb:-63,peakDb:-55,musicDb:-15,voiceTrim:.65,outputVoiceDb:-67,outputPeakDb:-55},50);assert.equal(r.gainDb,0);assert(!r.active)}
- const click=rider.step({voiceDb:-12,peakDb:-.1,musicDb:-15,voiceTrim:.65,outputVoiceDb:-12,outputPeakDb:-.1},50);assert(!click.active);assert.equal(click.gainDb,0);
- const limited=riderSimulation(createVocalRider(),{voiceDb:-48,peakDb:-38,musicDb:-15,voiceTrim:.65});assert.equal(limited.gainDb,24);assert(limited.limited);
+test('rider ignores wet output, preserves manual fader and allows disabling balance without losing calibration',()=>{
+ const a=createVocalRider(),b=createVocalRider();
+ for(let i=0;i<120;i++){const x=riderFrame(a,{voiceDb:-42,outputVoiceDb:-10,voiceTrim:1}),y=riderFrame(b,{voiceDb:-42,outputVoiceDb:-45,voiceTrim:.5});assert.equal(x.gainDb,y.gainDb);assert(Math.abs(x.targetDb-y.targetDb-6.0206)<.01);}
+ const prior=riderFrame(a).gainDb;const off=riderFrame(a,{enabled:false});assert(off.gainDb>12&&Math.abs(off.gainDb-prior)<1);
+ assert.equal(riderFrame(a,{voiceTrim:0}).gainDb,0);
+});
+test('silence and brief noise do not trigger microphone boost; long silence releases positive gain',()=>{
+ const rider=createVocalRider();for(let i=0;i<100;i++){const r=riderFrame(rider,{voiceDb:-70});assert.equal(r.gainDb,0);assert(!r.active);}
+ assert.equal(riderFrame(rider,{voiceDb:-12}).gainDb,0);
+ const limited=riderSimulation(rider,{voiceDb:-52},180);assert(limited.limited);assert(limited.gainDb<=30);
+ for(let i=0;i<80;i++){const r=riderFrame(rider,{voiceDb:-70});if(i===79)assert.equal(r.gainDb,0);}
  const a=measureSignal(new Float32Array([.5,-.5,.5,-.5])),b=measureSignal(new Float32Array([-.5,.5,-.5,.5]));assert(Math.abs(combineStereo(a,b).rmsDb+6.0206)<.001);
 });
 

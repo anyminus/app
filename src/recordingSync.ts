@@ -45,8 +45,8 @@ export const defaultRecordingLevels:RecordingLevels={music:70,voice:100};
 export function boundedLevel(value:unknown,fallback:number){return typeof value==='number'&&Number.isFinite(value)?Math.max(0,Math.min(100,Math.round(value))):fallback;}
 export function recordingGains(levels:RecordingLevels){
  // Independent recording faders. Preserve accompaniment at unity when set to 100%.
- // Voice retains the previous default gain (~0.65); the final mix has peak protection.
- return {music:boundedLevel(levels.music,70)/100,voice:boundedLevel(levels.voice,100)/100*.65};
+ // Voice at 100% is unity; separate microphone calibration and peak protection handle input sensitivity.
+ return {music:boundedLevel(levels.music,70)/100,voice:boundedLevel(levels.voice,100)/100};
 }
 const recordingLevelsKey='anyminus.video.levels.v1';
 export function loadRecordingLevels():RecordingLevels{try{const v=JSON.parse(localStorage.getItem(recordingLevelsKey)??'null');if(v)return {music:boundedLevel(v.music,70),voice:boundedLevel(v.voice,100)};const old=JSON.parse(localStorage.getItem('anyminus:prototype:recording-levels-hq-v1')??'null');if(old){const next={music:boundedLevel(old.music,70),voice:boundedLevel(old.voice,100)};saveRecordingLevels(next);return next;}return {...defaultRecordingLevels};}catch{}return {...defaultRecordingLevels};}
