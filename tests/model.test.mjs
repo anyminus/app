@@ -610,3 +610,14 @@ test('order readiness distinguishes stored audio, explicit lyric errors and curr
  assert.equal(normalizeJob({state:'ready',lyricsFormat:null,lyricsPreparationState:'failed'}).lyricsPreparationState,'failed');
  assert.equal(normalizeJob({state:'ready',lyricsPreparationState:'arbitrary'}).lyricsPreparationState,undefined);
 });
+
+import {mergeKaraokeOrders} from '../src/mergeKaraokeOrders.mjs';
+test('server order readiness merges independent edits and does not resurrect dismissed notices',()=>{
+ const e=(id,state,requestedAt=1)=>({track:{providerTrackId:id},state,requestedAt});
+ const raw=x=>JSON.stringify(x),before=raw({'1':e('1','waiting'),'2':e('2','waiting')});
+ const remote=raw({'1':e('1','ready'),'2':e('2','waiting')});
+ assert.deepEqual(JSON.parse(mergeKaraokeOrders(before,raw({'1':e('1','failed'),'2':e('2','waiting'),'3':e('3','waiting')}),remote)),{'1':e('1','ready'),'2':e('2','waiting'),'3':e('3','waiting')});
+ assert.deepEqual(JSON.parse(mergeKaraokeOrders(before,raw({'2':e('2','waiting')}),remote)),{'2':e('2','waiting')});
+ assert.deepEqual(JSON.parse(mergeKaraokeOrders(before,raw({'1':e('1','waiting',2),'2':e('2','waiting')}),remote)),{'1':e('1','waiting',2),'2':e('2','waiting')});
+ assert.equal(mergeKaraokeOrders(before,raw({'1':e('1','failed'),'2':e('2','waiting')}),remote),remote);
+});

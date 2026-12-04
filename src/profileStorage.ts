@@ -1,3 +1,4 @@
+import {mergeKaraokeOrders} from './mergeKaraokeOrders.mjs';
 import {createContext,useContext,useCallback,useMemo,useRef,useSyncExternalStore} from 'react';
 import type {SetStateAction} from 'react';
 import {api} from './catalog';
@@ -83,7 +84,13 @@ export class AccountProfileStore implements ProfileStorage {
    const remote=this.base[k]??null;
    // During a request, an edit back to the old value must survive its acknowledgement.
    if(remote===e.value&&!this.running){delete this.pending[k];continue}
-   if(remote!==e.before&&remote!==e.value)this.conflictKeys.add(k);
+   if(remote!==e.before&&remote!==e.value){
+    if(k==='anyminus:karaoke-notifications'){
+     const merged=mergeKaraokeOrders(e.before,e.value,remote);
+     if(merged!==undefined){if(merged===remote&&!this.running)delete this.pending[k];else this.pending[k]={before:remote,value:merged};continue}
+    }
+    this.conflictKeys.add(k);
+   }
   }
  }
  private accept(raw:unknown,sent:Edits|null){
