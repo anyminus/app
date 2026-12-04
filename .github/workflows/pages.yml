@@ -32,6 +32,7 @@ on:
 permissions:
   contents: read
   actions: read
+  checks: read
 concurrency:
   group: pages-${{ github.ref }}
   cancel-in-progress: false

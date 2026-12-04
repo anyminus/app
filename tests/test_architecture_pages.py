@@ -108,6 +108,39 @@ class ArchitecturePublicationTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Malformed"):
                 module.gh_pages("repos/anyminus/app/actions/runs/12/jobs?filter=all&per_page=100", "jobs")
 
+    def test_exact_single_attempt_deploy_check_avoids_broken_jobs_endpoint(self):
+        sha = "a" * 40
+        run = {"id": 12, "head_sha": sha, "run_attempt": 1}
+        check = {"name": "deploy", "head_sha": sha, "app": {"slug": "github-actions"},
+                 "details_url": "https://github.com/anyminus/app/actions/runs/12/job/35",
+                 "status": "completed", "conclusion": "success",
+                 "completed_at": "2026-12-04T00:55:53Z"}
+        with patch.object(module, "gh_pages", return_value=[check]) as pages:
+            jobs = module.deployment_jobs("anyminus/app", run)
+            self.assertEqual(jobs[0]["conclusion"], "success")
+            self.assertEqual(jobs[0]["run_attempt"], 1)
+            pages.assert_called_once_with(
+                f"repos/anyminus/app/commits/{sha}/check-runs?check_name=deploy&filter=all&per_page=30", "check_runs")
+
+    def test_ambiguous_or_foreign_check_does_not_skip_jobs_verification(self):
+        sha = "a" * 40
+        run = {"id": 12, "head_sha": sha, "run_attempt": 1}
+        check = {"name": "deploy", "head_sha": sha, "app": {"slug": "github-actions"},
+                 "details_url": "https://github.com/anyminus/app/actions/runs/12/job/35",
+                 "status": "completed", "conclusion": "success",
+                 "completed_at": "2026-12-04T00:55:53Z"}
+        for checks in ([check, check], [{**check, "details_url": "https://github.com/anyminus/app/actions/runs/13/job/36"}],
+                       [{**check, "head_sha": "b" * 40}], [{**check, "app": {"slug": "other"}}], []):
+            with patch.object(module, "gh_pages", side_effect=[checks, [{"name":"deploy","conclusion":"skipped"}]]) as pages:
+                self.assertEqual(module.deployment_jobs("anyminus/app", run)[0]["conclusion"], "skipped")
+                self.assertEqual(pages.call_count, 2)
+
+    def test_rerun_uses_full_job_evidence(self):
+        run = {"id": 12, "head_sha": "a" * 40, "run_attempt": 2}
+        with patch.object(module, "gh_pages", return_value=[]) as pages:
+            self.assertEqual(module.deployment_jobs("anyminus/app", run), [])
+            pages.assert_called_once_with("repos/anyminus/app/actions/runs/12/jobs?filter=all&per_page=100", "jobs")
+
 
 if __name__ == "__main__":
     unittest.main()

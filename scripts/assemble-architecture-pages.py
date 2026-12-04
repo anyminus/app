@@ -54,6 +54,43 @@ def gh_pages(endpoint, key):
     return [row for page in pages for row in page[key]]
 
 
+def deployment_jobs(repo, run):
+    """Use exact Actions check evidence for single-attempt runs.
+
+    Jobs list can return persistent HTTP 502 even when the artifact and check
+    APIs are healthy. Check evidence must belong to this SHA and run, not
+    simply a successful check of the same name on another workflow.
+    Multi-attempt runs still require the original jobs evidence.
+    """
+    sha = run.get("head_sha", "")
+    rid = run["id"]
+    if run.get("run_attempt") == 1 and re.fullmatch(r"[a-f0-9]{40}", sha):
+        try:
+            checks = gh_pages(
+                f"repos/{repo}/commits/{sha}/check-runs?check_name=deploy&filter=all&per_page=30",
+                "check_runs")
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired, ValueError, RuntimeError):
+            checks = []
+        prefix = f"https://github.com/{repo}/actions/runs/{rid}/job/"
+        exact = [c for c in checks
+                 if c.get("name") == "deploy" and c.get("head_sha") == sha
+                 and (c.get("app") or {}).get("slug") == "github-actions"
+                 and re.fullmatch(re.escape(prefix) + r"[0-9]+", c.get("details_url") or "")]
+        if len(exact) == 1:
+            check = exact[0]
+            if (check.get("status") == "completed"
+                    and check.get("conclusion") in {"success", "failure", "skipped",
+                                                   "cancelled", "timed_out", "neutral",
+                                                   "action_required", "stale"}
+                    and re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z",
+                                     check.get("completed_at") or "")):
+                return [{"name": "deploy", "conclusion": check["conclusion"],
+                         "completed_at": check["completed_at"], "run_attempt": 1}]
+    # Missing, ambiguous or multi-attempt evidence is never treated as proof
+    # that a run did not deploy. Fall back to the full jobs list or fail closed.
+    return gh_pages(f"repos/{repo}/actions/runs/{rid}/jobs?filter=all&per_page=100", "jobs")
+
+
 def last_deployment(repo, current_id):
     current = gh_json(f"repos/{repo}/actions/runs/{current_id}")
     workflow = current["workflow_id"]
@@ -64,7 +101,7 @@ def last_deployment(repo, current_id):
             continue
         if best and run["updated_at"] < best[1]["completed_at"]:
             break
-        jobs = gh_pages(f"repos/{repo}/actions/runs/{run['id']}/jobs?filter=all&per_page=100", "jobs")
+        jobs = deployment_jobs(repo, run)
         for job in jobs:
             if job["name"] != "deploy" or job["conclusion"] != "success" or not job.get("completed_at"):
                 continue
