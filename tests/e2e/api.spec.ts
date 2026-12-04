@@ -694,14 +694,9 @@ test('ready notification heading opens every completed order and bulk dismissal 
  await page.route(/^https:\/\/[^/]+\/demo\/karaoke\/status(?:\?|$)/,r=>r.request().method()==='OPTIONS'?r.fallback():r.fulfill({json:{state:'failed'},headers:{'Access-Control-Allow-Origin':'*'}}));
  await page.goto('/#/profile');const notice=page.getByRole('complementary',{name:'Уведомление о готовом караоке'});
  await expect(notice.getByRole('button',{name:'Караоке в базе · ещё 19'})).toBeVisible();
+ await expect(notice.getByRole('button',{name:'Закрыть все',exact:true})).toHaveCount(0);
  await notice.getByRole('button',{name:'Закрыть уведомление о караоке'}).click();await expect(notice.getByRole('button',{name:'Караоке в базе · ещё 18'})).toBeVisible();
  await notice.getByRole('button',{name:'Караоке в базе · ещё 18'}).click();await expect(page).toHaveURL(/#\/karaoke-notifications\/ready$/);await expect(notice).toHaveCount(0);await expect(page.locator('.track-row')).toHaveCount(20);
  await page.reload();await expect(page.locator('.track-row')).toHaveCount(20);await expect(notice).toHaveCount(0);
  await expect.poll(()=>page.evaluate(()=>{const e=JSON.parse(localStorage.getItem('anyminus:karaoke-notifications')||'{}');return [Object.values(e).filter((v:any)=>v.state==='ready'&&v.dismissed).length,e['301']?.state]})).toEqual([20,'failed']);
-});
-
-test('dismiss all clears only ready notification banners',async({page})=>{
- await mockApi(page);await page.addInitScript(()=>{const track=(id:string)=>({providerTrackId:id,title:'Song '+id,artist:'Test artist',durationMs:8000,pairOperationId:'00000000-0000-4000-8000-000000000001',lyricsFormat:'LRC'});localStorage.setItem('anyminus:karaoke-notifications',JSON.stringify({'101':{track:track('101'),state:'ready',requestedAt:1},'102':{track:track('102'),state:'ready',requestedAt:2},'103':{track:{...track('103'),pairOperationId:null},state:'failed',requestedAt:3}}))});
- await page.route(/^https:\/\/[^/]+\/demo\/karaoke\/status(?:\?|$)/,r=>r.request().method()==='OPTIONS'?r.fallback():r.fulfill({json:{state:'failed'},headers:{'Access-Control-Allow-Origin':'*'}}));
- await page.goto('/#/profile');const notice=page.getByRole('complementary',{name:'Уведомление о готовом караоке'});await notice.getByRole('button',{name:'Закрыть все',exact:true}).click();await expect(notice).toHaveCount(0);await expect(page).toHaveURL(/#\/profile$/);await expect(page.getByRole('button',{name:'Мои заказы',exact:true})).toHaveAttribute('aria-description','1');await page.getByRole('button',{name:'Новые караоке',exact:true}).click();await expect(page.locator('.track-row')).toHaveCount(2);
 });
