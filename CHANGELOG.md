@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add anonymous shortcut event measurement and separate opt-in control for personal analytics in the profile privacy sheet; preserve reminder behavior and native installation checks.
+
 - Repeat the global one-time shortcut reminder reset for acceptance (offer v5, confirmation v4). Preserve fresh native installation checks and unrelated settings.
 
 - Speed up Smart Latency recording calibration with three distinct acoustic signals, 20 ms gaps and the existing 2 s delay search; update localized recording help and repeat-take tests.

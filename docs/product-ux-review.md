@@ -82,3 +82,7 @@ Owner reports the native Back label remains but stops navigating after reopening
 
 ### Repeat global shortcut reminder reset — 2026-12-04
 Owner requests another reset for acceptance. Rotate offer to v5 and confirmation to v4; previous campaign markers no longer suppress offers. Fresh SDK installation confirmation, unsupported-client handling, once-only delivery, manual profile entry and all artwork/layout remain unchanged. Updated E2E seeds previous campaign markers. No unrelated settings or actual shortcuts are modified. Normal CI/Pages publication; no formal release. Physical device acceptance pending.
+
+
+## Product telemetry and consent — 2026-12-04
+Owner requests shortcut funnel, acquisition and usage analysis. No new interruption or mandatory dialog. Existing shortcut UI is unchanged; emit only anonymous closed events, deduplicated with random event IDs, from real device SDK checks, automatic offer and profile actions. Definite status transition history remains device-local and independent of reminder reset. Unknown does not imply refusal. Real SDK callback may confirm an already-added icon, not necessarily a new installation. Profile privacy sheet adds a localized explicit opt-in (default off) and revoke/delete action; only verified account token may read or change the setting, unavailable service never blocks app. Shared components, no raw personal data in browser telemetry. No ordinary Storybook run per active owner pause. E2E and application UI matrix remain required; real device acceptance pending.

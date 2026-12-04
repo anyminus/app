@@ -75,3 +75,14 @@ test('confirmed installation suppresses automatic prompts even if later status i
  await expect(page.getByRole('dialog',{name:'Твоё караоке всегда под рукой'})).toHaveCount(0);
  await page.evaluate(()=>location.hash='#/profile');await expect(page.getByRole('button',{name:'Добавить на главный экран',exact:true})).toBeVisible();
 });
+
+
+test('shortcut observation history is independent of reminder reset',async()=>{
+ const {observeShortcutStatus}=await import('../../src/shortcutObservation.mjs');
+ const first=observeShortcutStatus(null,false,'added');expect(first.events).toEqual([]);
+ const unknown=observeShortcutStatus(first.previous,first.everAdded,'unknown');expect(unknown.previous).toBe('added');
+ const removed=observeShortcutStatus(unknown.previous,unknown.everAdded,'missed');expect(removed.events).toEqual(['observed_removal']);
+ const repeat=observeShortcutStatus(removed.previous,removed.everAdded,'added');expect(repeat.events).toEqual(['observed_reinstall']);
+ expect(observeShortcutStatus(repeat.previous,repeat.everAdded,'added').events).toEqual([]);
+ expect(observeShortcutStatus('missed',false,'added').events).toEqual(['observed_install']);
+});
