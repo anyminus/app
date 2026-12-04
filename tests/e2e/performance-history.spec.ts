@@ -25,7 +25,9 @@ test('history refreshes stale non-ready cache once per unique track without open
   await route.fulfill({json:{state:'ready',pairOperationId:'00000000-0000-4000-8000-000000000001',lyricsFormat:'LRC',durationSeconds:8},headers});
  });
  await page.goto('/#/history');
- await expect(page.getByText('Караоке в базе',{exact:true})).toHaveCount(2);
+ await expect(page.locator('.track-row').getByRole('button',{name:'Открыть Test song one',exact:true})).toHaveCount(2);
+ await expect(page.locator('.track-row .track-database-status')).toHaveCount(0);
+ await expect(page.locator('.track-row').getByText('Караоке в базе',{exact:true})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Создать караоке',exact:true})).toHaveCount(0);
  await expect(page.locator('time.history-performed-at')).toHaveCount(2);
  expect(checks).toBe(1);expect(mocked.enqueued).toBe(0);expect(mocked.media).toBe(0);
