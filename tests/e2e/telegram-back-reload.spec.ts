@@ -21,3 +21,25 @@ test('Mini App retains native back after reload without launch data or auth sess
  await expect(page).toHaveURL(/#\/profile$/);
  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__testNativeBack').visible)).toBe(false);
 });
+
+
+test('native activation restores a stale visible SDK button and its lost listener without a browser lifecycle event',async({page})=>{
+ await mockApi(page,'accepted',false,undefined,'supported');
+ await page.setViewportSize({width:390,height:844});await page.goto('/#/profile');
+ await page.getByRole('button',{name:'Настройки',exact:true}).click();await expect(page).toHaveURL(/#\/settings$/);
+ await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__testNativeBack').visible)).toBe(true);
+ // Allow the initial bounded synchronization to settle before simulating a
+ // Telegram-only minimize/reopen with no focus or visibilitychange.
+ await page.waitForTimeout(350);
+ await page.evaluate(()=>{const back=Reflect.get(window,'__testNativeBack');back.loseBridge();back.activate()});
+ await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__testNativeBack').visible)).toBe(true);
+ await page.evaluate(()=>Reflect.get(window,'__testNativeBack').press());
+ await expect(page).toHaveURL(/#\/profile$/);
+ await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__testNativeBack').visible)).toBe(false);
+ await page.getByRole('button',{name:'Настройки',exact:true}).click();await expect(page).toHaveURL(/#\/settings$/);
+ await page.waitForTimeout(350);
+ await page.evaluate(()=>{const back=Reflect.get(window,'__testNativeBack');back.loseListener();window.dispatchEvent(new Event('pageshow'))});
+ await page.evaluate(()=>Reflect.get(window,'__testNativeBack').press());await expect(page).toHaveURL(/#\/profile$/);
+ await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__testNativeBack').activationListeners)).toBe(1);
+ await expect(page.getByRole('button',{name:'Назад',exact:true})).toHaveCount(0);
+});
