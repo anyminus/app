@@ -11,7 +11,7 @@
     "test:e2e": "playwright test",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build -o dist/storybook",
-    "prebuild": "npm run architecture:build && node scripts/prepare-face-models.mjs && npm run icons:generate",
+    "prebuild": "npm run architecture:build && node scripts/prepare-face-models.mjs && npm run icons:generate && node scripts/build-promo.mjs",
     "predev": "node scripts/prepare-face-models.mjs && npm run icons:generate",
     "test:ui-contract": "node scripts/check-ui-contract.mjs",
     "test:visual": "playwright test --config playwright.visual.config.ts",
