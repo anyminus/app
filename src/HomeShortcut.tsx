@@ -9,8 +9,9 @@ export type HomeScreenStatus='unsupported'|'unknown'|'added'|'missed';
 type Status=HomeScreenStatus|'checking';
 export type HomeShortcutSdk={isVersionAtLeast?:(version:string)=>boolean;checkHomeScreenStatus?:(callback:(status:HomeScreenStatus)=>void)=>void;addToHomeScreen?:()=>void;onEvent?:(event:string,callback:()=>void)=>void;offEvent?:(event:string,callback:()=>void)=>void};
 type Props={mode:'mini'|'checking'|'browser';sdk?:HomeShortcutSdk};
-// Owner-requested reset of previous automatic offers (v1/v2); real installation evidence is not a display marker.
-const offerKey='anyminus:home-shortcut-offer-v3',addedKey='anyminus:home-shortcut-confirmed-v2';
+// Owner-requested global reminder reset for acceptance of the full-width illustration.
+// Recheck native installation rather than relying on a previous campaign's suppression marker.
+const offerKey='anyminus:home-shortcut-offer-v4',addedKey='anyminus:home-shortcut-confirmed-v3';
 const memory=new Set<string>();
 function saved(key:string){try{return memory.has(key)||localStorage.getItem(key)==='1'}catch{return memory.has(key)}}
 function save(key:string){memory.add(key);try{localStorage.setItem(key,'1')}catch{}}

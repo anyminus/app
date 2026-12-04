@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reset shortcut reminder and historical confirmation suppression for a new one-time acceptance campaign. Current native installation status still prevents redundant prompts; unrelated notifications are unchanged.
+
 - Start the initial 20-song home catalog request while the application bundle downloads; consume it once and defer playlist/edit ordering and recording preset UI modules. Preserve ordinary retry and pagination. CI and device timings pending.
 
 - Expand the home-screen shortcut illustration to the full available dialog content width, preserving the approved artwork, aspect ratio and existing actions. CI/device validation pending.
