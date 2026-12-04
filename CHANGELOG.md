@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Retain the active Mini App route chain across reload and keep the native BackButton subscription stable during nested navigation. Preserve existing modal and recording safeguards; physical Telegram validation pending.
+
 - Add anonymous shortcut event measurement and separate opt-in control for personal analytics in the profile privacy sheet; preserve reminder behavior and native installation checks.
 
 - Repeat the global one-time shortcut reminder reset for acceptance (offer v5, confirmation v4). Preserve fresh native installation checks and unrelated settings.

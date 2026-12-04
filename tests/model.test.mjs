@@ -585,3 +585,14 @@ test('early home request starts once and hands the original response to the API 
  win.location.hash='#/home';run();const timer=[...timers.values()][0];timer();assert.equal(homeStartupSeed(origin,win),undefined);assert.equal(calls[2].init.signal.aborted,true);
  assert.throws(()=>homeStartupScript('https://api.example.test/path'));
 });
+
+test('native reload restores the exact active tab route chain, not a home fallback',()=>{
+ const nav=createTabHistory('#/search');nav.push('#/artist/Test?author_id=42');nav.push('#/track/101');
+ const snapshot=JSON.parse(JSON.stringify(nav.snapshot()));
+ const restored=createTabHistory('#/track/101',snapshot);
+ assert.equal(restored.active,'search');assert.equal(restored.back(),'#/artist/Test?author_id=42');assert.equal(restored.back(),'#/search');
+ assert.equal(createTabHistory('#/track/102',snapshot).back(),'#/home');
+ assert.equal(createTabHistory('#/track/101',{...snapshot,stack:['#/profile','#/track/101']}).back(),'#/home');
+ assert.equal(createTabHistory('#/track/101',{...snapshot,stack:['#/search','#/settings','#/track/101']}).back(),'#/home');
+ assert.equal(nav.current,'#/track/101');
+});

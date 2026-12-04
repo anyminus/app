@@ -97,18 +97,18 @@ export function App(){
  // accounts intentionally resets transient UI so private state cannot leak.
  if(identity.token!==token){setIdentity({token,epoch:identity.epoch+(identity.token?1:0)});if(identity.token)setQuery('')}
  const logout=useCallback(()=>{setQuery('');auth.logout()},[auth.logout]);
- return <AccountProfileGate token={token} onLogout={logout}><ProfileAppContent key={identity.epoch} auth={{...auth,logout}} query={query} setQuery={setQuery}/></AccountProfileGate>;
+ return <AccountProfileGate token={token} onLogout={logout}><ProfileAppContent key={identity.epoch} restoreNavigation={identity.epoch===0} auth={{...auth,logout}} query={query} setQuery={setQuery}/></AccountProfileGate>;
 }
-function ProfileAppContent({auth,query,setQuery}:{auth:ReturnType<typeof useTelegramAuth>;query:string;setQuery:React.Dispatch<React.SetStateAction<string>>}){
+function ProfileAppContent({auth,query,setQuery,restoreNavigation}:{restoreNavigation:boolean;auth:ReturnType<typeof useTelegramAuth>;query:string;setQuery:React.Dispatch<React.SetStateAction<string>>}){
  const gate=useAccountProfileGate(),ready=useRef(gate.ready);
  ready.current=gate.ready;
  // Public playback remains available, but account actions stay gated until
  // account-scoped storage is ready. Keep the getter identity stable.
  const getToken=useCallback(()=>ready.current?auth.getToken():null,[auth.getToken]);
  const telegram={...auth,session:gate.ready?auth.session:null,busy:auth.busy||gate.pending||gate.error,getToken};
- return <AppContent telegram={telegram} query={query} setQuery={setQuery}/>;
+ return <AppContent telegram={telegram} query={query} setQuery={setQuery} restoreNavigation={restoreNavigation}/>;
 }
-function AppContent({telegram,query,setQuery}:{telegram:ReturnType<typeof useTelegramAuth>;query:string;setQuery:React.Dispatch<React.SetStateAction<string>>}){
+function AppContent({telegram,query,setQuery,restoreNavigation}:{restoreNavigation:boolean;telegram:ReturnType<typeof useTelegramAuth>;query:string;setQuery:React.Dispatch<React.SetStateAction<string>>}){
  const storage=useProfileStorage();
  const [outputMode,setOutputMode]=useState(()=>activateAudioOutputStorage(storage));
  useEffect(()=>{setOutputMode(activateAudioOutputStorage(storage));return storage.subscribe('anyminus:audio-output-mode',()=>setOutputMode(activateAudioOutputStorage(storage)))},[storage]);
@@ -158,7 +158,11 @@ function AppContent({telegram,query,setQuery}:{telegram:ReturnType<typeof useTel
  const [editingFavorites,setEditingFavorites]=useState(false),[favoriteTab,setFavoriteTab]=useState<'songs'|'playlists'>('songs'),[playlistMode,setPlaylistMode]=useState(()=>{try{return sessionStorage.getItem('anyminus:playlist-mode')==='1'}catch{return false}});
  const [includePlayback,setIncludePlayback]=useState(false);const [includeTime,setIncludeTime]=useState(false);
  const [promotion,setPromotion]=useState<{placement:SharePlacement;trackId?:string;file?:File;navigation?:string}|null>(null);
- const [share,setShare]=useState<Entity|null>(null),[toast,setToast]=useState(''),[lookupError,setLookupError]=useState(''),[lookupRetry,setLookupRetry]=useState(0);const tabHistory=useRef(createTabHistory(location.hash)),backPreviews=useRef(createBackPreviews()),profileTaps=useRef({count:0,startedAt:0}),toastTimer=useRef(0);
+ const [share,setShare]=useState<Entity|null>(null),[toast,setToast]=useState(''),[lookupError,setLookupError]=useState(''),[lookupRetry,setLookupRetry]=useState(0);const [navigation]=useState(()=>createTabHistory(location.hash,restoreNavigation&&telegram.mode!=='browser'?window.history.state?.anyminusNavigation??null:null));const tabHistory=useRef(navigation),backPreviews=useRef(createBackPreviews()),profileTaps=useRef({count:0,startedAt:0}),toastTimer=useRef(0);
+ // A native WebView reload keeps its current history entry, not React refs.
+ // Save only route hashes (no query text, credentials, audio or profile data).
+ // An account epoch reset deliberately starts a fresh route chain.
+ useLayoutEffect(()=>{if(telegram.mode!=='mini'||tabHistory.current.current!==location.hash)return;try{window.history.replaceState({...window.history.state,anyminusNavigation:tabHistory.current.snapshot()},'')}catch{}},[route,telegram.mode]);
  useEffect(()=>{backPreviews.current.clear()},[telegram.session?.token,theme,language]);
  const pendingLaunch=useRef<{id:string;audio:RemoteAudio|null}|null>(null);
  const takeLaunch=useCallback((id:string)=>{const request=pendingLaunch.current;if(!request||request.id!==id)return null;pendingLaunch.current=null;return request},[]);
@@ -270,7 +274,7 @@ function AppContent({telegram,query,setQuery}:{telegram:ReturnType<typeof useTel
  function navigate(page:string,id='',authorId?:string){const next=page==='artist'?'#'+artistPath(id,authorId):'#/'+page+(id?'/'+encodeURIComponent(id):'');if(location.hash!==next){saveRouteScroll();backPreviews.current.capture(edgeRoot.current,location.hash||'#/home');clearLaunch();if(page==='track'&&isTrackId(id)&&(!original.active.current||!!cache[id]?.pairOperationId)){let audio:RemoteAudio|null=new RemoteAudio();try{audio.prepare()}catch{audio.dispose();audio=null}pendingLaunch.current={id,audio}}tabHistory.current.push(next);location.hash=next}setShare(null)}
  // Mount and focus the real input within the trusted click, before iOS loses user activation.
  function findSong(){flushSync(()=>{navigate('search');setRoute(parseRoute(location.hash))});focusSearch()}
- function back(){saveRouteScroll();clearLaunch();const next=tabHistory.current.back();if(location.hash!==next){selectionHaptic(telegram.mode==='mini');location.hash=next}}
+ function back(){saveRouteScroll();clearLaunch();tabHistory.current.sync(location.hash);const next=tabHistory.current.back();if(location.hash!==next){selectionHaptic(telegram.mode==='mini');location.hash=next}}
  function selectTab(page:string){const before=location.hash;saveRouteScroll();const next=tabHistory.current.select(page);if(next!==before){backPreviews.current.capture(edgeRoot.current,before||'#/home');clearLaunch();selectionHaptic(telegram.mode==='mini');if(next==='#/search'){flushSync(()=>{location.hash=next;setRoute(parseRoute(next));setShare(null)});focusSearch()}else{location.hash=next;setShare(null)}}else if(page==='search')focusSearch()}
  function profileTap(fromTab=false){if(!playlistMode){const next=registerProfileTap(profileTaps.current,Date.now());profileTaps.current=next;if(next.count===5){setPlaylistMode(true);try{sessionStorage.setItem('anyminus:playlist-mode','1')}catch{}profileTaps.current={count:0,startedAt:0}}}if(fromTab)selectTab('profile');else navigate('profile')}
  function hidePlaylists(){setPlaylistMode(false);profileTaps.current={count:0,startedAt:0};try{sessionStorage.removeItem('anyminus:playlist-mode')}catch{}navigate('profile')}
