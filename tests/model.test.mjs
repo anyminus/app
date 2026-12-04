@@ -515,3 +515,10 @@ test('unified editor preserves immutable base, repetition and timing bounds',()=
 
 import {normalizeProposalHistory} from '../src/lyrics-proposal-history.mjs';
 test('proposal history accepts only bounded authenticated response shape and opaque cursor',async()=>{const id='00000000-0000-4000-8000-000000000001',parentRevision='00000000-0000-4000-8000-000000000002',v={id,parentRevision,trackId:'123',proposalState:'pending',active:false,createdAt:'2026-01-01T10:00:00Z'};assert.deepEqual(normalizeProposalHistory({items:[{...v,unexpected:'private'}]}),[v]);assert.throws(()=>normalizeProposalHistory({items:[v,v]}));assert.throws(()=>normalizeProposalHistory({items:[{...v,active:true}]}));const api=createDemoApi('https://api.example.test',async(url,init)=>{const u=new URL(url);assert.equal(u.pathname,'/demo/lyrics-quality/my-proposals');assert.equal(u.searchParams.get('beforeId'),id);assert.equal(u.searchParams.get('actor'),null);assert.equal(init.headers.Authorization,'Bearer test-token');return Response.json({items:[v]})});assert.deepEqual(normalizeProposalHistory(await api.lyricsQualityMyProposals(v.createdAt,id,'test-token')),[v]);});
+
+
+test('public landing marker opens home and does not become an invitation identity',()=>{
+ assert.equal(miniAppStartPath('promo_v1'),'/home');
+ assert.equal(parseTrackedShareStart('promo_v1'),null);
+ for(const invalid of ['promo_v2','promo_v1_123','promo_v1?x=1'])assert.equal(miniAppStartPath(invalid),null);
+});

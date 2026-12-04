@@ -24,6 +24,8 @@ export function miniAppStartPath(value){
  const referral=parseTrackedShareStart(value);if(referral)return referral.navigation?miniAppStartPath(referral.navigation):referral.trackId?sharedTrackPath(referral.trackId):'/home';
  if(parseShareNavigation(value)?.kind==='playlist')return '/shared-playlist/'+value;
  if(value.startsWith('rp1_'))return decodeRecordingPreset(value)?recordingPresetPath(value):null;
+ // Explicit allowlisted public landing marker: navigation only, not a referral or authentication proof.
+ if(value==='promo_v1')return '/home';
  if(value==='profile')return '/profile';
  if(value==='lyrics_ab_62663933')return '/track/62663933?lyrics_ab=1';
  const preview=value.match(/^lyrics_ab_62663933_([A-Za-z0-9_-]{32})$/);
