@@ -416,6 +416,51 @@ test('tracked sharing preserves public navigation and rejects noncanonical serve
  assert.equal(plainShareUrl('520'),'https://t.me/anyminusbot?startapp=track_520');
 });
 
+test('extended Telegram invitations preserve public artist and playback targets and exact fallback',()=>{
+ const code='0123456789abcdef0123456789abcdef';
+ const preset={music:85,vocals:15,musicMuted:false,vocalsMuted:false,pitch:2,speed:1.2};
+ for(const [path,id] of [[artistPath('Дельфин','42'),null],[sharedTrackPath('520',preset,39),'520']]){
+  const ordinary=miniAppShareUrl(path),navigation=new URL(ordinary).searchParams.get('startapp');
+  const url=trackedShareUrl(code,id,navigation);
+  assert.equal(miniAppStartPath(new URL(url).searchParams.get('startapp')),path);
+  assert.equal(plainShareUrl(id,navigation),ordinary);
+  assert.equal(normalizePreparedShare({code,url},id,1000,navigation).url,url);
+  assert.equal(normalizePreparedShare({code,url:trackedShareUrl(code,id)},id,1000,navigation),null);
+ }
+ const privatePath='am1_'+Buffer.from(JSON.stringify(['p','private-id'])).toString('base64url');
+ assert.equal(trackedShareUrl(code,null,privatePath),null);
+ assert.equal(miniAppStartPath('sh2_'+code+'_'+privatePath),null);
+});
+
+import {validStoryMediaUrl,supportsStoryShare,requestStoryEditor,canShareVideoLink} from '../src/shareReferral.mjs';
+test('story editor is limited to approved public asset and canonical invitation; no posting confirmation',()=>{
+ const code='0123456789abcdef0123456789abcdef',url=trackedShareUrl(code),media='https://anyminus.github.io/app/brand/story-v1.jpg';
+ const calls=[],native={isVersionAtLeast:v=>v==='7.8',shareToStory:(...args)=>calls.push(args)};
+ assert.equal(validStoryMediaUrl(media),media);
+ for(const x of ['http://anyminus.github.io/app/a.jpg','https://other.invalid/app/a.mp4','https://anyminus.github.io/app/a.jpg?key=private','blob:video'])assert.equal(validStoryMediaUrl(x),null);
+ assert.equal(supportsStoryShare(native,media),true);
+ assert.equal(requestStoryEditor(native,media,url),true);assert.equal(calls.length,1);assert.equal(calls[0][1].widget_link.url,url);
+ assert.equal(requestStoryEditor(native,media,'https://evil.invalid'),false);
+ assert.equal(requestStoryEditor({...native,isVersionAtLeast:()=>false},media,url),false);
+ assert.equal(calls.length,1);
+});
+test('combined file and link capability is feature-detected and rejects unavailable native share',()=>{
+ const file=new File(['fixture'],'a.mp4',{type:'video/mp4'}),url=trackedShareUrl('0123456789abcdef0123456789abcdef');
+ const nav={share:async()=>{},canShare:x=>x.files[0]===file&&x.url===url};
+ assert.equal(canShareVideoLink(nav,file,url),true);assert.equal(canShareVideoLink({},file,url),false);assert.equal(canShareVideoLink({...nav,canShare:()=>false},file,url),false);
+});
+
+import {encodeSharePlaylist} from '../src/share-navigation.mjs';
+test('public playlist snapshots contain only bounded public track ids and open a read-only route',()=>{
+ const ids=['520','42'],payload=encodeSharePlaylist(ids),code='0123456789abcdef0123456789abcdef';
+ assert.ok(payload);assert.equal(miniAppStartPath(payload),'/shared-playlist/'+payload);
+ assert.equal(miniAppStartPath(new URL(trackedShareUrl(code,null,payload)).searchParams.get('startapp')),'/shared-playlist/'+payload);
+ assert.equal(parseRoute('#/shared-playlist/'+payload).page,'shared-playlist');
+ assert.equal(encodeSharePlaylist(['520','520']),null);
+ assert.equal(encodeSharePlaylist(['private-id']),null);
+ assert.equal(encodeSharePlaylist(Array.from({length:31},(_,i)=>String(i+1))),null);
+});
+
  test('server-approved NONE-derived result preserves strict identity and timing checks',()=>{
  const p={state:'available',format:'LRC',source:'asr',timing:'line',timingOrigin:'aligned',reviewRequired:true,modelRevision:'a'.repeat(40),asrRevision:'c'.repeat(40),sourceBaseHash:'b'.repeat(64),generatedResultId:'00000000-0000-4000-8000-000000000001',sdkLyricsFormatAtGeneration:'NONE',generatedWithoutSdkText:true,reviewState:'works',feedbackRequired:false,text:'Synthetic line',lines:[{text:'Synthetic line',startMs:100,endMs:null,startOrigin:'aligned'}]};
  assert.equal(normalizeStoredLyrics(p,1000).lines.length,1);
@@ -470,3 +515,16 @@ test('unified editor preserves immutable base, repetition and timing bounds',()=
 
 import {normalizeProposalHistory} from '../src/lyrics-proposal-history.mjs';
 test('proposal history accepts only bounded authenticated response shape and opaque cursor',async()=>{const id='00000000-0000-4000-8000-000000000001',parentRevision='00000000-0000-4000-8000-000000000002',v={id,parentRevision,trackId:'123',proposalState:'pending',active:false,createdAt:'2026-01-01T10:00:00Z'};assert.deepEqual(normalizeProposalHistory({items:[{...v,unexpected:'private'}]}),[v]);assert.throws(()=>normalizeProposalHistory({items:[v,v]}));assert.throws(()=>normalizeProposalHistory({items:[{...v,active:true}]}));const api=createDemoApi('https://api.example.test',async(url,init)=>{const u=new URL(url);assert.equal(u.pathname,'/demo/lyrics-quality/my-proposals');assert.equal(u.searchParams.get('beforeId'),id);assert.equal(u.searchParams.get('actor'),null);assert.equal(init.headers.Authorization,'Bearer test-token');return Response.json({items:[v]})});assert.deepEqual(normalizeProposalHistory(await api.lyricsQualityMyProposals(v.createdAt,id,'test-token')),[v]);});
+
+
+test('public landing marker opens home and does not become an invitation identity',()=>{
+ assert.equal(miniAppStartPath('promo_v1'),'/home');
+ assert.equal(parseTrackedShareStart('promo_v1'),null);
+ for(const invalid of ['promo_v2','promo_v1_123','promo_v1?x=1'])assert.equal(miniAppStartPath(invalid),null);
+});
+
+
+test('native story accepts only the versioned public root story asset',()=>{
+ const media='https://anyminus.github.io/story-v1.jpg';assert.equal(validStoryMediaUrl(media),media);
+ for(const x of ['https://anyminus.github.io/banner-v1.jpg','https://anyminus.github.io/private.jpg','https://anyminus.github.io/story-v1.jpg?token=abc','https://anyminus.github.io/story-v1.jpg#fragment'])assert.equal(validStoryMediaUrl(x),null);
+});

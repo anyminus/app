@@ -67,7 +67,7 @@ export function createDemoApi(origin,fetcher=fetch){
  telegramDevice:(token,publicKey,signal)=>rawCall('/v1/auth/telegram/device',{method:'POST',body:{publicKey},token,signal}),
  telegramRenew:(proof,signal)=>rawCall('/v1/auth/telegram/renew',{method:'POST',body:proof,signal}),
  telegram:(initData,signal)=>call('/v1/auth/telegram',{method:'POST',body:{initData},signal}),
- /** @param {{requestId:string,placement:string,locale:string,trackId:string|null}} input @param {string} token @param {AbortSignal} [signal] */
+ /** @param {{requestId:string,placement:string,locale:string,trackId:string|null,navigation?:string}} input @param {string} token @param {AbortSignal} [signal] */
  sharePrepare:(input,token,signal)=>call('/v1/share/prepare',{method:'POST',body:input,token,signal}),
  /** @param {string} code @param {'sent'|'failed'|'copied'} kind @param {string} token @param {AbortSignal} [signal] */
  shareResult:(code,kind,token,signal)=>call('/v1/share/result',{method:'POST',body:{code,kind},token,signal}),
