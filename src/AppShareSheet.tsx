@@ -2,20 +2,22 @@ import {useEffect,useRef,useState} from 'react';
 import {Copy,Share2,X} from 'lucide-react';
 import {AppBrandIcon,BottomSheet,Button,IconButton} from './design-system';
 import {ShareLinkField} from './ShareLinkField';
+import {Artwork} from './components';
 import {api} from './catalog';
-import {nativeShareClient,normalizePreparedShare,plainShareUrl,supportsPreparedShare,supportsStoryShare,requestStoryEditor,canShareVideoLink} from './shareReferral.mjs';
+import {nativeShareClient,normalizePreparedShare,plainShareUrl,songShareLink,supportsPreparedShare,supportsStoryShare,requestStoryEditor,canShareVideoLink} from './shareReferral.mjs';
 import {t as trUi} from './i18n.mjs';
 
 export type SharePlacement='home'|'profile'|'track'|'song_end'|'video_result'|'artist'|'track_settings'|'playlist';
 type PrepareInput={requestId:string;placement:SharePlacement;locale:string;trackId:string|null;navigation?:string};
 type Prepare=(input:PrepareInput,token:string,signal:AbortSignal)=>Promise<unknown>;
 type Report=(code:string,kind:'sent'|'failed'|'copied',token:string,signal:AbortSignal)=>Promise<unknown>;
-type Props={placement:SharePlacement;locale:string;token:string|null;mode:'mini'|'checking'|'browser';trackId?:string|null;navigation?:string|null;file?:File|null;onDone:()=>void;notify:(message:string)=>void;prepare?:Prepare;report?:Report};
+type SongPreview={title:string;artist:string;color:string;artworkUrl?:string|null};
+type Props={song?:SongPreview;placement:SharePlacement;locale:string;token:string|null;mode:'mini'|'checking'|'browser';trackId?:string|null;navigation?:string|null;file?:File|null;onDone:()=>void;notify:(message:string)=>void;prepare?:Prepare;report?:Report};
 const defaultPrepare:Prepare=(input,token,signal)=>api.sharePrepare(input,token,signal);
 const defaultReport:Report=(code,kind,token,signal)=>api.shareResult(code,kind,token,signal);
 type Prepared=NonNullable<ReturnType<typeof normalizePreparedShare>>;
 
-export function ShareInviteActions({placement,locale,token,mode,trackId=null,navigation=null,file=null,onDone,notify,prepare=defaultPrepare,report=defaultReport}:Props){
+export function ShareInviteActions({placement,locale,token,mode,trackId=null,navigation=null,file=null,song,onDone,notify,prepare=defaultPrepare,report=defaultReport}:Props){
  const [prepared,setPrepared]=useState<Prepared|null>(null),[busy,setBusy]=useState(!!token),[failed,setFailed]=useState(false),[sending,setSending]=useState(false),[retry,setRetry]=useState(0);
  const request=useRef<{key:string;id:string}|null>(null),inSend=useRef(false),mounted=useRef(false),sendTimer=useRef(0),sendAttempt=useRef(0);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;clearTimeout(sendTimer.current);sendAttempt.current++}},[]);
@@ -40,7 +42,8 @@ export function ShareInviteActions({placement,locale,token,mode,trackId=null,nav
   controller.signal.addEventListener('abort',expired,{once:true});
   return()=>{clearTimeout(timeout);controller.signal.removeEventListener('abort',expired);controller.abort()};
  },[token,placement,locale,trackId,navigation,prepare,retry]);
- const url=prepared?.url??plainShareUrl(trackId,navigation);
+ const directUrl=prepared?.url??plainShareUrl(trackId,navigation);
+ const url=songShareLink(directUrl)??directUrl;
  const videoLink=!!file&&canShareVideoLink(navigator,file,url);
  const storyMediaUrl=mode==='mini'?prepared?.storyMediaUrl:null;
  const storyAvailable=!!storyMediaUrl&&supportsStoryShare(nativeShareClient(),storyMediaUrl);
@@ -75,7 +78,7 @@ export function ShareInviteActions({placement,locale,token,mode,trackId=null,nav
   // Its resolution is not proof of Telegram delivery, so do not report a send.
   if(typeof navigator.share==='function'){
    inSend.current=true;setSending(true);
-   void navigator.share({title:'AnyMinus Karaoke',url}).then(()=>{if(mounted.current)onDone()}).catch(()=>{/* user cancelled or OS rejected the share */}).finally(()=>{inSend.current=false;if(mounted.current)setSending(false)});
+   void navigator.share({title:song?.title??'AnyMinus Karaoke',...(song?{text:song.artist}:{}),url}).then(()=>{if(mounted.current)onDone()}).catch(()=>{/* user cancelled or OS rejected the share */}).finally(()=>{inSend.current=false;if(mounted.current)setSending(false)});
    return;
   }
   // The URL share dialog has no reliable send callback. Never record a sent message from it.
@@ -93,7 +96,7 @@ export function ShareInviteActions({placement,locale,token,mode,trackId=null,nav
  }
  function story(){
   if(!storyMediaUrl||busy||inSend.current)return;
-  if(requestStoryEditor(nativeShareClient(),storyMediaUrl,url)){notify(trUi('Запрошено открытие редактора истории. Публикация не подтверждена.'));onDone()}
+  if(requestStoryEditor(nativeShareClient(),storyMediaUrl,directUrl)){notify(trUi('Запрошено открытие редактора истории. Публикация не подтверждена.'));onDone()}
   else notify(trUi('Редактор истории недоступен.'));
  }
  return <>
@@ -113,10 +116,10 @@ export function VideoResultInvite({disabled,onShare}:{disabled?:boolean;onShare:
  return <button type="button" className="video-result-invite" disabled={disabled} onClick={onShare}><Share2 size={16}/>{trUi('Поделиться песней')}</button>;
 }
 export function AppShareSheet(props:Omit<Props,'onDone'>&{onClose:()=>void}){
- const label=trUi(props.placement==='playlist'?'Поделиться подборкой':'Поделиться приложением');
+ const label=trUi(props.trackId?'Поделиться песней':props.placement==='playlist'?'Поделиться подборкой':'Поделиться приложением');
  return <BottomSheet label={label} onClose={props.onClose}>
   <div className="sheet-title"><h2>{label}</h2><IconButton label={trUi('Закрыть')} onClick={props.onClose}><X/></IconButton></div>
-  <div className="share-preview"><AppBrandIcon size={64}/><div><strong>AnyMinus Karaoke</strong><p className="metadata">{trUi('Караоке прямо в Telegram')}</p></div></div>
+  <div className="share-preview">{props.song?<><Artwork color={props.song.color} title={props.song.title} src={props.song.artworkUrl} trackId={props.trackId??undefined}/><div><strong>{props.song.title}</strong><p className="metadata">{props.song.artist}</p></div></>:<><AppBrandIcon size={64}/><div><strong>AnyMinus Karaoke</strong><p className="metadata">{trUi('Караоке прямо в Telegram')}</p></div></>}</div>
   {props.placement==='playlist'&&<p className="metadata">{trUi('В ссылку входят только песни подборки, без имени и личных данных владельца.')}</p>}
   <ShareInviteActions {...props} onDone={props.onClose}/>
  </BottomSheet>;
