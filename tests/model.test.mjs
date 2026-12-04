@@ -620,3 +620,27 @@ test('server order readiness merges independent edits and does not resurrect dis
  assert.deepEqual(JSON.parse(mergeKaraokeOrders(before,raw({'1':e('1','waiting',2),'2':e('2','waiting')}),remote)),{'1':e('1','waiting',2),'2':e('2','waiting')});
  assert.equal(mergeKaraokeOrders(before,raw({'1':e('1','failed'),'2':e('2','waiting')}),remote),remote);
 });
+
+import {foregroundOrderReceipt} from '../src/foregroundOrderReceipt.mjs';
+test('only visible verified ready card permits fallback acknowledgement',()=>{
+ const pair='00000000-0000-4000-8000-000000000001',n={state:'ready',requestedAt:123,track:{providerTrackId:'101',pairOperationId:pair,lyricsFormat:'LRC',karaokeAvailable:true}};
+ assert.deepEqual(foregroundOrderReceipt(n,true,true),{trackId:'101',requestedAt:123,pairOperationId:pair});
+ assert.equal(foregroundOrderReceipt(n,false,true),null);
+ assert.equal(foregroundOrderReceipt(n,true,false),null);
+ assert.equal(foregroundOrderReceipt({...n,state:'waiting'},true,true),null);
+ assert.equal(foregroundOrderReceipt({...n,track:{...n.track,lyricsFormat:'TEXT'}},true,true),null);
+ assert.equal(foregroundOrderReceipt({...n,track:{...n.track,karaokeAvailable:false}},true,true),null);
+});
+
+import {markReadyNoticesRead} from '../src/karaokeNoticeRead.mjs';
+test('opening ready list marks selected notices read without losing songs or pending orders',()=>{
+ const entry=(id,state,requestedAt)=>({track:{providerTrackId:id},state,requestedAt});
+ const a=entry('101','ready',1),b=entry('102','ready',2),c=entry('103','waiting',3),d=entry('104','ready',4);
+ const original={'101':a,'102':b,'103':c,'104':d};
+ const read=markReadyNoticesRead(original,[a,b,c,{...d,requestedAt:3}]);
+ assert.equal(read['101'].seen,true);assert.equal(read['102'].seen,true);assert.equal(read['103'],c);assert.equal(read['104'],d);assert.equal(original['101'].seen,undefined);assert.equal(markReadyNoticesRead(read,[a,b]),read);
+ assert.equal(parseRoute('#/karaoke-ready').page,'karaoke-ready');
+ const server={'101':{...a,track:{...a.track,title:'Canonical'}},'102':b,'103':c,'104':d};
+ const merged=JSON.parse(mergeKaraokeOrders(JSON.stringify(original),JSON.stringify(read),JSON.stringify(server)));
+ assert.equal(merged['101'].seen,true);assert.equal(merged['101'].track.title,'Canonical');assert.equal(merged['102'].seen,true);
+});

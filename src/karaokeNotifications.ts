@@ -1,8 +1,9 @@
+import {foregroundOrderReceipt} from './foregroundOrderReceipt.mjs';
 import {useEffect,useRef,useState} from 'react';
 import {orderReadinessPhase} from './karaokeOrderState.mjs';
 import {api,origin,isTrackId,type LiveTrack} from './catalog';
 import {normalizeJob,validPairId} from './api.mjs';
-export type KaraokeNotice={track:LiveTrack;state:'waiting'|'ready'|'failed';requestedAt:number};
+export type KaraokeNotice={track:LiveTrack;state:'waiting'|'ready'|'failed';requestedAt:number;seen?:boolean};
 export type KaraokeNotices=Record<string,KaraokeNotice>;
 const watched=(entry:KaraokeNotice|undefined):entry is KaraokeNotice=>entry?.state==='waiting'||entry?.state==='failed';
 type OrderPhase=Exclude<ReturnType<typeof orderReadinessPhase>,'ready'|null>;
@@ -123,4 +124,35 @@ export function useKaraokeWatch(entries:KaraokeNotices,currentTrackId:string|nul
   return()=>{stopped=true;controller?.abort();ticketAbort?.abort();clearTimeout(initial);clearTimeout(followup);clearInterval(timer);const old=socket;socket=null;try{old?.close()}catch{}document.removeEventListener('visibilitychange',visible);window.removeEventListener('focus',visible)};
  },[key]);
  return phases;
+}
+
+/** Acknowledge only the ready card actually rendered in this foreground tab.
+ * The public socket is a hint, never a delivery receipt. Polling may also
+ * produce the same verified UI; background clients must not suppress Telegram.
+ */
+export function useKaraokeDeliveryAck(notice:KaraokeNotice|undefined,token:string|null){
+ const id=notice?.track.providerTrackId??null,requestedAt=notice?.requestedAt??null,pair=notice?.track.pairOperationId??null,format=notice?.track.lyricsFormat??null,state=notice?.state??null,available=notice?.track.karaokeAvailable;
+ const latest=useRef(notice);latest.current=notice;
+ const acknowledged=useRef<string|null>(null);
+ useEffect(()=>{
+  if(!token||!id||requestedAt===null||!pair||state!=='ready'||format!=='LRC'||available===false)return;
+  const key=id+':'+requestedAt+':'+pair;
+  if(acknowledged.current===key)return;
+  let stopped=false,busy=false,attempts=0,frame=0,frame2=0,timer:number|undefined,controller:AbortController|undefined;
+  const native=()=> (window as Window&{Telegram?:{WebApp?:{isActive?:boolean;onEvent?:(event:string,handler:()=>void)=>void;offEvent?:(event:string,handler:()=>void)=>void}}}).Telegram?.WebApp;
+  const receipt=()=>foregroundOrderReceipt(latest.current,document.visibilityState==='visible',native()?.isActive);
+  const schedule=()=>{if(stopped||busy||attempts>=3||!receipt())return;cancelAnimationFrame(frame);cancelAnimationFrame(frame2);frame=requestAnimationFrame(()=>{frame2=requestAnimationFrame(()=>void send())})};
+  async function send(){
+   const value=receipt();if(stopped||busy||!value||attempts>=3)return;
+   busy=true;attempts++;const c=new AbortController();controller=c;const deadline=window.setTimeout(()=>c.abort(),3500);
+   try{const response=await api.readyAcknowledgement(value,token!,c.signal);if(!stopped&&response?.acknowledged===true)acknowledged.current=key}
+   catch{/* A failed or unsupported ack leaves the bot fallback eligible. */}
+   finally{clearTimeout(deadline);busy=false;if(controller===c)controller=undefined;if(!stopped&&acknowledged.current!==key&&attempts<3){clearTimeout(timer);timer=window.setTimeout(schedule,1500)}}
+  }
+  function visibility(){if(!receipt()){controller?.abort();cancelAnimationFrame(frame);cancelAnimationFrame(frame2)}else schedule()}
+  document.addEventListener('visibilitychange',visibility);window.addEventListener('focus',visibility);
+  const webapp=native();try{webapp?.onEvent?.('activated',visibility);webapp?.onEvent?.('deactivated',visibility)}catch{}
+  schedule();
+  return()=>{stopped=true;controller?.abort();clearTimeout(timer);cancelAnimationFrame(frame);cancelAnimationFrame(frame2);document.removeEventListener('visibilitychange',visibility);window.removeEventListener('focus',visibility);try{webapp?.offEvent?.('activated',visibility);webapp?.offEvent?.('deactivated',visibility)}catch{}};
+ },[id,requestedAt,pair,format,state,available,token]);
 }

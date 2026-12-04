@@ -72,3 +72,9 @@ An explicit Mini App logout clears active access tokens, authenticated profile/t
 
 ## Server-completed karaoke orders
 A concurrent server-ready update and a local independent order edit are merged by track and request timestamp; the verified ready state wins over waiting/failed for the same request. Explicit dismissal remains a dismissal, and a newer request is distinct. Unrecognized or incompatible conflicts retain the ordinary conflict flow. Server profile revision remains authoritative.
+
+## Foreground delivery acknowledgement
+The rendered verified ready card in a visible and active Mini App acknowledges the exact request and pair via the authenticated notification API. A WebSocket connection alone is not delivery proof. Hidden/background clients, unknown readiness and missing authorization never acknowledge; failures remain eligible for Telegram fallback. Older servers may not implement the optional acknowledgement route, which does not block the card or playback.
+
+## Ready order list
+The ready push heading opens the retained ready-order list and marks that exact group as seen. Individual close marks only that request as seen; the list remains available in the profile. Pending orders and later requests are not changed. The read marker survives same-request profile merges, and the existing 50-order bound still applies. No separate close-all button.

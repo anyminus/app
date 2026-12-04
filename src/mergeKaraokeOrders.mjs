@@ -25,6 +25,7 @@ export function mergeKaraokeOrders(before,local,remote){
    else if(server.state==='ready')next=server;
    else if(mine.state==='ready')next=mine;
    else return undefined;
+   if(next?.state==='ready'&&[old,mine,server].some(e=>e?.state==='ready'&&e.requestedAt===next.requestedAt&&e.seen===true))next={...next,seen:true};
    if(next)merged[id]=next;
   }
   return equal(merged,r)?remote:JSON.stringify(merged);

@@ -703,3 +703,5 @@ html:has(.app[data-channel="experimental"])::after{content:"";position:fixed;top
 /* Owner-approved shortcut illustration: compact in either theme, only inside the exit sheet. */
 .home-shortcut-illustration{position:relative;width:100%;margin-inline:auto;min-width:0;align-self:center}.home-shortcut-illustration picture{display:block}.home-shortcut-illustration img{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:var(--am-radius-md)}.home-shortcut-illustration .home-shortcut-motion-control{position:absolute;inset:auto var(--am-space-1) var(--am-space-1) auto;background:var(--card);color:var(--text);border:1px solid var(--border);width:var(--am-touch);height:var(--am-touch)}
 @media(prefers-reduced-motion:reduce){.home-shortcut-illustration .home-shortcut-motion-control{display:none}}
+
+.karaoke-notice-list-link{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:32px;width:100%;padding:0;text-align:left;background:none;border:0;color:var(--accent);cursor:pointer}.karaoke-notice-list-link:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
