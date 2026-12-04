@@ -57,7 +57,7 @@ export function createDemoApi(origin,fetcher=fetch){
  /** @param {string[]} ids @param {AbortSignal} [signal] */
  trackArtists:(ids,signal)=>{if(!ids.length||ids.length>20||ids.some(id=>!/^\d{1,20}$/.test(id)))throw Error(trUi('Некорректные ID песен'));return call('/demo/track-artists',{query:{ids:ids.join(',')},signal})},
  /** @param {string|null} cursor @param {AbortSignal} [signal] @param {string} [seed] */
- catalog:(cursor,signal,seed=undefined)=>call('/demo/catalog',{query:{limit:100,cursor,seed},signal}),
+ catalog:(cursor,signal,seed=undefined,limit=100)=>call('/demo/catalog',{query:{limit,cursor,seed},signal}),
  auth,
  /** @param {Array<{playbackId:string,trackId:string,mode:string,kind:string}>} events @param {string} token @param {AbortSignal} [signal] */
  analytics:(events,token,signal)=>call('/v1/analytics/events',{method:'POST',body:{events},token,signal}),

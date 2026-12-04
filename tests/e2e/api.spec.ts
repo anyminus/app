@@ -144,7 +144,7 @@ test('all search results show provider or stored lyric availability before creat
 test('home shuffles the whole catalog server-side on reload and keeps one seed for pagination',async({page})=>{
  await mockApi(page);const pair='00000000-0000-4000-8000-000000000001';const calls:{seed:string|null;cursor:string|null}[]=[];
  await page.route(/^https:\/\/[^/]+\/demo\/catalog(?:\?|$)/,r=>{const url=new URL(r.request().url());const seed=url.searchParams.get('seed'),cursor=url.searchParams.get('cursor');calls.push({seed,cursor});const ids=cursor?['1','901']:['999','7'];return r.fulfill({json:{items:ids.map(id=>({providerTrackId:id,title:'Shuffle '+id,artist:'Artist',durationSeconds:8,pairOperationId:pair})),nextCursor:cursor?null:'7'},headers:{'Access-Control-Allow-Origin':'*'}})});
- await page.goto('/#/home');await expect(page.getByRole('button',{name:'Shuffle 999',exact:true})).toBeVisible();expect(calls[0].seed).toMatch(/^[a-zA-Z0-9_-]{1,64}$/);await page.getByRole('button',{name:'Загрузить ещё',exact:true}).click();await expect(page.getByRole('button',{name:'Shuffle 901',exact:true})).toBeVisible();expect(calls[1]).toEqual({seed:calls[0].seed,cursor:'7'});await expect(page.locator('.track-row')).toHaveCount(4);await page.reload();await expect(page.getByRole('button',{name:'Shuffle 999',exact:true})).toBeVisible();expect(calls[2].cursor).toBeNull();expect(calls[2].seed).not.toBe(calls[0].seed);
+ await page.goto('/#/home');await expect(page.getByRole('button',{name:'Shuffle 999',exact:true})).toBeVisible();expect(calls[0].seed).toMatch(/^[a-zA-Z0-9_-]{1,64}$/);await expect(page.getByRole('button',{name:'Shuffle 901',exact:true})).toBeVisible();expect(calls[1]).toEqual({seed:calls[0].seed,cursor:'7'});await expect(page.locator('.track-row')).toHaveCount(4);await page.reload();await expect(page.getByRole('button',{name:'Shuffle 999',exact:true})).toBeVisible();expect(calls[2].cursor).toBeNull();expect(calls[2].seed).not.toBe(calls[0].seed);
 });
 
 test('karaoke completion notice follows navigation, opens the ready track and never enqueues twice',async({page})=>{
@@ -569,12 +569,13 @@ test('home reuses loaded pages on tab return and preserves the server shuffle cu
  });
  await page.goto('/#/home');
  await expect(page.getByRole('button',{name:'Cached home 101',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Cached home 901',exact:true})).toBeVisible();
+ expect(calls).toHaveLength(2);
  await page.getByRole('navigation').getByRole('button',{name:'Профиль',exact:true}).click();
  await page.getByRole('navigation').getByRole('button',{name:'Главная',exact:true}).click();
  await expect(page.getByRole('button',{name:'Cached home 101',exact:true})).toBeVisible();
- expect(calls).toHaveLength(1);
- await page.getByRole('button',{name:'Загрузить ещё',exact:true}).click();
  await expect(page.getByRole('button',{name:'Cached home 901',exact:true})).toBeVisible();
+ expect(calls).toHaveLength(2);
  expect(calls[1]).toEqual({seed:calls[0].seed,cursor:'101'});
  await page.getByRole('navigation').getByRole('button',{name:'Поиск',exact:true}).click();
  await page.getByRole('navigation').getByRole('button',{name:'Главная',exact:true}).click();
@@ -594,4 +595,72 @@ test('karaoke player chunk is not requested on home before a song is opened',asy
  await page.getByRole('button',{name:'Test song one',exact:true}).click();
  await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible({timeout:15000});
  expect(playerChunks.length).toBeGreaterThan(0);
+});
+
+test('home paints first 20, silently prefetches 40, then scrolls and retries without repeats',async({page})=>{
+ await mockApi(page);
+ await page.setViewportSize({width:390,height:844});
+ const calls:{seed:string|null;cursor:string|null;limit:string|null}[]=[];
+ const pair='00000000-0000-4000-8000-000000000001';
+ let release20!:()=>void,release40!:()=>void;
+ const gate20=new Promise<void>(resolve=>{release20=resolve}),gate40=new Promise<void>(resolve=>{release40=resolve});
+ let fail=true;
+ await page.route(/^https:\/\/[^/]+\/demo\/catalog(?:\?|$)/,async r=>{
+  const u=new URL(r.request().url()),seed=u.searchParams.get('seed'),cursor=u.searchParams.get('cursor');
+  calls.push({seed,cursor,limit:u.searchParams.get('limit')});
+  const headers={'Access-Control-Allow-Origin':'*'};
+  if(cursor==='20')await gate20;if(cursor==='40')await gate40;
+  if(cursor==='60'&&fail){fail=false;return r.fulfill({status:503,json:{},headers})}
+  const offset=Number(cursor??0);
+  const ids=cursor==='80'?['80','81','82']:Array.from({length:20},(_,i)=>String(offset+i+1));
+  return r.fulfill({headers,json:{items:ids.map(id=>({providerTrackId:id,title:'Paged song '+id,artist:'Artist',durationSeconds:8,pairOperationId:pair})),nextCursor:cursor==='80'?null:String(offset+20)}});
+ });
+ await page.goto('/#/home');
+ await expect(page.locator('.track-row')).toHaveCount(20);
+ await expect.poll(()=>calls.length).toBe(2);
+ expect(calls[0].seed).toBeTruthy();expect(calls[0].cursor).toBeNull();
+ await expect(page.getByRole('button',{name:'Загрузить ещё',exact:true})).toBeEnabled();
+ await expect(page.getByText('Загрузка…',{exact:true})).toHaveCount(0);
+ release20();
+ await expect(page.locator('.track-row')).toHaveCount(40);
+ await expect.poll(()=>calls.length).toBe(3);
+ await expect(page.getByText('Загрузка…',{exact:true})).toHaveCount(0);
+ release40();
+ await expect(page.locator('.track-row')).toHaveCount(60);
+ expect(calls.map(c=>c.cursor)).toEqual([null,'20','40']);
+ // More than the scheduling delay: no fourth request without scrolling.
+ await page.waitForTimeout(500);
+ expect(calls).toHaveLength(3);
+ await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+ await expect(page.getByRole('button',{name:'Повторить запрос',exact:true})).toBeVisible();
+ await expect(page.locator('.track-row')).toHaveCount(60);
+ await page.getByRole('button',{name:'Повторить запрос',exact:true}).click();
+ await expect(page.locator('.track-row')).toHaveCount(80);
+ await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+ await expect(page.locator('.track-row')).toHaveCount(82);
+ expect(calls.map(c=>c.cursor)).toEqual([null,'20','40','60','60','80']);
+ expect(calls.every(c=>c.seed===calls[0].seed&&c.limit==='20')).toBe(true);
+ await expect(page.getByRole('button',{name:'Paged song 80',exact:true})).toHaveCount(1);
+ await expect(page.getByRole('button',{name:'Загрузить ещё',exact:true})).toHaveCount(0);
+});
+test('failed silent home prefetch preserves first page and falls back to explicit load more',async({page})=>{
+ await mockApi(page);
+ let calls=0;
+ const pair='00000000-0000-4000-8000-000000000001';
+ await page.route(/^https:\/\/[^/]+\/demo\/catalog(?:\?|$)/,r=>{
+  const cursor=new URL(r.request().url()).searchParams.get('cursor');
+  calls++;
+  if(calls===2)return r.fulfill({status:503,json:{},headers:{'Access-Control-Allow-Origin':'*'}});
+  const ids=cursor?['21']:Array.from({length:20},(_,i)=>String(i+1));
+  return r.fulfill({json:{items:ids.map(id=>({providerTrackId:id,title:'Silent '+id,artist:'Artist',durationSeconds:8,pairOperationId:pair})),nextCursor:cursor?null:'20'},headers:{'Access-Control-Allow-Origin':'*'}});
+ });
+ await page.goto('/#/home');await expect(page.locator('.track-row')).toHaveCount(20);
+ await expect.poll(()=>calls).toBe(2);
+ await page.waitForTimeout(500);
+ expect(calls).toBe(2);
+ await expect(page.getByRole('button',{name:'Повторить запрос',exact:true})).toHaveCount(0);
+ await expect(page.locator('.track-row')).toHaveCount(20);
+ await page.getByRole('button',{name:'Загрузить ещё',exact:true}).click();
+ await expect(page.locator('.track-row')).toHaveCount(21);
+ expect(calls).toBe(3);
 });

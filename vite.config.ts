@@ -11,8 +11,14 @@ const require=createRequire(import.meta.url);
 // Both files are part of the exact same Pages deployment artifact as index.html.
 const manifest=()=>JSON.stringify({schemaVersion:1,version:deployedVersion,channel:anyminusChannel,highlights:notes.version===version?releaseHighlights(notes):[]})+'\n';
 const worklet=()=>readFileSync(require.resolve('signalsmith-stretch'));
+let catalogOrigin:string|undefined;
 export default defineConfig({base:'./',define:{__ANYMINUS_VERSION__:JSON.stringify(deployedVersion)},plugins:[react(),{
  name:'anyminus-release-artifacts',
+ configResolved(config){
+  const value=config.env.VITE_DEMO_API_ORIGIN||'https://anyminus-demo-search-dev.demo-search.workers.dev';
+  try{const u=new URL(value);if(u.protocol==='https:'&&u.origin===value&&!u.username&&!u.password)catalogOrigin=u.origin}catch{/* invalid API configuration remains handled by the app */}
+ },
+ transformIndexHtml(){return catalogOrigin?[{tag:'link',attrs:{rel:'preconnect',href:catalogOrigin,crossorigin:'anonymous'},injectTo:'head-prepend'}]:[]},
  generateBundle(){
   this.emitFile({type:'asset',fileName:'version.json',source:manifest()});
   this.emitFile({type:'asset',fileName:'signalsmith-worklet.js',source:worklet()});

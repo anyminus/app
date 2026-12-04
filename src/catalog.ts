@@ -1,5 +1,5 @@
 import {t as trUi} from './i18n.mjs';
-import {useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useRef,useState} from 'react';
 import {apiOrigin,createDemoApi,normalizeTracks,normalizeArtistCredits,normalizeJob,ApiError} from './api.mjs';
 import {trackArtworkUrl,artistArtworkUrl,originalArtworkUrl} from './artwork.mjs';
 import {matchesArtist} from './model.mjs';
@@ -18,11 +18,12 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
  // The server hashes this seed against every ready track before pagination.
  // Keep one seed for the current home traversal, never shuffle individual pages.
  const homeSeed=useRef<string|undefined>(undefined);
+ const homePageSize=20;
  const seenHomeCursors=useRef(new Set<string>());
  const moreBusy=useRef(false);
  // Public session-only snapshot. Reload still chooses a fresh server shuffle.
  // Retain the same seed, loaded pages and cursor when navigating back briefly.
- const homeSnapshot=useRef<{seed:string;items:LiveTrack[];cursor:string|null;seen:string[];loadedAt:number}|null>(null);
+ const homeSnapshot=useRef<{seed:string;items:LiveTrack[];cursor:string|null;seen:string[];loadedAt:number;pages:number;prefetchStopped:boolean}|null>(null);
  // Follow every catalog cursor automatically and publish matching tracks as each page arrives.
  // No parallel requests, no per-track status calls, and abort immediately on navigation.
  async function loadArtist(signal:AbortSignal){
@@ -72,22 +73,25 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
    try{
     if(artist!==null){await loadArtist(c.signal);return}
     if(query!==null)onSearchRequest?.(query);
-    const r=query===null?await boundedRead(local=>api.catalog(null,local,seed),c.signal,12000,'/demo/catalog'):await api.search(query,c.signal,getTelegramToken?.()??undefined);
+    const r=query===null?await boundedRead(local=>api.catalog(null,local,seed,homePageSize),c.signal,12000,'/demo/catalog'):await api.search(query,c.signal,getTelegramToken?.()??undefined);
     if(c.signal.aborted)return;
     const tracks=normalizeTracks(r,query===null,true) as LiveTrack[];
     const next=home&&isTrackId(r.nextCursor)?r.nextCursor:null;
-    if(home&&seed)homeSnapshot.current={seed,items:tracks,cursor:next,seen:[],loadedAt:Date.now()};
+    if(home&&seed)homeSnapshot.current={seed,items:tracks,cursor:next,seen:[],loadedAt:Date.now(),pages:1,prefetchStopped:false};
     setItems(tracks);if(query!==null)setArtists(normalizeArtistCredits(r.artists));setCursor(next);
    }catch(e){if(!c.signal.aborted)setError(e instanceof Error?e.message:trUi('API недоступен'))}
    finally{if(!c.signal.aborted)setLoading(false)}
   },artist!==null||query===null?0:650);
   return()=>{clearTimeout(t);c.abort();ctrl.current?.abort()};
  },[query,artist,authorId,retry,onSearchRequest,getTelegramToken]);
- async function more(){
-  if(artist!==null||query!==null||!cursor||loading||moreBusy.current)return;
-  moreBusy.current=true;const seed=homeSeed.current;const c=new AbortController();ctrl.current=c;setLoading(true);setError('');
+ const loadMore=useCallback(async(background:boolean)=>{
+  const snapshot=homeSnapshot.current;
+  if(artist!==null||query!==null||!cursor||loading||moreBusy.current||!snapshot||snapshot.cursor!==cursor||snapshot.seed!==homeSeed.current)return;
+  if(background&&(snapshot.pages>=3||snapshot.prefetchStopped))return;
+  moreBusy.current=true;const seed=homeSeed.current;const c=new AbortController();ctrl.current=c;
+  if(!background){setLoading(true);setError('')}
   try{
-   const r=await boundedRead(local=>api.catalog(cursor,local,seed),c.signal,12000,'/demo/catalog');
+   const r=await boundedRead(local=>api.catalog(cursor,local,seed,homePageSize),c.signal,12000,'/demo/catalog');
    if(c.signal.aborted)return;
    const prior=homeSnapshot.current;
    if(!prior||prior.seed!==seed)return;
@@ -95,12 +99,24 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
    const merged=[...prior.items,...(normalizeTracks(r,true) as LiveTrack[]).filter(t=>{if(seen.has(t.providerTrackId))return false;seen.add(t.providerTrackId);return true})];
    seenHomeCursors.current.add(cursor);
    const next=isTrackId(r.nextCursor)&&!seenHomeCursors.current.has(r.nextCursor)?r.nextCursor:null;
-   homeSnapshot.current={...prior,items:merged,cursor:next,seen:[...seenHomeCursors.current]};
+   homeSnapshot.current={...prior,items:merged,cursor:next,seen:[...seenHomeCursors.current],pages:prior.pages+1};
    setItems(merged);setCursor(next);
-  }catch(e){if(!c.signal.aborted)setError(e instanceof Error?e.message:trUi('API недоступен'))}
-  finally{if(ctrl.current===c){moreBusy.current=false;if(!c.signal.aborted)setLoading(false)}}
- }
- return {items,artists,cursor,error,loading,retry:()=>{if(query===null&&artist===null)homeSnapshot.current=null;setRetry(v=>v+1)},more};
+  }catch(e){if(!c.signal.aborted){if(background){const prior=homeSnapshot.current;if(prior&&prior.seed===seed)homeSnapshot.current={...prior,prefetchStopped:true}}else setError(e instanceof Error?e.message:trUi('API недоступен'))}}
+  finally{if(ctrl.current===c){moreBusy.current=false;if(!c.signal.aborted&&!background)setLoading(false)}}
+ },[artist,query,cursor,loading]);
+ const more=useCallback(()=>loadMore(false),[loadMore]);
+ // After the first page is painted, silently append at most two further pages.
+ // Sequential cursors preserve the server's shuffle; no offscreen artwork is fetched.
+ useEffect(()=>{
+  const snapshot=homeSnapshot.current;
+  if(query!==null||artist!==null||loading||error||!cursor||!snapshot||snapshot.cursor!==cursor||snapshot.pages>=3||snapshot.prefetchStopped)return;
+  let frame=0,timer=0;
+  const cancel=()=>{cancelAnimationFrame(frame);clearTimeout(timer)};
+  const schedule=()=>{cancel();if(document.visibilityState==='hidden')return;frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(()=>{timer=window.setTimeout(()=>{if(document.visibilityState!=='hidden')void loadMore(true)},120)})})};
+  schedule();document.addEventListener('visibilitychange',schedule);
+  return()=>{cancel();document.removeEventListener('visibilitychange',schedule)};
+ },[query,artist,cursor,loading,error,loadMore]);
+ return {items,artists,cursor,error,loading,retry:()=>{if(query===null&&artist===null){if(cursor&&homeSnapshot.current){void more();return}homeSnapshot.current=null}setRetry(v=>v+1)},more};
 }
 function transient(e:unknown){return e instanceof ApiError&&(e.status===0||e.status===408||[500,502,503,504].includes(e.status))}
 function delay(ms:number,signal:AbortSignal){return new Promise<void>((resolve,reject)=>{if(signal.aborted){reject(signal.reason);return}const abort=()=>{clearTimeout(timer);reject(signal.reason)};const timer=window.setTimeout(()=>{signal.removeEventListener('abort',abort);resolve()},ms);signal.addEventListener('abort',abort,{once:true})})}

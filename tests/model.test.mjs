@@ -528,3 +528,11 @@ test('native story accepts only the versioned public root story asset',()=>{
  const media='https://anyminus.github.io/story-v1.jpg';assert.equal(validStoryMediaUrl(media),media);
  for(const x of ['https://anyminus.github.io/banner-v1.jpg','https://anyminus.github.io/private.jpg','https://anyminus.github.io/story-v1.jpg?token=abc','https://anyminus.github.io/story-v1.jpg#fragment'])assert.equal(validStoryMediaUrl(x),null);
 });
+
+test('home catalog page size is explicit without shrinking unseeded scans',async()=>{
+ const urls=[];const api=createDemoApi('https://api.example.test',async url=>{urls.push(new URL(url));return Response.json({items:[],nextCursor:null})});
+ await api.catalog(null,undefined,'seed-1',20);
+ await api.catalog('20',undefined,'seed-1',20);
+ await api.catalog('100',undefined);
+ assert.deepEqual(urls.map(u=>[u.searchParams.get('limit'),u.searchParams.get('seed'),u.searchParams.get('cursor')]),[['20','seed-1',null],['20','seed-1','20'],['100',null,'100']]);
+});

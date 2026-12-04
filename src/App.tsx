@@ -336,8 +336,21 @@ function AppContent({telegram,query,setQuery}:{telegram:ReturnType<typeof useTel
  const artistPortraitIds=[...new Set(artistReady.flatMap(t=>(t.artistCredits??[]).filter(a=>matchesArtist(a.name,route.id)).map(a=>a.author_id)))];
  const artistPortraitId=route.author_id??artistPopular.artistId??(artistPortraitIds.length===1?artistPortraitIds[0]:null);
  const artistPortrait=artistPortraitId?artistCoverFor(artistPortraitId):null;
- function catalogRows(items:LiveTrack[]){return <>{items.map(track=>row(track))}{catalog.loading&&(items.length?<LoadingState>{trUi("Загрузка…")}</LoadingState>:<TrackSkeleton label={trUi("Загрузка…")}/>)}{catalog.error&&<><ErrorState>{trUi(catalog.error)}</ErrorState><Button variant="secondary" onClick={catalog.retry}>{trUi("Повторить запрос")}</Button></>}{!catalog.error&&!catalog.loading&&!items.length&&<EmptyState compact>{route.page==='artist'?(trUi('Готовых караоке исполнителя пока нет')):route.page==='search'&&query.trim().length<2?trUi('Введите минимум 2 символа'):trUi('Песни не найдены')}</EmptyState>}{route.page!=='artist'&&catalog.cursor&&<Button variant="secondary" disabled={catalog.loading} onClick={catalog.more}>{trUi("Загрузить ещё")}</Button>}</>}
+ function catalogRows(items:LiveTrack[]){return <>{items.map(track=>row(track))}{catalog.loading&&(items.length?<LoadingState>{trUi("Загрузка…")}</LoadingState>:<TrackSkeleton label={trUi("Загрузка…")}/>)}{catalog.error&&<><ErrorState>{trUi(catalog.error)}</ErrorState><Button variant="secondary" onClick={catalog.retry}>{trUi("Повторить запрос")}</Button></>}{!catalog.error&&!catalog.loading&&!items.length&&<EmptyState compact>{route.page==='artist'?(trUi('Готовых караоке исполнителя пока нет')):route.page==='search'&&query.trim().length<2?trUi('Введите минимум 2 символа'):trUi('Песни не найдены')}</EmptyState>}{route.page!=='artist'&&catalog.cursor&&<Button variant="secondary" data-home-catalog-more={route.page==='home'||route.page==='live'?true:undefined} disabled={catalog.loading} onClick={catalog.more}>{trUi("Загрузить ещё")}</Button>}</>}
  const edgeRoot=useRef<HTMLDivElement>(null);
+ // Fetch only in response to downward scrolling, not on initial render or idle.
+ useEffect(()=>{
+  if((route.page!=='home'&&route.page!=='live')||!catalog.cursor||catalog.loading||catalog.error)return;
+  let previous=window.scrollY;
+  const onScroll=()=>{
+   const current=window.scrollY,down=current>previous;previous=current;
+   if(!down)return;
+   const target=edgeRoot.current?.querySelector<HTMLButtonElement>('[data-home-catalog-more]');
+   if(target&&!target.disabled&&target.getBoundingClientRect().top<=window.innerHeight+320)void catalog.more();
+  };
+  window.addEventListener('scroll',onScroll,{passive:true});
+  return()=>window.removeEventListener('scroll',onScroll);
+ },[route.page,catalog.cursor,catalog.loading,catalog.error,catalog.more]);
  const searchArtists=route.page==='search'&&!catalog.loading&&!catalog.error?exactSearchArtists(query,catalog.items,catalog.artists):[];
  const scrollKey=JSON.stringify([route.page==='live'?'home':route.page,route.id,route.author_id??'',route.page==='search'?query.trim():'',route.page==='artist'?artistTab:'',route.page==='favorites'?favoriteTab:'']);
  const saveRouteScroll=useRouteScroll(edgeRoot,scrollKey,!trackPage);
