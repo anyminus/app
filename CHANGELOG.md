@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep each artist in a collaborative song row individually navigable, including saved songs with legacy comma-separated artist names.
+
 - Present new karaoke requests in standard song rows with covers, newest completion first, reverse numbering and the recorded readiness date/time. Legacy entries without a saved readiness time explicitly remain undated.
 
 - Fix repeated ready notifications after profile synchronization; suppress the ready popup on its own list and mark newly completed orders read during an active list visit.

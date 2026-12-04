@@ -77,3 +77,14 @@ test('ready inbox uses numbered catalog rows, covers and actual completion time'
  await expect(rows.locator('.ready-list-number')).toHaveText(['2','1']);
  await expect(page.locator('.karaoke-ready-notification')).toHaveCount(0);
 });
+
+test('ready inbox splits legacy collaborative artists into individual navigable links',async({page})=>{
+ await mockApi(page);
+ await page.addInitScript(song=>{localStorage.setItem('anyminus:karaoke-notifications',JSON.stringify({'101':{state:'ready',requestedAt:1,track:{...song,artist:'First artist, Second artist',durationMs:8000}}}))},songs[0]);
+ await page.goto('/#/karaoke-ready');
+ const links=page.locator('.ready-song-list .track-artist-link');
+ await expect(links).toHaveText(['First artist','Second artist']);
+ await expect(links.nth(1)).toHaveAttribute('href','#/artist/Second%20artist');
+ await links.nth(1).click();
+ await expect(page).toHaveURL(/#\/artist\/Second%20artist(?:\?|$)/);
+});
