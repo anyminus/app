@@ -1,7 +1,7 @@
 // Origin-local compressed media cache; never stores credentials or signed URLs.
 // v2 separates metadata from Blob payloads to avoid reading hundreds of MB
 // on each checkpoint or profile visit. Existing v1 entries are migrated in place.
-export const CACHE_LIMIT=300_000_000, STEM_LIMIT=19_000_000;
+export const CACHE_LIMIT=300_000_000, STEM_LIMIT=50_000_000;
 const MAX_ENTRIES=512, DB='anyminus-stems-v1', STORE='stems', META='metadata', VERSION=2;
 type Entry={key:string;data:Blob;total:number|null;done:boolean;used:number};
 type Metadata={key:string;size:number;total:number|null;done:boolean;used:number};
