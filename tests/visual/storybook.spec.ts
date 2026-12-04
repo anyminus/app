@@ -35,7 +35,9 @@ for(const name of stories)test('Storybook '+name,async({page})=>{
   await expect(sheet.locator('.home-shortcut-motion-control')).toBeHidden();
   const illustration=(await image.boundingBox())!,add=(await sheet.getByRole('button',{name:/^(Добавить на экран|Add to home screen)$/}).boundingBox())!;
   expect(illustration.y+illustration.height).toBeLessThanOrEqual(add.y);
-  expect(illustration.width).toBeLessThanOrEqual(180);
+  expect(Math.abs(illustration.width-add.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(illustration.x-add.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(illustration.width-illustration.height)).toBeLessThanOrEqual(1);
  }
  if(name==='HomeShortcutOfferDark'||name==='HomeShortcutOfferLight')await expect(page.getByRole('region',{name:/^(Твоё караоке всегда под рукой|Your karaoke is always within reach)$/})).toBeVisible();
  if(name==='Controls'||name==='ControlsLight'){const danger=page.getByRole('button',{name:'Delete playlist',exact:true});await expect(danger).toHaveClass('danger-button');const bounds=await danger.boundingBox();expect(bounds!.height).toBeGreaterThanOrEqual(48);await expect(danger).toHaveCSS('padding-left','16px');await expect(danger).toHaveCSS('padding-right','16px');}

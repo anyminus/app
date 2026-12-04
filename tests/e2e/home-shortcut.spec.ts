@@ -55,6 +55,9 @@ test('native Back offers once after karaoke even when prior v1 and v2 offers wer
  await expect(sheet.locator('.home-shortcut-motion-control')).toBeVisible();
  const picture=(await illustration.boundingBox())!,add=(await sheet.getByRole('button',{name:'Добавить на экран',exact:true}).boundingBox())!;
  expect(picture.y+picture.height).toBeLessThanOrEqual(add.y);
+ expect(Math.abs(picture.width-add.width)).toBeLessThanOrEqual(1);
+ expect(Math.abs(picture.x-add.x)).toBeLessThanOrEqual(1);
+ expect(Math.abs(picture.width-picture.height)).toBeLessThanOrEqual(1);
  await sheet.getByRole('button',{name:'Позже',exact:true}).click();await expect(sheet).toHaveCount(0);
  await song.click();await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:15000});
  await page.evaluate(()=>Reflect.get(window,'__testNativeBack').press());await expect(song).toBeVisible();await expect(sheet).toHaveCount(0);

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Expand the home-screen shortcut illustration to the full available dialog content width, preserving the approved artwork, aspect ratio and existing actions. CI/device validation pending.
+
 - Remove the home catalog load-more button; automatically append at the invisible list-end marker after the silent initial warm-up. Keep retry only on actual errors and leave artist pagination unchanged.
 
 - Reset prior home-screen shortcut offer history for unconfirmed devices; the existing Profile shortcut now opens the reusable illustrated dialog instead of directly requesting native installation. Confirmed installations and unrelated notifications are preserved. Storybook interactions and E2E updated; CI/device validation pending.
