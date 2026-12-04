@@ -9,7 +9,7 @@ export const coverFor=(id:string,provided?:string|null)=>trackArtworkUrl(origin,
 export const artistCoverFor=(id:string)=>artistArtworkUrl(origin,id);
 export const originalCoverFor=(id:string,artist=false)=>originalArtworkUrl(origin,id,artist);
 export type ArtistCredit={author_id:string;name:string};
-export type LiveTrack={readyObserved?:boolean;providerLyricsFormat?:'TEXT'|'LRC'|'NONE';lyricsFormat?:'TEXT'|'LRC'|'NONE'|null;providerTrackId:string;title:string;artist:string;artistCredits?:ArtistCredit[];durationMs:number|null;pairOperationId:string|null;metadataUnavailable?:boolean;coverUrl?:string|null};
+export type LiveTrack={readyObserved?:boolean;karaokeAvailable?:boolean;externalLyricsEligible?:boolean;qualityEditorRevisionId?:string;karaokeUnavailableReason?:'lyrics_generation_pending'|'lyrics_quality_review'|'lyrics_quality_blocked';providerLyricsFormat?:'TEXT'|'LRC'|'NONE';lyricsFormat?:'TEXT'|'LRC'|'NONE'|null;providerTrackId:string;title:string;artist:string;artistCredits?:ArtistCredit[];durationMs:number|null;pairOperationId:string|null;metadataUnavailable?:boolean;coverUrl?:string|null};
 export function isTrackId(id:unknown):id is string{return typeof id==='string'&&/^\d{1,20}$/.test(id)}
 export function useCatalog(query:string|null,artist:string|null=null,authorId?:string,onSearchRequest?:(query:string)=>void,getTelegramToken?:()=>string|null){
  const [items,setItems]=useState<LiveTrack[]>([]),[cursor,setCursor]=useState<string|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(query===null&&artist===null),[retry,setRetry]=useState(0);
@@ -223,7 +223,7 @@ export async function lookupTrack(id:string,signal:AbortSignal):Promise<LiveTrac
   if(catalogUnavailable)try{fromCatalog=await findCatalogTrack(id,signal)}catch(cause){if(signal.aborted)throw cause}
   if(signal.aborted)throw signal.reason;
   const duration=Number(raw.durationSeconds);
-  return {providerTrackId:id,title:fromCatalog?.title??trUi('Караоке'),artist:fromCatalog?.artist??'',durationMs:fromCatalog?.durationMs??(Number.isFinite(duration)&&duration>0?Math.round(duration*1000):null),pairOperationId:job.pairOperationId,lyricsFormat:job.lyricsFormat??fromCatalog?.lyricsFormat??job.lyricsFormat,providerLyricsFormat:fromCatalog?.providerLyricsFormat,metadataUnavailable:!fromCatalog,coverUrl:fromCatalog?.coverUrl??null};
+  return {providerTrackId:id,title:fromCatalog?.title??trUi('Караоке'),artist:fromCatalog?.artist??'',durationMs:fromCatalog?.durationMs??(Number.isFinite(duration)&&duration>0?Math.round(duration*1000):null),pairOperationId:job.pairOperationId,karaokeAvailable:job.karaokeAvailable,externalLyricsEligible:job.externalLyricsEligible??fromCatalog?.externalLyricsEligible,karaokeUnavailableReason:job.karaokeUnavailableReason,qualityEditorRevisionId:job.qualityEditorRevisionId,lyricsFormat:job.lyricsFormat??fromCatalog?.lyricsFormat??job.lyricsFormat,providerLyricsFormat:fromCatalog?.providerLyricsFormat,metadataUnavailable:!fromCatalog,coverUrl:fromCatalog?.coverUrl??null};
  }
 }
 

@@ -415,3 +415,58 @@ test('tracked sharing preserves public navigation and rejects noncanonical serve
  assert.deepEqual(normalizePreparedShare({code,url,messageId:'x',expiresAt:1},'520',2000),{code,url,messageId:null,expiresAt:null});
  assert.equal(plainShareUrl('520'),'https://t.me/anyminusbot?startapp=track_520');
 });
+
+ test('server-approved NONE-derived result preserves strict identity and timing checks',()=>{
+ const p={state:'available',format:'LRC',source:'asr',timing:'line',timingOrigin:'aligned',reviewRequired:true,modelRevision:'a'.repeat(40),asrRevision:'c'.repeat(40),sourceBaseHash:'b'.repeat(64),generatedResultId:'00000000-0000-4000-8000-000000000001',sdkLyricsFormatAtGeneration:'NONE',generatedWithoutSdkText:true,reviewState:'works',feedbackRequired:false,text:'Synthetic line',lines:[{text:'Synthetic line',startMs:100,endMs:null,startOrigin:'aligned'}]};
+ assert.equal(normalizeStoredLyrics(p,1000).lines.length,1);
+ assert.equal(normalizeStoredLyrics({...p,source:'external'},1000).lines.length,1);
+ for(const bad of [{...p,generatedWithoutSdkText:false},{...p,generatedResultId:'bad'},{...p,asrRevision:'bad'},{...p,reviewState:'needs_rework'},{...p,feedbackRequired:undefined},{...p,lines:[{...p.lines[0],startMs:1000}]}])assert.equal(normalizeStoredLyrics(bad,1000).lines.length,0);
+ });
+
+test('quality metadata is preserved only for verified aligned revisions and feedback uses authenticated exact body',async()=>{
+ const id='00000000-0000-4000-8000-000000000001';const p={state:'available',format:'LRC',source:'external',timing:'line',timingOrigin:'aligned',reviewRequired:true,modelRevision:'a'.repeat(40),sourceBaseHash:'b'.repeat(64),generatedResultId:id,sdkLyricsFormatAtGeneration:'NONE',generatedWithoutSdkText:true,reviewState:'unreviewed',feedbackRequired:true,text:'Synthetic',lines:[{text:'Synthetic',startMs:100,endMs:null,startOrigin:'aligned'}]};
+ assert.deepEqual(normalizeStoredLyrics(p,1000).quality,{generatedResultId:id,feedbackRequired:true});
+ assert.equal(normalizeStoredLyrics({...p,generatedResultId:'invalid'},1000).quality,undefined);
+ assert.deepEqual(normalizeStoredLyrics({...p,source:'yandex',sdkLyricsFormatAtGeneration:'TEXT',generatedWithoutSdkText:false,feedbackRequired:false},1000).quality,{generatedResultId:id,feedbackRequired:false});
+ assert.equal(normalizeStoredLyrics({...p,source:'yandex',sdkLyricsFormatAtGeneration:'TEXT',generatedWithoutSdkText:false},1000).quality,undefined);
+ const body={generatedResultId:id,pairOperationId:id,idempotencyKey:id,rating:3,reasons:['text_ahead'],comment:'',positionMs:200};
+ const api=createDemoApi('https://api.example.test',async(url,init)=>{assert.equal(new URL(url).pathname,'/demo/lyrics-quality/feedback');assert.equal(init.method,'POST');assert.equal(init.headers.Authorization,'Bearer test-token');assert.deepEqual(JSON.parse(init.body),body);return Response.json({accepted:true})});
+ assert.equal((await api.lyricsQualityFeedback(body,'test-token')).accepted,true);
+});
+
+test('NONE creation capability and preparation reason survive catalog and status normalization',()=>{
+ const t={providerTrackId:'123',title:'Synthetic',artist:'Demo',durationMs:2000,providerLyricsFormat:'NONE',externalLyricsEligible:true};
+ assert.equal(normalizeTracks({items:[t]})[0].externalLyricsEligible,true);
+ assert.equal(normalizeTracks({items:[{...t,karaokeStatus:{state:'ready',pairOperationId:'00000000-0000-4000-8000-000000000001',karaokeAvailable:false,karaokeUnavailableReason:'lyrics_generation_pending'}}]})[0].karaokeUnavailableReason,'lyrics_generation_pending');
+ assert.equal(normalizeJob({state:'none',externalLyricsEligible:false}).externalLyricsEligible,false);
+ assert.equal(normalizeJob({state:'none',externalLyricsEligible:'true'}).externalLyricsEligible,undefined);
+ assert.equal(normalizeJob({state:'ready',karaokeUnavailableReason:'lyrics_quality_blocked'}).karaokeUnavailableReason,'lyrics_quality_blocked');
+});
+
+import {decodeStudio,validStudioLines,studioProposal,offsetStudio,insertStudioLine,validStudioPosition,splitStudioLine,mergeStudioLines,studioLoop} from '../src/lyrics-studio.mjs';
+test('approved community revision is playable but private or malformed correction fails closed',()=>{
+ const id='00000000-0000-4000-8000-000000000001';const p={state:'available',format:'LRC',source:'external',timing:'line',timingOrigin:'community',reviewRequired:true,modelRevision:'a'.repeat(40),sourceBaseHash:'b'.repeat(64),generatedResultId:id,sdkLyricsFormatAtGeneration:'NONE',generatedWithoutSdkText:true,reviewState:'works',feedbackRequired:false,text:'Synthetic',lines:[{text:'Synthetic',startMs:100,endMs:null,startOrigin:'community'}]};
+ assert.equal(normalizeStoredLyrics(p,1000).lines.length,1);assert.equal(normalizeStoredLyrics({...p,reviewState:'unreviewed'},1000).lines.length,0);assert.equal(normalizeStoredLyrics({...p,generatedResultId:undefined},1000).lines.length,0);assert.equal(normalizeStoredLyrics({...p,lines:[{...p.lines[0],startOrigin:'aligned'}]},1000).lines.length,0);
+ const envelope={revision:{id,pairId:id,trackId:'123',active:true,publishedBefore:true,sdkFormat:'NONE',durationMs:1000},lyrics:p};
+ const base=decodeStudio(envelope,id,id,'123').lines;assert.throws(()=>decodeStudio({...envelope,revision:{...envelope.revision,publishedBefore:false}},id,id,'123'));assert.throws(()=>decodeStudio(envelope,id,id,'456'));assert.equal(studioProposal(base,base,1000),null);assert.equal(studioProposal(offsetStudio(base,-200),base,1000),null);assert.deepEqual(studioProposal(offsetStudio(base,50),base,1000).lines,[{text:'Synthetic',startMs:150}]);assert.equal(validStudioLines(insertStudioLine(base,0,1000),1000),false);
+});
+test('protected editor audio uses authenticated bounded binary transport',async()=>{const id='00000000-0000-4000-8000-000000000001';const api=createDemoApi('https://api.example.test',async(url,init)=>{assert.equal(new URL(url).pathname,'/demo/lyrics-quality/editor-media');assert.equal(new URL(url).searchParams.get('revision'),id);assert.equal(init.headers.Authorization,'Bearer test-token');return new Response(new Uint8Array([1,2,3]),{headers:{'content-type':'audio/mpeg','content-length':'3'}})});const b=await api.lyricsQualityEditorAudio(id,'vocals','test-token');assert.equal(b.size,3);const bad=createDemoApi('https://api.example.test',async()=>new Response('{}',{headers:{'content-type':'application/json'}}));await assert.rejects(bad.lyricsQualityEditorAudio(id,'vocals','test-token'));});
+
+test('unified editor preserves immutable base, repetition and timing bounds',()=>{
+ const base=[{text:'one two three',startMs:1000},{text:'repeat',startMs:3000},{text:'repeat',startMs:5000}];
+ assert.equal(validStudioPosition(base,1,1000,7000),false);
+ assert.equal(validStudioPosition(base,1,2500,7000),true);
+ assert.equal(validStudioPosition(base,2,7000,7000),false);
+ const split=splitStudioLine(base,0,7000);
+ assert.deepEqual(split.map(l=>[l.text,l.startMs]),[['one two',1000],['three',2000],['repeat',3000],['repeat',5000]]);
+ assert.deepEqual(mergeStudioLines(split,0),base);
+ assert.equal(splitStudioLine(base,1,7000),base);
+ assert.equal(mergeStudioLines(base,2),base);
+ assert.deepEqual(studioLoop(base,0,7000),{from:0,to:3000});
+ assert.deepEqual(studioLoop(base,2,7000),{from:4000,to:7000});
+ assert.equal(studioLoop(base,3,7000),null);
+ assert.deepEqual(base.map(l=>l.startMs),[1000,3000,5000]);
+});
+
+import {normalizeProposalHistory} from '../src/lyrics-proposal-history.mjs';
+test('proposal history accepts only bounded authenticated response shape and opaque cursor',async()=>{const id='00000000-0000-4000-8000-000000000001',parentRevision='00000000-0000-4000-8000-000000000002',v={id,parentRevision,trackId:'123',proposalState:'pending',active:false,createdAt:'2026-01-01T10:00:00Z'};assert.deepEqual(normalizeProposalHistory({items:[{...v,unexpected:'private'}]}),[v]);assert.throws(()=>normalizeProposalHistory({items:[v,v]}));assert.throws(()=>normalizeProposalHistory({items:[{...v,active:true}]}));const api=createDemoApi('https://api.example.test',async(url,init)=>{const u=new URL(url);assert.equal(u.pathname,'/demo/lyrics-quality/my-proposals');assert.equal(u.searchParams.get('beforeId'),id);assert.equal(u.searchParams.get('actor'),null);assert.equal(init.headers.Authorization,'Bearer test-token');return Response.json({items:[v]})});assert.deepEqual(normalizeProposalHistory(await api.lyricsQualityMyProposals(v.createdAt,id,'test-token')),[v]);});
