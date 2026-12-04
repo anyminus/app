@@ -431,7 +431,7 @@ test('old failed karaoke notices resume monitoring and announce verified automat
 });
 
 
-test('profile hides ready notices while retaining the global notification queue until dismissal',async({page})=>{
+test('profile separates pending requests and retains completed songs after individual push dismissal',async({page})=>{
  const api=await mockApi(page);
  await page.addInitScript(()=>{
   const track=(id:string,title:string)=>({providerTrackId:id,title,artist:'Test artist',durationMs:8000,pairOperationId:'00000000-0000-4000-8000-000000000001'});
@@ -456,7 +456,11 @@ test('profile hides ready notices while retaining the global notification queue 
  await notice.getByRole('button',{name:'Закрыть уведомление о караоке'}).click();
  await expect(notice).toHaveCount(0);
  await expect(rows.filter({hasText:'Pending song'})).toHaveCount(1);
- await expect.poll(()=>page.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem('anyminus:karaoke-notifications')||'{}')))).toEqual(['103']);
+ await expect.poll(()=>page.evaluate(()=>{const n=JSON.parse(localStorage.getItem('anyminus:karaoke-notifications')||'{}');return [n['101']?.state,n['101']?.seen,n['102']?.state,n['102']?.seen,n['103']?.state]})).toEqual(['ready',true,'ready',true,'failed']);
+ await page.getByRole('button',{name:'Назад',exact:true}).click();await expect(page).toHaveURL(/#\/profile$/);
+ await page.getByRole('button',{name:'Новые караоке',exact:true}).click();await expect(page).toHaveURL(/#\/karaoke-ready$/);
+ await expect(page.locator('.ds-notification-list .track-title')).toHaveText(['Completed one','Completed two']);
+ await expect(notice).toHaveCount(0);
  expect(api.enqueued).toBe(0);expect(api.media).toBe(0);
 });
 

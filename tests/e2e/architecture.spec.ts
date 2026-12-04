@@ -46,9 +46,11 @@ test.describe('desktop architecture fullscreen',()=>{
   await expect(atlas).not.toHaveClass(/atlas-expanded/);
  });
  test('unsupported native fullscreen uses viewport fallback and Escape closes it',async({page})=>{
-  await page.addInitScript(()=>Object.defineProperty(Document.prototype,'fullscreenEnabled',{configurable:true,get:()=>false}));
+  await page.addInitScript(()=>{Object.defineProperty(document,'fullscreenEnabled',{configurable:true,get:()=>false});Object.defineProperty(Element.prototype,'requestFullscreen',{configurable:true,value:()=>Promise.reject(new Error('Native fullscreen unsupported'))})});
   await page.goto('/architecture/#stack');
   const atlas=page.locator('#systemAtlas'),button=page.getByRole('button',{name:'На весь экран',exact:true});
+  await expect(button).toBeVisible();
+  expect(await page.evaluate(()=>document.fullscreenEnabled)).toBe(false);
   await button.click();
   await expect(atlas).toHaveClass(/atlas-expanded/);
   await page.keyboard.press('Escape');

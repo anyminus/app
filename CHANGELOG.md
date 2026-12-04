@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Заголовок уведомления о готовом караоке открывает список новых песен; прочитанные заявки сохраняются в списке. Подтверждение доставки учитывает видимость приложения.
+
 - Stabilize recording vocal loudness: independent microphone calibration and always-on gentle compression, slow optional music-relative balance, dry-signal measurement, pause hold, unity vocal fader and fixed mix headroom. Keep optional export mastering. CI and physical device acceptance pending.
 
 - Retain the active Mini App route chain across reload and keep the native BackButton subscription stable during nested navigation. Preserve existing modal and recording safeguards; physical Telegram validation pending.

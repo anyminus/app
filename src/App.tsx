@@ -266,7 +266,7 @@ function AppContent({telegram,query,setQuery,restoreNavigation}:{restoreNavigati
  const updateKaraoke=useCallback((id:string,state:'waiting'|'ready'|'failed',track?:LiveTrack)=>{if(track&&state==='ready')confirmRowReady(track);setKaraokeNotices(old=>{const entry=old[id];if(!entry||entry.state==='ready'||entry.state===state)return old;return {...old,[id]:{...entry,state,track:track??entry.track}}})},[confirmRowReady,setKaraokeNotices]);
  const orderPhases=useKaraokeWatch(karaokeNotices,trackPage?route.id:null,telegram.getToken,updateKaraoke);
  const karaokePending=Object.values(karaokeNotices).filter(s=>s?.state==='waiting'||s?.state==='failed');
- const karaokeReadyList=Object.values(karaokeNotices).filter(s=>s?.state==='ready').sort((a,b)=>b.requestedAt-a.requestedAt);
+ const karaokeReadyList=Object.values(karaokeNotices).filter(s=>s?.state==='ready');
  const karaokeReady=karaokeReadyList.filter(s=>!s.seen&&s.track?.providerTrackId!==(trackPage?route.id:null));
  useKaraokeDeliveryAck(karaokeReady[0],telegram.session?.token??null);
  function readReadyNotices(notices:KaraokeNotice[]){setKaraokeNotices(old=>markReadyNoticesRead(old,notices))}
