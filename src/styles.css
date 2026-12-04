@@ -696,3 +696,6 @@ html:has(.app[data-channel="experimental"])::after{content:"";position:fixed;top
 .karaoke-transport .transport-right .icon-button{flex:0 1 var(--am-touch);max-width:var(--am-touch)}
 @media(orientation:landscape) and (max-height:650px){.karaoke-transport .transport-right .icon-button{max-width:38px}}
 
+
+/* Optional one-time completion offer; preserve the primary player actions. */
+.karaoke-lyrics.song-ended:has(.home-shortcut-prompt){align-items:safe center}.home-shortcut-prompt{display:grid;gap:var(--am-space-2);min-width:0;padding:var(--am-space-3);border:1px solid var(--border);border-radius:var(--am-radius-md);background:var(--raised);overflow-wrap:anywhere}.home-shortcut-prompt p{margin:0}.karaoke-end-panel .home-shortcut-prompt .secondary{justify-content:center;text-align:center;min-width:0;white-space:normal}

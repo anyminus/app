@@ -22,6 +22,8 @@ async function open(page:Page,name:string){
 }
 for(const name of stories)test('Storybook '+name,async({page})=>{
  await open(page,name);
+ if(['ProfileScreen','ProfileWithoutUsername','ProfileCompactLight','ProfileTablet'].includes(name))await expect(page.getByRole('button',{name:/^(Добавить на главный экран|Add to home screen)$/})).toBeVisible();
+ if(name==='HomeShortcutOfferDark'||name==='HomeShortcutOfferLight')await expect(page.getByRole('region',{name:/^(Твоё караоке всегда под рукой|Your karaoke is always within reach)$/})).toBeVisible();
  if(name==='Controls'||name==='ControlsLight'){const danger=page.getByRole('button',{name:'Delete playlist',exact:true});await expect(danger).toHaveClass('danger-button');const bounds=await danger.boundingBox();expect(bounds!.height).toBeGreaterThanOrEqual(48);await expect(danger).toHaveCSS('padding-left','16px');await expect(danger).toHaveCSS('padding-right','16px');}
 
  if(name==='TitleTypography'||name==='TitleTypographyLight'){
@@ -198,3 +200,5 @@ test('video result story sends file and invitation only after explicit native sh
 });
 
 for(const name of ['ProfileScreen','ProfileCompactLight'])test(name+' privacy notice interaction',async({page})=>{await open(page,name);const entry=page.locator('.ds-profile-menu').getByRole('button',{name:/^(Конфиденциальность и приглашения|Privacy and invitations)$/});await expect(entry).toBeVisible();expect((await entry.boundingBox())!.height).toBeGreaterThanOrEqual(44);await entry.click();const sheet=page.getByRole('dialog',{name:/^(Конфиденциальность и приглашения|Privacy and invitations)$/});await expect(sheet).toBeVisible();await expect(sheet.getByText(/60/)).toBeVisible();await sheet.getByRole('button',{name:/^(Закрыть|Close)$/}).click();await expect(sheet).toHaveCount(0);await expect(entry).toBeFocused();});
+
+for(const name of ['HomeShortcutOfferDark','HomeShortcutOfferLight'])test(name+' one-time offer interaction',async({page})=>{await open(page,name);const offer=page.getByRole('region',{name:/^(Твоё караоке всегда под рукой|Your karaoke is always within reach)$/});await expect(offer).toBeVisible();for(const button of await offer.getByRole('button').all())expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);await offer.getByRole('button',{name:/^(Позже|Later)$/}).click();await expect(offer).toHaveCount(0);await expect(page.locator('.karaoke-end-replay')).toBeVisible()});

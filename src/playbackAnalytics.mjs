@@ -25,5 +25,5 @@ export function createPlaybackOccurrence(mode,trackId,emit,idFactory=()=>globalT
   const seconds=covered.reduce((sum,r)=>sum+r[1]-r[0],0);
   if(seconds>=duration*.7){completed=true;send('complete')}
  }
- return {resume,sample,discontinuity,reset};
+ return {resume,sample,discontinuity,reset,hasCompleted:()=>completed};
 }
