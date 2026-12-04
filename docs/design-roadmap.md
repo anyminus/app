@@ -343,3 +343,7 @@ The owner approved a dark app-matched base (#101019, existing .app --base) with 
 
 ## 03.12.2026 — приглашение после видеозаписи (0.8.8 Unreleased)
 - [~] Отдельная кнопка «Поделиться песней» в результатах видео; существующая отправка локального файла, сохранение и стемы не изменены. Storybook ShareInviteVideoEntry/ShareInviteVideoEntryLight и E2E проверяют открытие ссылки и сохранность результата. CI и физические устройства ещё не подтверждены.
+
+
+## Home catalog incremental loading — 2026-12-04 (0.8.8 Unreleased)
+Owner requests random ready songs in batches of 20 instead of 100 to reduce cold-start payload and work. Alternatives: truncate a 100-row response (does not save network work), manual pagination only (extra taps), automatic near-bottom loading with the existing accessible secondary fallback (chosen). Request `limit=20` on both initial and subsequent seeded home reads; retain one seed and cursor, deduplicate track IDs, preserve loaded rows and scroll, retry failed pages at the same cursor, and stop at exhaustion. Other unseeded reads retain 100. No layout, branding, copy, new controls or tokens; reuse existing CatalogCards/CatalogCardsLight and Feedback visual states, update story documentation, and verify request limits, scroll, retry, deduplication and exhaustion in model and app E2E. Five locales and both themes retain existing labels. Initial item count is 80% lower; actual latency and device acceptance require measurement. CI pending; no formal release or production deployment authorized by this change alone.

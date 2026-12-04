@@ -18,6 +18,7 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
  // The server hashes this seed against every ready track before pagination.
  // Keep one seed for the current home traversal, never shuffle individual pages.
  const homeSeed=useRef<string|undefined>(undefined);
+ const homePageSize=20;
  const seenHomeCursors=useRef(new Set<string>());
  const moreBusy=useRef(false);
  // Public session-only snapshot. Reload still chooses a fresh server shuffle.
@@ -72,7 +73,7 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
    try{
     if(artist!==null){await loadArtist(c.signal);return}
     if(query!==null)onSearchRequest?.(query);
-    const r=query===null?await boundedRead(local=>api.catalog(null,local,seed),c.signal,12000,'/demo/catalog'):await api.search(query,c.signal,getTelegramToken?.()??undefined);
+    const r=query===null?await boundedRead(local=>api.catalog(null,local,seed,homePageSize),c.signal,12000,'/demo/catalog'):await api.search(query,c.signal,getTelegramToken?.()??undefined);
     if(c.signal.aborted)return;
     const tracks=normalizeTracks(r,query===null,true) as LiveTrack[];
     const next=home&&isTrackId(r.nextCursor)?r.nextCursor:null;
@@ -87,7 +88,7 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
   if(artist!==null||query!==null||!cursor||loading||moreBusy.current)return;
   moreBusy.current=true;const seed=homeSeed.current;const c=new AbortController();ctrl.current=c;setLoading(true);setError('');
   try{
-   const r=await boundedRead(local=>api.catalog(cursor,local,seed),c.signal,12000,'/demo/catalog');
+   const r=await boundedRead(local=>api.catalog(cursor,local,seed,homePageSize),c.signal,12000,'/demo/catalog');
    if(c.signal.aborted)return;
    const prior=homeSnapshot.current;
    if(!prior||prior.seed!==seed)return;
@@ -100,7 +101,7 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
   }catch(e){if(!c.signal.aborted)setError(e instanceof Error?e.message:trUi('API недоступен'))}
   finally{if(ctrl.current===c){moreBusy.current=false;if(!c.signal.aborted)setLoading(false)}}
  }
- return {items,artists,cursor,error,loading,retry:()=>{if(query===null&&artist===null)homeSnapshot.current=null;setRetry(v=>v+1)},more};
+ return {items,artists,cursor,error,loading,retry:()=>{if(query===null&&artist===null){if(cursor&&homeSnapshot.current){void more();return}homeSnapshot.current=null}setRetry(v=>v+1)},more};
 }
 function transient(e:unknown){return e instanceof ApiError&&(e.status===0||e.status===408||[500,502,503,504].includes(e.status))}
 function delay(ms:number,signal:AbortSignal){return new Promise<void>((resolve,reject)=>{if(signal.aborted){reject(signal.reason);return}const abort=()=>{clearTimeout(timer);reject(signal.reason)};const timer=window.setTimeout(()=>{signal.removeEventListener('abort',abort);resolve()},ms);signal.addEventListener('abort',abort,{once:true})})}

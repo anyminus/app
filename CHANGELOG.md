@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Load ready home karaoke in seeded batches of 20, append automatically on downward scrolling, retain the accessible load-more fallback and retry a failed page without replacing the list. Other catalog consumers retain their existing page size. CI/device validation pending.
+
 - Added a separate invitation to sing the recorded track from the video result screen, without uploading the local recording.
 
 - Prepare user-initiated Telegram referral sharing from the home header, profile, normal song sharing and song completion. Preserve existing links with playback settings; show explicit untracked fallback if no referral is issued. Add native prepared-message support and signed-launch attribution client. Artwork/campaign approval, source builds, runtime and real-device validation pending; no new formal release.

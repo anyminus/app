@@ -595,3 +595,35 @@ test('karaoke player chunk is not requested on home before a song is opened',asy
  await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible({timeout:15000});
  expect(playerChunks.length).toBeGreaterThan(0);
 });
+
+test('home requests 20 random ready songs at a time and scroll appends without repeats',async({page})=>{
+ await mockApi(page);
+ await page.setViewportSize({width:390,height:844});
+ const calls:{seed:string|null;cursor:string|null;limit:string|null}[]=[];
+ const pair='00000000-0000-4000-8000-000000000001';
+ let fail=true;
+ await page.route(/^https:\/\/[^/]+\/demo\/catalog(?:\?|$)/,r=>{
+  const u=new URL(r.request().url()),seed=u.searchParams.get('seed'),cursor=u.searchParams.get('cursor');
+  calls.push({seed,cursor,limit:u.searchParams.get('limit')});
+  const headers={'Access-Control-Allow-Origin':'*'};
+  if(cursor==='20'&&fail){fail=false;return r.fulfill({status:503,json:{},headers})}
+  const ids=cursor==='40'?['40','41','42']:cursor==='20'?Array.from({length:20},(_,i)=>String(i+21)):Array.from({length:20},(_,i)=>String(i+1));
+  return r.fulfill({headers,json:{items:ids.map(id=>({providerTrackId:id,title:'Paged song '+id,artist:'Artist',durationSeconds:8,pairOperationId:pair})),nextCursor:cursor==='40'?null:cursor==='20'?'40':'20'}});
+ });
+ await page.goto('/#/home');
+ await expect(page.locator('.track-row')).toHaveCount(20);
+ expect(calls).toHaveLength(1);expect(calls[0].limit).toBe('20');expect(calls[0].seed).toBeTruthy();expect(calls[0].cursor).toBeNull();
+ await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+ await expect(page.getByRole('button',{name:'Повторить запрос',exact:true})).toBeVisible();
+ await expect(page.locator('.track-row')).toHaveCount(20);
+ expect(calls).toHaveLength(2);
+ await page.getByRole('button',{name:'Повторить запрос',exact:true}).click();
+ await expect(page.locator('.track-row')).toHaveCount(40);
+ expect(calls[2]).toEqual({seed:calls[0].seed,cursor:'20',limit:'20'});
+ await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+ await expect(page.locator('.track-row')).toHaveCount(42);
+ expect(calls[3]).toEqual({seed:calls[0].seed,cursor:'40',limit:'20'});
+ await expect(page.getByRole('button',{name:'Paged song 40',exact:true})).toHaveCount(1);
+ await expect(page.getByRole('button',{name:'Загрузить ещё',exact:true})).toHaveCount(0);
+ expect(calls).toHaveLength(4);
+});
