@@ -78,7 +78,7 @@ def main():
     run,artifact=_shared.last_deployment(repo,os.environ["GITHUB_RUN_ID"])
     print(f"Verified latest successful Pages deploy {run['id']} / artifact {artifact['id']}")
     with tempfile.TemporaryDirectory() as temp:
-        subprocess.run(["gh","run","download",str(run["id"]),"--repo",repo,"--name","github-pages","--dir",temp],check=True)
+        subprocess.run(["gh","run","download",str(run["id"]),"--repo",repo,"--name",artifact["name"],"--dir",temp],check=True)
         archive=Path(temp)/"artifact.tar"
         if not archive.is_file(): raise RuntimeError("Missing exact prior Pages archive")
         _shared.unpack_site(archive,args.output)

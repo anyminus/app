@@ -85,6 +85,21 @@ class ArchitecturePublicationTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Exact artifact"):
                 module.last_deployment("anyminus/app", "14")
 
+    def test_parallel_full_candidate_is_never_restored_instead_of_deployed_fallback(self):
+        run = {"id": 12, "head_branch": "main", "head_sha": "a", "updated_at": "2026-12-02T18:00:00Z", "run_attempt": 1}
+        job = {"name": "deploy", "conclusion": "success", "completed_at": "2026-12-02T17:59:00Z", "run_attempt": 1}
+        full = {"id": 22, "name": "github-pages", "expired": False, "created_at": "2026-12-02T17:00:00Z"}
+        fallback = {"id": 23, "name": "github-pages-fallback", "expired": False, "created_at": "2026-12-02T17:30:00Z"}
+        with patch.object(module, "gh_json", return_value={"workflow_id": 1}), patch.object(module, "deployment_jobs", return_value=[job]), patch.object(module, "gh_pages", side_effect=lambda endpoint, key: [run] if key == "workflow_runs" else [full, fallback]):
+            self.assertEqual(module.last_deployment("anyminus/app", "14")[1]["id"], 23)
+            fallback["expired"] = True
+            with self.assertRaisesRegex(RuntimeError, "Exact artifact"):
+                module.last_deployment("anyminus/app", "14")
+            fallback["expired"] = False
+            run["run_attempt"] = job["run_attempt"] = 2
+            with self.assertRaisesRegex(RuntimeError, "Ambiguous fallback"):
+                module.last_deployment("anyminus/app", "14")
+
     def test_jobs_pagination_retries_transient_502_with_smaller_page(self):
         failed = subprocess.CalledProcessError(1, ["gh"], stderr="gh: Server Error (HTTP 502)")
         ok = subprocess.CompletedProcess(["gh"], 0, stdout='[{"jobs":[{"id":1}]},{"jobs":[{"id":2}]}]', stderr="")

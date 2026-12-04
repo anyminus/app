@@ -4,7 +4,11 @@ name=visual-baseline-v1
 mkdir -p visual-baselines
 # Only completed, successful main workflow runs are trusted as references.
 # A failed comparison is never allowed to replace a baseline.
-reference=""
+reference="${VISUAL_REFERENCE:-}"
+if [[ -n "$reference" && ! "$reference" =~ ^[0-9]+$ ]]; then
+  echo "Invalid pinned visual reference" >&2; exit 1
+fi
+if [[ -z "$reference" ]]; then
 # Artifact listing order is not a trusted recency signal. Select the greatest
 # successful prior run_number in THIS workflow that has a nonexpired baseline.
 workflow_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '.workflow_id')
@@ -17,6 +21,7 @@ while read -r number id; do
     break
   fi
 done <<<"$successful_runs"
+fi
 if [[ -n "$reference" ]]; then
   gh run download "$reference" --repo "$GITHUB_REPOSITORY" --name "$name" --dir visual-baselines
   test -n "$(find visual-baselines -name '*.png' -print -quit)"
@@ -29,6 +34,7 @@ version=$(node -p "require('./package.json').version")
 requested=$(git log -1 --format=%B | git interpret-trailers --parse | sed -n 's/^Visual-Update: //p')
 if [[ "${1:-}" == --preflight ]]; then
   node scripts/check-visual-preflight.mjs "$reference" "$requested"
+  if [[ -n "${GITHUB_OUTPUT:-}" ]]; then echo "reference=$reference" >> "$GITHUB_OUTPUT"; fi
   exit 0
 fi
 if [[ "${VISUAL_APPROVED:-false}" == true || ( -z "$reference" && "${VISUAL_BOOTSTRAP:-false}" == true ) ]]; then
@@ -47,6 +53,9 @@ elif [[ -n "$reference" ]]; then
     pattern=''
     allowed=()
     for story in "${stories[@]}"; do
+      if [[ "${VISUAL_SCOPE:-full}" == profile && ! "$story" =~ ^Profile[A-Za-z0-9]+$ ]]; then
+        echo "Non-profile baseline update requires full verification: $story" >&2; exit 1
+      fi
       if ! grep -Eq "^export const ${story}[[:space:]]*:" stories/DesignSystem.stories.tsx stories/TelegramSharing.stories.tsx; then
         echo "Unknown Storybook export: $story" >&2
         exit 1
@@ -81,6 +90,14 @@ else
   echo 'No trusted visual reference. Use the explicit main workflow_dispatch baseline approval.' >&2
   exit 1
 fi
-# All reference captures must pass a fresh full comparison, including the
-# unchanged geometry, accessibility and interaction checks.
-npm run test:visual
+# Every updated reference must pass a fresh comparison. A proven isolated profile
+# component change compares all dependent profile stories, interaction checks and
+# application matrices; unrelated PNGs are inherited from the pinned successful run.
+if [[ "${VISUAL_SCOPE:-full}" == profile && -n "$reference" && "${VISUAL_APPROVED:-false}" != true ]]; then
+  pattern=$(node --input-type=module -e 'import {profileGrep} from "./scripts/visual-scope.mjs"; console.log(profileGrep)')
+  npm run test:visual -- --grep "$pattern"
+  node -e 'require("fs").writeFileSync("visual-baselines/provenance.json",JSON.stringify({scope:"profile",reference:process.env.VISUAL_REFERENCE,sha:process.env.GITHUB_SHA},null,2)+"\n")'
+else
+  npm run test:visual
+  node -e 'require("fs").writeFileSync("visual-baselines/provenance.json",JSON.stringify({scope:"full",sha:process.env.GITHUB_SHA},null,2)+"\n")'
+fi

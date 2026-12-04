@@ -125,3 +125,7 @@ GitHub Pages is a single deployment for the entire /app site. An isolated archit
 ## Обязательный продуктовый и Senior UX/UI review — решение владельца 2026-12-04
 
 Перед каждым добавлением или изменением интерфейса выполнить [продуктовый и Senior UX/UI review](docs/product-ux-review.md): определить пользовательскую задачу, рассмотреть альтернативы и весь экран, обосновать информационную архитектуру/иерархию, проверить дизайн-систему, состояния, доступность и локализацию; реализовать через Storybook-first, проверить before/after и зафиксировать фактические результаты и ограничения. Это обязательный gate до кода и до публикации, а не формальность после реализации; действует и для небольших UI-правок. Остальные правила Storybook, CI, брендбука и разрешений сохраняются.
+
+
+## Build acceleration experiment (2026-12-04)
+See [CI policy](docs/ci-policy.md). No VPS preflight for this experiment. Independent E2E, visual and Pages candidate preparation may run concurrently; deploy remains fail-closed and serialized. Never confuse a prepackaged artifact with a verified deployment. Use the conservative profile-editor and unit-test-only pilot in CI policy; shared/unknown changes remain full. Broader feature selection requires dependency evidence and validation.

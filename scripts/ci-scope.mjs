@@ -1,10 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { planVisualScope } from './visual-scope.mjs';
 
 // Only explicitly isolated paths qualify. Unknown paths, CI, dependencies,
 // app code, shared assets and releases always select full verification.
-const docs = new Set(['AGENTS.md','CHANGELOG.md','docs/architecture.md','docs/design-roadmap.md','docs/design-system.md','docs/pages-previews.md','docs/ui-quality.md','docs/ci-policy.md']);
+const docs = new Set(['AGENTS.md','CHANGELOG.md','docs/architecture.md','docs/design-roadmap.md','docs/design-system.md','docs/pages-previews.md','docs/ui-quality.md','docs/ci-policy.md','docs/product-ux-review.md']);
 const architecture = new Set(['scripts/build-architecture.mjs','tests/e2e/architecture.spec.ts','stories/Architecture.stories.tsx']);
 export function classify(paths) {
   let mode = 'docs';
@@ -31,7 +32,7 @@ function trustedMainBase(env) {
   const rows = command('gh',['api','--paginate',`repos/${repo}/actions/workflows/${workflow}/runs?branch=main&status=success&per_page=100`,'--jq','.workflow_runs[] | select(.conclusion=="success" and .head_branch=="main") | [.run_number,.id,.head_sha] | @tsv']).split('\n').map(s=>s.split('\t')).sort((a,b)=>Number(b[0])-Number(a[0]));
   for (const [number,id,sha] of rows) {
     if (Number(number)>=Number(env.GITHUB_RUN_NUMBER) || !artifacts.has(id) || !/^[a-f0-9]{40}$/.test(sha||'')) continue;
-    try { git('merge-base','--is-ancestor',sha,'HEAD'); return sha; } catch {}
+    try { git('merge-base','--is-ancestor',sha,'HEAD'); return {sha,id}; } catch {}
   }
   return null;
 }
@@ -45,10 +46,12 @@ export function select(env=process.env) {
   }
   if (!['push','pull_request'].includes(env.GITHUB_EVENT_NAME)) return {mode:'full',reason:'manual or integration trigger'};
   const message=git('log','-1','--format=%B');
-  if (/^(Release-Approved|Release-Notes-Approved|Visual-Update|Visual-Baseline-Bootstrap):/m.test(message)) return {mode:'full',reason:'release or baseline instruction'};
+  if (/^(Release-Approved|Release-Notes-Approved|Visual-Baseline-Bootstrap):/m.test(message)) return {mode:'full',reason:'release or baseline instruction'};
+  const visualUpdate=/^Visual-Update:/m.test(message);
+  if(visualUpdate&&(env.GITHUB_EVENT_NAME!=='push'||env.GITHUB_REF!=='refs/heads/main'))return {mode:'full',reason:'baseline instruction'};
   // A standalone architecture push may be published even when an earlier
   // application change remains unverified. It cannot replace application bytes.
-  if(env.GITHUB_EVENT_NAME==='push' && env.GITHUB_REF==='refs/heads/main' && /^[a-f0-9]{40}$/.test(env.PUSH_BEFORE||'')){
+  if(!visualUpdate&&env.GITHUB_EVENT_NAME==='push' && env.GITHUB_REF==='refs/heads/main' && /^[a-f0-9]{40}$/.test(env.PUSH_BEFORE||'')){
     try {
       git('merge-base','--is-ancestor',env.PUSH_BEFORE,'HEAD');
       const immediate=changedPaths(env.PUSH_BEFORE);
@@ -57,24 +60,26 @@ export function select(env=process.env) {
       if(isPanelBootstrap(immediate,message))return {mode:'panel',reason:'explicit panel publication bootstrap; preserve deployed app',paths:immediate};
     } catch {}
   }
-  let base;
+  let base,reference;
   if (env.GITHUB_EVENT_NAME==='pull_request') {
     if (!/^[a-f0-9]{40}$/.test(env.PR_BASE||'')) return {mode:'full',reason:'missing PR base'};
     base=env.PR_BASE;
   } else if (env.GITHUB_REF==='refs/heads/main') {
-    base=trustedMainBase(env);
+    const trusted=trustedMainBase(env);
+    base=trusted?.sha;reference=trusted?.id;
   }
   if (!base) return {mode:'full',reason:'no verified base'};
   // --no-renames includes the old and new paths, so moving app code into a
   // documentation folder cannot bypass its previous checks.
   const paths=changedPaths(base);
-  return {mode:classify(paths),reason:'changed paths against '+base,paths};
+  return {mode:visualUpdate?'full':classify(paths),reason:'changed paths against '+base,paths,base,reference};
 }
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   if((process.env.ARCHITECTURE_ONLY==='true'&&process.env.PANEL_ONLY==='true')||((process.env.ARCHITECTURE_ONLY==='true'||process.env.PANEL_ONLY==='true')&&(process.env.PUBLISH_RELEASE==='true'||process.env.APPROVE_VISUAL_BASELINE==='true')))throw Error('Conflicting publication inputs');
   let result;
   try { result=select(); } catch(error) { result={mode:'full',reason:'scope evidence unavailable; fail closed'}; console.warn(String(error)); }
-  console.log(JSON.stringify(result,null,2));
-  appendFileSync(process.env.GITHUB_OUTPUT,`mode=${result.mode}\n`);
+  const visualScope=planVisualScope(result);
+  console.log(JSON.stringify({...result,visualScope},null,2));
+  appendFileSync(process.env.GITHUB_OUTPUT,`mode=${result.mode}\nvisual_scope=${visualScope}\nvisual_reference=${result.reference||''}\nvisual_base=${result.base||''}\n`);
   if(process.env.GITHUB_STEP_SUMMARY)appendFileSync(process.env.GITHUB_STEP_SUMMARY,`### Verification scope: ${result.mode}\n${result.reason}\n`);
 }

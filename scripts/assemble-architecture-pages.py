@@ -111,7 +111,11 @@ def last_deployment(repo, current_id):
         raise RuntimeError("No previous successful main Pages deployment; refusing an architecture-only publication")
     run, job = best
     artifacts = gh_pages(f"repos/{repo}/actions/runs/{run['id']}/artifacts?per_page=100", "artifacts")
-    matches = [a for a in artifacts if a["name"] == "github-pages" and not a["expired"]
+    fallback = [a for a in artifacts if a["name"] == "github-pages-fallback"]
+    if fallback and (run.get("run_attempt") != 1 or job.get("run_attempt") != 1):
+        raise RuntimeError("Ambiguous fallback artifact from deployment attempts")
+    artifact_name = "github-pages-fallback" if fallback else "github-pages"
+    matches = [a for a in artifacts if a["name"] == artifact_name and not a["expired"]
                and a["created_at"] <= job["completed_at"]]
     if len(matches) != 1:
         raise RuntimeError("Exact artifact of the latest successful deployment is unavailable; refusing to restore an older app")
@@ -120,7 +124,7 @@ def last_deployment(repo, current_id):
         raise RuntimeError("Prior artifact revision mismatch")
     # gh run download selects by name; require exactly one live artifact by
     # that name, even if a later attempt generated an un-deployed replacement.
-    if sum(a["name"] == "github-pages" and not a["expired"] for a in artifacts) != 1:
+    if sum(a["name"] == artifact_name and not a["expired"] for a in artifacts) != 1:
         raise RuntimeError("Ambiguous artifact from deployment attempts")
     if job.get("run_attempt") and run.get("run_attempt") and job["run_attempt"] != run["run_attempt"]:
         raise RuntimeError("Latest successful deploy belongs to an earlier run attempt; artifact identity cannot be guaranteed")
@@ -198,7 +202,7 @@ def main():
             raise RuntimeError("Cannot verify architecture changes against the last deploy")
     with tempfile.TemporaryDirectory() as temp:
         subprocess.run(["gh", "run", "download", str(run["id"]), "--repo", repo,
-                        "--name", "github-pages", "--dir", temp], check=True)
+                        "--name", artifact["name"], "--dir", temp], check=True)
         archive = Path(temp) / "artifact.tar"
         if not archive.is_file():
             raise RuntimeError("Unexpected Pages artifact format")

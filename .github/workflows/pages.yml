@@ -42,6 +42,9 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       mode: ${{ steps.scope.outputs.mode }}
+      visual_scope: ${{ steps.scope.outputs.visual_scope }}
+      visual_reference: ${{ steps.scope.outputs.visual_reference }}
+      visual_base: ${{ steps.scope.outputs.visual_base }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -52,7 +55,7 @@ jobs:
           node-version: '22'
       - name: Verify publication isolation and scope policy
         run: |
-          node --test tests/ci-scope.test.mjs
+          node --test tests/ci-scope.test.mjs tests/visual-scope.test.mjs
           python -m unittest discover -s tests -p 'test_*_pages.py'
       - id: scope
         env:
@@ -67,6 +70,9 @@ jobs:
   prepare:
     needs: scope
     runs-on: ubuntu-24.04
+    outputs:
+      visual_reference: ${{ steps.visual_preflight.outputs.reference }}
+      visual_scope: ${{ steps.storybook_plan.outputs.mode }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -119,12 +125,45 @@ jobs:
         env:
           VITE_DEMO_API_ORIGIN: ${{ vars.DEMO_API_ORIGIN }}
           VITE_TELEGRAM_MINI_APP_URL: ${{ vars.TELEGRAM_MINI_APP_URL }}
-      - run: npm run build-storybook
-        if: needs.scope.outputs.mode != 'architecture' && needs.scope.outputs.mode != 'panel' && (needs.scope.outputs.mode == 'full' || github.ref == 'refs/heads/main')
-      - name: Check visual reference inventory before E2E
-        if: needs.scope.outputs.mode == 'full' && (github.ref == 'refs/heads/main' || github.base_ref == 'main')
+      - name: Reuse the verified Storybook only for unit-test-only changes
+        id: storybook_plan
+        if: needs.scope.outputs.mode == 'full'
         env:
           GH_TOKEN: ${{ github.token }}
+          VISUAL_SCOPE: ${{ needs.scope.outputs.visual_scope }}
+          VISUAL_REFERENCE: ${{ needs.scope.outputs.visual_reference }}
+          VISUAL_BASE: ${{ needs.scope.outputs.visual_base }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mode="$VISUAL_SCOPE"
+          if [[ "$mode" == profile ]]; then
+            if ! [[ "$VISUAL_BASE" =~ ^[0-9a-f]{40}$ ]] || ! git fetch --no-tags --depth=1 origin "$VISUAL_BASE" || ! node scripts/verify-profile-ast.mjs "$VISUAL_BASE"; then
+              mode=full
+              echo "Profile AST proof unavailable; full visual verification." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          if [[ "$mode" == none ]]; then
+            prior=$(mktemp -d)
+            if [[ "$VISUAL_REFERENCE" =~ ^[0-9]+$ ]] && gh run download "$VISUAL_REFERENCE" --repo "$GITHUB_REPOSITORY" --name production-build --dir "$prior" && test -s "$prior/storybook/index.html" && test -s "$prior/storybook/index.json"; then
+              test ! -e dist/storybook
+              cp -a "$prior/storybook" dist/storybook
+              echo "Verified unchanged Storybook reused from run $VISUAL_REFERENCE" >> "$GITHUB_STEP_SUMMARY"
+            else
+              mode=full
+              echo 'Previous Storybook unavailable; full rebuild and visual check.' >> "$GITHUB_STEP_SUMMARY"
+            fi
+            rm -rf "$prior"
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+      - run: npm run build-storybook
+        if: needs.scope.outputs.mode != 'architecture' && needs.scope.outputs.mode != 'panel' && steps.storybook_plan.outputs.mode != 'none' && (needs.scope.outputs.mode == 'full' || github.ref == 'refs/heads/main')
+      - name: Check visual reference inventory before E2E
+        id: visual_preflight
+        if: needs.scope.outputs.mode == 'full' && steps.storybook_plan.outputs.mode != 'none' && (github.ref == 'refs/heads/main' || github.base_ref == 'main')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VISUAL_REFERENCE: ${{ needs.scope.outputs.visual_reference }}
           VISUAL_BOOTSTRAP: >-
             ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' && contains(github.event.head_commit.message, 'Visual-Baseline-Bootstrap: 0.7.63') }}
           VISUAL_APPROVED: ${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.approve_visual_baseline == true }}
@@ -189,19 +228,61 @@ jobs:
       - name: Run E2E shard ${{ matrix.shard }}/2
         if: needs.scope.outputs.mode == 'full'
         run: npm run test:e2e -- --grep-invert 'architecture\.spec\.ts' --fully-parallel --workers=2 --shard=${{ matrix.shard }}/2
+  visual:
+    name: Storybook / visual regression
+    needs: [scope, prepare]
+    if: needs.scope.outputs.mode == 'full' && needs.prepare.outputs.visual_scope != 'none'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        if: needs.scope.outputs.mode == 'full'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        if: needs.scope.outputs.mode == 'full'
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: package.json
+      - run: npm install --prefer-offline --no-audit --no-fund
+        if: needs.scope.outputs.mode == 'full'
+      - uses: actions/download-artifact@v4
+        if: needs.scope.outputs.mode == 'full'
+        with:
+          name: production-build
+          path: dist
+      - name: Install Chromium and test dependencies
+        if: needs.scope.outputs.mode == 'full'
+        run: |
+          for source in /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources; do
+            if [ -f "$source" ] && grep -q 'packages.microsoft.com/ubuntu/' "$source"; then
+              sudo mv "$source" "$source.disabled"
+            fi
+          done
+          for attempt in 1 2 3; do
+            if npx playwright install --with-deps chromium; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            sleep $((attempt * 10))
+          done
       - name: Enforce Storybook coverage for shared UI components
-        if: needs.scope.outputs.mode == 'full' && matrix.shard == 1
+        if: needs.scope.outputs.mode == 'full'
         run: npm run test:ui-contract
       - name: Visual regression, responsive matrix and accessibility
-        if: needs.scope.outputs.mode == 'full' && matrix.shard == 1 && (github.ref == 'refs/heads/main' || github.base_ref == 'main')
+        if: needs.scope.outputs.mode == 'full' && (github.ref == 'refs/heads/main' || github.base_ref == 'main')
         env:
           GH_TOKEN: ${{ github.token }}
+          VISUAL_REFERENCE: ${{ needs.prepare.outputs.visual_reference }}
+          VISUAL_SCOPE: ${{ needs.prepare.outputs.visual_scope }}
           VISUAL_BOOTSTRAP: >-
             ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' && contains(github.event.head_commit.message, 'Visual-Baseline-Bootstrap: 0.7.63') }}
           VISUAL_APPROVED: ${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.approve_visual_baseline == true }}
         run: bash scripts/visual-baseline.sh
       - uses: actions/upload-artifact@v4
-        if: always() && needs.scope.outputs.mode == 'full' && matrix.shard == 1
+        if: always() && needs.scope.outputs.mode == 'full'
         with:
           name: visual-review
           path: |
@@ -209,7 +290,7 @@ jobs:
             playwright-report/visual
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
-        if: success() && needs.scope.outputs.mode == 'full' && matrix.shard == 1 && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: success() && needs.scope.outputs.mode == 'full' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
           name: visual-baseline-v1
           path: visual-baselines
@@ -249,7 +330,7 @@ jobs:
         run: npm run test:e2e -- tests/e2e/architecture.spec.ts --workers=2
   previews:
     needs: scope
-    if: needs.scope.outputs.mode != 'architecture' && needs.scope.outputs.mode != 'panel' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    if: needs.scope.outputs.mode != 'architecture' && needs.scope.outputs.mode != 'panel' && ((github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')) || (github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref == 'ci/build-acceleration-20261204' && github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -269,19 +350,62 @@ jobs:
           name: preview-sites
           path: pages-previews
           include-hidden-files: true
+  package-full:
+    name: Package full Pages candidate (not deploy)
+    needs: [scope, prepare, previews]
+    if: (needs.scope.outputs.mode == 'full' || needs.scope.outputs.mode == 'docs') && ((github.ref == 'refs/heads/main' && github.event_name != 'pull_request') || (github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref == 'ci/build-acceleration-20261204' && github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: gallery-src
+      - uses: actions/download-artifact@v4
+        with:
+          name: production-build
+          path: candidate
+      - uses: actions/download-artifact@v4
+        with:
+          name: preview-sites
+          path: previews
+      - name: Combine full deployment without changing production files
+        run: |
+          mv candidate site
+          test -f site/index.html
+          test ! -e site/prototype
+          test -d previews/prototype
+          cp -a previews/prototype site/prototype
+      - name: Include Motion Studio (optional, never replaces production)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: bash gallery-src/scripts/assemble-motion-gallery.sh site
+      - name: Record site size by directory
+        run: |
+          echo '### Pages candidate size (KiB)' >> "$GITHUB_STEP_SUMMARY"
+          du -sk site/* | sort -nr | tee -a "$GITHUB_STEP_SUMMARY"
+          du -sk site | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+          retention-days: 90
   assemble:
     if: always() && !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.scope.result == 'success' && needs.prepare.result == 'success'
-    needs: [scope, prepare, build, architecture, previews]
+    needs: [scope, prepare, build, visual, architecture, previews, package-full]
     runs-on: ubuntu-24.04
     outputs:
       kind: ${{ steps.plan.outputs.kind }}
       ready: ${{ steps.publication.outputs.ready }}
+      artifact_name: ${{ steps.plan.outputs.artifact_name }}
     steps:
       - id: plan
         name: Select only an independently verified deployment
         env:
           MODE: ${{ needs.scope.outputs.mode }}
           APP_RESULT: ${{ needs.build.result }}
+          VISUAL_RESULT: ${{ needs.visual.result }}
+          VISUAL_SCOPE: ${{ needs.prepare.outputs.visual_scope }}
+          PACKAGE_RESULT: ${{ needs.package-full.result }}
           ARCH_RESULT: ${{ needs.architecture.result }}
           PREVIEWS_RESULT: ${{ needs.previews.result }}
           ALLOW_FALLBACK: ${{ github.event_name == 'push' && !contains(github.event.head_commit.message, 'Release-Approved:') && !contains(github.event.head_commit.message, 'Release-Notes-Approved:') && !contains(github.event.head_commit.message, 'Visual-Baseline-Bootstrap:') && !contains(github.event.head_commit.message, 'Visual-Update:') }}
@@ -291,45 +415,29 @@ jobs:
           kind=none
           if [[ "$MODE" == panel ]]; then
             kind=panel
-          elif [[ "$MODE" == docs && "$PREVIEWS_RESULT" == success ]]; then
+          elif [[ "$MODE" == docs && "$PREVIEWS_RESULT" == success && "$PACKAGE_RESULT" == success ]]; then
             kind=full
-          elif [[ "$MODE" == full && "$APP_RESULT" == success && "$ARCH_RESULT" == success && "$PREVIEWS_RESULT" == success ]]; then
+          elif [[ "$MODE" == full && "$APP_RESULT" == success && ( "$VISUAL_RESULT" == success || ( "$VISUAL_RESULT" == skipped && "$VISUAL_SCOPE" == none ) ) && "$ARCH_RESULT" == success && "$PREVIEWS_RESULT" == success && "$PACKAGE_RESULT" == success ]]; then
             kind=full
           elif [[ "$ARCH_RESULT" == success && ( "$MODE" == architecture || "$ALLOW_FALLBACK" == true ) ]]; then
             kind=architecture
           fi
+          artifact_name=github-pages
+          if [[ "$MODE" == full && "$kind" == architecture ]]; then artifact_name=github-pages-fallback; fi
+          echo "artifact_name=$artifact_name" >> "$GITHUB_OUTPUT"
           echo "kind=$kind" >> "$GITHUB_OUTPUT"
           echo "### Pages assembly: $kind" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@v4
-        if: steps.plan.outputs.kind != 'none'
+        if: steps.plan.outputs.kind == 'architecture' || steps.plan.outputs.kind == 'panel'
         with:
           fetch-depth: 0
           persist-credentials: false
           path: gallery-src
       - uses: actions/download-artifact@v4
-        if: steps.plan.outputs.kind != 'none'
+        if: steps.plan.outputs.kind == 'architecture' || steps.plan.outputs.kind == 'panel'
         with:
           name: production-build
           path: candidate
-      - uses: actions/download-artifact@v4
-        if: steps.plan.outputs.kind == 'full'
-        with:
-          name: preview-sites
-          path: previews
-      - name: Combine full deployment without changing production files
-        if: steps.plan.outputs.kind == 'full'
-        run: |
-          mv candidate site
-          test -f site/index.html
-          test ! -e site/prototype
-          test -d previews/prototype
-          cp -a previews/prototype site/prototype
-      - name: Include Motion Studio (optional, never replaces production)
-        if: steps.plan.outputs.kind == 'full'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: bash gallery-src/scripts/assemble-motion-gallery.sh site
       - name: Preserve the deployed app and replace only architecture
         id: overlay
         if: steps.plan.outputs.kind == 'architecture'
@@ -343,8 +451,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python gallery-src/scripts/assemble-panel-pages.py --candidate candidate/panel --output site
       - uses: actions/upload-pages-artifact@v3
-        if: steps.plan.outputs.kind == 'full' || steps.plan.outputs.kind == 'panel' || (steps.plan.outputs.kind == 'architecture' && steps.overlay.outputs.changed == 'true')
+        if: steps.plan.outputs.kind == 'panel' || (steps.plan.outputs.kind == 'architecture' && steps.overlay.outputs.changed == 'true')
         with:
+          name: ${{ steps.plan.outputs.artifact_name }}
           path: site
           retention-days: 90
       - name: Record actual publication eligibility
@@ -366,6 +475,8 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ needs.assemble.outputs.artifact_name }}
 
   release:
     if: needs.assemble.outputs.kind == 'full' && github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish_release == true) || (github.event_name == 'push' && (contains(github.event.head_commit.message, 'Release-Approved:') || contains(github.event.head_commit.message, 'Release-Notes-Approved:'))))
