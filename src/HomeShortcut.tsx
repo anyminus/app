@@ -11,7 +11,7 @@ export type HomeShortcutSdk={isVersionAtLeast?:(version:string)=>boolean;checkHo
 type Props={mode:'mini'|'checking'|'browser';sdk?:HomeShortcutSdk};
 // Owner-requested global reminder reset for acceptance of the full-width illustration.
 // Recheck native installation rather than relying on a previous campaign's suppression marker.
-const offerKey='anyminus:home-shortcut-offer-v4',addedKey='anyminus:home-shortcut-confirmed-v3';
+const offerKey='anyminus:home-shortcut-offer-v5',addedKey='anyminus:home-shortcut-confirmed-v4';
 const memory=new Set<string>();
 function saved(key:string){try{return memory.has(key)||localStorage.getItem(key)==='1'}catch{return memory.has(key)}}
 function save(key:string){memory.add(key);try{localStorage.setItem(key,'1')}catch{}}
