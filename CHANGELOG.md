@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Remove the home catalog load-more button; automatically append at the invisible list-end marker after the silent initial warm-up. Keep retry only on actual errors and leave artist pagination unchanged.
+
 - Reset prior home-screen shortcut offer history for unconfirmed devices; the existing Profile shortcut now opens the reusable illustrated dialog instead of directly requesting native installation. Confirmed installations and unrelated notifications are preserved. Storybook interactions and E2E updated; CI/device validation pending.
 
 - Load ready home karaoke in seeded batches of 20: first page immediately, two silent sequential warm-up pages after paint, then append automatically on downward scrolling. Retain the accessible load-more fallback and retry a failed page without replacing the list. Preconnect to the configured public API origin. Other catalog consumers retain their existing page size. CI/device validation pending.

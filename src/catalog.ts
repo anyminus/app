@@ -14,6 +14,7 @@ export function isTrackId(id:unknown):id is string{return typeof id==='string'&&
 export function useCatalog(query:string|null,artist:string|null=null,authorId?:string,onSearchRequest?:(query:string)=>void,getTelegramToken?:()=>string|null){
  const [items,setItems]=useState<LiveTrack[]>([]),[cursor,setCursor]=useState<string|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(query===null&&artist===null),[retry,setRetry]=useState(0);
  const [artists,setArtists]=useState<ArtistCredit[]>([]);
+ const [paging,setPaging]=useState(false);
  const ctrl=useRef<AbortController|null>(null);
  // The server hashes this seed against every ready track before pagination.
  // Keep one seed for the current home traversal, never shuffle individual pages.
@@ -55,7 +56,7 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
   }while(true);
  }
  useEffect(()=>{
-  const c=new AbortController();ctrl.current=c;moreBusy.current=false;
+  const c=new AbortController();ctrl.current=c;moreBusy.current=false;setPaging(false);
   seenHomeCursors.current.clear();setArtists([]);setError('');
   const home=query===null&&artist===null;
   const cached=home?homeSnapshot.current:null;
@@ -88,7 +89,7 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
   const snapshot=homeSnapshot.current;
   if(artist!==null||query!==null||!cursor||loading||moreBusy.current||!snapshot||snapshot.cursor!==cursor||snapshot.seed!==homeSeed.current)return;
   if(background&&(snapshot.pages>=3||snapshot.prefetchStopped))return;
-  moreBusy.current=true;const seed=homeSeed.current;const c=new AbortController();ctrl.current=c;
+  moreBusy.current=true;setPaging(true);const seed=homeSeed.current;const c=new AbortController();ctrl.current=c;
   if(!background){setLoading(true);setError('')}
   try{
    const r=await boundedRead(local=>api.catalog(cursor,local,seed,homePageSize),c.signal,12000,'/demo/catalog');
@@ -102,7 +103,7 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
    homeSnapshot.current={...prior,items:merged,cursor:next,seen:[...seenHomeCursors.current],pages:prior.pages+1};
    setItems(merged);setCursor(next);
   }catch(e){if(!c.signal.aborted){if(background){const prior=homeSnapshot.current;if(prior&&prior.seed===seed)homeSnapshot.current={...prior,prefetchStopped:true}}else setError(e instanceof Error?e.message:trUi('API недоступен'))}}
-  finally{if(ctrl.current===c){moreBusy.current=false;if(!c.signal.aborted&&!background)setLoading(false)}}
+  finally{if(ctrl.current===c){moreBusy.current=false;if(!c.signal.aborted){setPaging(false);if(!background)setLoading(false)}}}
  },[artist,query,cursor,loading]);
  const more=useCallback(()=>loadMore(false),[loadMore]);
  // After the first page is painted, silently append at most two further pages.
@@ -116,7 +117,8 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
   schedule();document.addEventListener('visibilitychange',schedule);
   return()=>{cancel();document.removeEventListener('visibilitychange',schedule)};
  },[query,artist,cursor,loading,error,loadMore]);
- return {items,artists,cursor,error,loading,retry:()=>{if(query===null&&artist===null){if(cursor&&homeSnapshot.current){void more();return}homeSnapshot.current=null}setRetry(v=>v+1)},more};
+ const warmup=!!(query===null&&artist===null&&cursor&&homeSnapshot.current&&homeSnapshot.current.pages<3&&!homeSnapshot.current.prefetchStopped);
+ return {items,artists,cursor,error,loading,paging,warmup,retry:()=>{if(query===null&&artist===null){if(cursor&&homeSnapshot.current){void more();return}homeSnapshot.current=null}setRetry(v=>v+1)},more};
 }
 function transient(e:unknown){return e instanceof ApiError&&(e.status===0||e.status===408||[500,502,503,504].includes(e.status))}
 function delay(ms:number,signal:AbortSignal){return new Promise<void>((resolve,reject)=>{if(signal.aborted){reject(signal.reason);return}const abort=()=>{clearTimeout(timer);reject(signal.reason)};const timer=window.setTimeout(()=>{signal.removeEventListener('abort',abort);resolve()},ms);signal.addEventListener('abort',abort,{once:true})})}

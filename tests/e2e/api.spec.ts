@@ -619,7 +619,8 @@ test('home paints first 20, silently prefetches 40, then scrolls and retries wit
  await expect(page.locator('.track-row')).toHaveCount(20);
  await expect.poll(()=>calls.length).toBe(2);
  expect(calls[0].seed).toBeTruthy();expect(calls[0].cursor).toBeNull();
- await expect(page.getByRole('button',{name:'Загрузить ещё',exact:true})).toBeEnabled();
+ await expect(page.getByRole('button',{name:'Загрузить ещё',exact:true})).toHaveCount(0);
+ await expect(page.locator('[data-home-catalog-end]')).toHaveCount(1);
  await expect(page.getByText('Загрузка…',{exact:true})).toHaveCount(0);
  release20();
  await expect(page.locator('.track-row')).toHaveCount(40);
@@ -638,12 +639,13 @@ test('home paints first 20, silently prefetches 40, then scrolls and retries wit
  await expect(page.locator('.track-row')).toHaveCount(80);
  await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
  await expect(page.locator('.track-row')).toHaveCount(82);
+ await expect(page.locator('[data-home-catalog-end]')).toHaveCount(0);
  expect(calls.map(c=>c.cursor)).toEqual([null,'20','40','60','60','80']);
  expect(calls.every(c=>c.seed===calls[0].seed&&c.limit==='20')).toBe(true);
  await expect(page.getByRole('button',{name:'Paged song 80',exact:true})).toHaveCount(1);
  await expect(page.getByRole('button',{name:'Загрузить ещё',exact:true})).toHaveCount(0);
 });
-test('failed silent home prefetch preserves first page and falls back to explicit load more',async({page})=>{
+test('failed silent home prefetch preserves first page and resumes at list end',async({page})=>{
  await mockApi(page);
  let calls=0;
  const pair='00000000-0000-4000-8000-000000000001';
@@ -660,7 +662,9 @@ test('failed silent home prefetch preserves first page and falls back to explici
  expect(calls).toBe(2);
  await expect(page.getByRole('button',{name:'Повторить запрос',exact:true})).toHaveCount(0);
  await expect(page.locator('.track-row')).toHaveCount(20);
- await page.getByRole('button',{name:'Загрузить ещё',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Загрузить ещё',exact:true})).toHaveCount(0);
+ await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
  await expect(page.locator('.track-row')).toHaveCount(21);
+ await expect(page.locator('[data-home-catalog-end]')).toHaveCount(0);
  expect(calls).toBe(3);
 });
