@@ -196,3 +196,5 @@ test('video result story sends file and invitation only after explicit native sh
  await button.click();
  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__videoInviteShare'))).toEqual({url:'https://t.me/anyminusbot?startapp=sh1_0123456789abcdef0123456789abcdef_t_520',file:'fixture.mp4'});
 });
+
+for(const name of ['ProfileScreen','ProfileCompactLight'])test(name+' privacy notice interaction',async({page})=>{await open(page,name);const entry=page.locator('.ds-profile-menu').getByRole('button',{name:/^(Конфиденциальность и приглашения|Privacy and invitations)$/});await expect(entry).toBeVisible();expect((await entry.boundingBox())!.height).toBeGreaterThanOrEqual(44);await entry.click();const sheet=page.getByRole('dialog',{name:/^(Конфиденциальность и приглашения|Privacy and invitations)$/});await expect(sheet).toBeVisible();await expect(sheet.getByText(/60/)).toBeVisible();await sheet.getByRole('button',{name:/^(Закрыть|Close)$/}).click();await expect(sheet).toHaveCount(0);await expect(entry).toBeFocused();});

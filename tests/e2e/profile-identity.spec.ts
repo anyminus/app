@@ -90,3 +90,7 @@ test('two isolated browser contexts share identity and do not overwrite untouche
   await second.getByRole('button',{name:'Повторить',exact:true}).click();await expect(second.getByText('@Shared_updated',{exact:true})).toBeVisible();await expect(second.locator('.profile-card h2')).toHaveText('Updated singer');await expect(second.locator('.profile-card .ds-profile-username')).toHaveText('@Shared_updated');await expect(second.getByText('Профиль сохранён в облаке',{exact:true})).toHaveClass('ds-visually-hidden');await expect(second.locator('.ds-profile-summary .profile-avatar-photo')).toHaveAttribute('src',savedAvatar!);const restored=await open(second);await expect(restored.getByLabel('Имя',{exact:true})).toHaveValue('Updated singer');
  }finally{await Promise.all([a.close(),b.close()])}
 });
+
+test('profile privacy notice explains invitation retention and supports dismissal',async({page})=>{
+ await mockApi(page,'accepted');await page.goto('/#/profile');const entry=page.getByRole('button',{name:'Конфиденциальность и приглашения',exact:true});await expect(entry).toBeVisible();await entry.click();const dialog=page.getByRole('dialog',{name:'Конфиденциальность и приглашения'});await expect(dialog).toBeVisible();await expect(dialog.getByText(/до 60 дней/)).toBeVisible();await expect(dialog.getByRole('button',{name:'Написать в поддержку'})).toBeVisible();await dialog.getByRole('button',{name:'Закрыть',exact:true}).click();await expect(dialog).toHaveCount(0);await expect(entry).toBeFocused();
+});

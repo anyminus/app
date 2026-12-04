@@ -31,3 +31,6 @@ The independently deployed root Pages site can provide the exact approved public
 ## Coordinated production publication
 
 Promotion code and verified Control Center handoff (source `1d2895ca74cae87336f51168ed43213c3bf04fa6`, CI `47241571864`) are now staged together in main. The earlier full Pages run `47246132926` was cancelled when the panel-only update arrived. This documentation change intentionally requests normal full verification for the combined revision rather than treating a panel-only deployment as application publication. Confirm the full Pages deployment receipt; no formal release is authorized. The independent root site was published in run `47239920452`.
+
+## Profile privacy information
+The profile contains a persistent secondary privacy/invitations entry for guests and signed-in users. The sheet explains the invitation data, retention, deletion through support and separate landing analytics preference; its open/close state is local and is not recorded as consent. Five locales; no extra network request or change to auth. The notice describes possible account-record observation, not a guarantee of first-ever registration or a fully measured K-factor. Verify support, keyboard dismissal and compact layout through the normal UI gates.
