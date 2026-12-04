@@ -12,16 +12,45 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+import time
+import re
+
+
+def gh_read(args):
+    """Retry transient GitHub API reads only; never skip an unverified run."""
+    for attempt in range(3):
+        try:
+            completed = subprocess.run(
+                ["gh", "api", *args], check=True, capture_output=True,
+                text=True, timeout=60)
+            return json.loads(completed.stdout)
+        except subprocess.CalledProcessError as error:
+            stderr = error.stderr or ""
+            transient = bool(re.search(r"HTTP (?:429|500|502|503|504)\b|(?:connection reset|i/o timeout|TLS handshake timeout|context deadline exceeded)", stderr, re.I))
+            if not transient or attempt == 2:
+                raise
+        except subprocess.TimeoutExpired:
+            if attempt == 2:
+                raise
+        print(f"Transient GitHub API read failure; retry {attempt + 1}/2", flush=True)
+        time.sleep(2 ** (attempt + 1))
+    raise RuntimeError("GitHub API read exhausted")
 
 
 def gh_json(endpoint):
-    return json.loads(subprocess.check_output(["gh", "api", endpoint], text=True))
+    return gh_read([endpoint])
 
 
 def gh_pages(endpoint, key):
     # gh --paginate --slurp produces an array of API pages.
-    pages = json.loads(subprocess.check_output(
-        ["gh", "api", "--paginate", "--slurp", endpoint], text=True))
+    # Smaller jobs pages avoid the repeatedly failing 100-job API response.
+    if "/jobs?" in endpoint:
+        endpoint = re.sub(r"([?&]per_page=)100\b", r"\g<1>30", endpoint)
+    pages = gh_read(["--paginate", "--slurp", endpoint])
+    if not isinstance(pages, list) or not pages or any(
+        not isinstance(page, dict) or not isinstance(page.get(key), list) for page in pages
+    ):
+        raise RuntimeError("Malformed GitHub pagination response")
     return [row for page in pages for row in page[key]]
 
 

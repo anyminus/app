@@ -1,5 +1,6 @@
 import importlib.util
 import io
+import subprocess
 from pathlib import Path
 import tarfile
 import tempfile
@@ -83,6 +84,29 @@ class ArchitecturePublicationTests(unittest.TestCase):
             artifact["expired"] = True
             with self.assertRaisesRegex(RuntimeError, "Exact artifact"):
                 module.last_deployment("anyminus/app", "14")
+
+    def test_jobs_pagination_retries_transient_502_with_smaller_page(self):
+        failed = subprocess.CalledProcessError(1, ["gh"], stderr="gh: Server Error (HTTP 502)")
+        ok = subprocess.CompletedProcess(["gh"], 0, stdout='[{"jobs":[{"id":1}]},{"jobs":[{"id":2}]}]', stderr="")
+        with patch.object(module.subprocess, "run", side_effect=[failed, ok]) as run, patch.object(module.time, "sleep") as pause:
+            rows = module.gh_pages("repos/anyminus/app/actions/runs/12/jobs?filter=all&per_page=100", "jobs")
+            self.assertEqual(rows, [{"id":1},{"id":2}])
+            self.assertEqual(run.call_count, 2)
+            self.assertIn("repos/anyminus/app/actions/runs/12/jobs?filter=all&per_page=30", run.call_args.args[0])
+            pause.assert_called_once_with(2)
+
+    def test_persistent_502_fails_closed_and_403_does_not_retry(self):
+        for status, expected in [(502, 3), (403, 1)]:
+            err = subprocess.CalledProcessError(1, ["gh"], stderr=f"gh: HTTP {status}")
+            with patch.object(module.subprocess, "run", side_effect=err) as run, patch.object(module.time, "sleep"):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    module.gh_pages("repos/anyminus/app/actions/runs/12/jobs?filter=all&per_page=100", "jobs")
+                self.assertEqual(run.call_count, expected)
+
+    def test_malformed_pagination_is_not_treated_as_empty_jobs(self):
+        with patch.object(module, "gh_read", return_value=[{"unexpected": []}]):
+            with self.assertRaisesRegex(RuntimeError, "Malformed"):
+                module.gh_pages("repos/anyminus/app/actions/runs/12/jobs?filter=all&per_page=100", "jobs")
 
 
 if __name__ == "__main__":
