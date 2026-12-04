@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {classify,select,isPanelBootstrap} from '../scripts/ci-scope.mjs';
+import {classify,select,isPanelBootstrap,effectiveVisualScope} from '../scripts/ci-scope.mjs';
 test('isolated docs and architecture changes select only relevant checks',()=>{
  assert.equal(classify(['docs/architecture.md','CHANGELOG.md']),'docs');
  assert.equal(classify(['public/architecture/index.html','docs/design-roadmap.md']),'architecture');
@@ -51,4 +51,18 @@ test('visual inventory is checked only inside the parallel visual job, using the
  assert.match(script,/node scripts\/check-visual-inventory\.mjs "\$reference" "\$requested"/);
  assert.doesNotMatch(script,/--preflight|check-visual-preflight/);
  assert.equal((script.match(/gh run download "\$reference"/g)||[]).length,1);
+});
+
+test('temporary Storybook pause never bypasses explicit release or baseline capture',()=>{
+ const result={mode:'full'},env={STORYBOOK_PAUSED:'true',GITHUB_EVENT_NAME:'push',GITHUB_REF:'refs/heads/main'};
+ assert.equal(effectiveVisualScope(result,env),'paused');
+ assert.equal(effectiveVisualScope(result,{...env,PUBLISH_RELEASE:'true'}),'full');
+ assert.equal(effectiveVisualScope(result,{...env,APPROVE_VISUAL_BASELINE:'true'}),'full');
+ for(const marker of ['Release-Approved: 0.8.8','Release-Notes-Approved: 0.8.8','Visual-Baseline-Bootstrap: 0.7.63'])assert.equal(effectiveVisualScope(result,env,marker),'full');
+ assert.equal(effectiveVisualScope(result,{...env,STORYBOOK_PAUSED:'false'}),'full');
+ const workflow=readFileSync(new URL('../.github/workflows/pages.yml',import.meta.url),'utf8');
+ assert.match(workflow,/run: npm run test:visual -- matrix\.spec\.ts/);
+ assert.match(workflow,/needs\.scope\.outputs\.visual_scope != 'paused'.*storybook_plan/);
+ assert.match(workflow,/needs\.prepare\.outputs\.visual_scope != 'paused'.*github\.ref.*main/);
+ assert.match(workflow,/VISUAL_RESULT.*success.*VISUAL_SCOPE.*none/);
 });

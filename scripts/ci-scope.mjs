@@ -74,11 +74,17 @@ export function select(env=process.env) {
   const paths=changedPaths(base);
   return {mode:visualUpdate?'full':classify(paths),reason:'changed paths against '+base,paths,base,reference};
 }
+// The pause is explicit, never equivalent to verified visual coverage.
+export function effectiveVisualScope(result,env=process.env,message=''){
+  if(env.PUBLISH_RELEASE==='true'||env.APPROVE_VISUAL_BASELINE==='true'||/^(Release-Approved|Release-Notes-Approved|Visual-Baseline-Bootstrap):/m.test(message))return 'full';
+  if(env.STORYBOOK_PAUSED==='true')return 'paused';
+  return planVisualScope(result,env);
+}
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   if((process.env.ARCHITECTURE_ONLY==='true'&&process.env.PANEL_ONLY==='true')||((process.env.ARCHITECTURE_ONLY==='true'||process.env.PANEL_ONLY==='true')&&(process.env.PUBLISH_RELEASE==='true'||process.env.APPROVE_VISUAL_BASELINE==='true')))throw Error('Conflicting publication inputs');
   let result;
   try { result=select(); } catch(error) { result={mode:'full',reason:'scope evidence unavailable; fail closed'}; console.warn(String(error)); }
-  const visualScope=planVisualScope(result);
+  const visualScope=effectiveVisualScope(result,process.env,git('log','-1','--format=%B'));
   console.log(JSON.stringify({...result,visualScope},null,2));
   appendFileSync(process.env.GITHUB_OUTPUT,`mode=${result.mode}\nvisual_scope=${visualScope}\nvisual_reference=${result.reference||''}\nvisual_base=${result.base||''}\n`);
   if(process.env.GITHUB_STEP_SUMMARY)appendFileSync(process.env.GITHUB_STEP_SUMMARY,`### Verification scope: ${result.mode}\n${result.reason}\n`);

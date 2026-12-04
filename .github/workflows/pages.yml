@@ -29,6 +29,9 @@ on:
         type: boolean
         default: false
         required: true
+env:
+  # Temporary owner-approved pause; explicit release/baseline routes still enable Storybook.
+  STORYBOOK_PAUSED: 'true'
 permissions:
   contents: read
   actions: read
@@ -136,6 +139,11 @@ jobs:
         run: |
           set -euo pipefail
           mode="$VISUAL_SCOPE"
+          if [[ "$mode" == paused ]]; then
+            echo 'Storybook paused by owner; application matrix remains required.' >> "$GITHUB_STEP_SUMMARY"
+            echo 'mode=paused' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [[ "$mode" == profile ]]; then
             if ! [[ "$VISUAL_BASE" =~ ^[0-9a-f]{40}$ ]] || ! git fetch --no-tags --depth=1 origin "$VISUAL_BASE" || ! node scripts/verify-profile-ast.mjs "$VISUAL_BASE"; then
               mode=full
@@ -156,7 +164,7 @@ jobs:
           fi
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
       - run: npm run build-storybook
-        if: needs.scope.outputs.mode != 'architecture' && needs.scope.outputs.mode != 'panel' && steps.storybook_plan.outputs.mode != 'none' && (needs.scope.outputs.mode == 'full' || github.ref == 'refs/heads/main')
+        if: needs.scope.outputs.mode != 'architecture' && needs.scope.outputs.mode != 'panel' && needs.scope.outputs.visual_scope != 'paused' && steps.storybook_plan.outputs.mode != 'none' && (needs.scope.outputs.mode == 'full' || github.ref == 'refs/heads/main')
       - uses: actions/upload-artifact@v4
         with:
           name: production-build
@@ -218,7 +226,7 @@ jobs:
         if: needs.scope.outputs.mode == 'full'
         run: npm run test:e2e -- --grep-invert 'architecture\.spec\.ts' --fully-parallel --workers=2 --shard=${{ matrix.shard }}/2
   visual:
-    name: Storybook / visual regression
+    name: Application UI matrix / optional Storybook
     needs: [scope, prepare]
     if: needs.scope.outputs.mode == 'full' && needs.prepare.outputs.visual_scope != 'none'
     runs-on: ubuntu-24.04
@@ -257,11 +265,16 @@ jobs:
             fi
             sleep $((attempt * 10))
           done
+      - name: Verify live application matrix without Storybook
+        if: needs.prepare.outputs.visual_scope == 'paused'
+        run: npm run test:visual -- matrix.spec.ts
       - name: Enforce Storybook coverage for shared UI components
-        if: needs.scope.outputs.mode == 'full'
-        run: npm run test:ui-contract
+        if: needs.prepare.outputs.visual_scope != 'paused'
+        run: |
+          npx tsc --noEmit -p tsconfig.json
+          npm run test:ui-contract
       - name: Visual regression, responsive matrix and accessibility
-        if: needs.scope.outputs.mode == 'full' && (github.ref == 'refs/heads/main' || github.base_ref == 'main')
+        if: needs.scope.outputs.mode == 'full' && needs.prepare.outputs.visual_scope != 'paused' && (github.ref == 'refs/heads/main' || github.base_ref == 'main')
         env:
           GH_TOKEN: ${{ github.token }}
           VISUAL_REFERENCE: ${{ needs.scope.outputs.visual_reference }}
@@ -279,7 +292,7 @@ jobs:
             playwright-report/visual
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
-        if: success() && needs.scope.outputs.mode == 'full' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: success() && needs.scope.outputs.mode == 'full' && needs.prepare.outputs.visual_scope != 'paused' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
           name: visual-baseline-v1
           path: visual-baselines
