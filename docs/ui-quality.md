@@ -92,3 +92,7 @@ For independently classified standalone architecture, panel or allowlisted Markd
 ## Product / Senior UX/UI review (обязательно с 04.12.2026)
 
 До кода и перед публикацией выполнить [продуктовый UX/UI review](product-ux-review.md), включая обоснование приоритетов действий и проверяемые критерии. В отчёте отделять продуктовую гипотезу, статическую проверку, визуальную проверку и фактическую приёмку.
+
+
+### Shortcut dialog visual reference correction — 2026-12-04
+Run 47304650860 passed both E2E shards and 119/121 visual checks, including manual profile sheet reopening and motion controls. Both remaining failures are expected screenshot differences: inspected the expected, actual and diff PNGs from visual-review artifact 15825809689. The old dark/light reference shows the pre-animation dialog without illustration; the actual shows the owner-approved illustration's static final-frame poster above the same buttons, with the intended taller sheet and unchanged theme. Explicit page-level reduced-motion emulation and poster assertions now pass. Declare only HomeShortcutExitDark and HomeShortcutExitLight for the existing version-gated Visual-Update flow. All other references remain hash protected, all checks and tolerances retained; failed-run PNGs are evidence, not trusted baselines. Normal main CI must capture and compare successfully before Pages deployment; no formal release.
