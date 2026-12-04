@@ -27,7 +27,9 @@ for(const name of stories)test('Storybook '+name,async({page})=>{
   const sheet=page.getByRole('dialog',{name:/^(Твоё караоке всегда под рукой|Your karaoke is always within reach)$/}),image=sheet.locator('.home-shortcut-illustration img');
   await expect(sheet).toBeVisible();
   await expect(image).toBeVisible();
-  await expect.poll(()=>image.evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth===358&&img.currentSrc.includes('home-shortcut-poster-v1'))).toBe(true);
+  await expect.poll(()=>page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
+  await expect(image).toHaveAttribute('src',/home-shortcut-poster-v1/);
+  await expect.poll(()=>image.evaluate((img:HTMLImageElement)=>({complete:img.complete,width:img.naturalWidth,height:img.naturalHeight,poster:img.currentSrc.includes('home-shortcut-poster-v1')}))).toEqual({complete:true,width:358,height:358,poster:true});
   await expect(sheet.locator('.home-shortcut-motion-control')).toBeHidden();
   const illustration=(await image.boundingBox())!,add=(await sheet.getByRole('button',{name:/^(Добавить на экран|Add to home screen)$/}).boundingBox())!;
   expect(illustration.y+illustration.height).toBeLessThanOrEqual(add.y);

@@ -68,10 +68,17 @@ export function ProfileHomeShortcut(props:Props){
 // The approved illustration is decorative; the dialog text and native button explain the action.
 function HomeShortcutIllustration(){
  const [paused,setPaused]=useState(false);
+ const [reducedMotion,setReducedMotion]=useState(()=>typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+ useEffect(()=>{
+  if(typeof window.matchMedia!=='function')return;
+  const preference=window.matchMedia('(prefers-reduced-motion: reduce)');
+  const update=()=>setReducedMotion(preference.matches);
+  update();preference.addEventListener('change',update);
+  return()=>preference.removeEventListener('change',update);
+ },[]);
  return <div className="home-shortcut-illustration">
   <picture>
-   <source media="(prefers-reduced-motion: reduce)" srcSet={shortcutPoster}/>
-   <img src={paused?shortcutPoster:shortcutAnimation} alt="" width={358} height={358} decoding="async"/>
+   <img src={paused||reducedMotion?shortcutPoster:shortcutAnimation} alt="" width={358} height={358} decoding="async"/>
   </picture>
   <IconButton className="home-shortcut-motion-control" label={trUi(paused?'Продолжить анимацию':'Приостановить анимацию')} onClick={()=>setPaused(v=>!v)}>{paused?<Play size={18}/>:<Pause size={18}/>}</IconButton>
  </div>;

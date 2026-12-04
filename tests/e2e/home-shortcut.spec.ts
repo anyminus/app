@@ -40,6 +40,13 @@ test('native Back offers once after karaoke even when prior v1 offer was recorde
  const illustration=sheet.locator('.home-shortcut-illustration img');
  await expect(illustration).toBeVisible();
  await expect.poll(()=>illustration.evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth===358&&img.currentSrc.includes('home-shortcut-animation-v1'))).toBe(true);
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await expect(illustration).toHaveAttribute('src',/home-shortcut-poster-v1/);
+ await expect.poll(()=>illustration.evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth===358&&img.naturalHeight===358&&img.currentSrc.includes('home-shortcut-poster-v1'))).toBe(true);
+ await expect(sheet.locator('.home-shortcut-motion-control')).toBeHidden();
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await expect(illustration).toHaveAttribute('src',/home-shortcut-animation-v1/);
+ await expect(sheet.locator('.home-shortcut-motion-control')).toBeVisible();
  const picture=(await illustration.boundingBox())!,add=(await sheet.getByRole('button',{name:'Добавить на экран',exact:true}).boundingBox())!;
  expect(picture.y+picture.height).toBeLessThanOrEqual(add.y);
  await sheet.getByRole('button',{name:'Позже',exact:true}).click();await expect(sheet).toHaveCount(0);
