@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {classify,select,isPanelBootstrap} from '../scripts/ci-scope.mjs';
 test('isolated docs and architecture changes select only relevant checks',()=>{
  assert.equal(classify(['docs/architecture.md','CHANGELOG.md']),'docs');
@@ -37,4 +38,17 @@ test('bootstrap must match exact scope, marker and no application paths',()=>{
  assert.equal(isPanelBootstrap([...paths,'src/App.tsx'],'Panel-Publication-Bootstrap: 1'),false);
  assert.equal(isPanelBootstrap(paths.slice(1),'Panel-Publication-Bootstrap: 1'),false);
  assert.equal(isPanelBootstrap(paths,'no marker'),false);
+});
+
+test('visual inventory is checked only inside the parallel visual job, using the scope reference',()=>{
+ const workflow=readFileSync(new URL('../.github/workflows/pages.yml',import.meta.url),'utf8');
+ const script=readFileSync(new URL('../scripts/visual-baseline.sh',import.meta.url),'utf8');
+ const prepare=workflow.slice(workflow.indexOf('\n  prepare:'),workflow.indexOf('\n  build:'));
+ const visual=workflow.slice(workflow.indexOf('\n  visual:'),workflow.indexOf('\n  architecture:'));
+ assert.doesNotMatch(prepare,/visual-baseline\.sh|visual_preflight|--preflight/);
+ assert.equal((workflow.match(/run: bash scripts\/visual-baseline\.sh\b/g)||[]).length,1);
+ assert.match(visual,/VISUAL_REFERENCE: \$\{\{ needs\.scope\.outputs\.visual_reference \}\}/);
+ assert.match(script,/node scripts\/check-visual-inventory\.mjs "\$reference" "\$requested"/);
+ assert.doesNotMatch(script,/--preflight|check-visual-preflight/);
+ assert.equal((script.match(/gh run download "\$reference"/g)||[]).length,1);
 });

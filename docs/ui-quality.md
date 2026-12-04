@@ -4,18 +4,18 @@
 Open https://anyminus.github.io/app/storybook/ after successful Pages deployment. Choose a component in Design System / Settings and navigation. The toolbar provides viewport presets 320, 390, 540 and 768 CSS px; dark/light examples are separate stories. Accessibility panel reports automated issues; Controls exposes available story args. The examples use the same shared components and tokens, with fixture data rather than real account information.
 
 ## Local commands (when available, only applicable checks)
-Use npm install, npm run build, npm run build-storybook, npx playwright install chromium, npm run test:ui-contract as appropriate for the affected UI. Do not repeat the full remote suite or start a separate VPS preflight; follow [CI policy](ci-policy.md). Download the last successful main visual-baseline-v1 artifact into visual-baselines/ before npm run test:visual. Do not regenerate references to silence unexpected failures. During 0.x development, intentional story changes can be declared by the developer without separate owner confirmation (see the policy below). npm run storybook opens the interactive development catalog on port 6006.
+Optional local diagnostic commands include npm install, npm run build, npm run build-storybook, npx playwright install chromium, npm run test:ui-contract when needed for a specific issue. No mandatory separate local or VPS preliminary run; follow [CI policy](ci-policy.md). Download the last successful main visual-baseline-v1 artifact into visual-baselines/ before npm run test:visual. Do not regenerate references to silence unexpected failures. During 0.x development, intentional story changes can be declared by the developer without separate owner confirmation (see the policy below). npm run storybook opens the interactive development catalog on port 6006.
 
-## Обязательный preflight Storybook и эталонов (2026-12-03)
+## Проверка Storybook и эталонов в штатном CI (решение 2026-12-04)
 
-Перед любым удалённым CI классифицировать diff как UI / non-UI. Для UI до запуска:
+Классифицировать diff как UI / non-UI. Для UI использовать штатный цикл разработки и CI без отдельного предварительного прогона:
 1. Проверить актуальность stories, обязательных args, shared component coverage, interaction tests, доступных имён, локализации и тем.
-2. Собрать Storybook, проверить реальные IDs из index.json и сопоставить все ожидаемые снимки (включая отдельные interaction screenshots) с PNG последнего успешного main baseline. Явно перечислить новые, переименованные и намеренно изменённые снимки; отсутствие ожидаемого эталона не должно впервые обнаруживаться после длительного E2E.
-3. Выполнить локальные typecheck, build-storybook, test:ui-contract и затронутые E2E/visual checks, просмотреть actual/diff. Если среда недоступна — зафиксировать ограничение, выполнить доступную статическую предпроверку и использовать один необходимый удалённый gate, без повторных заведомо обречённых прогонов.
+2. Штатный prepare собирает Storybook один раз. Параллельный visual job сверяет ожидаемые снимки с доверенным main baseline и использует тот же скачанный артефакт для сравнения. Проверить реальные IDs из index.json, перечислить намеренные изменения эталонов; не запускать отдельную сборку для этого.
+3. Использовать обязательные штатные typecheck/build, UI contract и применимые E2E/visual checks, просмотреть actual/diff. Локальные целевые команды — по необходимости диагностики, не отдельный обязательный этап; не дублировать CI.
 4. Заранее проверить, что штатный механизм Visual-Update на main для 0.x охватывает каждый намеренный снимок; interaction snapshots не считаются автоматически покрытыми именем story. Если механизм не поддерживает конкретный снимок, исправить поддержку с узким списком и защитой остальных PNG до CI. Для major >=1 действуют отдельное согласование и manual dispatch.
-5. Не изменять допуски и не удалять проверки ради зелёного CI. PR/failed run никогда не становится доверенным baseline. Фиксировать результат preflight, точный SHA, причину необходимого CI и факт прохождения финальных проверок. Для non-UI явно указать N/A.
+5. Не изменять допуски и не удалять проверки ради зелёного CI. PR/failed run никогда не становится доверенным baseline. Фиксировать точный SHA, scope, фактически выполненные проверки и их результаты. Для non-UI явно указать N/A.
 
-Это дополнение к обязательным правилам AGENTS.md; применяется до первого запуска, а не после падения сборки.
+Это дополнение к AGENTS.md и действующему Smart CI/CD. Отдельный preflight удалён, сами проверки качества остаются обязательными.
 
 ## CI contract
 - Existing applicable build/unit/E2E checks remain mandatory. UI contract and visual regression run as their own parallel job, not after E2E shard 1. Full Pages candidate packaging also overlaps verification; deploy remains gated. The documented proven profile and unit-only exceptions are selected automatically, never by manually suppressing checks.

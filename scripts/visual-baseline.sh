@@ -32,11 +32,10 @@ fi
 # An explicit commit trailer records the exact stories that may change.
 version=$(node -p "require('./package.json').version")
 requested=$(git log -1 --format=%B | git interpret-trailers --parse | sed -n 's/^Visual-Update: //p')
-if [[ "${1:-}" == --preflight ]]; then
-  node scripts/check-visual-preflight.mjs "$reference" "$requested"
-  if [[ -n "${GITHUB_OUTPUT:-}" ]]; then echo "reference=$reference" >> "$GITHUB_OUTPUT"; fi
-  exit 0
-fi
+# Validate the inventory in this same job after a single reference download.
+# No independent preliminary run, no second artifact transfer.
+export VISUAL_REFERENCE="$reference"
+node scripts/check-visual-inventory.mjs "$reference" "$requested"
 if [[ "${VISUAL_APPROVED:-false}" == true || ( -z "$reference" && "${VISUAL_BOOTSTRAP:-false}" == true ) ]]; then
   echo 'Explicitly approved reference capture' >> "$GITHUB_STEP_SUMMARY"
   npm run test:visual -- --update-snapshots

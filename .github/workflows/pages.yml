@@ -71,7 +71,6 @@ jobs:
     needs: scope
     runs-on: ubuntu-24.04
     outputs:
-      visual_reference: ${{ steps.visual_preflight.outputs.reference }}
       visual_scope: ${{ steps.storybook_plan.outputs.mode }}
     steps:
       - uses: actions/checkout@v4
@@ -158,16 +157,6 @@ jobs:
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
       - run: npm run build-storybook
         if: needs.scope.outputs.mode != 'architecture' && needs.scope.outputs.mode != 'panel' && steps.storybook_plan.outputs.mode != 'none' && (needs.scope.outputs.mode == 'full' || github.ref == 'refs/heads/main')
-      - name: Check visual reference inventory before E2E
-        id: visual_preflight
-        if: needs.scope.outputs.mode == 'full' && steps.storybook_plan.outputs.mode != 'none' && (github.ref == 'refs/heads/main' || github.base_ref == 'main')
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VISUAL_REFERENCE: ${{ needs.scope.outputs.visual_reference }}
-          VISUAL_BOOTSTRAP: >-
-            ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' && contains(github.event.head_commit.message, 'Visual-Baseline-Bootstrap: 0.7.63') }}
-          VISUAL_APPROVED: ${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.approve_visual_baseline == true }}
-        run: bash scripts/visual-baseline.sh --preflight
       - uses: actions/upload-artifact@v4
         with:
           name: production-build
@@ -275,7 +264,7 @@ jobs:
         if: needs.scope.outputs.mode == 'full' && (github.ref == 'refs/heads/main' || github.base_ref == 'main')
         env:
           GH_TOKEN: ${{ github.token }}
-          VISUAL_REFERENCE: ${{ needs.prepare.outputs.visual_reference }}
+          VISUAL_REFERENCE: ${{ needs.scope.outputs.visual_reference }}
           VISUAL_SCOPE: ${{ needs.prepare.outputs.visual_scope }}
           VISUAL_BOOTSTRAP: >-
             ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' && contains(github.event.head_commit.message, 'Visual-Baseline-Bootstrap: 0.7.63') }}

@@ -17,4 +17,4 @@ const spec=readFileSync('tests/visual/storybook.spec.ts','utf8');
 const extra=[...spec.matchAll(/\.toHaveScreenshot\(['"]([^'"]+\.png)['"]/g)].map(m=>m[1]);
 const missing=[...names.map(n=>slug(n)+'.png'),...extra].filter(n=>!existsSync(join('visual-baselines','storybook.spec.ts',n))&&!allowed.has(n));
 if(missing.length&&!explicit)throw Error('Missing visual references without an authorized capture route: '+missing.join(', '));
-console.log('Visual preflight: '+names.length+' stories; '+extra.length+' interaction snapshots; '+allowed.size+' explicitly named updates');
+console.log('Visual reference inventory: '+names.length+' stories; '+extra.length+' interaction snapshots; '+allowed.size+' explicitly named updates');
