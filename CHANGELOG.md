@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix repeated ready notifications after profile synchronization; suppress the ready popup on its own list and mark newly completed orders read during an active list visit.
+
 - Заголовок уведомления о готовом караоке открывает список новых песен; прочитанные заявки сохраняются в списке. Подтверждение доставки учитывает видимость приложения.
 
 - Stabilize recording vocal loudness: independent microphone calibration and always-on gentle compression, slow optional music-relative balance, dry-signal measurement, pause hold, unity vocal fader and fixed mix headroom. Keep optional export mastering. CI and physical device acceptance pending.

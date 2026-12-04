@@ -78,3 +78,5 @@ The rendered verified ready card in a visible and active Mini App acknowledges t
 
 ## Ready order list
 The ready push heading opens the retained ready-order list and marks that exact group as seen. Individual close marks only that request as seen; the list remains available in the profile. Pending orders and later requests are not changed. The read marker survives same-request profile merges, and the existing 50-order bound still applies. No separate close-all button.
+
+The ready inbox never displays its own global ready popup. Entering it directly or receiving new ready entries during an active foreground visit marks those exact ready requests as seen; a hidden Mini App does not mark new arrivals merely because its route is the inbox. The profile contract retains `seen:true` for ready orders, so a save or reload must not resurrect the group. Regression tests cover authenticated profile writes, a later cloud completion, direct entry and reload.

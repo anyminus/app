@@ -267,7 +267,21 @@ function AppContent({telegram,query,setQuery,restoreNavigation}:{restoreNavigati
  const orderPhases=useKaraokeWatch(karaokeNotices,trackPage?route.id:null,telegram.getToken,updateKaraoke);
  const karaokePending=Object.values(karaokeNotices).filter(s=>s?.state==='waiting'||s?.state==='failed');
  const karaokeReadyList=Object.values(karaokeNotices).filter(s=>s?.state==='ready');
- const karaokeReady=karaokeReadyList.filter(s=>!s.seen&&s.track?.providerTrackId!==(trackPage?route.id:null));
+ // The destination is itself the notification inbox. Never overlay it with a
+ // ready popup, including while a profile refresh adds another completed song.
+ const karaokeReady=route.page==='karaoke-ready'?[]:karaokeReadyList.filter(s=>!s.seen&&s.track?.providerTrackId!==(trackPage?route.id:null));
+ useEffect(()=>{
+  if(route.page!=='karaoke-ready')return;
+  const native=()=> (window as Window&{Telegram?:{WebApp?:{isActive?:boolean;onEvent?:(event:string,handler:()=>void)=>void;offEvent?:(event:string,handler:()=>void)=>void}}}).Telegram?.WebApp;
+  const readVisibleList=()=>{
+   if(document.visibilityState!=='visible'||native()?.isActive===false)return;
+   setKaraokeNotices(old=>markReadyNoticesRead(old,Object.values(old).filter(s=>s?.state==='ready'&&!s.seen)));
+  };
+  readVisibleList();
+  document.addEventListener('visibilitychange',readVisibleList);window.addEventListener('focus',readVisibleList);
+  const webapp=native();try{webapp?.onEvent?.('activated',readVisibleList)}catch{}
+  return()=>{document.removeEventListener('visibilitychange',readVisibleList);window.removeEventListener('focus',readVisibleList);try{webapp?.offEvent?.('activated',readVisibleList)}catch{}};
+ },[route.page,karaokeNotices,setKaraokeNotices]);
  useKaraokeDeliveryAck(karaokeReady[0],telegram.session?.token??null);
  function readReadyNotices(notices:KaraokeNotice[]){setKaraokeNotices(old=>markReadyNoticesRead(old,notices))}
  function openReadyList(){readReadyNotices(karaokeReadyList);navigate('karaoke-ready')}
