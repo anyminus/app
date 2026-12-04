@@ -703,3 +703,9 @@ html:has(.app[data-channel="experimental"])::after{content:"";position:fixed;top
 /* Owner-approved shortcut illustration: compact in either theme, only inside the exit sheet. */
 .home-shortcut-illustration{position:relative;width:100%;margin-inline:auto;min-width:0;align-self:center}.home-shortcut-illustration picture{display:block}.home-shortcut-illustration img{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:var(--am-radius-md)}.home-shortcut-illustration .home-shortcut-motion-control{position:absolute;inset:auto var(--am-space-1) var(--am-space-1) auto;background:var(--card);color:var(--text);border:1px solid var(--border);width:var(--am-touch);height:var(--am-touch)}
 @media(prefers-reduced-motion:reduce){.home-shortcut-illustration .home-shortcut-motion-control{display:none}}
+
+
+/* One 9:16 camera composition on every screen. Keep the existing controls
+   accessible even on narrow phones; desktop controls stay around the portrait frame. */
+.karaoke-screen:has(.video-capture-panel) .video-capture-panel .video-karaoke-preview{inset:50% auto auto 50%;width:min(100vw,56.25dvh);height:min(100dvh,177.7777778vw);aspect-ratio:9/16;transform:translate(-50%,-50%);background:#101019}
+@media(orientation:landscape){.karaoke-screen:has(.video-capture-panel){width:min(100vw,max(360px,56.25dvh));left:0;right:0;margin-inline:auto;column-gap:0}}
