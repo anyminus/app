@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Remove redundant ready-karaoke database labels from shared song lists; preserve actionable lyric and queue states, history timestamps and row actions. CI/device validation pending.
+
 - Reset shortcut reminder and historical confirmation suppression for a new one-time acceptance campaign. Current native installation status still prevents redundant prompts; unrelated notifications are unchanged.
 
 - Start the initial 20-song home catalog request while the application bundle downloads; consume it once and defer playlist/edit ordering and recording preset UI modules. Preserve ordinary retry and pagination. CI and device timings pending.

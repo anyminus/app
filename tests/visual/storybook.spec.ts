@@ -224,3 +224,17 @@ for(const name of ['HomeShortcutExitDark','HomeShortcutExitLight'])test(name+' e
 test('HomeShortcutExitDark supports motion pause and resume',async({page})=>{await page.emulateMedia({reducedMotion:'no-preference'});await open(page,'HomeShortcutExitDark');const image=page.locator('.home-shortcut-illustration img'),control=page.locator('.home-shortcut-motion-control');const ready=(name:string)=>expect.poll(()=>image.evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth===358&&img.currentSrc.includes(name))).toBe(true);await ready('home-shortcut-animation-v1');await expect(control).toBeVisible();const size=(await control.boundingBox())!;expect(size.width).toBeGreaterThanOrEqual(44);expect(size.height).toBeGreaterThanOrEqual(44);await control.click();await ready('home-shortcut-poster-v1');await expect(control).toHaveAccessibleName(/^(Продолжить анимацию|Resume animation)$/);await control.click();await ready('home-shortcut-animation-v1');await page.emulateMedia({reducedMotion:'reduce'});await ready('home-shortcut-poster-v1');await expect(control).toBeHidden()});
 
 for(const name of ['ProfileScreen','ProfileCompactLight'])test(name+' manual shortcut sheet can reopen',async({page})=>{await open(page,name);const entry=page.getByRole('button',{name:/^(Добавить на главный экран|Add to home screen)$/});await expect(entry).toBeVisible();expect((await entry.boundingBox())!.height).toBeGreaterThanOrEqual(44);const sheet=page.getByRole('dialog',{name:/^(Твоё караоке всегда под рукой|Your karaoke is always within reach)$/});for(let i=0;i<2;i++){await entry.click();await expect(sheet).toBeVisible();await expect(sheet.locator('.home-shortcut-illustration img')).toBeVisible();await sheet.getByRole('button',{name:/^(Позже|Later)$/}).click();await expect(sheet).toHaveCount(0);await expect(entry).toBeFocused()}});
+
+
+test('shared track row omits redundant ready label but retains actionable lyric statuses',async({page})=>{
+ const response=await page.request.get('/storybook/index.json');expect(response.ok()).toBe(true);
+ const index=await response.json() as {entries:Record<string,{id:string;type:string}>};
+ for(const [suffix,expected] of [['default',false],['liked',false],['synchronizing',true],['missing-lyrics',true]] as const){
+  const id='catalog-track-row--'+suffix;expect(index.entries[id]?.type).toBe('story');
+  await page.goto('/storybook/iframe.html?id='+id+'&viewMode=story');
+  const row=page.locator('#storybook-root .track-row');await expect(row).toBeVisible();
+  await expect(row.locator('.track-title')).toHaveText('Track title');
+  await expect(row.locator('.track-database-status')).toHaveCount(expected?1:0);
+  for(const action of await row.locator('.icon-button').all()){const b=(await action.boundingBox())!;expect(b.height).toBeGreaterThanOrEqual(44);expect(b.width).toBeGreaterThanOrEqual(44);}
+ }
+});

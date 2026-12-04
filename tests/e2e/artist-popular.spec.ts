@@ -73,3 +73,16 @@ test('artist suggestions form one compact horizontally scrollable row above song
  const b=(await rail.boundingBox())!,song=(await page.locator('.search-track-list .track-row').first().boundingBox())!;expect(b.height).toBeLessThanOrEqual(124);expect(b.y+b.height).toBeLessThanOrEqual(song.y+1);
  await scroller.evaluate(el=>el.scrollLeft=el.scrollWidth);await expect(cards.last()).toBeInViewport();await cards.last().click();await expect(page).toHaveURL(/author_id=717$/);
 });
+
+
+test('ready artist tracks omit redundant database status and retain row actions',async({page})=>{
+ await mockApi(page);
+ await page.goto('/#/artist/Test%20artist');
+ await page.getByRole('button',{name:'Готовые караоке',exact:true}).click();
+ const rows=page.locator('.track-row');
+ await expect(rows.getByRole('button',{name:'Test song one',exact:true})).toBeVisible();
+ await expect(rows.getByRole('button',{name:'Test song two',exact:true})).toBeVisible();
+ await expect(rows.locator('.track-database-status')).toHaveCount(0);
+ await expect(rows.first().getByRole('button',{name:'В любимое',exact:true})).toBeVisible();
+ await expect(rows.first().getByRole('button',{name:'Поделиться Test song one',exact:true})).toBeVisible();
+});
