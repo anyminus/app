@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from 'react';
 import {orderReadinessPhase} from './karaokeOrderState.mjs';
 import {api,origin,isTrackId,type LiveTrack} from './catalog';
 import {normalizeJob,validPairId} from './api.mjs';
-export type KaraokeNotice={track:LiveTrack;state:'waiting'|'ready'|'failed';requestedAt:number;seen?:boolean};
+export type KaraokeNotice={track:LiveTrack;state:'waiting'|'ready'|'failed';requestedAt:number;seen?:boolean;readyAt?:number};
 export type KaraokeNotices=Record<string,KaraokeNotice>;
 const watched=(entry:KaraokeNotice|undefined):entry is KaraokeNotice=>entry?.state==='waiting'||entry?.state==='failed';
 type OrderPhase=Exclude<ReturnType<typeof orderReadinessPhase>,'ready'|null>;

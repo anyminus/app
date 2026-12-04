@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Present new karaoke requests in standard song rows with covers, newest completion first, reverse numbering and the recorded readiness date/time. Legacy entries without a saved readiness time explicitly remain undated.
+
 - Fix repeated ready notifications after profile synchronization; suppress the ready popup on its own list and mark newly completed orders read during an active list visit.
 
 - Заголовок уведомления о готовом караоке открывает список новых песен; прочитанные заявки сохраняются в списке. Подтверждение доставки учитывает видимость приложения.

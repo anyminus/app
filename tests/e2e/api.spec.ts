@@ -459,7 +459,7 @@ test('profile separates pending requests and retains completed songs after indiv
  await expect.poll(()=>page.evaluate(()=>{const n=JSON.parse(localStorage.getItem('anyminus:karaoke-notifications')||'{}');return [n['101']?.state,n['101']?.seen,n['102']?.state,n['102']?.seen,n['103']?.state]})).toEqual(['ready',true,'ready',true,'failed']);
  await page.getByRole('button',{name:'Назад',exact:true}).click();await expect(page).toHaveURL(/#\/profile$/);
  await page.getByRole('button',{name:'Новые караоке',exact:true}).click();await expect(page).toHaveURL(/#\/karaoke-ready$/);
- await expect(page.locator('.ds-notification-list .track-title')).toHaveText(['Completed one','Completed two']);
+ await expect(page.locator('.ds-notification-list .track-title')).toHaveText(['Completed two','Completed one']);
  await expect(notice).toHaveCount(0);
  expect(api.enqueued).toBe(0);expect(api.media).toBe(0);
 });

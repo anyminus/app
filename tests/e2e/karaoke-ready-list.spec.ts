@@ -59,3 +59,21 @@ test('direct navigation to ready inbox reads the group without an overlay',async
  await page.getByRole('navigation').getByRole('button',{name:'Главная',exact:true}).click();
  await expect(page.locator('.karaoke-ready-notification')).toHaveCount(0);
 });
+
+test('ready inbox uses numbered catalog rows, covers and actual completion time',async({page})=>{
+ await mockApi(page);
+ const first=Date.parse('2026-12-04T20:01:00Z'),second=first+120000;
+ await page.addInitScript(({items,first,second})=>{const key='anyminus:karaoke-notifications';if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(Object.fromEntries(items.map((s,i)=>[s.providerTrackId,{track:{...s,durationMs:8000},state:'ready',requestedAt:100+i,...(i===0?{readyAt:second}:i===1?{readyAt:first}:{})}]))))},{items:songs,first,second});
+ await page.goto('/#/karaoke-ready');
+ const rows=page.locator('.ready-song-list .ds-track-row');
+ await expect(rows).toHaveCount(3);
+ await expect(rows.locator('.track-title')).toHaveText(['Test song one','Test song two','Test song three']);
+ await expect(rows.locator('.ready-list-number')).toHaveText(['3','2','1']);
+ await expect(rows.nth(0).locator('time')).toHaveAttribute('datetime',new Date(second).toISOString());
+ await expect(rows.nth(1).locator('time')).toHaveAttribute('datetime',new Date(first).toISOString());
+ await expect(rows.nth(2).getByText('Дата не сохранена')).toBeVisible();
+ await expect(rows.nth(0).locator('.artwork img')).toBeVisible();
+ await rows.nth(0).getByRole('button',{name:'Удалить уведомление: Test song one'}).click();
+ await expect(rows.locator('.ready-list-number')).toHaveText(['2','1']);
+ await expect(page.locator('.karaoke-ready-notification')).toHaveCount(0);
+});

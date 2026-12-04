@@ -705,3 +705,6 @@ html:has(.app[data-channel="experimental"])::after{content:"";position:fixed;top
 @media(prefers-reduced-motion:reduce){.home-shortcut-illustration .home-shortcut-motion-control{display:none}}
 
 .karaoke-notice-list-link{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:32px;width:100%;padding:0;text-align:left;background:none;border:0;color:var(--accent);cursor:pointer}.karaoke-notice-list-link:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+
+/* Ready inbox reuses ordinary catalog rows, artwork and touch targets. */
+.ds-notification-list.ready-song-list{gap:0}.ready-song-list .ready-list-number{flex:none;width:2.4ch;text-align:right;font-size:12px;line-height:1.4;color:var(--muted);font-variant-numeric:tabular-nums}.ready-song-list .history-performed-at{max-width:100%;overflow-wrap:anywhere}.ready-song-list .track-row:last-child{border-bottom:0}

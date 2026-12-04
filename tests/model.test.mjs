@@ -644,3 +644,13 @@ test('opening ready list marks selected notices read without losing songs or pen
  const merged=JSON.parse(mergeKaraokeOrders(JSON.stringify(original),JSON.stringify(read),JSON.stringify(server)));
  assert.equal(merged['101'].seen,true);assert.equal(merged['101'].track.title,'Canonical');assert.equal(merged['102'].seen,true);
 });
+
+import {readyAtIso,sortReadyInbox} from '../src/readyInbox.mjs';
+test('ready inbox sorts by completion, never labels request time as ready time',()=>{
+ const old={track:{providerTrackId:'101'},state:'ready',requestedAt:1},a={track:{providerTrackId:'102'},state:'ready',requestedAt:100,readyAt:300},b={track:{providerTrackId:'103'},state:'ready',requestedAt:200,readyAt:250};
+ assert.deepEqual(sortReadyInbox([old,b,a,{state:'waiting',requestedAt:400}]),[a,b,old]);assert.equal(readyAtIso(old.readyAt),null);assert.equal(readyAtIso(-1),null);assert.equal(readyAtIso('300'),null);assert.equal(readyAtIso(300),new Date(300).toISOString());
+ const base={'102':{...a,state:'waiting',readyAt:undefined}},local={'102':a},remote={'102':{...a,readyAt:undefined,seen:true}};
+ const merged=JSON.parse(mergeKaraokeOrders(JSON.stringify(base),JSON.stringify(local),JSON.stringify(remote)));assert.equal(merged['102'].readyAt,300);assert.equal(merged['102'].seen,true);
+ const newer={'102':{...a,requestedAt:500,readyAt:undefined}};
+ assert.equal(JSON.parse(mergeKaraokeOrders(JSON.stringify(local),JSON.stringify(local),JSON.stringify(newer)))['102'].readyAt,undefined);
+});
