@@ -1,9 +1,11 @@
-import {useEffect,useRef} from 'react';
+import {useEffect,useRef,useState} from 'react';
+import {orderReadinessPhase} from './karaokeOrderState.mjs';
 import {api,origin,isTrackId,type LiveTrack} from './catalog';
 import {normalizeJob,validPairId} from './api.mjs';
 export type KaraokeNotice={track:LiveTrack;state:'waiting'|'ready'|'failed';requestedAt:number};
 export type KaraokeNotices=Record<string,KaraokeNotice>;
 const watched=(entry:KaraokeNotice|undefined):entry is KaraokeNotice=>entry?.state==='waiting'||entry?.state==='failed';
+type OrderPhase=Exclude<ReturnType<typeof orderReadinessPhase>,'ready'|null>;
 const PROTOCOL='anyminus.ready.v1';
 // One foreground socket for this tab's pending tracks; hints never make a track
 // ready on their own. The existing status API remains the source of truth.
@@ -11,49 +13,69 @@ export function useKaraokeWatch(entries:KaraokeNotices,currentTrackId:string|nul
  const latest=useRef({entries,getToken,update});latest.current={entries,getToken,update};
  const key=Object.values(entries).filter(e=>watched(e)&&isTrackId(e.track?.providerTrackId)&&e.track.providerTrackId!==currentTrackId).map(e=>e.track.providerTrackId).sort().slice(0,50).join(',');
  const nextIndex=useRef(0);
+ const [phases,setPhases]=useState<Record<string,OrderPhase>>({});
  useEffect(()=>{
-  if(!key)return;
-  const ids=key.split(','),allowed=new Set(ids),priority=new Set<string>();
-  let stopped=false,busy=false,healthy=false,connecting=false;let socket:WebSocket|null=null,controller:AbortController|null=null,ticketAbort:AbortController|null=null;
+  const ids=key?key.split(','):[],allowed=new Set(ids),priority=new Set<string>();
+  setPhases(old=>Object.keys(old).some(id=>!allowed.has(id))?Object.fromEntries(Object.entries(old).filter(([id])=>allowed.has(id))):old);
+  if(!ids.length)return;
+  let stopped=false,busy=false,healthy=false,connecting=false,forceAgain=false;let socket:WebSocket|null=null,controller:AbortController|null=null,ticketAbort:AbortController|null=null;
   let last=0,nextConnect=0,reconnectDelay=10000,lastPong=0,lastPing=0,opened=0;
   let timer:number|undefined,followup:number|undefined;
   const foreground=()=>document.visibilityState!=='hidden';
+  function setPhase(id:string,phase:OrderPhase|null){
+   if(stopped)return;
+   setPhases(old=>{if(phase===null){if(!old[id])return old;const next={...old};delete next[id];return next}return old[id]===phase?old:{...old,[id]:phase}});
+  }
   async function check(force=false){
-   if(stopped||busy||!foreground())return;
+   if(stopped||!foreground())return;
+   if(busy){if(force)forceAgain=true;return}
    const pending=ids.map(id=>latest.current.entries[id]).filter(watched);
-   const interval=healthy||!pending.some(e=>e.state==='waiting')?60000:10000;
+   for(const id of priority)if(!watched(latest.current.entries[id]))priority.delete(id);
+   // A healthy socket is only a hint: it does not guarantee a notification
+   // when lyrics become ready. Keep a bounded, fair foreground fallback.
+   const interval=pending.some(e=>e.state==='waiting')?10000:60000;
    if(!force&&!priority.size&&Date.now()-last<interval)return;
    if(!pending.length)return;
    busy=true;last=Date.now();
+   const c=new AbortController();controller=c;const deadline=window.setTimeout(()=>c.abort(),12000);
    try{
-    const urgent=pending.filter(e=>priority.has(e.track.providerTrackId));
-    const selected=urgent.slice(0,3);
+    const selected=pending.filter(e=>priority.has(e.track.providerTrackId)).slice(0,3);
     const count=Math.min(pending.length,3);
-    for(let i=0;i<count&&selected.length<3;i++){
-      const entry=pending[(nextIndex.current+i)%pending.length];
-      if(!selected.includes(entry))selected.push(entry);
+    let scanned=0;
+    while(scanned<pending.length&&selected.length<count){
+     const entry=pending[(nextIndex.current+scanned++)%pending.length];
+     if(!selected.includes(entry))selected.push(entry);
     }
-    nextIndex.current=(nextIndex.current+count)%pending.length;
-    for(const entry of selected){
-     if(stopped)break;
-     const id=entry.track.providerTrackId;priority.delete(id);
-
-     const c=new AbortController();controller=c;const deadline=window.setTimeout(()=>c.abort(),12000);
+    nextIndex.current=(nextIndex.current+scanned)%pending.length;
+    for(const entry of selected)priority.delete(entry.track.providerTrackId);
+    // One authentication request and up to three concurrent status reads.
+    const token=latest.current.getToken()??(await api.auth(c.signal)).accessToken;
+    if(stopped||c.signal.aborted||!foreground())return;
+    await Promise.all(selected.map(async entry=>{
+     const id=entry.track.providerTrackId;
      try{
-      const token=latest.current.getToken()??(await api.auth(c.signal)).accessToken;
       const raw=await api.status(id,token,c.signal);const job=normalizeJob(raw);
-      if(stopped||c.signal.aborted||!watched(latest.current.entries[id]))continue;
+      if(stopped||c.signal.aborted||!watched(latest.current.entries[id]))return;
       if(job.state==='ready'&&validPairId(job.pairOperationId)){
-       // Audio readiness is not karaoke readiness for known plain or pending lyrics.
-       if(job.karaokeAvailable===false||job.lyricsFormat==='TEXT'||job.lyricsFormat===null||(entry.track.providerLyricsFormat==='TEXT'&&job.lyricsFormat!=='LRC')||((entry.track.lyricsFormat==='TEXT'||entry.track.lyricsFormat===null)&&job.lyricsFormat!=='LRC'))continue;
+       const phase=orderReadinessPhase(job,entry.track);
+       if(phase&&phase!=='ready'){
+        setPhase(id,phase);
+        latest.current.update(id,phase==='lyrics_failed'?'failed':'waiting');
+        return;
+       }
+       setPhase(id,null);
        const duration=Number(raw.durationSeconds);
        latest.current.update(id,'ready',{...entry.track,karaokeAvailable:job.karaokeAvailable,karaokeUnavailableReason:job.karaokeUnavailableReason,qualityEditorRevisionId:job.qualityEditorRevisionId,externalLyricsEligible:job.externalLyricsEligible,pairOperationId:job.pairOperationId,readyObserved:true,lyricsFormat:job.lyricsFormat,durationMs:Number.isFinite(duration)&&duration>0?Math.round(duration*1000):entry.track.durationMs});
-      }else if(job.state==='queued'||job.state==='running')latest.current.update(id,'waiting');
-      else if(job.state==='failed'||(job.state==='none'&&Date.now()-entry.requestedAt>120000))latest.current.update(id,'failed');
+      }else if(job.state==='queued'||job.state==='running'){setPhase(id,null);latest.current.update(id,'waiting')}
+      else if(job.state==='failed'||(job.state==='none'&&Date.now()-entry.requestedAt>120000)){setPhase(id,null);latest.current.update(id,'failed')}
      }catch(e){if(!stopped&&e instanceof Error&&'status' in e&&e.status===401)api.invalidateAuth()}
-     finally{clearTimeout(deadline)}
-    }
-   }finally{busy=false;if(priority.size&&!stopped&&foreground())followup=window.setTimeout(()=>void check(true),0)}
+    }));
+   }catch(e){if(!stopped&&e instanceof Error&&'status' in e&&e.status===401)api.invalidateAuth()}
+   finally{
+    clearTimeout(deadline);if(controller===c)controller=null;busy=false;
+    const again=forceAgain||priority.size>0;forceAgain=false;
+    if(again&&!stopped&&foreground())followup=window.setTimeout(()=>void check(true),0);
+   }
   }
   function offline(){
    healthy=false;connecting=false;nextConnect=Date.now()+reconnectDelay;reconnectDelay=Math.min(reconnectDelay*2,60000);
@@ -100,4 +122,5 @@ export function useKaraokeWatch(entries:KaraokeNotices,currentTrackId:string|nul
   document.addEventListener('visibilitychange',visible);window.addEventListener('focus',visible);
   return()=>{stopped=true;controller?.abort();ticketAbort?.abort();clearTimeout(initial);clearTimeout(followup);clearInterval(timer);const old=socket;socket=null;try{old?.close()}catch{}document.removeEventListener('visibilitychange',visible);window.removeEventListener('focus',visible)};
  },[key]);
+ return phases;
 }

@@ -596,3 +596,17 @@ test('native reload restores the exact active tab route chain, not a home fallba
  assert.equal(createTabHistory('#/track/101',{...snapshot,stack:['#/search','#/settings','#/track/101']}).back(),'#/home');
  assert.equal(nav.current,'#/track/101');
 });
+
+import {orderReadinessPhase} from '../src/karaokeOrderState.mjs';
+test('order readiness distinguishes stored audio, explicit lyric errors and current published lyrics',()=>{
+ const track={providerLyricsFormat:'TEXT'};
+ assert.equal(orderReadinessPhase({state:'running'},track),null);
+ assert.equal(orderReadinessPhase({state:'ready',lyricsFormat:null},track),'lyrics_unknown');
+ assert.equal(orderReadinessPhase({state:'ready',lyricsFormat:'NONE'},{ }), 'lyrics_unknown');
+ assert.equal(orderReadinessPhase({state:'ready',lyricsFormat:'TEXT',lyricsPreparationState:'pending'},track),'lyrics_pending');
+ assert.equal(orderReadinessPhase({state:'ready',lyricsFormat:null,lyricsPreparationState:'failed'},track),'lyrics_failed');
+ assert.equal(orderReadinessPhase({state:'ready',lyricsFormat:'LRC',karaokeAvailable:false,karaokeUnavailableReason:'lyrics_quality_review'},track),'lyrics_review');
+ assert.equal(orderReadinessPhase({state:'ready',lyricsFormat:'LRC'},track),'ready');
+ assert.equal(normalizeJob({state:'ready',lyricsFormat:null,lyricsPreparationState:'failed'}).lyricsPreparationState,'failed');
+ assert.equal(normalizeJob({state:'ready',lyricsPreparationState:'arbitrary'}).lyricsPreparationState,undefined);
+});
