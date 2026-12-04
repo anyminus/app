@@ -381,3 +381,5 @@ html,body{overscroll-behavior-y:none}
 .ds-profile-edit-link>span{min-width:0;overflow-wrap:anywhere}
 .ds-profile-edit-link:active:not(:disabled){opacity:.75}
 .ds-profile-account:not(:has(> :not(.ds-visually-hidden))){padding:0}
+
+.track-queue-action:disabled{opacity:.55;cursor:not-allowed;white-space:normal;text-align:start}

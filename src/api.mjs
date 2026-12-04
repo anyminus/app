@@ -50,6 +50,8 @@ export function createDemoApi(origin,fetcher=fetch){
  function auth(signal){if(signal?.aborted)return Promise.reject(signal.reason);if(session&&session.expires>Date.now()+30000)return Promise.resolve(session.value);if(!inflight){const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),12000);inflight=call('/demo/auth',{method:'POST',body:{},signal:controller.signal}).then(value=>{if(typeof value?.accessToken!=='string'||!Number.isFinite(value.expiresIn)||value.expiresIn<=0)throw Error(trUi('Некорректный ответ авторизации'));session={value,expires:Date.now()+value.expiresIn*1000};return value}).finally(()=>{clearTimeout(timer);inflight=null})}return abortable(inflight,signal)}
 
  return {
+ /** @param {AbortSignal} [signal] */
+ generationStatus:(signal)=>call('/demo/generation-status',{signal}),
  /** @param {string} q @param {AbortSignal} [signal] @param {string} [telegramToken] */
  search:(q,signal,telegramToken=undefined)=>{const text=q.trim();if(text.length<2||text.length>200)throw Error(trUi('Поиск: 2–200 символов'));return call('/demo/search',{query:{q:text,limit:15},token:telegramToken,signal})},
  /** @param {string} name @param {AbortSignal} signal @param {string} [artistId] @param {string} [cursor] */

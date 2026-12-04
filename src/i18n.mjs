@@ -1,6 +1,8 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+ "Создание приостановлено":["Creation paused","Erstellung pausiert","Creación en pausa","Η δημιουργία έχει τεθεί σε παύση"],
+ "Создание караоке временно приостановлено":["Karaoke creation is temporarily paused","Karaoke-Erstellung vorübergehend pausiert","La creación de karaoke está temporalmente en pausa","Η δημιουργία καραόκε έχει προσωρινά διακοπεί"],
  "Аудио готово":["Audio ready","Audio fertig","Audio listo","Ο ήχος είναι έτοιμος"],
  "Статистика использования":["Usage analytics","Nutzungsstatistik","Estadísticas de uso","Στατιστικά χρήσης"],
  "Общие показатели ярлыков, поиска и активности учитываются без открытых идентификаторов. По умолчанию персональная история для аналитики отключена.":["Overall shortcut, search and activity metrics are measured without exposed identifiers. Personal analytics history is off by default.","Allgemeine Kennzahlen zu Verknüpfungen, Suche und Aktivität werden ohne offene Kennungen erfasst. Der persönliche Analyseverlauf ist standardmäßig deaktiviert.","Las métricas generales de accesos directos, búsqueda y actividad se registran sin identificadores expuestos. El historial personal de análisis está desactivado por defecto.","Οι γενικοί δείκτες συντομεύσεων, αναζήτησης και δραστηριότητας καταγράφονται χωρίς εμφανή αναγνωριστικά. Το προσωπικό ιστορικό ανάλυσης είναι απενεργοποιημένο από προεπιλογή."],

@@ -686,3 +686,20 @@ test('home starts the first 20-song request before the app bundle and consumes i
  await expect(page.getByRole('button',{name:'Early catalog song',exact:true})).toBeVisible();
  expect(calls).toHaveLength(1);
 });
+
+test('global generation pause updates list and detail without reloading and does not interrupt ready playback',async({page})=>{
+ const api=await mockApi(page,'accepted');
+ await page.route(/^https:\/\/[^/]+\/demo\/search(?:\?|$)/,r=>r.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{items:[{providerTrackId:'102',title:'Test song two',artist:'Test artist',durationMs:8000,providerLyricsFormat:'LRC',karaokeStatus:{state:'none'}},{providerTrackId:'101',title:'Test song one',artist:'Test artist',durationMs:8000,lyricsFormat:'LRC',karaokeStatus:{state:'ready',pairOperationId:'00000000-0000-4000-8000-000000000001'}}],nextCursor:null}}));
+ await page.goto('/#/search');await page.getByRole('textbox',{name:'Поиск песни'}).fill('Test song');
+ const row=page.locator('.track-row').filter({has:page.getByRole('button',{name:'Test song two',exact:true})});
+ await expect(row.getByRole('button',{name:'Создать караоке'})).toBeEnabled();
+ api.setGenerationEnabled(false);await expect(row.getByRole('button',{name:'Создание приостановлено'})).toBeDisabled();
+ await row.getByRole('button',{name:'Test song two',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Создание приостановлено'})).toBeDisabled();
+ expect(api.enqueued).toBe(0);
+ api.setGenerationEnabled(true);await expect(page.getByRole('button',{name:'Создать караоке'})).toBeEnabled();
+ api.setGenerationEnabled(false);await expect(page.getByRole('button',{name:'Создание приостановлено'})).toBeDisabled();
+ await page.goto('/#/search');await page.getByRole('textbox',{name:'Поиск песни'}).fill('Test song');
+ await page.getByRole('button',{name:'Test song one',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();expect(api.enqueued).toBe(0);
+});
