@@ -258,3 +258,27 @@ test('terminal lyric preparation failure stops spinner and manual check is read-
  await expect.poll(()=>checks).toBe(2);await expect(page.getByText('Не удалось подготовить текст',{exact:true})).toBeVisible();
  expect(api.enqueued).toBe(0);expect(api.media).toBe(0);
 });
+
+test('per-song playback persistence is disabled even for existing opted-in profiles',async({page})=>{
+ await mockApi(page);
+ const previous={music:48,vocals:67,musicMuted:false,vocalsMuted:false,pitch:0,speed:1};
+ await page.addInitScript(saved=>{
+  if(sessionStorage.getItem('playback-persistence-fixture'))return;
+  sessionStorage.setItem('playback-persistence-fixture','1');
+  localStorage.setItem('anyminus:remember-song-playback','true');
+  localStorage.setItem('anyminus:song-playback-v1:101',JSON.stringify(saved));
+ },previous);
+ await page.goto('/#/track/101');
+ await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:15000});
+ const music=page.getByRole('slider',{name:'Музыка',exact:true}),vocals=page.getByRole('slider',{name:'Голос артиста',exact:true});
+ await expect(music).toHaveValue('100');await expect(vocals).toHaveValue('15');
+ await music.fill('60');await vocals.fill('35');
+ await expect(music).toHaveValue('60');await expect(vocals).toHaveValue('35');
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus:song-playback-v1:101')??'null'))).toEqual(previous);
+ await page.reload();
+ await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:15000});
+ await expect(music).toHaveValue('100');await expect(vocals).toHaveValue('15');
+ await page.goto('/#/settings');
+ await expect(page.getByRole('heading',{name:'Настройки',exact:true})).toBeVisible();
+ await expect(page.getByText('Сохранять настройки воспроизведения караоке',{exact:true})).toHaveCount(0);
+});
