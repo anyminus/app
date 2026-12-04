@@ -2,6 +2,12 @@
 
 **Normative policy — owner decisions 2026-12-02 and 2026-12-04.** Optimized CI is the default in main, not an experiment. This document supersedes older workflow instructions in other docs. Do not return to serial E2E → visual → package, duplicate compilation, duplicate remote checks or indiscriminate UI runs. No change to release authorization or underlying required quality/security gates.
 
+## Runner and billing policy
+
+`anyminus/app` is public. Use only standard GitHub-hosted Linux runners (`runs-on: ubuntu-24.04`); the same policy applies to other public AnyMinus repositories. Standard public runner compute is free and does not consume the monthly included compute allowance. Do not migrate public workflows to a private VPS runner, even when private-repository compute allowances are exhausted. Do not select paid/larger runners without explicit owner approval. Storage allowances and technical usage limits still apply. See [GitHub Actions billing](https://docs.github.com/en/actions/concepts/billing-and-usage) and [standard runner selection](https://docs.github.com/en/actions/how-tos/write-workflows/choose-where-workflows-run/choose-the-runner-for-a-job).
+
+Private-repository runner restrictions are separate and do not apply to this public repository; internal infrastructure settings belong in private documentation. Free runner compute does not waive scope selection, artifact reuse, mandatory quality gates, or the prohibition on redundant CI and separate preflight. Do not treat use of `ubuntu-24.04` in this repository as a CI policy violation.
+
 `scope → prepare → {E2E shard 1, E2E shard 2, visual/UI contract, architecture, package-full (with previews)} → assemble eligibility → deploy → release only if explicitly approved`
 
 Previews may start as soon as scope completes; full packaging requires prepare + previews. All applicable gates must pass before deploy. Owner decision 2026-12-04: remove preflight as a separate development and CI stage, including local/VPS preliminary builds. Use a single normal scoped CI; targeted local diagnostics are optional when useful. Validate the reference inventory once inside the parallel visual job, using the same baseline download. No extra remote trial runs or benchmarking by default. Check existing runs before any new trigger.
