@@ -621,3 +621,14 @@ test('server order readiness merges independent edits and does not resurrect dis
  assert.deepEqual(JSON.parse(mergeKaraokeOrders(before,raw({'1':e('1','waiting',2),'2':e('2','waiting')}),remote)),{'1':e('1','waiting',2),'2':e('2','waiting')});
  assert.equal(mergeKaraokeOrders(before,raw({'1':e('1','failed'),'2':e('2','waiting')}),remote),remote);
 });
+
+import {foregroundOrderReceipt} from '../src/foregroundOrderReceipt.mjs';
+test('only visible verified ready card permits fallback acknowledgement',()=>{
+ const pair='00000000-0000-4000-8000-000000000001',n={state:'ready',requestedAt:123,track:{providerTrackId:'101',pairOperationId:pair,lyricsFormat:'LRC',karaokeAvailable:true}};
+ assert.deepEqual(foregroundOrderReceipt(n,true,true),{trackId:'101',requestedAt:123,pairOperationId:pair});
+ assert.equal(foregroundOrderReceipt(n,false,true),null);
+ assert.equal(foregroundOrderReceipt(n,true,false),null);
+ assert.equal(foregroundOrderReceipt({...n,state:'waiting'},true,true),null);
+ assert.equal(foregroundOrderReceipt({...n,track:{...n.track,lyricsFormat:'TEXT'}},true,true),null);
+ assert.equal(foregroundOrderReceipt({...n,track:{...n.track,karaokeAvailable:false}},true,true),null);
+});

@@ -40,7 +40,7 @@ import {useCatalog,useArtistPopular,lookupTrack,recoverTrackMetadata,loadSavedTr
 import {moveItem} from './order.mjs';
 import {normalizeSearchHistory,rememberSearch} from './searchHistory.mjs';
 import {type LyricsSubscriptions} from './lyricsSubscriptions';
-import {useKaraokeWatch,type KaraokeNotices} from './karaokeNotifications';
+import {useKaraokeWatch,useKaraokeDeliveryAck,type KaraokeNotices} from './karaokeNotifications';
 import {useTelegramAuth} from './telegramAuth';
 import {ProfileIdentityEditor,useProfileIdentity} from './ProfileIdentityEditor';
 import {useTelegramChrome} from './telegramChrome';
@@ -266,6 +266,7 @@ function AppContent({telegram,query,setQuery,restoreNavigation}:{restoreNavigati
  const orderPhases=useKaraokeWatch(karaokeNotices,trackPage?route.id:null,telegram.getToken,updateKaraoke);
  const karaokePending=Object.values(karaokeNotices).filter(s=>s?.state==='waiting'||s?.state==='failed');
  const karaokeReady=Object.values(karaokeNotices).filter(s=>s?.state==='ready'&&s.track?.providerTrackId!==(trackPage?route.id:null));
+ useKaraokeDeliveryAck(karaokeReady[0],telegram.session?.token??null);
  function toggleLyricsSubscription(t:LiveTrack){if(!lyricsSubscriptions[t.providerTrackId]&&!telegram.getToken()){setAuthRequired('lyrics:'+t.providerTrackId);return}setLyricsSubscriptions(old=>{if(old[t.providerTrackId]){const next={...old};delete next[t.providerTrackId];return next}if(Object.keys(old).length>=1000)return old;return {...old,[t.providerTrackId]:{track:t,state:'waiting'}}})}
  function dismissLyricsNotification(id:string){setLyricsSubscriptions(old=>{const next={...old};delete next[id];return next})}
  useEffect(()=>{if(!trackPage)return;setLookupError('');if(selected)return;if(!isTrackId(route.id)){setLookupError(trUi('Песня не найдена'));return}const c=new AbortController();const deadline=window.setTimeout(()=>{if(!c.signal.aborted){setLookupError(trUi('Время ожидания песни истекло. Повторите запрос.'));c.abort()}},30000);const timer=window.setTimeout(()=>{void lookupTrack(route.id,c.signal).then(t=>{if(!c.signal.aborted)remember([t])}).catch(e=>{if(!c.signal.aborted)setLookupError(e instanceof Error&&'status' in e&&[500,502,503,504].includes(Number(e.status))?trUi('Сервер временно не может загрузить песню (HTTP ')+e.status+'). '+('path' in e&&typeof e.path==='string'?e.path+' · ':'')+trUi('Попробуйте ещё раз.'):e instanceof Error?e.message:trUi('Песня недоступна'))}).finally(()=>clearTimeout(deadline));},0);return()=>{clearTimeout(timer);clearTimeout(deadline);c.abort()}},[trackPage,route.id,!!selected,lookupRetry,remember]);
