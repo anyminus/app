@@ -1,7 +1,9 @@
 import {test,expect} from '@playwright/test';
 import {mockApi} from './fixture';
+import {VIDEO_MASK_AVAILABLE} from '../../src/videoCapturePolicy';
 test.use({launchOptions:{args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']},permissions:['camera','microphone']});
 test('Pico detects real face and draws notes on captured canvas',async({page,request})=>{
+ test.skip(!VIDEO_MASK_AVAILABLE,'Owner temporarily paused the face mask; preserve reactivation coverage.');
  test.setTimeout(60000);
  const image=await request.get('https://raw.githubusercontent.com/nenadmarkus/picojs/afffa50ec4134a47005f2cbf8112eaa69f65f37e/examples/img.jpg');
  expect(image.ok()).toBeTruthy();
@@ -34,4 +36,18 @@ test('Pico detects real face and draws notes on captured canvas',async({page,req
  await page.getByRole('button',{name:'Закрыть настройки звука'}).click();await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>Number(Reflect.get(window,'__maskRecordNotes'))),{timeout:5000}).toBeGreaterThan(1);
  await page.waitForTimeout(1100);await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
+});
+
+
+test('paused face mask is absent even with an enabled saved guest preference',async({page})=>{
+ test.skip(VIDEO_MASK_AVAILABLE,'Mask reactivated');
+ await page.addInitScript(()=>{localStorage.setItem('anyminus:recording-video-options-v1',JSON.stringify({maskEnabled:true,includeLyrics:true}));});
+ await mockApi(page);await page.goto('/#/track/101');await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled();
+ await page.getByRole('button',{name:/Записать видео/}).click();if(process.env.VITE_HEADPHONE_SURVEY==='true')await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();
+ await page.getByRole('button',{name:'Настройки звука',exact:true}).click();
+ await expect(page.getByRole('checkbox',{name:/Маска: ноты/})).toHaveCount(0);await expect(page.getByRole('checkbox',{name:'Текст на видео'})).toBeChecked();
+ await expect(page.locator('[data-mask-state]')).toHaveCount(0);
+ await page.getByRole('button',{name:'Закрыть настройки звука'}).click();await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();await expect(page.locator('[data-mask-state]')).toHaveCount(0);
+ await page.waitForTimeout(1200);await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus:recording-video-options-v1')||'{}').maskEnabled)).toBe(true);
 });

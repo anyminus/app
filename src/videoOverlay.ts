@@ -38,7 +38,7 @@ export type DisplayViewport={width:number;height:number;top:number;bottom:number
 export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement,lines:readonly TimedLine[],seconds:number,metadata:VideoMetadata,template:VideoTemplate=classicVideoTemplate,revision=0,now=performance.now(),animate=true,rate=1,mask?:(ctx:CanvasRenderingContext2D,video:HTMLVideoElement,w:number,h:number,now:number)=>void,display?:DisplayViewport,cameras?:CameraLayout){
  if(video.readyState<2||!video.videoWidth||!video.videoHeight)return false;
  if(!display&&watermarkLogo&&!watermarkLogo.complete)return false;
- const sourceWidth=display?.width||cameras?.fixedSize?.width||video.videoWidth,sourceHeight=display?.height||cameras?.fixedSize?.height||video.videoHeight;
+ const sourceWidth=cameras?.fixedSize?.width||display?.width||video.videoWidth,sourceHeight=cameras?.fixedSize?.height||display?.height||video.videoHeight;
  const scale=Math.min(1,1280/Math.max(sourceWidth,sourceHeight));
  const w=Math.max(2,Math.round(sourceWidth*scale/2)*2),h=Math.max(2,Math.round(sourceHeight*scale/2)*2);
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;resetVideoMotion(canvas);}
@@ -89,14 +89,14 @@ export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement
   }finally{ctx.restore();}
  }
  const headerTop=Math.max(margin,h*template.header.safeTop);
- const headerEnd=display?Math.max(margin,display.top*h/sourceHeight):headerTop+titleSize*1.25+artistSize*1.25+gap+margin;
+ const headerEnd=display?Math.max(margin,display.top*h/display.height):headerTop+titleSize*1.25+artistSize*1.25+gap+margin;
  if(!display){
  const headerShade=ctx.createLinearGradient(0,0,0,headerEnd+margin);headerShade.addColorStop(0,'rgba(0,0,0,'+template.header.shadeOpacity+')');headerShade.addColorStop(Math.min(.8,headerTop/(headerEnd+margin)),'rgba(0,0,0,'+template.header.shadeOpacity+')');headerShade.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=headerShade;ctx.fillRect(0,0,w,headerEnd+margin);
  singleLine(metadata.title,titleSize,750,template.header.titleColor,template.header.align,headerTop);
  singleLine(metadata.artist,artistSize,500,template.header.artistColor,template.header.align,headerTop+titleSize*1.25+gap/2);
  const pip=cameras?.pip;if(pip&&pip.video.readyState>=2&&pip.video.videoWidth&&pip.video.videoHeight){const pw=Math.round(Math.min(w*.29,h*.26)),ph=Math.round(Math.min(pw*1.2,h*.27)),px=margin,py=headerEnd+gap,fit=Math.max(pw/pip.video.videoWidth,ph/pip.video.videoHeight),dw=pip.video.videoWidth*fit,dh=pip.video.videoHeight*fit;ctx.save();try{ctx.beginPath();ctx.rect(px,py,pw,ph);ctx.clip();ctx.translate(px+pw/2,py+ph/2);if(pip.mirror)ctx.scale(-1,1);ctx.drawImage(pip.video,-dw/2,-dh/2,dw,dh);}finally{ctx.restore();}ctx.save();ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=Math.max(1,unit*.002);ctx.strokeRect(px,py,pw,ph);ctx.restore();}
  }
- const markY=display?h-Math.max(0,display.bottom)*h/sourceHeight-margin:h-margin-markSize*1.2,bottom=display?markY-gap:Math.min(markY-gap,h*(1-template.lyrics.safeBottom));
+ const markY=display?h-Math.max(0,display.bottom)*h/display.height-margin:h-margin-markSize*1.2,bottom=display?markY-gap:Math.min(markY-gap,h*(1-template.lyrics.safeBottom));
  if(display&&(!lines.length||bottom<headerEnd+gap))return true;
  // Branding is independent of lyrics. With no timed rows, shade only the
  // watermark area instead of dimming the lower half of the camera image.
