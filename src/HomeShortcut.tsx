@@ -9,8 +9,8 @@ export type HomeScreenStatus='unsupported'|'unknown'|'added'|'missed';
 type Status=HomeScreenStatus|'checking';
 export type HomeShortcutSdk={isVersionAtLeast?:(version:string)=>boolean;checkHomeScreenStatus?:(callback:(status:HomeScreenStatus)=>void)=>void;addToHomeScreen?:()=>void;onEvent?:(event:string,callback:()=>void)=>void;offEvent?:(event:string,callback:()=>void)=>void};
 type Props={mode:'mini'|'checking'|'browser';sdk?:HomeShortcutSdk};
-// v1 recorded a display, not installation. Do not treat it as confirmation.
-const offerKey='anyminus:home-shortcut-offer-v2',addedKey='anyminus:home-shortcut-confirmed-v2';
+// Owner-requested reset of previous automatic offers (v1/v2); real installation evidence is not a display marker.
+const offerKey='anyminus:home-shortcut-offer-v3',addedKey='anyminus:home-shortcut-confirmed-v2';
 const memory=new Set<string>();
 function saved(key:string){try{return memory.has(key)||localStorage.getItem(key)==='1'}catch{return memory.has(key)}}
 function save(key:string){memory.add(key);try{localStorage.setItem(key,'1')}catch{}}
@@ -61,9 +61,10 @@ export function HomeShortcutProvider({mode,refreshKey,children}:Props&{refreshKe
 function useHomeShortcut(props:Props){const shared=useContext(ShortcutContext);const local=useNativeHomeShortcut({...props,mode:shared?'browser':props.mode});return shared??local}
 
 export function ProfileHomeShortcut(props:Props){
- const {status,request}=useHomeShortcut(props),[failed,setFailed]=useState(false);
+ const {status,request}=useHomeShortcut(props),[open,setOpen]=useState(false);
+ useEffect(()=>{if(status==='added'||status==='unsupported')setOpen(false)},[status]);
  if(status!=='missed'&&status!=='unknown')return null;
- return <><SettingsLink icon={<House size={20}/>} label={trUi('Добавить на главный экран')} onClick={()=>setFailed(!request())}/>{failed&&<p className="metadata" role="status">{trUi('Не удалось открыть добавление ярлыка. Попробуй ещё раз.')}</p>}</>
+ return <><SettingsLink icon={<House size={20}/>} label={trUi('Добавить на главный экран')} onClick={()=>setOpen(true)}/>{open&&<HomeShortcutPrompt presentation="sheet" request={request} onDismiss={()=>setOpen(false)}/>}</>
 }
 // The approved illustration is decorative; the dialog text and native button explain the action.
 function HomeShortcutIllustration(){
@@ -85,12 +86,17 @@ function HomeShortcutIllustration(){
 }
 function mayOffer(persist:boolean){return !persist||(!saved(offerKey)&&!saved(addedKey))}
 export function HomeShortcutOffer({persist=true,presentation='inline',...props}:Props&{persist?:boolean;presentation?:'inline'|'sheet'}){
- const {status,request,confirmed}=useHomeShortcut(props),[eligible]=useState(()=>mayOffer(persist)),[dismissed,setDismissed]=useState(false),[failed,setFailed]=useState(false);
+ const {status,request,confirmed}=useHomeShortcut(props),[eligible]=useState(()=>mayOffer(persist)),[dismissed,setDismissed]=useState(false);
  const show=eligible&&!dismissed&&(!persist||!confirmed)&&(status==='missed'||status==='unknown');
  useEffect(()=>{if(show&&persist)save(offerKey)},[show,persist]);
  if(!show)return null;
+ return <HomeShortcutPrompt presentation={presentation} request={request} onDismiss={()=>setDismissed(true)}/>;
+}
+// Both entry points share exactly the same sheet, artwork and native action.
+function HomeShortcutPrompt({presentation,request,onDismiss}:{presentation:'inline'|'sheet';request:()=>boolean;onDismiss:()=>void}){
+ const [failed,setFailed]=useState(false);
  const title=trUi('Твоё караоке всегда под рукой');
- const actions=<><p className="metadata">{trUi('Добавь AnyMinus на главный экран телефона, чтобы открывать его одним нажатием.')}</p>{presentation==='sheet'&&<HomeShortcutIllustration/>}<Button variant="secondary" onClick={()=>{if(request())setDismissed(true);else setFailed(true)}}>{trUi('Добавить на экран')}</Button><Button variant="secondary" onClick={()=>setDismissed(true)}>{trUi('Позже')}</Button>{failed&&<p role="status" className="metadata">{trUi('Не удалось открыть добавление ярлыка. Попробуй ещё раз.')}</p>}</>;
- if(presentation==='sheet')return <BottomSheet label={title} onClose={()=>setDismissed(true)}><h2>{title}</h2>{actions}</BottomSheet>;
+ const actions=<><p className="metadata">{trUi('Добавь AnyMinus на главный экран телефона, чтобы открывать его одним нажатием.')}</p>{presentation==='sheet'&&<HomeShortcutIllustration/>}<Button variant="secondary" onClick={()=>{if(request())onDismiss();else setFailed(true)}}>{trUi('Добавить на экран')}</Button><Button variant="secondary" onClick={onDismiss}>{trUi('Позже')}</Button>{failed&&<p role="status" className="metadata">{trUi('Не удалось открыть добавление ярлыка. Попробуй ещё раз.')}</p>}</>;
+ if(presentation==='sheet')return <BottomSheet label={title} onClose={onDismiss}><h2>{title}</h2>{actions}</BottomSheet>;
  return <section className="home-shortcut-prompt" aria-label={title}><strong>{title}</strong>{actions}</section>
 }

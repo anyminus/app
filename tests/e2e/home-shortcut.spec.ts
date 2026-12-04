@@ -13,7 +13,13 @@ test('profile shortcut follows native device status and never claims installatio
  await mockApi(page,'accepted');await page.goto('/');await expect(page.getByRole('button',{name:'Test song one',exact:true})).toBeVisible();
  await installShortcutMock(page);await page.evaluate(()=>location.hash='#/profile');
  const entry=page.getByRole('button',{name:'Добавить на главный экран',exact:true});await expect(entry).toBeVisible();await entry.click();
- expect(await page.evaluate(()=>Reflect.get(window,'__shortcutTest').requests)).toBe(1);await expect(entry).toBeVisible();
+ const sheet=page.getByRole('dialog',{name:'Твоё караоке всегда под рукой'});
+ await expect(sheet).toBeVisible();await expect(sheet.locator('.home-shortcut-illustration img')).toBeVisible();
+ expect(await page.evaluate(()=>Reflect.get(window,'__shortcutTest').requests)).toBe(0);
+ await sheet.getByRole('button',{name:'Позже',exact:true}).click();await expect(sheet).toHaveCount(0);await expect(entry).toBeFocused();
+ await entry.click();await expect(sheet).toBeVisible();await sheet.getByRole('button',{name:'Добавить на экран',exact:true}).click();
+ await expect(sheet).toHaveCount(0);expect(await page.evaluate(()=>Reflect.get(window,'__shortcutTest').requests)).toBe(1);await expect(entry).toBeVisible();
+ expect(await page.evaluate(()=>localStorage.getItem('anyminus:home-shortcut-offer-v3'))).toBeNull();
  await page.evaluate(()=>Reflect.get(window,'__shortcutTest').added());await expect(entry).toHaveCount(0);
  await page.evaluate(()=>Reflect.get(window,'__shortcutTest').setStatus('unknown'));await expect(entry).toBeVisible();
  await page.evaluate(()=>Reflect.get(window,'__shortcutTest').setStatus('silent'));await expect(entry).toBeVisible({timeout:5000});await page.evaluate(()=>Reflect.get(window,'__shortcutTest').setStatus('unsupported'));await expect(entry).toHaveCount(0);
@@ -26,13 +32,13 @@ test('shortcut offer requires actual natural completion and appears only once pe
  const again=page.getByRole('button',{name:'Спеть песню заново',exact:true}),offer=page.getByRole('region',{name:'Твоё караоке всегда под рукой'});
  await expect(again).toBeVisible();await expect(offer).toHaveCount(0);
  await again.click();await expect(offer).toBeVisible({timeout:20000});await offer.getByRole('button',{name:'Позже',exact:true}).click();await expect(offer).toHaveCount(0);
- expect(await page.evaluate(()=>localStorage.getItem('anyminus:home-shortcut-offer-v2'))).toBe('1');
+ expect(await page.evaluate(()=>localStorage.getItem('anyminus:home-shortcut-offer-v3'))).toBe('1');
  await page.evaluate(()=>location.hash='#/profile');await expect(page.getByRole('button',{name:'Добавить на главный экран',exact:true})).toBeVisible();
 });
 
-test('native Back offers once after karaoke even when prior v1 offer was recorded',async({page})=>{
+test('native Back offers once after karaoke even when prior v1 and v2 offers were recorded',async({page})=>{
  await mockApi(page,'accepted',false,undefined,'supported');await page.goto('/');await expect(page.getByRole('button',{name:'Test song one',exact:true})).toBeVisible();
- await installShortcutMock(page);await page.evaluate(()=>{localStorage.setItem('anyminus:home-shortcut-offer-v1','1');Reflect.get(window,'__shortcutTest').setStatus('unknown')});
+ await installShortcutMock(page);await page.evaluate(()=>{localStorage.setItem('anyminus:home-shortcut-offer-v1','1');localStorage.setItem('anyminus:home-shortcut-offer-v2','1');Reflect.get(window,'__shortcutTest').setStatus('unknown')});
  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__shortcutTest').checks)).toBeGreaterThan(0);
  const song=page.getByRole('button',{name:'Test song one',exact:true}),sheet=page.getByRole('dialog',{name:'Твоё караоке всегда под рукой'});
  await song.click();await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:15000});
@@ -52,7 +58,7 @@ test('native Back offers once after karaoke even when prior v1 offer was recorde
  await sheet.getByRole('button',{name:'Позже',exact:true}).click();await expect(sheet).toHaveCount(0);
  await song.click();await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:15000});
  await page.evaluate(()=>Reflect.get(window,'__testNativeBack').press());await expect(song).toBeVisible();await expect(sheet).toHaveCount(0);
- expect(await page.evaluate(()=>localStorage.getItem('anyminus:home-shortcut-offer-v2'))).toBe('1');
+ expect(await page.evaluate(()=>localStorage.getItem('anyminus:home-shortcut-offer-v3'))).toBe('1');
 });
 test('confirmed installation suppresses automatic prompts even if later status is unknown',async({page})=>{
  await mockApi(page,'accepted');await page.goto('/');await expect(page.getByRole('button',{name:'Test song one',exact:true})).toBeVisible();await installShortcutMock(page);
