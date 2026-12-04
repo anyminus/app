@@ -21,6 +21,8 @@ async function open(page:Page,name:string){
  await page.evaluate(()=>document.fonts.ready.then(()=>undefined));
 }
 for(const name of stories)test('Storybook '+name,async({page})=>{
+ // Explicit page-level emulation: the CI browser can retain its default motion preference despite the context setting.
+ if(name==='HomeShortcutExitDark'||name==='HomeShortcutExitLight')await page.emulateMedia({reducedMotion:'reduce'});
  await open(page,name);
  if(['ProfileScreen','ProfileWithoutUsername','ProfileCompactLight','ProfileTablet'].includes(name))await expect(page.getByRole('button',{name:/^(Добавить на главный экран|Add to home screen)$/})).toBeVisible();
  if(name==='HomeShortcutExitDark'||name==='HomeShortcutExitLight'){
