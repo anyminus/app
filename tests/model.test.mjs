@@ -522,3 +522,9 @@ test('public landing marker opens home and does not become an invitation identit
  assert.equal(parseTrackedShareStart('promo_v1'),null);
  for(const invalid of ['promo_v2','promo_v1_123','promo_v1?x=1'])assert.equal(miniAppStartPath(invalid),null);
 });
+
+
+test('native story accepts only the versioned public root story asset',()=>{
+ const media='https://anyminus.github.io/story-v1.jpg';assert.equal(validStoryMediaUrl(media),media);
+ for(const x of ['https://anyminus.github.io/banner-v1.jpg','https://anyminus.github.io/private.jpg','https://anyminus.github.io/story-v1.jpg?token=abc','https://anyminus.github.io/story-v1.jpg#fragment'])assert.equal(validStoryMediaUrl(x),null);
+});

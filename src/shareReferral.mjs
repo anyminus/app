@@ -33,7 +33,7 @@ export function normalizePreparedShare(value,trackId=null,now=Date.now(),navigat
 /** @param {unknown} value @returns {string|null} */
 export function validStoryMediaUrl(value){
  if(typeof value!=='string')return null;
- try{const u=new URL(value);return u.origin==='https://anyminus.github.io'&&!u.username&&!u.password&&!u.search&&!u.hash&&u.pathname.startsWith('/app/')&&/\.(jpg|mp4)$/i.test(u.pathname)?u.href:null}catch{return null}
+ try{const u=new URL(value);return u.origin==='https://anyminus.github.io'&&!u.username&&!u.password&&!u.search&&!u.hash&&(u.pathname.startsWith('/app/')||u.pathname==='/story-v1.jpg')&&/\.(jpg|mp4)$/i.test(u.pathname)?u.href:null}catch{return null}
 }
 /** @typedef {{shareToStory?:(mediaUrl:string,params:{text:string,widget_link:{url:string,name:string}})=>void,shareMessage?:(id:string,callback:(sent:boolean)=>void)=>void,openTelegramLink?:(url:string)=>void,isVersionAtLeast?:(version:string)=>boolean}} NativeShare */
 /** @returns {NativeShare|undefined} */

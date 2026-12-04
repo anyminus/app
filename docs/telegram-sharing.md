@@ -25,3 +25,5 @@ Static root-ready source in public/promo, built as /app/promo/ for review withou
 
 ## Landing measurement and privacy
 A visitor can explicitly opt in or opt out at any time. Only published Pages routes emit fixed aggregate view/CTA/share-request/copy-confirmed events, no cookies or user identifiers, via the existing first-party Worker with credentials omitted and referrer suppressed. CTA uses promo_v1 only while opted in. Signed authorization requests are a separate aggregate and not unique launches. Local review never sends production events. The server feature remains disabled pending deployment. Personal recording share remains local; supported OS file sharing and manual attachment are available; the native Telegram Story editor requires an HTTPS media URL and does not confirm posting. No implicit media upload.
+
+The independently deployed root Pages site can provide the exact approved public story asset `https://anyminus.github.io/story-v1.jpg`; other root paths remain disallowed. `promo_v1` is an allowlisted home navigation marker, never a referral identity. Physical device and deployment acceptance remain separate.
