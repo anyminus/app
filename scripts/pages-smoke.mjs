@@ -78,7 +78,15 @@ export async function announcePublishedBuild(version,token,fetcher=fetch){
  const target=new URL('app-update',notifications).href;
  const response=await fetcher(target,{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),
   headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({version})});
- if(!response.ok)throw Error('Release socket publication HTTP '+response.status);
+ if(!response.ok){
+  // Expose only stable, public categories; never print response bodies or credentials.
+  const known=new Set(['authentication_required','origin_not_allowed','pages_oidc_keys_unavailable','pages_oidc_signature_invalid',
+   'app_update_manifest_unavailable','app_update_manifest_invalid','app_update_manifest_mismatch','app_update_publication_failed',
+   'notifications_unavailable','rate_limited','invalid_app_update']);
+  const code=(await response.json().catch(()=>null))?.error?.code;
+  const category=known.has(code)?' ('+code+')':'';
+  throw Error('Release socket publication HTTP '+response.status+category);
+ }
  const result=await response.json();
  if(result?.published!==true||result.version!==version)throw Error('Release socket did not acknowledge verified build');
 }

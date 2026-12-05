@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {verifyProduction,entryAssets,observePublishedBuild} from '../scripts/pages-smoke.mjs';
+import {verifyProduction,entryAssets,observePublishedBuild,announcePublishedBuild} from '../scripts/pages-smoke.mjs';
 const files={'version.json':JSON.stringify({version:'0.8.8+10.1',channel:'production'}),'index.html':'<script src="./assets/index-a.js"></script><link href="./assets/index-b.css">','./assets/index-a.js':'js','./assets/index-b.css':'css'};
 const local=p=>Buffer.from(files[p]);
 const remote=overrides=>async p=>Buffer.from(overrides[p]??files[p]);
@@ -59,4 +59,19 @@ test('release observer rejects malformed or oversized tickets before opening a s
  for(const ticket of ['a\\w.b','a.b\n','a..b','a.b.c','.b','a.','a.b=','a.'+'x'.repeat(2200)]){
   await assert.rejects(observePublishedBuild('0.8.8+100.1',{Socket:NeverSocket,fetcher:async()=>Response.json({ticket})}),/Invalid release observer ticket/);
  }
+});
+
+test('publication smoke reports only allowlisted error categories',async()=>{
+ const version='0.8.8+100.1', token='mock-credential-never-print-0123456789';
+ for(const [status,code,expected] of [
+  [503,'pages_oidc_keys_unavailable','Release socket publication HTTP 503 (pages_oidc_keys_unavailable)'],
+  [503,'app_update_manifest_invalid','Release socket publication HTTP 503 (app_update_manifest_invalid)'],
+  [401,token,'Release socket publication HTTP 401'],
+ ]){
+  await assert.rejects(announcePublishedBuild(version,token,async()=>Response.json({error:{code},debug:token},{status})),
+   error=>error.message===expected);
+ }
+ await assert.rejects(announcePublishedBuild(version,token,async()=>new Response(token,{status:503})),
+  {message:'Release socket publication HTTP 503'});
+ await announcePublishedBuild(version,token,async()=>Response.json({published:true,version}));
 });
