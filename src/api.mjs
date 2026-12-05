@@ -104,6 +104,10 @@ export function createDemoApi(origin,fetcher=fetch){
  lyricsQualityMyProposals:(before,beforeId,token,signal)=>call('/demo/lyrics-quality/my-proposals',{query:before&&beforeId?{before,beforeId}:{},token,signal}),
  lyricsQualityPropose:(body,token,signal)=>call('/demo/lyrics-quality/propose',{method:'POST',body,token,signal}),
  lyricsQualityFeedback:(body,token,signal)=>call('/demo/lyrics-quality/feedback',{method:'POST',body,token,signal}),
+ lrcRecheckStatus:(body,token,signal)=>call('/demo/lyrics-quality/recheck-result',{method:'POST',body,token,signal}),
+ lrcRecheckStart:(body,token,signal)=>call('/demo/lyrics-quality/recheck',{method:'POST',body,token,signal}),
+ lrcRecheckSelect:(body,token,signal)=>call('/demo/lyrics-quality/recheck-select',{method:'POST',body,token,signal}),
+ karaokeFeedback:(body,token,signal)=>call('/demo/karaoke/feedback',{method:'POST',body,token,signal}),
  /** @param {string} pairId @param {string|undefined} token @param {AbortSignal|undefined} signal @param {string} [mediaTicket] */
  storedLyrics:(pairId,token,signal,mediaTicket=undefined)=>call('/demo/catalog/media/'+encodeURIComponent(pairId)+'/lyrics',{query:{aligned:'1'},token,signal,credentials:'include',headers:mediaTicket?{'X-AnyMinus-Media-Ticket':mediaTicket}:{}}),
  artwork:(id)=>/^\d{1,20}$/.test(id)?origin+'/demo/artwork/'+id:null

@@ -1,5 +1,7 @@
-import {test,expect} from '@playwright/test';import {mockApi} from './fixture';
-test('catalog, artist, sharing and favorite persistence with real IDs',async({page})=>{await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();await page.getByRole('button',{name:'В любимое',exact:true}).click();await page.getByRole('button',{name:'Поделиться песней',exact:true}).click();await expect(page.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue(/#\/track\/101$/);await page.getByRole('button',{name:'Закрыть',exact:true}).click();await page.getByRole('button',{name:'Test artist',exact:true}).click();await expect(page.getByRole('heading',{name:'Test artist',exact:true})).toBeVisible();await page.getByRole('button',{name:'Готовые караоке',exact:true}).click();await page.getByRole('button',{name:'Test song one',exact:true}).waitFor();await page.getByRole('navigation').getByRole('button',{name:'Любимое'}).click();await page.reload();await expect(page.getByRole('button',{name:'Test song one',exact:true})).toBeVisible()});
+import {test,expect,type Locator} from '@playwright/test';import {mockApi} from './fixture';
+import {miniAppStartPath} from '../../src/miniAppLinks.mjs';
+const spotlightPath=async(link:Locator)=>miniAppStartPath(new URL(await link.inputValue()).searchParams.get('start'));
+test('catalog, artist, sharing and favorite persistence with real IDs',async({page})=>{await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();await page.getByRole('button',{name:'В любимое',exact:true}).click();await page.getByRole('button',{name:'Поделиться песней',exact:true}).click();await expect(page.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue('https://anyminus-demo-search-dev.demo-search.workers.dev/share/song?start=track_101');await page.getByRole('button',{name:'Закрыть',exact:true}).click();await page.getByRole('button',{name:'Test artist',exact:true}).click();await expect(page.getByRole('heading',{name:'Test artist',exact:true})).toBeVisible();await page.getByRole('button',{name:'Готовые караоке',exact:true}).click();await page.getByRole('button',{name:'Test song one',exact:true}).waitFor();await page.getByRole('navigation').getByRole('button',{name:'Любимое'}).click();await page.reload();await expect(page.getByRole('button',{name:'Test song one',exact:true})).toBeVisible()});
 test('shared track link loads both stems from API without local cache',async({page})=>{const api=await mockApi(page);await page.goto('/#/track/101');await expect(page.getByRole('heading',{name:'Test song one'})).toBeVisible();await expect.poll(()=>api.media).toBe(2);await expect(page.getByRole('region',{name:'Плеер караоке'})).toBeVisible();await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:10000});await expect(page.getByRole('button',{name:'Открыть караоке'})).toHaveCount(0);await expect(page.getByRole('button',{name:'Проверить статус'})).toHaveCount(0)});
 
 test('shared ready link survives persistent upstream metadata HTTP 502',async({page})=>{
@@ -64,7 +66,7 @@ test('optional playback settings travel in the song link without overwriting rec
  await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:15000});await expect(page.getByRole('slider',{name:'Музыка',exact:true})).toHaveValue('85');await expect(page.getByRole('button',{name:'Приглушить: Голос артиста'})).toHaveAttribute('aria-pressed','true');
  await expect(page.getByLabel('Тональность в полутонах')).toHaveText('-2');await expect(page.getByLabel('Скорость воспроизведения')).toHaveText('1.2×');
  await page.getByRole('button',{name:'Поделиться песней',exact:true}).click();const sheet=page.getByRole('dialog',{name:'Поделиться песней'}),checkbox=sheet.getByRole('checkbox',{name:/Передать настройки воспроизведения/}),link=sheet.getByRole('textbox',{name:'Ссылка для отправки'});
- await expect(checkbox).not.toBeChecked();await expect(link).toHaveValue(/#\/track\/101$/);await checkbox.check();await expect(link).toHaveValue(/music=85&vocals=23&musicMuted=0&vocalsMuted=1&pitch=-2&speed=1\.2$/);await checkbox.uncheck();await expect(link).toHaveValue(/#\/track\/101$/);await sheet.getByRole('button',{name:'Закрыть',exact:true}).click();
+ await expect(checkbox).not.toBeChecked();await expect(link).toHaveValue('https://anyminus-demo-search-dev.demo-search.workers.dev/share/song?start=track_101');await checkbox.check();await expect.poll(()=>spotlightPath(link)).toMatch(/music=85&vocals=23&musicMuted=0&vocalsMuted=1&pitch=-2&speed=1\.2$/);await checkbox.uncheck();await expect(link).toHaveValue('https://anyminus-demo-search-dev.demo-search.workers.dev/share/song?start=track_101');await sheet.getByRole('button',{name:'Закрыть',exact:true}).click();
  expect(await page.evaluate(()=>localStorage.getItem('anyminus:music'))).toBe('70');expect(await page.evaluate(()=>localStorage.getItem('anyminus:vocals'))).toBe('15');
  await page.evaluate(()=>{location.hash='#/track/101'});await expect(page.getByRole('slider',{name:'Музыка',exact:true})).toHaveValue('100');await expect(page.getByRole('slider',{name:'Голос артиста',exact:true})).toHaveValue('15');await expect(page.getByLabel('Тональность в полутонах')).toHaveText('0');await expect(page.getByLabel('Скорость воспроизведения')).toHaveText('1.0×');
 });
@@ -74,8 +76,8 @@ test('share time is separately optional and opens both stems at the captured sou
  await mockApi(page);await page.goto('/#/track/101?t=3');const slider=page.getByRole('slider',{name:'Позиция песни'});
  await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();await page.getByRole('button',{name:'Пауза',exact:true}).click();await expect(page.getByRole('button',{name:'Воспроизвести',exact:true})).toBeVisible();await expect(slider).toBeEnabled();await slider.press('Home');await expect(slider).toHaveValue('0');const max=Number(await slider.getAttribute('max')),box=await slider.boundingBox();if(!box||!Number.isFinite(max)||max<3.3)throw Error('Timeline not ready');await slider.click({position:{x:8+(box.width-16)*3.3/max,y:box.height/2}});await expect.poll(async()=>Number(await slider.inputValue())).toBeGreaterThanOrEqual(3.1);for(let i=0;i<5;i++){const value=Number(await slider.inputValue());if(Math.abs(value-3.3)<.05)break;const step=value<3.3?.1:-.1;await slider.press(step>0?'ArrowRight':'ArrowLeft');await expect.poll(async()=>Number(await slider.inputValue())).toBeCloseTo(value+step,1);}await expect.poll(async()=>Number(await slider.inputValue())).toBeCloseTo(3.3,1);
  await page.getByRole('button',{name:'Поделиться песней',exact:true}).click();const sheet=page.getByRole('dialog',{name:'Поделиться песней'}),time=sheet.getByRole('checkbox',{name:/Передать таймкод песни/}),settings=sheet.getByRole('checkbox',{name:/Передать настройки воспроизведения/}),link=sheet.getByRole('textbox',{name:'Ссылка для отправки'});
- await expect(time).not.toBeChecked();await expect(settings).not.toBeChecked();await expect(sheet.getByText('Начать воспроизведение с 0:03')).toBeVisible();await expect(link).toHaveValue(/#\/track\/101$/);
- await time.check();await expect(link).toHaveValue(/#\/track\/101\?t=3$/);await settings.check();await expect(link).toHaveValue(/music=\d+&.*&t=3$/);await time.uncheck();await expect(link).not.toHaveValue(/[?&]t=/);await settings.uncheck();await expect(link).toHaveValue(/#\/track\/101$/);
+ await expect(time).not.toBeChecked();await expect(settings).not.toBeChecked();await expect(sheet.getByText('Начать воспроизведение с 0:03')).toBeVisible();await expect(link).toHaveValue('https://anyminus-demo-search-dev.demo-search.workers.dev/share/song?start=track_101');
+ await time.check();await expect.poll(()=>spotlightPath(link)).toBe('/track/101?t=3');await settings.check();await expect.poll(()=>spotlightPath(link)).toMatch(/music=\d+&.*&t=3$/);await time.uncheck();await expect.poll(()=>spotlightPath(link)).not.toMatch(/[?&]t=/);await settings.uncheck();await expect(link).toHaveValue('https://anyminus-demo-search-dev.demo-search.workers.dev/share/song?start=track_101');
  await sheet.getByRole('button',{name:'Закрыть',exact:true}).click();
  await page.evaluate(()=>{location.hash='#/track/101?t=5'});await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();await expect.poll(async()=>Number(await slider.inputValue())).toBeGreaterThanOrEqual(4.9);
  await page.getByRole('button',{name:'Пауза',exact:true}).click();expect(Number(await slider.inputValue())).toBeLessThan(8);
@@ -147,10 +149,12 @@ test('Mini App shares Telegram deep links and opens public tracks from startapp'
  await page.goto('/?tgWebAppStartParam=track_101');
  await expect(page.getByRole('region',{name:'Плеер караоке'})).toBeVisible();
  await page.getByRole('button',{name:'Поделиться песней',exact:true}).click();
- const sheet=page.getByRole('dialog',{name:'Поделиться песней'}),link=sheet.getByRole('textbox',{name:'Ссылка для отправки'});
- await expect(link).toHaveValue('https://t.me/anyminusbot?startapp=track_101');
+ const sheet=page.getByRole('dialog',{name:'Поделиться песней'});
+ await expect(sheet.locator('[data-share-template=spotlight]')).toContainText('Test song one');
+ const link=sheet.getByRole('textbox',{name:'Ссылка для отправки'});
+ await expect(link).toHaveValue('https://anyminus-demo-search-dev.demo-search.workers.dev/share/song?start=track_101');
  await sheet.getByRole('checkbox',{name:/Передать настройки воспроизведения/}).check();
- const encoded=new URL(await link.inputValue()).searchParams.get('startapp')!;
+ const encoded=new URL(await link.inputValue()).searchParams.get('start')!;
  expect(encoded).toMatch(/^am1_[A-Za-z0-9_-]+$/);
  await page.goto('/?tgWebAppStartParam='+encoded);
  await expect(page.getByRole('region',{name:'Плеер караоке'})).toBeVisible();
@@ -202,7 +206,7 @@ test('Mini App external architecture link opens natively without closing the app
 });
 
 
-test('guest Mini App copies and sends only Telegram links, including artist and playback position',async({page})=>{
+test('guest Mini App shares Spotlight links for songs and direct links for artists',async({page})=>{
  await mockApi(page,'rejected');
  await page.addInitScript(()=>{
   Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async(value:string)=>{Reflect.set(window,'__linkCopied',value)}}});
@@ -210,10 +214,10 @@ test('guest Mini App copies and sends only Telegram links, including artist and 
  });
  await page.goto('/#/track/101');await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled();
  const share=page.getByRole('button',{name:'Поделиться песней',exact:true});await share.click();
- const link=page.getByRole('textbox',{name:'Ссылка для отправки'});await expect(link).toHaveValue('https://t.me/anyminusbot?startapp=track_101');
+ const link=page.getByRole('textbox',{name:'Ссылка для отправки'});await expect(link).toHaveValue('https://anyminus-demo-search-dev.demo-search.workers.dev/share/song?start=track_101');
  await page.getByRole('checkbox',{name:/Передать настройки воспроизведения/}).check();
  await page.getByRole('checkbox',{name:/Передать таймкод песни/}).check();
- await expect(link).toHaveValue(/^https:\/\/t\.me\/anyminusbot\?startapp=am1_/);
+ await expect(link).toHaveValue(/^https:\/\/anyminus-demo-search-dev\.demo-search\.workers\.dev\/share\/song\?start=am1_/);
  const withOptions=await link.inputValue();await page.getByRole('button',{name:'Копировать ссылку',exact:true}).click();
  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__linkCopied'))).toBe(withOptions);
  await share.click();const plain=await link.inputValue();await page.getByRole('button',{name:/^(Отправить…|Отправить в Telegram)$/}).click();
@@ -228,7 +232,7 @@ test('late Telegram SDK context overrides browser mode for share URLs',async({pa
  await page.evaluate(()=>Object.defineProperty(window,'Telegram',{configurable:true,value:{WebApp:{platform:'ios',initData:''}}}));
  await page.goto('/#/track/101');await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled();
  await page.getByRole('button',{name:'Поделиться песней',exact:true}).click();
- await expect(page.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue('https://t.me/anyminusbot?startapp=track_101');
+ await expect(page.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue('https://anyminus-demo-search-dev.demo-search.workers.dev/share/song?start=track_101');
 });
 
 
