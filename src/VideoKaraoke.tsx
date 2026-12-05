@@ -385,7 +385,7 @@ export function VideoKaraoke(props:Props){
     const prepared=cache.readyFile??await prepareStoryFile(file,controller.signal,p=>{if(current())setStoryProgress(p)});
     if(!current())throw Error('Cancelled');cache.readyFile=prepared;
     setStoryStage(trUi('Загружаем видео…'));setStoryProgress(0);
-    const media=await api.recordingStoryUpload(prepared,token,controller.signal,p=>{if(current())setStoryProgress(p)});
+    const media=await api.recordingStoryUpload(prepared,token,controller.signal,(p:number)=>{if(current())setStoryProgress(p)});
     if(!current()||!normalizeRecordingStory(media,origin))throw Error('Invalid story media');cache.media=media;return media;
    })();
    const [link,media]=await Promise.all([linkTask,mediaTask]);
