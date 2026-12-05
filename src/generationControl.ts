@@ -1,4 +1,5 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
+import {generationCooldownRemaining} from './generation-availability.mjs';
 type State={enabled:boolean;revision:number};
 function parse(value:unknown):State|null{
  if(!value||typeof value!=='object')return null;
@@ -7,7 +8,23 @@ function parse(value:unknown):State|null{
 }
 export function useGenerationControl(origin:string,read:(signal:AbortSignal)=>Promise<unknown>){
  const [state,setState]=useState<State|null>(null);
+ const storageKey='anyminus:generation-unavailable:'+origin;
+ const [blockedUntil,setBlockedUntil]=useState(()=>{try{const n=Number(sessionStorage.getItem(storageKey));return generationCooldownRemaining(n)?n:0}catch{return 0}});
  const trigger=useRef<()=>void>(()=>{});
+ const deferCreation=useCallback((delay:number)=>{
+  if(!Number.isFinite(delay)||delay<=0)return;
+  const next=Date.now()+Math.min(86400000,delay);
+  setBlockedUntil(old=>Math.max(old,next));
+ },[]);
+ useEffect(()=>{
+  try{if(blockedUntil)sessionStorage.setItem(storageKey,String(blockedUntil));else sessionStorage.removeItem(storageKey)}catch{}
+  if(!blockedUntil)return;
+  const expire=()=>{setBlockedUntil(0);setState(null);trigger.current()};
+  const remaining=generationCooldownRemaining(blockedUntil);
+  if(!remaining){expire();return}
+  const timer=window.setTimeout(expire,remaining);
+  return()=>window.clearTimeout(timer);
+ },[blockedUntil,storageKey]);
  const invalidate=useCallback(()=>{setState(null);trigger.current()},[]);
  useEffect(()=>{
   let stopped=false,socket:WebSocket|null=null,request:AbortController|null=null,revision=-1,retryAt=0,lastMessage=0,connected=false;
@@ -46,5 +63,5 @@ export function useGenerationControl(origin:string,read:(signal:AbortSignal)=>Pr
   document.addEventListener('visibilitychange',visible);window.addEventListener('focus',visible);window.addEventListener('online',visible);
   return()=>{stopped=true;trigger.current=()=>{};request?.abort();window.clearInterval(interval);document.removeEventListener('visibilitychange',visible);window.removeEventListener('focus',visible);window.removeEventListener('online',visible);try{socket?.close()}catch{}};
  },[origin,read]);
- return {enabled:state?.enabled===true,known:state!==null,invalidate};
+ return {enabled:state?.enabled===true&&blockedUntil===0,known:state!==null,unavailable:blockedUntil!==0,invalidate,deferCreation};
 }

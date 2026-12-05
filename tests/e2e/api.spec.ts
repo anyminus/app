@@ -707,3 +707,27 @@ test('global generation pause updates list and detail without reloading and does
  await page.getByRole('button',{name:'Test song one',exact:true}).click();
  await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();expect(api.enqueued).toBe(0);
 });
+
+
+test('generation 502 disables creation across the app without hiding ready playback',async({page})=>{
+ const api=await mockApi(page,'accepted');let attempts=0;
+ await page.route(/^https:\/\/[^/]+\/demo\/karaoke$/,async route=>{
+  const req=route.request();const headers={'Access-Control-Allow-Origin':req.headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'authorization, content-type','Access-Control-Allow-Methods':'POST, OPTIONS'};
+  if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
+  attempts++;await route.fulfill({status:502,headers,json:{error:'karaoke_enqueue_failed'}});
+ });
+ await page.goto('/#/search');await page.getByRole('textbox',{name:'Поиск песни'}).fill('Test song two');
+ await page.getByRole('button',{name:'Test song two',exact:true}).click();
+ await page.getByRole('button',{name:'Создать караоке',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Временно недоступно',exact:true})).toBeDisabled();
+ await expect(page.getByText('Создание караоке временно недоступно. Попробуйте позже.',{exact:true})).toBeVisible();
+ await expect(page.getByText('API HTTP 502',{exact:false})).toHaveCount(0);
+ api.setGenerationEnabled(true);
+ await expect(page.getByRole('button',{name:'Временно недоступно',exact:true})).toBeDisabled();
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Временно недоступно',exact:true})).toBeDisabled();
+ expect(attempts).toBe(1);
+ await page.getByRole('navigation').getByRole('button',{name:'Главная',exact:true}).click();
+ await page.getByRole('button',{name:'Test song one',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
+});

@@ -1,6 +1,8 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+ "Создание караоке временно недоступно. Попробуйте позже.":["Karaoke creation is temporarily unavailable. Try again later.","Karaoke-Erstellung vorübergehend nicht verfügbar. Versuche es später erneut.","La creación de karaoke no está disponible temporalmente. Inténtalo más tarde.","Η δημιουργία καραόκε δεν είναι προσωρινά διαθέσιμη. Δοκιμάστε αργότερα."],
+ "Временно недоступно":["Temporarily unavailable","Vorübergehend nicht verfügbar","Temporalmente no disponible","Προσωρινά μη διαθέσιμο"],
  "Создание приостановлено":["Creation paused","Erstellung pausiert","Creación en pausa","Η δημιουργία έχει τεθεί σε παύση"],
  "Создание караоке временно приостановлено":["Karaoke creation is temporarily paused","Karaoke-Erstellung vorübergehend pausiert","La creación de karaoke está temporalmente en pausa","Η δημιουργία καραόκε έχει προσωρινά διακοπεί"],
  "Аудио готово":["Audio ready","Audio fertig","Audio listo","Ο ήχος είναι έτοιμος"],
