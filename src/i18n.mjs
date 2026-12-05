@@ -1,6 +1,15 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+"Видео готово!":["Video ready!","Video fertig!","¡Vídeo listo!","Το βίντεο είναι έτοιμο!"],
+"Технические параметры записи":["Recording details","Aufnahmedetails","Detalles de grabación","Λεπτομέρειες εγγραφής"],
+"Опубликовать в Stories":["Post to Stories","In Stories posten","Publicar en Stories","Δημοσίευση σε Stories"],
+"Готовим видео для Stories…":["Preparing video for Stories…","Video für Stories wird vorbereitet…","Preparando vídeo para Stories…","Προετοιμασία βίντεο για Stories…"],
+"Откройте AnyMinus в актуальном Telegram или сохраните видео для Stories.":["Open AnyMinus in an updated Telegram or save the video for Stories.","Öffne AnyMinus in einem aktuellen Telegram oder speichere das Video für Stories.","Abre AnyMinus en Telegram actualizado o guarda el vídeo para Stories.","Ανοίξτε το AnyMinus σε ενημερωμένο Telegram ή αποθηκεύστε το βίντεο για Stories."],
+"Для Stories войдите в аккаунт Telegram. Видео можно сохранить.":["Sign in to Telegram for Stories. You can save the video.","Melde dich für Stories bei Telegram an. Das Video kann gespeichert werden.","Inicia sesión en Telegram para Stories. Puedes guardar el vídeo.","Συνδεθείτε στο Telegram για Stories. Μπορείτε να αποθηκεύσετε το βίντεο."],
+"Для прямой публикации нужен MP4 до 30 МБ. Сохраните видео и добавьте его в Stories вручную.":["Direct posting requires MP4 up to 30 MB. Save the video and add it to Stories manually.","Direktes Posten erfordert MP4 bis 30 MB. Speichere das Video und füge es manuell zu Stories hinzu.","La publicación directa requiere MP4 de hasta 30 MB. Guarda el vídeo y añádelo manualmente a Stories.","Η άμεση δημοσίευση απαιτεί MP4 έως 30 MB. Αποθηκεύστε το βίντεο και προσθέστε το χειροκίνητα στα Stories."],
+"Не удалось подготовить Stories. Повторите попытку или сохраните видео.":["Could not prepare Stories. Try again or save the video.","Stories konnten nicht vorbereitet werden. Erneut versuchen oder Video speichern.","No se pudieron preparar las Stories. Reintenta o guarda el vídeo.","Δεν ήταν δυνατή η προετοιμασία των Stories. Δοκιμάστε ξανά ή αποθηκεύστε το βίντεο."],
+"Видео загружается только при выборе Stories. Аудиодорожки остаются на устройстве.":["Video uploads only when Stories is selected. Audio tracks stay on the device.","Das Video wird nur für Stories hochgeladen. Audiospuren bleiben auf dem Gerät.","El vídeo solo se sube al elegir Stories. Las pistas de audio permanecen en el dispositivo.","Το βίντεο μεταφορτώνεται μόνο για Stories. Τα κομμάτια ήχου παραμένουν στη συσκευή."],
  "Перепроверить таймкоды": ["Recheck lyric timing","Text-Timing prüfen","Revisar la sincronización de la letra","Έλεγχος συγχρονισμού στίχων"],
  "Выйти из предпросмотра": ["Exit preview","Vorschau schließen","Salir de la vista previa","Έξοδος από την προεπισκόπηση"],
  "Активно для всех": ["Active for everyone","Für alle aktiv","Activo para todos","Ενεργό για όλους"],

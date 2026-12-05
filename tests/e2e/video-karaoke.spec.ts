@@ -33,13 +33,12 @@ test('fullscreen video capture keeps controls above camera and exports a file',a
  await expect(save).toBeVisible();
  const href=await save.getAttribute('href');expect(href).toMatch(/^blob:/);
  expect(await page.evaluate(async u=>(await (await fetch(u!)).blob()).size,href)).toBeGreaterThan(1000);
- // A guest can invite friends to sing the same song without uploading the recording.
- await page.locator('.video-result-actions').getByRole('button',{name:'Поделиться песней',exact:true}).click();
- const invitation=page.getByRole('dialog',{name:'Поделиться песней'});
- await expect(invitation.locator('[data-share-template=spotlight]')).toContainText('Test song one');
- await expect(invitation.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue('https://anyminus-demo-search-dev.demo-search.workers.dev/share/song?start=track_101');
- await invitation.getByRole('button',{name:'Закрыть',exact:true}).click();
- await expect(invitation).toHaveCount(0);await expect(save).toHaveAttribute('href',href!);
+ await expect(page.getByRole('heading',{name:'Видео готово!'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Технические параметры записи'})).toHaveCount(0);
+ await expect(page.getByRole('link',{name:'Скачать музыку'})).toHaveCount(0);
+ await page.getByRole('button',{name:'Опубликовать в Stories'}).click();
+ await expect(page.getByText('Откройте AnyMinus в актуальном Telegram или сохраните видео для Stories.')).toBeVisible();
+ await expect(save).toHaveAttribute('href',href!);
  await expect(page.getByLabel('Предпросмотр камеры')).toHaveCount(0);
  expect(api.media).toBe(2);expect(api.enqueued).toBe(0);
 });
@@ -189,12 +188,9 @@ test('native Apple recording prefers MP4 and shares only the actual file with ma
  const payload=await page.evaluate(()=>Reflect.get(window,'__shareData') as {keys:string[];name:string;type:string;size:number});
  expect(payload.keys).toEqual(['files']);expect(payload.type).toBe('video/mp4');expect(payload.name).toMatch(/^AnyMinus-\d+\.mp4$/);expect(payload.name.endsWith(payload.type.split('/')[1])).toBe(true);expect(payload.size).toBeGreaterThan(1000);
  await page.evaluate(()=>Reflect.get(window,'__rejectShare')());await expect(page.getByText('Не удалось передать файл. Сохраните видео и прикрепите его в мессенджере.')).toBeVisible();await expect(save).toBeVisible();await expect(page.getByRole('button',{name:'Поделиться',exact:true})).toBeEnabled();
- const instagram=page.getByRole('button',{name:'Опубликовать в Instagram'}),tiktok=page.getByRole('button',{name:'Опубликовать в TikTok'});
- await instagram.click();await expect(tiktok).toBeDisabled();await expect(page.getByText(/Выберите Instagram в системном меню/)).toBeVisible();
- expect(await page.evaluate(()=>Reflect.get(window,'__shareData'))).toEqual(payload);
- await page.evaluate(()=>Reflect.get(window,'__rejectShare')());await expect(page.getByRole('link',{name:'Открыть Instagram'})).toHaveAttribute('href','https://www.instagram.com/');await expect(save).toBeVisible();await expect(tiktok).toBeEnabled();
- await tiktok.click();await expect(instagram).toBeDisabled();expect(await page.evaluate(()=>Reflect.get(window,'__shareData'))).toEqual(payload);await page.evaluate(()=>Reflect.get(window,'__rejectShare')());await expect(page.getByRole('link',{name:'Открыть TikTok'})).toHaveAttribute('href','https://www.tiktok.com/upload');
- await page.evaluate(()=>Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>false}));await tiktok.click();await expect(page.getByText('Сохраните видео, откройте TikTok и выберите файл для публикации.',{exact:true})).toBeVisible();await expect(save).toBeVisible();
+ await expect(page.getByRole('button',{name:'Опубликовать в Instagram'})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Опубликовать в TikTok'})).toHaveCount(0);
+
 });
 
 test('iPhone without MP4 support never opens camera or falls back to WebM',async({page})=>{
@@ -469,9 +465,10 @@ test('recording levels default to voice 100, can be changed during capture, and 
  const gains=()=>page.evaluate(()=>((Reflect.get(window,'__recordGains') as GainNode[]).map(n=>Math.round(n.gain.value*100))));
  await expect.poll(gains).toEqual([20,80]);await page.getByRole('button',{name:'Настройки звука',exact:true}).click();await page.locator('[data-settings-group="levels"]>summary').press('Enter');await voice.fill('60');await expect.poll(gains).toEqual([20,60]);await page.getByRole('button',{name:'Закрыть настройки звука'}).click();
  await page.waitForTimeout(1100);await page.getByRole('button',{name:'Остановить',exact:true}).click();const save=page.getByRole('link',{name:'Сохранить видео'});await expect(save).toBeVisible();
- await expect(page.getByRole('link',{name:'Скачать музыку'})).toBeVisible();await expect(page.getByRole('link',{name:'Скачать вокал'})).toBeVisible();
- await page.getByRole('button',{name:'Просмотреть',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Просмотр записи'});await expect(dialog).toBeVisible();const video=dialog.getByLabel('Видео для просмотра');await expect(video).toBeVisible();expect((await video.boundingBox())!.width).toBeGreaterThan(300);await expect(video).toHaveAttribute('playsinline','');
- await dialog.getByRole('button',{name:'Закрыть просмотр видео'}).click();await expect(dialog).toHaveCount(0);await expect(save).toBeVisible();
+ await expect(page.getByRole('link',{name:'Скачать музыку'})).toHaveCount(0);await expect(page.getByRole('link',{name:'Скачать вокал'})).toHaveCount(0);
+ const video=page.getByLabel('Записанное видео');await expect(video).toBeVisible();expect((await video.boundingBox())!.width).toBeGreaterThan(180);await expect(video).toHaveAttribute('playsinline','');await expect(video).toHaveAttribute('controls','');
+ await expect(save).toBeVisible();
+
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus.video.levels.v1')!))).toEqual({music:20,voice:60});
 });
 
@@ -884,9 +881,10 @@ test('fullscreen lyric stack stays separated during wrapped-line transitions and
  await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
 });
 
-test('Mini App saves video and both audio stems as original local files without media navigation',async({page})=>{
- await mockApi(page);await page.addInitScript(()=>{
-  Object.defineProperty(window,'Telegram',{configurable:true,value:{WebApp:{platform:'ios',initData:'',isFullscreen:true,safeAreaInset:{top:48},contentSafeAreaInset:{top:44},ready(){},expand(){}}}});
+test('verified Mini App admin saves video and both audio stems as original local files without media navigation',async({page})=>{
+ await mockApi(page,'accepted');await page.route('**/v1/recording-story/access',async route=>{const req=route.request(),headers={'Access-Control-Allow-Origin':req.headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'authorization','Access-Control-Allow-Methods':'GET, OPTIONS'};if(req.method()==='OPTIONS'){await route.fulfill({status:204,headers});return}expect(req.headers().authorization).toBe('Bearer test-telegram-only');await route.fulfill({json:{admin:true},headers});});
+ await page.addInitScript(()=>{
+  const sdk=Reflect.get(window,'Telegram').WebApp;Object.assign(sdk,{platform:'ios',isFullscreen:true,safeAreaInset:{top:48},contentSafeAreaInset:{top:44},expand(){}});
   Reflect.set(window,'__savedRecordingFiles',[]);
   Object.defineProperty(navigator,'canShare',{configurable:true,value:(data:ShareData)=>data.files?.length===1&&data.files[0] instanceof File});
   Object.defineProperty(navigator,'share',{configurable:true,value:async(data:ShareData)=>{const file=data.files?.[0];(Reflect.get(window,'__savedRecordingFiles') as unknown[]).push({name:file?.name,type:file?.type,size:file?.size,keys:Object.keys(data)});if(Reflect.get(window,'__cancelSave'))throw new DOMException('Cancelled','AbortError');}});
@@ -894,6 +892,8 @@ test('Mini App saves video and both audio stems as original local files without 
  await page.goto('/');await expect(page.locator('html')).toHaveAttribute('data-telegram-fullscreen','');await page.getByRole('button',{name:'Test song one',exact:true}).click();
  await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();
  await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();await page.waitForTimeout(1200);await page.getByRole('button',{name:'Остановить',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Технические параметры записи'})).toBeVisible();await expect(page.getByRole('button',{name:'Скачать музыку'})).toHaveCount(0);
+ await page.getByRole('button',{name:'Технические параметры записи'}).click();
  const before=page.url(),save=page.getByRole('button',{name:'Сохранить видео',exact:true}),music=page.getByRole('button',{name:'Скачать музыку',exact:true}),voice=page.getByRole('button',{name:'Скачать вокал',exact:true});
  await expect(save).toBeEnabled();await expect(music).toBeEnabled();await expect(voice).toBeEnabled();
  for(const button of [save,music,voice]){await button.click();await expect(button).toBeEnabled();expect(page.url()).toBe(before);}

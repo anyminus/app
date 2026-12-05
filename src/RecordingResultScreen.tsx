@@ -1,0 +1,16 @@
+import type {Ref} from 'react';
+import {CirclePlus,Download,Share2,Settings,X} from 'lucide-react';
+import {AppBrandIcon,Button,IconButton} from './design-system';
+import {t as trUi} from './i18n.mjs';
+type Props={url:string;filename:string;mini:boolean;admin:boolean;busy:boolean;storyBusy:boolean;hint:string;warning?:string;videoRef?:Ref<HTMLVideoElement>;onClose:()=>void;onAdmin:()=>void;onSave:()=>void;onShare:()=>void;onStory:()=>void};
+export function RecordingResultScreen({url,filename,mini,admin,busy,storyBusy,hint,warning,videoRef,onClose,onAdmin,onSave,onShare,onStory}:Props){
+ return <section className="recording-result-screen" aria-label={trUi('Видео готово!')}>
+  <header className="recording-result-heading"><IconButton label={trUi('Закрыть')} disabled={busy} onClick={onClose}><X size={24} aria-hidden="true"/></IconButton><h1>{trUi('Видео готово!')}</h1>{admin?<IconButton label={trUi('Технические параметры записи')} disabled={busy} onClick={onAdmin}><Settings size={23} aria-hidden="true"/></IconButton>:<span aria-hidden="true"/>}</header>
+  <div className="recording-result-preview"><video ref={videoRef} src={url} controls playsInline preload="metadata" disablePictureInPicture aria-label={trUi('Записанное видео')}/></div>
+  <div className="recording-result-footer"><Button variant="primary" busy={storyBusy} disabled={busy} onClick={onStory}><CirclePlus size={22} aria-hidden="true"/>{trUi(storyBusy?'Готовим видео для Stories…':'Опубликовать в Stories')}</Button>
+   <div className="recording-result-secondary">{mini?<Button variant="secondary" disabled={busy} onClick={onSave}><Download size={19} aria-hidden="true"/>{trUi('Сохранить видео')}</Button>:<a className="recording-result-save" href={busy?undefined:url} download={filename} aria-disabled={busy}><Download size={19} aria-hidden="true"/>{trUi('Сохранить видео')}</a>}<Button variant="secondary" disabled={busy} onClick={onShare}><Share2 size={19} aria-hidden="true"/>{trUi(busy&&!storyBusy?'Открыто меню отправки…':'Поделиться')}</Button></div>
+   {hint&&<p className="recording-result-status" role="status">{hint}</p>}{warning&&<p className="recording-result-status" role="status">{warning}</p>}
+   <div className="recording-result-brand"><AppBrandIcon size={22}/><span>AnyMinus Karaoke</span></div>
+  </div>
+ </section>;
+}
