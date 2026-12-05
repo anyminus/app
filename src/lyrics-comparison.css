@@ -1,6 +1,0 @@
-.lyrics-comparison{padding:var(--am-space-2) var(--am-space-3);color:var(--text);background:var(--card);border:1px solid var(--border);border-radius:var(--am-radius-md);margin:var(--am-space-1) var(--am-space-3);font-size:var(--am-font-secondary)}
-.lyrics-comparison-heading{display:flex;align-items:center;justify-content:space-between;gap:var(--am-space-2);min-height:var(--am-touch)}
-.lyrics-comparison-heading button{min-height:var(--am-touch)}
-.lyrics-comparison-switch{display:grid;grid-template-columns:1fr 1fr;gap:var(--am-space-2)}
-.lyrics-comparison-switch button{min-height:var(--am-touch);font-size:var(--am-font-secondary);white-space:normal;padding-inline:var(--am-space-2)}
-.lyrics-comparison p{margin:0 0 var(--am-space-1)}

@@ -1,1 +1,0 @@
-import type {StorybookConfig} from '@storybook/react-vite'; const config:StorybookConfig={stories:['../stories/**/*.stories.tsx'],staticDirs:[{from:'../public/architecture',to:'/architecture'}],framework:{name:'@storybook/react-vite',options:{}},addons:['@storybook/addon-essentials','@storybook/addon-a11y']};export default config;

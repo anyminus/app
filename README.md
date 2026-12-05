@@ -1,61 +1,24 @@
-<p align="center"><b>Русский</b> · <a href="README.en.md">English</a></p>
+# AnyMinus Mini App mirror · Cloudflare Pages
 
-<p align="center">
-  <img src="docs/readme-cover.svg" alt="AnyMinus Karaoke — твой голос. Пой, записывай, делись." width="100%">
-</p>
+This branch defines an exact static copy of a verified live GitHub Pages Mini App. The separate admin panel, architecture site and promo site are not copied. No credentials or second frontend build. It does not change Telegram's URL or configure automatic failover.
 
-<h1 align="center">AnyMinus Karaoke</h1>
+## Connect Cloudflare Pages once
 
-<p align="center"><b>Музыка остаётся. Главный голос — твой.</b></p>
+In **Workers & Pages → Pages → Connect to Git**, select only the repository **anyminus/app** in the GitHub installation.
 
-<p align="center">Любимые песни, караоке с оригинальной музыкой и собственные музыкальные видео — прямо в Telegram.</p>
+- Production branch: **cloudflare-pages**, not main
+- Framework preset: **None**
+- Build command: **python3 mirror.py copy mirror.json dist**
+- Build output directory: **dist**
+- Root directory: leave blank
+- Enable automatic production deployments; disable preview branch deployments.
 
-<p align="center"><a href="https://t.me/anyminusbot?startapp"><b>▶ Открыть AnyMinus в Telegram</b></a></p>
+The mirror has its own host. Confirm catalog, audio, login and recording there before any Telegram or traffic changes. Add only the exact owned mirror origin into the backend allowlist if needed. Do not allow all pages.dev hosts. A mirror deploy never announces a product release.
 
----
+## Update in one command
 
-## Твои любимые песни — в формате караоке
+In a clean checkout of this branch, with an authenticated GitHub CLI that can read repo Actions artifacts and git push access to this branch:
 
-Найди песню или исполнителя, выбери готовое караоке или закажи создание новой версии. Даже если у песни есть только обычный текст без синхронизации, AnyMinus умеет подготовить таймкоды автоматически — ещё больше любимых песен смогут стать полноценным караоке. AnyMinus отделяет голос исполнителя от музыки, чтобы ты мог петь под знакомую фонограмму. Следи за текстом на экране и пой в своём ритме.
+    bash sync-pages.sh
 
-## Настрой музыку под свой голос
-
-| 🎚️ Музыка и вокал | 🎵 Тональность и темп |
-| --- | --- |
-| Управляй громкостью музыки и оригинального вокала отдельно. Оставь голос артиста для подсказки или убери его совсем. | Подбери удобную тональность и скорость исполнения, не меняя одно за счёт другого. |
-
-## 🎬 Снимай свои музыкальные видео
-
-Преврати телефон в собственную караоке-студию. Включи полноэкранную камеру, пой по тексту и записывай своё исполнение. Переключай камеры, а на совместимых устройствах используй две камеры одновременно.
-
-## 🎙️ Звучание как в караоке-баре
-
-Настраивай громкость своего голоса, добавляй эхо и реверберацию. Умная обработка помогает поддерживать стабильный уровень голоса и плавно балансировать вокал и музыку, а прослушивание себя в наушниках позволяет контролировать исполнение во время записи.
-
-Сохраняй готовое видео, музыку и записанный вокал отдельно. Делись выступлениями с друзьями или публикуй их в любимых социальных сетях.
-
-## ❤️ Твоя музыкальная коллекция
-
-Добавляй песни в избранное, создавай плейлисты и возвращайся к уже спетым композициям. Вход через Telegram позволяет пользоваться личным профилем и сохранять персональные настройки. Выбирай светлую или тёмную тему и удобный язык интерфейса.
-
-## Как начать
-
-1. [Открой AnyMinus в Telegram](https://t.me/anyminusbot?startapp).
-2. Найди любимую песню и выбери караоке.
-3. Настрой звук, пой и записывай свои выступления.
-
-> Возможности камеры, прослушивания себя и сохранения записей зависят от устройства. Синхронный текст доступен для песен с готовой синхронизацией.
-
----
-
-<p align="center">
-  <img src="src/brand/app-icon-v1.3.svg" alt="Фирменная иконка AnyMinus" width="72">
-</p>
-
-<p align="center"><b>Твоя песня. Твой голос. Твоё исполнение.</b></p>
-
-<p align="center">
-  <a href="https://t.me/anyminusbot?startapp"><b>Начать петь</b></a> ·
-  <a href="https://t.me/anyminusbot?start=support">Поддержка</a> ·
-  <a href="docs/releases/v0.8.8.md">Что нового в 0.8.8</a>
-</p>
+The command finds the already-live version, checks its successful GitHub Pages smoke, obtains the artifact and pushes only its signed-off file checksums to this branch. Cloudflare automatically publishes that branch and verifies every asset before release. If GitHub is unavailable or a newer release goes live during the copy, the Cloudflare build fails closed and retains its previous deployment. The deployed copy serves its own files without contacting GitHub per visitor. Commits to main alone do not update the mirror.
