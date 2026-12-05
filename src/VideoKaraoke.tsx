@@ -3,7 +3,8 @@ import {ContextHelp} from './ContextHelp';
 import {RecordingResultScreen} from './RecordingResultScreen';
 import {api,origin} from './catalog';
 import {nativeShareClient,normalizePreparedShare} from './shareReferral.mjs';
-import {nativeRecordingStorySupported,requestRecordingStory,storyMaxBytes} from './recordingStory.mjs';
+import {prepareStoryFile} from './storyCompression';
+import {nativeRecordingStorySupported,normalizeRecordingStory,requestRecordingStory,storyMaxBytes} from './recordingStory.mjs';
 import {getLanguage} from './i18n.mjs';
 import {VideoResultInvite} from './AppShareSheet';
 import {RecordingPresetShare} from './RecordingPreset';
@@ -189,7 +190,7 @@ export function VideoKaraoke(props:Props){
   finally{if(camera.current===stream){changingCamera.current=false;setCameraChanging(false);}}
  }
  const [sharing,setSharing]=useState(false),[shareHint,setShareHint]=useState(''),[socialTarget,setSocialTarget]=useState<SocialPlatform|null>(null);const shareBusy=useRef(false),shareAttempt=useRef(0);
- const [resultAdmin,setResultAdmin]=useState(false),[adminResultOpen,setAdminResultOpen]=useState(false),[storyBusy,setStoryBusy]=useState(false);const storyAbort=useRef<AbortController|null>(null);
+ const [resultAdmin,setResultAdmin]=useState(false),[adminResultOpen,setAdminResultOpen]=useState(false),[storyBusy,setStoryBusy]=useState(false);const storyAbort=useRef<AbortController|null>(null);const storyCache=useRef<{file:File;token:string;media?:{url:string;expiresAt:number};link?:string;readyFile?:File}|null>(null);const [storyProgress,setStoryProgress]=useState<number|null>(null),[storyStage,setStoryStage]=useState(''),[storyHint,setStoryHint]=useState('');
  useEffect(()=>{setResultAdmin(false);setAdminResultOpen(false);if(phase!=='result'||!props.accountToken)return;const controller=new AbortController();const timer=window.setTimeout(()=>controller.abort(),8000);void api.recordingStoryAccess(props.accountToken,controller.signal).then(value=>{if(!controller.signal.aborted)setResultAdmin(value?.admin===true)}).catch(()=>{}).finally(()=>clearTimeout(timer));return()=>{clearTimeout(timer);controller.abort();}},[phase,props.accountToken]);
  const [maskPreference,setMaskEnabled]=useState(()=>accountInitial?.maskEnabled??readGuestVideoOptions().maskEnabled),[maskStatus,setMaskStatus]=useState<MaskStatus>('loading');
  const maskEnabled=VIDEO_MASK_ENABLED&&maskPreference;
@@ -213,7 +214,7 @@ export function VideoKaraoke(props:Props){
  function release(){if(mounted.current)setVocalMonitor(false);clearTimeout(tailTimer.current);tailTimer.current=undefined;clockHistory.current=[];recordDelay.current=0;releaseCanvas();const hadMix=!!mix.current;mix.current?.close();mix.current=null;const stream=camera.current;camera.current=null;videoOnlyPreview.current=null;secondaryCamera.current?.getTracks().forEach(t=>t.stop());secondaryCamera.current=null;attachVideo(pipPreview.current,null);changingCamera.current=false;if(mounted.current){setPipOn(false);setCameraChanging(false);}if(preview.current)preview.current.srcObject=null;stream?.getTracks().forEach(t=>t.stop());const audio=latest.current.audio.current;if(audio)audio.restorePlaybackSession();else playbackSession();if((hadMix||stream)&&appleMobile())audio?.resetMediaOutput();}
  function closeViewer(){previewResult.current?.pause();setViewOpen(false);}
  useEffect(()=>{if(!viewOpen)return;const dialog=viewer.current;if(!dialog)return;dialog.showModal();return()=>{previewResult.current?.pause();if(dialog.open)dialog.close();viewButton.current?.focus();};},[viewOpen]);
- function clearResult(){storyAbort.current?.abort();storyAbort.current=null;setStoryBusy(false);setAdminResultOpen(false);releaseMediaElement(previewResult.current);releaseMediaElement(resultThumb.current);clearStems();masterAbort.current?.abort();masterAbort.current=null;setMasterProgress(null);setMasterStats(null);setMasterMessage('');closeViewer();shareAttempt.current++;shareBusy.current=false;setSharing(false);setShareHint('');setSocialTarget(null);if(url.current)URL.revokeObjectURL(url.current);url.current='';setResult(null);}
+ function clearResult(){storyAbort.current?.abort();storyAbort.current=null;storyCache.current=null;setStoryBusy(false);setStoryProgress(null);setStoryStage('');setStoryHint('');setAdminResultOpen(false);releaseMediaElement(previewResult.current);releaseMediaElement(resultThumb.current);clearStems();masterAbort.current?.abort();masterAbort.current=null;setMasterProgress(null);setMasterStats(null);setMasterMessage('');closeViewer();shareAttempt.current++;shareBusy.current=false;setSharing(false);setShareHint('');setSocialTarget(null);if(url.current)URL.revokeObjectURL(url.current);url.current='';setResult(null);}
  function complete(r:MediaRecorder,timedOut=false){
   if(recorder.current!==r)return;
   clearTimeout(finishTimer.current);clearTimeout(tailTimer.current);tailTimer.current=undefined;finishTimer.current=undefined;finalizing.current=false;recorder.current=null;
@@ -363,24 +364,41 @@ export function VideoKaraoke(props:Props){
   catch(e){if(mounted.current&&shareAttempt.current===attempt&&!(e instanceof DOMException&&e.name==='AbortError'))setShareHint(target?socialHint('Сохраните видео, откройте {platform} и выберите файл для публикации.'):trUi('Не удалось передать файл. Сохраните видео и прикрепите его в мессенджере.'));}
   finally{if(mounted.current&&shareAttempt.current===attempt){restoreAfterFileSheet();shareBusy.current=false;setSharing(false);}}
  }
- async function publishRecordingStory(){
-  if(!result||shareBusy.current)return;
-  const token=props.accountToken,native=nativeShareClient();
-  if(props.telegramMode!=='mini'||!nativeRecordingStorySupported(native)){setShareHint(trUi('Откройте AnyMinus в актуальном Telegram или сохраните видео для Stories.'));return}
-  if(!token){setShareHint(trUi('Для Stories войдите в аккаунт Telegram. Видео можно сохранить.'));return}
-  if(result.file.type!=='video/mp4'||result.file.size>storyMaxBytes){setShareHint(trUi('Для прямой публикации нужен MP4 до 30 МБ. Сохраните видео и добавьте его в Stories вручную.'));return}
-  resultThumb.current?.pause();previewResult.current?.pause();pauseStems();setShareHint('');shareBusy.current=true;setSharing(true);setStoryBusy(true);
-  const controller=new AbortController();storyAbort.current=controller;const timer=window.setTimeout(()=>controller.abort(),120000),attempt=++shareAttempt.current;
-  try{
-   const prepared=normalizePreparedShare(await api.sharePrepare({requestId:crypto.randomUUID(),placement:'video_result',locale:getLanguage(),trackId:props.trackId},token,controller.signal),props.trackId);
-   if(!prepared||controller.signal.aborted)throw Error('invitation unavailable');
-   const uploaded=await api.recordingStoryUpload(result.file,token,controller.signal);
-   if(controller.signal.aborted||!mounted.current||shareAttempt.current!==attempt)return;
-   if(!requestRecordingStory(native,uploaded,origin,prepared.url))throw Error('story editor unavailable');
-   setShareHint(trUi('Запрошено открытие редактора истории. Публикация не подтверждена.'));
-  }catch{if(mounted.current&&shareAttempt.current===attempt)setShareHint(trUi('Не удалось подготовить Stories. Повторите попытку или сохраните видео.'))}
-  finally{clearTimeout(timer);if(storyAbort.current===controller)storyAbort.current=null;if(mounted.current&&shareAttempt.current===attempt){shareBusy.current=false;setSharing(false);setStoryBusy(false)}}
+ function cancelStory(){
+  const controller=storyAbort.current;if(!controller)return;storyAbort.current=null;controller.abort();setStoryBusy(false);setStoryProgress(null);setStoryStage('');setStoryHint(trUi('Передача отменена. Оригинал сохранён.'));
  }
+ async function publishRecordingStory(){
+  if(!result||storyAbort.current||shareBusy.current)return;
+  const token=props.accountToken,native=nativeShareClient(),file=result.file;
+  if(props.telegramMode!=='mini'||!nativeRecordingStorySupported(native)){setStoryHint(trUi('Откройте AnyMinus в актуальном Telegram или сохраните видео для Stories.'));return}
+  if(!token){setStoryHint(trUi('Для Stories войдите в аккаунт Telegram. Видео можно сохранить.'));return}
+  const controller=new AbortController();storyAbort.current=controller;setStoryBusy(true);setStoryHint('');setStoryProgress(null);setStoryStage(trUi('Готовим видео для Stories…'));
+  const timer=window.setTimeout(()=>controller.abort(),300000);
+  const current=()=>mounted.current&&storyAbort.current===controller&&!controller.signal.aborted;
+  const cache=storyCache.current?.file===file&&storyCache.current.token===token?storyCache.current:{file,token};storyCache.current=cache;
+  try{
+   const linkTask=cache.link?Promise.resolve(cache.link):api.sharePrepare({requestId:crypto.randomUUID(),placement:'video_result',locale:getLanguage(),trackId:props.trackId},token,controller.signal).then(value=>{const prepared=normalizePreparedShare(value,props.trackId);if(!prepared||!current())throw Error('Invitation unavailable');cache.link=prepared.url;return prepared.url});
+   const mediaTask=(async()=>{
+    if(cache.media&&cache.media.expiresAt>Date.now()+60000&&normalizeRecordingStory(cache.media,origin))return cache.media;
+    const compress=file.type!=='video/mp4'||file.size>storyMaxBytes;
+    if(compress&&!cache.readyFile){setStoryStage(trUi('Сжимаем видео…'));setStoryProgress(0)}
+    const prepared=cache.readyFile??await prepareStoryFile(file,controller.signal,p=>{if(current())setStoryProgress(p)});
+    if(!current())throw Error('Cancelled');cache.readyFile=prepared;
+    setStoryStage(trUi('Загружаем видео…'));setStoryProgress(0);
+    const media=await api.recordingStoryUpload(prepared,token,controller.signal,p=>{if(current())setStoryProgress(p)});
+    if(!current()||!normalizeRecordingStory(media,origin))throw Error('Invalid story media');cache.media=media;return media;
+   })();
+   const [link,media]=await Promise.all([linkTask,mediaTask]);
+   if(!current())return;
+   // Do not launch another native sheet while the user is saving/sharing or the app is hidden.
+   if(shareBusy.current||document.hidden){setStoryHint(trUi('Видео готово для Stories. Нажмите кнопку ещё раз.'));return}
+   resultThumb.current?.pause();previewResult.current?.pause();pauseStems();
+   if(!requestRecordingStory(native,media,origin,link))throw Error('Story editor unavailable');
+   cache.link=undefined;setStoryHint(trUi('Запрошено открытие редактора истории. Публикация не подтверждена.'));
+  }catch{if(mounted.current&&storyAbort.current===controller)setStoryHint(trUi('Не удалось подготовить Stories. Повторите попытку или сохраните видео.'));controller.abort()}
+  finally{clearTimeout(timer);if(storyAbort.current===controller){storyAbort.current=null;if(mounted.current){setStoryBusy(false);setStoryProgress(null);setStoryStage('')}}}
+ }
+
  const active=phase==='preview'||phase==='starting'||phase==='recording'||phase==='finishing';
  // The route-dependent preset is for this take, not a permanent profile override.
  function answerHeadphones(headphones:boolean){
@@ -417,7 +435,7 @@ export function VideoKaraoke(props:Props){
 
   </section></NativeDialog>}
   {phase==='result'&&result&&masterProgress!==null&&<section className="smart-mastering-progress" role="status"><strong>{trUi('Обрабатываем звук видео…')} {masterProgress}%</strong><progress max={100} value={masterProgress}/><button type="button" onClick={cancelMastering}>{trUi('Пропустить мастеринг')}</button></section>}
-  {phase==='result'&&result&&masterProgress===null&&!(resultAdmin&&adminResultOpen)&&<RecordingResultScreen url={result.url} filename={result.file.name} mini={props.telegramMode==='mini'} admin={resultAdmin} busy={sharing} storyBusy={storyBusy} hint={shareHint} warning={error||masterMessage} videoRef={resultThumb} onClose={()=>{clearResult();setPhase('idle');setError('')}} onAdmin={()=>{resultThumb.current?.pause();setShareHint('');setAdminResultOpen(true)}} onSave={()=>void saveLocalFile(result.file)} onShare={()=>void share()} onStory={()=>void publishRecordingStory()}/>}
+  {phase==='result'&&result&&masterProgress===null&&!(resultAdmin&&adminResultOpen)&&<RecordingResultScreen url={result.url} filename={result.file.name} mini={props.telegramMode==='mini'} admin={resultAdmin} busy={sharing} storyBusy={storyBusy} storyProgress={storyProgress} storyStage={storyStage} storyHint={storyHint} onCancelStory={cancelStory} hint={shareHint} warning={error||masterMessage} videoRef={resultThumb} onClose={()=>{clearResult();setPhase('idle');setError('')}} onAdmin={()=>{resultThumb.current?.pause();setShareHint('');setAdminResultOpen(true)}} onSave={()=>void saveLocalFile(result.file)} onShare={()=>void share()} onStory={()=>void publishRecordingStory()}/>}
   {phase==='result'&&result&&masterProgress===null&&resultAdmin&&adminResultOpen&&<section className="recording-result-screen recording-result-admin" aria-label={trUi('Технические параметры записи')}><header className="recording-result-heading"><IconButton label={trUi('Назад')} disabled={sharing} onClick={()=>{previewResult.current?.pause();pauseStems();setSocialTarget(null);setShareHint('');setAdminResultOpen(false)}}><X size={22}/></IconButton><h1>{trUi('Технические параметры записи')}</h1><span/></header><div className="video-karaoke-panel video-result-panel"><button type="button" className="video-result-thumb" aria-label={trUi("Открыть просмотр видео")} onClick={()=>{pauseStems();setViewOpen(true)}}><video ref={resultThumb} className="video-karaoke-result" style={frameStyle} src={result.url} muted playsInline preload="metadata" disablePictureInPicture aria-label={trUi("Записанное видео")}/><span><Play size={20} fill="currentColor"/></span></button><div className="video-karaoke-actions video-result-actions"><button ref={viewButton} type="button" disabled={sharing} onClick={()=>{pauseStems();setViewOpen(true)}}><Play size={16}/>{trUi("Просмотреть")}</button>{props.telegramMode==='mini'?<button type="button" disabled={sharing} onClick={()=>void saveLocalFile(result.file)}><Download size={16}/>{trUi("Сохранить видео")}</button>:<a href={result.url} download={result.file.name}><Download size={16}/>{trUi("Сохранить видео")}</a>}{(!apple||result.file.type==='video/mp4')&&canShareFile(result.file)&&<button type="button" disabled={sharing} onClick={()=>void share()}><Share2 size={15}/>{sharing?trUi('Открыто меню отправки…'):trUi('Поделиться')}</button>}{props.onShareSong&&<VideoResultInvite disabled={sharing} onShare={()=>{previewResult.current?.pause();pauseStems();props.onShareSong?.(result.file)}}/>}<button type="button" disabled={sharing} onClick={()=>{clearResult();setPhase('idle');setError('')}}><X size={14}/>{trUi("Закрыть")}</button><span>{result.file.type==='video/mp4'?'MP4':'WebM'} · {(result.file.size/1048576).toFixed(1)}{trUi(" МБ")}</span><span>{trUi('Видео загружается только при выборе Stories. Аудиодорожки остаются на устройстве.')}</span><SocialPublishActions label={trUi('Опубликовать видео')} instagramLabel={trUi('Опубликовать в Instagram')} tiktokLabel={trUi('Опубликовать в TikTok')} disabled={sharing} onPublish={target=>void share(target)}/><span role="status">{shareHint||(props.telegramMode==='mini'?trUi('Выберите «Сохранить в Файлы» в системном меню.'):!canShareFile(result.file)?trUi('Сохраните файл и прикрепите его в мессенджере.'):appleMobile()&&result.file.type==='video/webm'?trUi('WebM: для Telegram надёжнее сохранить и прикрепить файл вручную.'):trUi('Если Telegram зависнет, сохраните файл и прикрепите его из чата.'))}</span>{socialTarget&&!sharing&&<a className="ds-social-open" href={socialTarget==='Instagram'?'https://www.instagram.com/':'https://www.tiktok.com/upload'} target="_blank" rel="noopener noreferrer" onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&tryOpenExternalInMiniApp(e.currentTarget.href,props.telegramMode??'browser'))e.preventDefault()}}>{trUi('Открыть {platform}').replace('{platform}',socialTarget)}</a>}<div className="video-stem-results" aria-label={trUi('Отдельные аудиодорожки')}>{(['music','voice'] as const).map(kind=>{const item=stemFiles.find(f=>f.kind===kind),label=trUi(kind==='music'?'Музыка (запись)':'Ваш вокал (запись)');return <div className="video-stem-row" key={kind}><span>{label}</span>{item?<><audio ref={el=>{if(el)stemPlayers.current[kind]=el;else delete stemPlayers.current[kind]}} src={item.url} controls preload="none" aria-label={label} onPlay={()=>pauseStems(kind)}/>{props.telegramMode==='mini'?<button type="button" disabled={sharing} onClick={()=>void saveLocalFile(item.file)} aria-label={trUi(kind==='music'?'Скачать музыку':'Скачать вокал')}><Download size={18}/></button>:<a href={item.url} download={item.file.name} aria-label={trUi(kind==='music'?'Скачать музыку':'Скачать вокал')}><Download size={18}/></a>}</>:<small role="status">{trUi(stemsPending?'Сохраняем аудио…':'Дорожка недоступна')}</small>}</div>})}</div></div></div>{masterMessage&&<p role="status">{masterMessage}{masterStats?.lufs!=null&&<> · {masterStats.lufs.toFixed(1)} LUFS</>}</p>}{error&&<p role="alert">{error}</p>}</section>}
 
   {result&&viewOpen&&<NativeDialog dialogRef={viewer} className="video-result-dialog" label={trUi("Просмотр записи")} onDismiss={closeViewer}><div className="video-result-viewer"><header><strong>{trUi("Просмотр видео")}</strong><IconButton autoFocus label={trUi("Закрыть просмотр видео")} onClick={closeViewer}><X size={24} aria-hidden="true"/></IconButton></header><video ref={previewResult} src={result.url} controls playsInline disablePictureInPicture preload="metadata" aria-label={trUi("Видео для просмотра")}/></div></NativeDialog>}

@@ -1,3 +1,4 @@
+import {uploadWithProgress} from './storyUpload.mjs';
 import {t as trUi} from './i18n.mjs';
 export function apiOrigin(value){if(typeof value!=='string'||!value.trim())return null;const u=new URL(value);if(u.protocol!=='https:'||u.origin!==value||u.username||u.password)throw new Error(trUi('Укажите точный HTTPS origin без пути'));return u.origin;}
 export const MEDIA_PROTOCOL='2';
@@ -8,10 +9,10 @@ function abortable(promise,signal){if(!signal)return promise;if(signal.aborted)r
 
 function client(origin,fetcher){
  const base=apiOrigin(origin);if(!base)throw Error(trUi('API origin не настроен'));const cooldowns=new Map();
- return async(path,{query,body,token,signal,method='GET',credentials='omit',headers={},responseType='json'}={})=>{
+ return async(path,{query,body,token,signal,method='GET',credentials='omit',headers={},responseType='json',onUploadProgress}={})=>{
  if(signal?.aborted)throw signal.reason;const route=method+' '+path;const remaining=(cooldowns.get(route)??0)-Date.now();if(remaining>0)throw new ApiError(429,remaining,path);cooldowns.delete(route);
  const url=new URL(path,base);for(const [key,value] of Object.entries(query??{}))if(value!==null&&value!==undefined)url.searchParams.set(key,String(value));
- let response;try{response=await fetcher(url.toString(),{method,signal,credentials,cache:'no-store',redirect:'error',headers:{...headers,...(token?{Authorization:'Bearer '+token}:{}),...(body!==undefined?{'Content-Type':body instanceof Blob?body.type:'application/json'}:{})},...(body!==undefined?{body:body instanceof Blob?body:JSON.stringify(body)}:{})})}catch(e){if(signal?.aborted)throw e;throw new ApiError(0,0,path);}
+ let response;try{const init={method,signal,credentials,cache:'no-store',redirect:'error',headers:{...headers,...(token?{Authorization:'Bearer '+token}:{}),...(body!==undefined?{'Content-Type':body instanceof Blob?body.type:'application/json'}:{})},...(body!==undefined?{body:body instanceof Blob?body:JSON.stringify(body)}:{})};response=path==='/v1/recording-story/upload'&&typeof onUploadProgress==='function'?await uploadWithProgress(url.toString(),init,onUploadProgress):await fetcher(url.toString(),init)}catch(e){if(signal?.aborted)throw e;throw new ApiError(0,0,path);}
  if(!response.ok){const retryHeader=response.headers.get('retry-after');const wait=response.status===429||(response.status===503&&retryHeader!==null)?retryAfterMs(retryHeader):0;if(wait&&response.status===429)cooldowns.set(route,Date.now()+wait);const error=new ApiError(response.status,wait,path);error.lyricsProvenance=response.headers.get('x-anyminus-lyrics-provenance');if(/^\/demo\/catalog\/media\/[0-9a-f-]{36}\/lyrics$/i.test(path)&&response.status===503){try{const data=await response.json();if(['failed','review'].includes(data?.preparationState))error.lyricsPreparationState=data.preparationState}catch{}}if(path==='/demo/catalog/playback'||(/^\/demo\/catalog\/media\/[0-9a-f-]{36}\/lyrics$/i.test(path)&&response.status===409)||path==='/v1/auth/telegram/exchange'||path==='/v1/auth/telegram/start'||path==='/demo/karaoke'||path==='/demo/karaoke/status'||path==='/demo/queue/requeue'){try{const data=await response.json();const code=data?.error?.code??data?.error;if(typeof code==='string'&&/^[a-z_]{1,64}$/.test(code))error.apiCode=code}catch{}}throw error}if(response.status===204)return null;if(responseType==='audio')return boundedEditorAudio(response);return response.json();
  };
 }
@@ -73,7 +74,7 @@ export function createDemoApi(origin,fetcher=fetch){
  telegram:(initData,signal)=>call('/v1/auth/telegram',{method:'POST',body:{initData},signal}),
  /** @param {{requestId:string,placement:string,locale:string,trackId:string|null,navigation?:string}} input @param {string} token @param {AbortSignal} [signal] */
  recordingStoryAccess:(token,signal)=>call('/v1/recording-story/access',{token,signal}),
- recordingStoryUpload:(file,token,signal)=>call('/v1/recording-story/upload',{method:'POST',body:file,token,signal}),
+ recordingStoryUpload:(file,token,signal,onUploadProgress)=>call('/v1/recording-story/upload',{method:'POST',body:file,token,signal,onUploadProgress}),
  sharePrepare:(input,token,signal)=>call('/v1/share/prepare',{method:'POST',body:input,token,signal}),
  /** @param {string} code @param {'sent'|'failed'|'copied'} kind @param {string} token @param {AbortSignal} [signal] */
  shareResult:(code,kind,token,signal)=>call('/v1/share/result',{method:'POST',body:{code,kind},token,signal}),

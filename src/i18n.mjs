@@ -1,6 +1,11 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+"Сжимаем видео…":["Compressing video…","Video wird komprimiert…","Comprimiendo vídeo…","Συμπίεση βίντεο…"],
+"Загружаем видео…":["Uploading video…","Video wird hochgeladen…","Subiendo vídeo…","Μεταφόρτωση βίντεο…"],
+"Отменить передачу":["Cancel transfer","Übertragung abbrechen","Cancelar transferencia","Ακύρωση μεταφοράς"],
+"Передача отменена. Оригинал сохранён.":["Transfer cancelled. Original retained.","Übertragung abgebrochen. Original bleibt erhalten.","Transferencia cancelada. Se conserva el original.","Η μεταφορά ακυρώθηκε. Το πρωτότυπο διατηρήθηκε."],
+"Видео готово для Stories. Нажмите кнопку ещё раз.":["Video ready for Stories. Tap the button again.","Video für Stories bereit. Tippe erneut auf die Schaltfläche.","Vídeo listo para Stories. Pulsa el botón de nuevo.","Το βίντεο είναι έτοιμο για Stories. Πατήστε ξανά το κουμπί."],
 "Видео готово!":["Video ready!","Video fertig!","¡Vídeo listo!","Το βίντεο είναι έτοιμο!"],
 "Технические параметры записи":["Recording details","Aufnahmedetails","Detalles de grabación","Λεπτομέρειες εγγραφής"],
 "Опубликовать в Stories":["Post to Stories","In Stories posten","Publicar en Stories","Δημοσίευση σε Stories"],

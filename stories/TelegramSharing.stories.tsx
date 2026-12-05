@@ -29,3 +29,5 @@ import {RecordingResultScreen} from '../src/RecordingResultScreen';
 function ResultScreenExample({admin=false}:{admin?:boolean}){return <div style={{position:'relative',height:760,width:'100%'}}><RecordingResultScreen url="" filename="fixture.mp4" mini admin={admin} busy={false} storyBusy={false} hint="" onClose={()=>{}} onAdmin={()=>{}} onSave={()=>{}} onShare={()=>{}} onStory={()=>{}}/></div>}
 export const PersonalRecordingResult:StoryObj<typeof meta>={...ShareInviteTracked,render:()=><ResultScreenExample/>};
 export const PersonalRecordingResultAdmin:StoryObj<typeof meta>={...ShareInviteTracked,render:()=><ResultScreenExample admin/>};
+
+export const PersonalRecordingTransfer:StoryObj<typeof meta>={...ShareInviteTracked,render:()=><div style={{position:'relative',height:760}}><RecordingResultScreen url="" filename="fixture.mp4" mini admin={false} busy={false} storyBusy storyProgress={68} storyStage="Загружаем видео…" hint="" onClose={()=>{}} onAdmin={()=>{}} onSave={()=>{}} onShare={()=>{}} onStory={()=>{}} onCancelStory={()=>{}}/></div>};
