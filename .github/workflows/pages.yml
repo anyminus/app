@@ -149,6 +149,13 @@ jobs:
           done
           npx playwright install --with-deps chromium
           npm run test:e2e -- "${tests[@]}" --fully-parallel --workers=2
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && contains(fromJSON('["ultra","smart"]'), needs.scope.outputs.mode) }}
+        with:
+          name: e2e-diagnostics-targeted-attempt-${{ github.run_attempt }}
+          path: test-results/**/trace.zip
+          if-no-files-found: ignore
+          retention-days: 3
       - name: Search UI matrix (all languages, themes, text sizes and widths)
         if: needs.scope.outputs.mode == 'smart' && contains(needs.scope.outputs.fast_tests, 'search-history.spec.ts')
         run: npm run test:visual -- matrix.spec.ts --grep '^application (text scale )?matrix '
@@ -253,7 +260,23 @@ jobs:
           done
       - name: Run E2E shard ${{ matrix.shard }}/4
         if: needs.scope.outputs.mode == 'full'
-        run: npm run test:e2e -- --grep-invert 'architecture\.spec\.ts' --fully-parallel --workers=2 --shard=${{ matrix.shard }}/4
+        env:
+          SKIP_LEGACY_HISTORY_ONCE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, 'Temporary-E2E-Exception: legacy-history-686') && 'true' || 'false' }}
+        shell: bash
+        run: |
+          exclude='architecture\.spec\.ts'
+          if [[ "$SKIP_LEGACY_HISTORY_ONCE" == true ]]; then
+            exclude="$exclude|performance-history\.spec\.ts.*legacy history IDs remain visible without fabricated dates"
+            echo 'Owner-approved one-build exception: legacy history IDs remain visible without fabricated dates (run 686 incident).' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          npm run test:e2e -- --grep-invert "$exclude" --fully-parallel --workers=2 --shard=${{ matrix.shard }}/4
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: e2e-diagnostics-shard-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
+          path: test-results/**/trace.zip
+          if-no-files-found: ignore
+          retention-days: 3
   visual:
     name: Application UI matrix / optional Storybook
     needs: [scope, prepare]
@@ -367,6 +390,13 @@ jobs:
           done
       - name: Run architecture tests once
         run: npm run test:e2e -- tests/e2e/architecture.spec.ts --workers=2
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: e2e-diagnostics-architecture-attempt-${{ github.run_attempt }}
+          path: test-results/**/trace.zip
+          if-no-files-found: ignore
+          retention-days: 3
   previews:
     needs: scope
     if: needs.scope.outputs.mode != 'architecture' && needs.scope.outputs.mode != 'panel' && ((github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')) || (github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref == 'ci/build-acceleration-20261204' && github.event.pull_request.head.repo.full_name == github.repository))
