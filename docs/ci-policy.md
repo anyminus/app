@@ -1,3 +1,6 @@
+## Надёжность CI/CD — P0 (решение владельца 06.12.2026)
+Комплексный аудит устойчивости сборок и устранение повторяемых инфраструктурных и тестовых сбоев — отдельный приоритет. План и критерии приёмки: docs/design-roadmap.md. Валидация YAML и конфигурации до push в доступной среде обязательна, без отдельного облачного preflight. Исправление синтаксиса #687 продолжает ту же разовую санкционированную публикацию Stories; исключение не переносить на обычные последующие сборки.
+
 ## E2E resilience and one-build incident exception — owner decision 2026-12-06
 Keep four non-overlapping full E2E shards with two workers each. Functional Playwright checks (full, targeted and architecture) receive one retry in CI on a fresh worker, zero locally by default. Report flaky results in the Playwright list/GitHub reporter and retain retry traces for three days in attempt-specific artifacts; no extra workflow or rebuild. A second failure still blocks the applicable gate. Do not suppress repeated failures or weaken assertions; diagnose them using the trace. Visual baseline gates remain unchanged.
 

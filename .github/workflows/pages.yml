@@ -261,7 +261,8 @@ jobs:
       - name: Run E2E shard ${{ matrix.shard }}/4
         if: needs.scope.outputs.mode == 'full'
         env:
-          SKIP_LEGACY_HISTORY_ONCE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, 'Temporary-E2E-Exception: legacy-history-686') && 'true' || 'false' }}
+          SKIP_LEGACY_HISTORY_ONCE: >-
+            ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, 'Temporary-E2E-Exception: legacy-history-686') && 'true' || 'false' }}
         shell: bash
         run: |
           exclude='architecture\.spec\.ts'

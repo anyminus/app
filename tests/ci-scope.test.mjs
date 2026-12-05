@@ -83,7 +83,7 @@ test('E2E retry is bounded and the owner-approved history exception is limited t
  const config=readFileSync(new URL('../playwright.config.ts',import.meta.url),'utf8');
  assert.match(config,/retries:process\.env\.CI\?1:0/);
  assert.match(config,/on-first-retry/);
- assert.match(workflow,/SKIP_LEGACY_HISTORY_ONCE:.*github\.event_name == 'push'.*github\.ref == 'refs\/heads\/main'.*Temporary-E2E-Exception: legacy-history-686/);
+ assert.match(workflow,/SKIP_LEGACY_HISTORY_ONCE: >-\s+\$\{\{ github\.event_name == 'push'.*github\.ref == 'refs\/heads\/main'.*Temporary-E2E-Exception: legacy-history-686/);
  const excluded=/performance-history\.spec\.ts.*legacy history IDs remain visible without fabricated dates/;
  assert.equal(excluded.test('performance-history.spec.ts:11:1 › legacy history IDs remain visible without fabricated dates'),true);
  assert.equal(excluded.test('performance-history.spec.ts:2:1 › repeated karaoke sessions create distinct history rows'),false);

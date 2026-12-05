@@ -1,3 +1,13 @@
+## P0 — Надёжность CI/CD (решение владельца 06.12.2026)
+Статус: запланировано; retry внедряется, CI ещё не подтверждён.
+- [ ] Разобрать последние ошибки по первопричинам: код, тест, браузер/runner, сеть, зависимости, YAML, артефакты и публикация. Инциденты #685 (OIDC 401), #686 (повторное закрытие браузера в тесте истории), #687 (ошибка конфигурации workflow).
+- [ ] Устранить повторяемый сбой legacy history и восстановить обязательное покрытие. Изолировать фикстуры, проверить ресурсы runner и trace.
+- [ ] Проверять YAML, выражения Actions, конфиги и зависимости до push доступными локальными средствами, без отдельного облачного preflight. Обеспечить воспроизводимые версии и кеши.
+- [ ] Пересмотреть Ultra Fast / Smart / Full, распределение тестов, повтор только упавшего теста, provenance и повторное использование артефактов без ослабления gates.
+- [ ] Разделить фактическую выкладку Pages и доставку уведомления WebSocket, устранить OIDC 401 без ослабления авторизации.
+- [ ] Оценивать по существующим сборкам P50/P95 времени публикации, долю успехов с первой попытки, flaky и инфраструктурные ошибки. Цель: десять последовательных штатных публикаций без необъяснённых блокировок; без платных ресурсов и отдельных мониторинговых workflows.
+Регламент: [ci-policy.md](ci-policy.md). Не считать выполненным до подтверждения CI и production.
+
 ## Search query lifecycle — owner decision 2026-12-05 (0.8.8)
 
 Search is a transient input, not a persisted page state. Leaving Search for any other route clears the active query and results; return via tabs, browser history or native Back opens an empty, focused field with existing recent searches. Selecting a recent search explicitly replays it. Opening a song or artist leaves Search; in-place actions (favorite, share, original preview, same-tab focus) do not. This supersedes the earlier expectation that returning to Search automatically restores the previous query/results; other route scroll offsets and navigation ancestry are unchanged. UX: a clean entry avoids stale context, while history retains deliberate access to previous searches. No layout, localization, playback or account changes. Implementation and regression expectations updated; CI and physical-device acceptance pending.
