@@ -42,11 +42,13 @@ test('shared link recovers from a transient auth gateway error',async({page})=>{
 
 import {readFileSync} from 'node:fs';
 import {buildVersion} from '../../src/build-version.mjs';
+import type {WebSocketRoute} from '@playwright/test';
 const pkg=JSON.parse(readFileSync(new URL('../../package.json',import.meta.url),'utf8'));
 const appVersion=buildVersion(pkg.version,process.env.GITHUB_RUN_NUMBER,process.env.GITHUB_RUN_ATTEMPT);
 test('home and profile display the package version',async({page})=>{await mockApi(page);await page.goto('/#/home');await expect(page.locator('.brand-header .app-version')).toHaveText('v'+appVersion);await page.getByRole('navigation').getByRole('button',{name:'Профиль',exact:true}).click();await expect(page.getByText('ANYMINUS '+appVersion,{exact:true})).toBeVisible()});
 
 test('published release notice is global, does not reload automatically, and supports later or explicit reload',async({page})=>{
+ test.skip(process.env.VITE_APP_UPDATE_SOCKET_REQUIRED==='true','Legacy handoff is deliberately disabled in socket-only rollout');
  await mockApi(page);let published=appVersion;let requests=0;
  await page.route(/\/version\.json(?:\?|$)/,r=>{requests++;return r.fulfill({json:{schemaVersion:1,version:published,highlights:['Новый темп','Переход к артисту']}})});
  await page.goto('/#/home');const notice=page.getByRole('complementary',{name:'Уведомление об обновлении'});await expect.poll(()=>requests).toBeGreaterThan(0);await expect(notice).toHaveCount(0);
@@ -56,6 +58,32 @@ test('published release notice is global, does not reload automatically, and sup
  await notice.getByRole('button',{name:'Позже'}).click();await expect(notice).toHaveCount(0);
  published='999.2.0';await page.waitForTimeout(3100);await page.evaluate(()=>window.dispatchEvent(new Event('online')));await expect(notice).toContainText('v999.2.0');
  published=appVersion;await Promise.all([page.waitForEvent('load'),notice.getByRole('button',{name:'Обновить страницу'}).click()]);await expect(page).toHaveURL(/#\/track\/101$/);await expect(notice).toHaveCount(0);
+});
+test('release socket replays a verified snapshot, replaces HTTP checking, and never reloads automatically',async({page})=>{
+ test.skip(pkg.anyminusChannel!=='production','Production release announcements are not shown on other channels');
+ await mockApi(page);let gets=0,connected:WebSocketRoute|null=null;let opens=0;
+ await page.route(/\/version\.json(?:\?|$)/,r=>{gets++;return r.fulfill({json:{schemaVersion:1,version:appVersion}})});
+ await page.route(/^https:\/\/[^/]+\/demo\/notifications\/ticket$/,r=>{
+  const req=r.request(),headers={'Access-Control-Allow-Origin':req.headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'content-type','Access-Control-Allow-Methods':'POST, OPTIONS'};
+  if(req.method()==='OPTIONS')return r.fulfill({status:204,headers});
+  expect(req.headers().authorization).toBeUndefined();
+  expect(req.postDataJSON()).toEqual({trackIds:[],appUpdates:true});
+  return r.fulfill({json:{ticket:'public.fixture'},headers});
+ });
+ await page.routeWebSocket(/^wss:\/\/[^/]+\/demo\/notifications\/ws$/,socket=>{
+  opens++;connected=socket;socket.send(JSON.stringify({v:1,type:'subscribed'}));
+  socket.send(JSON.stringify({v:1,type:'app.updated',version:appVersion}));
+  socket.onMessage(data=>{if(data==='ping')socket.send('pong')});
+ });
+ await page.goto('/#/home');await expect.poll(()=>opens).toBe(1);
+ const notice=page.getByRole('complementary',{name:'Уведомление об обновлении'});
+ await expect(notice).toHaveCount(0);
+ (connected as WebSocketRoute|null)?.send(JSON.stringify({v:1,type:'app.updated',version:'999.1.0',highlights:['Новый темп']}));
+ await expect(notice).toContainText('v999.1.0');
+ await expect(notice).toContainText('Новый темп');await expect(page).toHaveURL(/#\/home$/);
+ const before=gets;await page.waitForTimeout(3200);await page.evaluate(()=>{window.dispatchEvent(new Event('focus'));window.dispatchEvent(new Event('online'))});
+ await expect(notice).toBeVisible();await page.waitForTimeout(400);expect(gets).toBe(before);expect(opens).toBe(1);
+ await notice.getByRole('button',{name:'Позже'}).click();await expect(notice).toHaveCount(0);
 });
 test('built Pages artifact exposes exactly its packaged version',async({request})=>{const r=await request.get('/version.json');expect(r.ok()).toBeTruthy();const manifest=await r.json();expect(manifest).toMatchObject({schemaVersion:1,version:appVersion});expect(manifest.highlights.length).toBeLessThanOrEqual(2)});
 

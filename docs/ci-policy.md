@@ -98,3 +98,13 @@ Pure editorial changes confined to the classifier's existing Markdown allowlist,
 
 ## Removal of separate preflight (owner decision, 2026-12-04)
 The independent visual reference inventory step in prepare and the --preflight mode are removed. E2E, visual/UI contract, architecture and candidate packaging start from the same immutable dist without a separate baseline download in prepare. The visual job downloads the pinned trusted baseline once, validates the same inventory and then performs the existing approved capture/comparison. No tests, security gates, screenshot tolerances, device or scope rules are removed. Local targeted diagnostic commands may be used when necessary, not as a required duplicate stage. Panel artifact validation is performed by its normal scoped CI, not a separate development build. Workflow changes retain ordinary full verification; no experimental build, VPS or manual dispatch. This supersedes older references to mandatory preflight in documentation.
+
+### App update publication through the notification socket
+
+Full production Pages only: deploy the existing artifact, run the exact live HTML/version/asset smoke, then optionally post that verified version to the fixed API Worker. One normal build, no second build or formal release. Panel, architecture and preview jobs do not send announcements. Worker re-verifies the canonical manifest and persists the latest monotonic snapshot for reconnect.
+
+1. Deploy the matching Core Worker first. The production Pages smoke job uses a short-lived, workflow-bound GitHub Actions identity token; never persist it in compiled assets or logs.
+2. A verified full production app build announces its exact version only after the existing smoke passes. Confirm the live event and replay on reconnect. A client stops its version timer only after a snapshot at least as recent as its own build.
+3. After live smoke and device acceptance, optionally set the strict socket-only rollout flag. If an announcement fails, rerun only the smoke job for an exact still-live artifact. Keep the canonical manifest for deployment verification. Panel, architecture and previews do not announce.
+
+The separate generation safety socket and order status safety checks are not changed by this release-only rollout. Cloudflare Pages mirror and Telegram hostname failover are separate: no hosting change until mirror artifact parity, CORS/storage/Telegram auth acceptance, an independent stable routing origin, and approved health policy are in place. A Cloudflare-hosted router alone is not independent during a Cloudflare outage.

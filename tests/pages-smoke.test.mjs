@@ -10,3 +10,17 @@ test('smoke verifies candidate bytes and accepts a retry of the original artifac
  await assert.rejects(verifyProduction(local,remote({}),'11','1'));
  assert.throws(()=>entryAssets('<script src="./assets/index.js"></script>'));
 });
+
+test('publisher identity is requested only from the runtime endpoint for the release audience',async()=>{
+ const {pagesPublisherToken}=await import('../scripts/pages-smoke.mjs');
+ const environment={ACTIONS_ID_TOKEN_REQUEST_URL:'https://oidc.example/token?runtime=1',ACTIONS_ID_TOKEN_REQUEST_TOKEN:'redacted-fixture'};
+ const token=await pagesPublisherToken(environment,async(url,init)=>{
+  assert.equal(url.searchParams.get('audience'),'anyminus:production-pages-update:v1');
+  assert.equal(url.searchParams.get('runtime'),'1');
+  assert.equal(init.headers.authorization,'Bearer redacted-fixture');
+  assert.equal(init.redirect,'error');
+  return Response.json({value:'test.signed.claims'});
+ });
+ assert.equal(token,'test.signed.claims');
+ await assert.rejects(pagesPublisherToken({},()=>{throw Error('must not fetch')}),/credentials unavailable/);
+});

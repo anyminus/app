@@ -696,3 +696,24 @@ test('Spotlight wraps only validated song links, keeping non-song Telegram links
  }
  for(const url of [plainShareUrl(),trackedShareUrl(code),'https://other.invalid/?startapp=track_101',plain+'&mode=fullscreen'])assert.equal(songShareLink(url),url);
 });
+test('release socket snapshots validate version and ignore unrelated frames',async()=>{
+ const {releaseSocketManifest}=await import('../src/release-version.mjs');
+ assert.equal(releaseSocketManifest({v:2,type:'app.updated',version:'0.8.8+15.2'}),null);
+ assert.equal(releaseSocketManifest({v:1,type:'karaoke.ready',version:'0.8.8+15.2'}),null);
+ assert.equal(releaseSocketManifest({v:1,type:'app.updated',version:'0.8.8-experimental'}),null);
+ assert.deepEqual(releaseSocketManifest({v:1,type:'app.updated',version:'0.8.8+15.2',highlights:[' one ','two','ignored']}),{schemaVersion:1,version:'0.8.8+15.2',highlights:['one','two']});
+});
+test('Pages publisher posts only one verified version to a fixed endpoint and verifies its receipt',async()=>{
+ const {announcePublishedBuild}=await import('../scripts/pages-smoke.mjs');
+ const token='x'.repeat(32),version='0.8.8+15.2';let called=0;
+ await announcePublishedBuild(version,token,async(url,init)=>{
+  called++;
+  assert.equal(url,'https://anyminus-demo-search-dev.demo-search.workers.dev/demo/notifications/app-update');
+  assert.equal(init.method,'POST');assert.equal(init.redirect,'error');
+  assert.equal(init.headers.authorization,'Bearer '+token);assert.deepEqual(JSON.parse(init.body),{version});
+  return Response.json({published:true,version});
+ });
+ assert.equal(called,1);
+ await assert.rejects(announcePublishedBuild(version,'',()=>{throw Error('must not fetch')}),/credential missing/);
+ await assert.rejects(announcePublishedBuild(version,token,()=>Promise.resolve(Response.json({published:true,version:'0.8.8+15.1'}))),/did not acknowledge/);
+});

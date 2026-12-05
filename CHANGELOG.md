@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Announce verified Mini App updates through the existing notifications WebSocket and replay the latest build on reconnect. Keep the version-check fallback until the tab confirms a current server snapshot. Do not interrupt playback or recording with an automatic reload.
+
 - Introduce conservative automatic Ultra Fast/Smart CI scopes against a fully verified production ancestor, four full E2E shards, Chromium caching and post-deploy version/asset smoke checks. Full fallback for unproven changes; automatic rollback not yet enabled.
 
 - Clear the active search query on leaving the Search page (including opening songs/artists, switching tabs or returning through navigation); preserve recent searches and same-page actions. Regression tests updated; CI/device verification pending.
