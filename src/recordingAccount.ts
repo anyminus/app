@@ -2,7 +2,9 @@ import {useEffect,useRef,useState} from 'react';
 import {api} from './catalog';
 import {defaultVoiceEffects,type RecordingLevels,type VoiceEffects,type SyncSettings} from './recordingSync';
 export type RecordingAudioProfile={levels:RecordingLevels;effects:VoiceEffects;sync:SyncSettings;carplaySync:SyncSettings;monitorBoost:boolean;smart:{enabled:boolean;offsetDb:number};smartLatency:boolean;hifi:'standard'|'rebuild'|'stream'|'auto'|'reset';mastering:boolean;vocalMonitorVolume:number;vocalMonitorPreferred:boolean;maskEnabled:boolean;includeLyrics:boolean};
-export const recordingDefaults:RecordingAudioProfile={levels:{music:70,voice:100},effects:{...defaultVoiceEffects},sync:{mode:'auto',manualMs:150},carplaySync:{mode:'auto',manualMs:300},monitorBoost:false,smart:{enabled:true,offsetDb:2},smartLatency:false,hifi:'standard',mastering:false,vocalMonitorVolume:25,vocalMonitorPreferred:false,maskEnabled:true,includeLyrics:true};
+// Owner decision: temporarily disable face masks for every recording. Keep the implementation and stored preference for restoration.
+export const VIDEO_MASK_ENABLED: boolean = false;
+export const recordingDefaults:RecordingAudioProfile={levels:{music:70,voice:100},effects:{...defaultVoiceEffects},sync:{mode:'auto',manualMs:150},carplaySync:{mode:'auto',manualMs:300},monitorBoost:false,smart:{enabled:true,offsetDb:2},smartLatency:false,hifi:'standard',mastering:false,vocalMonitorVolume:25,vocalMonitorPreferred:false,maskEnabled:false,includeLyrics:true};
 type Patch=Partial<RecordingAudioProfile>;
 type Cache={settings:Patch;pending:Patch};
 type Status='guest'|'loading'|'saving'|'saved'|'local';
@@ -28,9 +30,9 @@ async function flush(id:string,q:Queue){
  if(Object.keys(q.cache.pending).length)schedule(id,q);
 }
 export function readAccountRecording(token:string|null|undefined):RecordingAudioProfile|null{
- if(!token)return null;const entry=queue(token);const value={...recordingDefaults,...entry?.q.cache.settings,...entry?.q.cache.pending};return {...value,maskEnabled:value.maskEnabled!==false,includeLyrics:value.includeLyrics!==false};
+ if(!token)return null;const entry=queue(token);const value={...recordingDefaults,...entry?.q.cache.settings,...entry?.q.cache.pending};return {...value,maskEnabled:VIDEO_MASK_ENABLED&&value.maskEnabled===true,includeLyrics:value.includeLyrics!==false};
 }
-export function readGuestVideoOptions(){try{const x=JSON.parse(localStorage.getItem('anyminus:recording-video-options-v1')??'null');return {maskEnabled:x?.maskEnabled!==false,includeLyrics:x?.includeLyrics!==false}}catch{return {maskEnabled:true,includeLyrics:true}}}
+export function readGuestVideoOptions(){try{const x=JSON.parse(localStorage.getItem('anyminus:recording-video-options-v1')??'null');return {maskEnabled:VIDEO_MASK_ENABLED&&x?.maskEnabled===true,includeLyrics:x?.includeLyrics!==false}}catch{return {maskEnabled:false,includeLyrics:true}}}
 export function saveGuestVideoOptions(value:{maskEnabled?:boolean;includeLyrics?:boolean}){try{localStorage.setItem('anyminus:recording-video-options-v1',JSON.stringify({...readGuestVideoOptions(),...value}))}catch{}}
 export function readGuestMonitor(){try{const x=JSON.parse(localStorage.getItem('anyminus:recording-monitor-v1')??'null');return {volume:typeof x?.volume==='number'&&Number.isFinite(x.volume)?Math.max(0,Math.min(100,Math.round(x.volume))):25,preferred:x?.preferred===true}}catch{return {volume:25,preferred:false}}}
 export function saveGuestMonitor(volume:number,preferred:boolean){try{localStorage.setItem('anyminus:recording-monitor-v1',JSON.stringify({volume,preferred}))}catch{}}
@@ -49,7 +51,7 @@ export function useRecordingAccount(token:string|null|undefined,hydrate:(value:R
     const response=await api.recordingAudioPreferences(token,null,controller.signal);
     if(!active)return;if(!response?.settings||typeof response.settings!=='object')throw Error('Invalid preferences');
     if(q.version===version)q.cache.settings={maskEnabled:q.cache.settings.maskEnabled,includeLyrics:q.cache.settings.includeLyrics,...response.settings,...q.cache.pending};
-    write(id,q.cache);hydrateRef.current({...recordingDefaults,...q.cache.settings,maskEnabled:q.cache.settings.maskEnabled!==false,includeLyrics:q.cache.settings.includeLyrics!==false});
+    write(id,q.cache);hydrateRef.current({...recordingDefaults,...q.cache.settings,maskEnabled:VIDEO_MASK_ENABLED&&q.cache.settings.maskEnabled===true,includeLyrics:q.cache.settings.includeLyrics!==false});
     setStatus(Object.keys(q.cache.pending).length?'saving':'saved');
     if(Object.keys(q.cache.pending).length)schedule(id,q);
    }catch{if(active){setStatus('local');if(Object.keys(q.cache.pending).length)schedule(id,q)}}finally{clearTimeout(timer)}};
