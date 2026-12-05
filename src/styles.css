@@ -708,3 +708,9 @@ html:has(.app[data-channel="experimental"])::after{content:"";position:fixed;top
 
 /* Ready inbox reuses ordinary catalog rows, artwork and touch targets. */
 .ds-notification-list.ready-song-list{gap:0}.ready-song-list .ready-list-number{flex:none;width:2.4ch;text-align:right;font-size:12px;line-height:1.4;color:var(--muted);font-variant-numeric:tabular-nums}.ready-song-list .history-performed-at{max-width:100%;overflow-wrap:anywhere}.ready-song-list .track-row:last-child{border-bottom:0}
+
+
+/* One 9:16 camera composition on every screen. Keep the existing controls
+   accessible even on narrow phones; desktop controls stay around the portrait frame. */
+.karaoke-screen:has(.video-capture-panel) .video-capture-panel .video-karaoke-preview{inset:50% auto auto 50%;width:min(100vw,56.25dvh);height:min(100dvh,177.7777778vw);aspect-ratio:9/16;transform:translate(-50%,-50%);background:#101019}
+@media(orientation:landscape){.karaoke-screen:has(.video-capture-panel){width:min(100vw,max(360px,56.25dvh));left:0;right:0;margin-inline:auto;column-gap:0}}
