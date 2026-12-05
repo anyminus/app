@@ -78,7 +78,18 @@ export async function announcePublishedBuild(version,token,fetcher=fetch){
  const target=new URL('app-update',notifications).href;
  const response=await fetcher(target,{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),
   headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({version})});
- if(!response.ok)throw Error('Release socket publication HTTP '+response.status);
+ if(!response.ok){
+  // Only fixed server categories may enter CI logs; never print raw response or credentials.
+  const allowed=new Set(['authentication_required','pages_oidc_keys_unavailable','publisher_keys_unavailable','pages_oidc_signature_invalid','app_update_manifest_unavailable','app_update_manifest_invalid','app_update_manifest_mismatch','notifications_unavailable','app_update_publication_failed','rate_limited']);
+  let code='';
+  try{
+   const body=await response.json();
+   if(allowed.has(body?.error?.code))code=body.error.code;
+   else if(allowed.has(body?.error))code=body.error;
+   else if(allowed.has(body?.code))code=body.code;
+  }catch{/* Non-JSON errors are reported by status only. */}
+  throw Error('Release socket publication HTTP '+response.status+(code?' ('+code+')':''));
+ }
  const result=await response.json();
  if(result?.published!==true||result.version!==version)throw Error('Release socket did not acknowledge verified build');
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {verifyProduction,entryAssets,observePublishedBuild} from '../scripts/pages-smoke.mjs';
+import {verifyProduction,entryAssets,observePublishedBuild,announcePublishedBuild} from '../scripts/pages-smoke.mjs';
 const files={'version.json':JSON.stringify({version:'0.8.8+10.1',channel:'production'}),'index.html':'<script src="./assets/index-a.js"></script><link href="./assets/index-b.css">','./assets/index-a.js':'js','./assets/index-b.css':'css'};
 const local=p=>Buffer.from(files[p]);
 const remote=overrides=>async p=>Buffer.from(overrides[p]??files[p]);
@@ -59,4 +59,14 @@ test('release observer rejects malformed or oversized tickets before opening a s
  for(const ticket of ['a\\w.b','a.b\n','a..b','a.b.c','.b','a.','a.b=','a.'+'x'.repeat(2200)]){
   await assert.rejects(observePublishedBuild('0.8.8+100.1',{Socket:NeverSocket,fetcher:async()=>Response.json({ticket})}),/Invalid release observer ticket/);
  }
+});
+
+test('release publication reports safe Worker failure categories without leaking response data',async()=>{
+ const version='0.8.8+100.1',token='t'.repeat(40);
+ for(const code of ['pages_oidc_keys_unavailable','app_update_manifest_unavailable','notifications_unavailable']){
+  await assert.rejects(announcePublishedBuild(version,token,async()=>Response.json({error:{code,retryable:true},detail:'secret fixture'},{status:503})),error=>error.message==='Release socket publication HTTP 503 ('+code+')');
+ }
+ await assert.rejects(announcePublishedBuild(version,token,async()=>Response.json({error:'secret fixture'},{status:503})),error=>error.message==='Release socket publication HTTP 503');
+ await assert.rejects(announcePublishedBuild(version,token,async()=>new Response('secret fixture',{status:502})),error=>error.message==='Release socket publication HTTP 502');
+ await announcePublishedBuild(version,token,async()=>Response.json({published:true,version}));
 });
