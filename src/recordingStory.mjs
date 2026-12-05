@@ -8,6 +8,13 @@ export function storyVideoPlan(duration,width){
  return {width:Math.max(2,Math.floor(Math.min(width,maxWidth)/2)*2),videoBitrate,audioBitrate};
 }
 export function nativeRecordingStorySupported(native){try{return typeof native?.shareToStory==='function'&&native.isVersionAtLeast?.('7.8')!==false}catch{return false}}
+// UI eligibility only; Telegram remains authoritative and launch data is a snapshot.
+export function recordingStoryPremium(native){
+ try{
+  const user=native?.initDataUnsafe?.user??JSON.parse(new URLSearchParams(native?.initData||'').get('user')||'null');
+  return user?.is_premium===true;
+ }catch{return false}
+}
 export function normalizeRecordingStory(value,origin,now=Date.now()){
  try{
   const u=new URL(value?.url),match=/^\/v1\/recording-story\/media\/(\d{13})-[a-f0-9]{32}\.mp4$/.exec(u.pathname);
@@ -15,7 +22,7 @@ export function normalizeRecordingStory(value,origin,now=Date.now()){
  }catch{return null}
 }
 export function requestRecordingStory(native,value,origin,link,now=Date.now()){
- if(!nativeRecordingStorySupported(native))return false;
+ if(!nativeRecordingStorySupported(native)||!recordingStoryPremium(native))return false;
  const media=normalizeRecordingStory(value,origin,now);if(!media)return false;
  try{
   const url=new URL(link),start=url.searchParams.get('startapp');

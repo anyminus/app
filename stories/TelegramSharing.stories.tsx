@@ -31,3 +31,5 @@ export const PersonalRecordingResult:StoryObj<typeof meta>={...ShareInviteTracke
 export const PersonalRecordingResultAdmin:StoryObj<typeof meta>={...ShareInviteTracked,render:()=><ResultScreenExample admin/>};
 
 export const PersonalRecordingTransfer:StoryObj<typeof meta>={...ShareInviteTracked,render:()=><div style={{position:'relative',height:760}}><RecordingResultScreen url="" filename="fixture.mp4" mini admin={false} busy={false} storyBusy storyProgress={68} storyStage="Загружаем видео…" hint="" onClose={()=>{}} onAdmin={()=>{}} onSave={()=>{}} onShare={()=>{}} onStory={()=>{}} onCancelStory={()=>{}}/></div>};
+
+export const PersonalRecordingWithoutPremium:StoryObj<typeof meta>={...ShareInviteTracked,render:()=><div style={{position:'relative',height:760}}><RecordingResultScreen url="" filename="fixture.mp4" mini admin={false} busy={false} storyBusy={false} storyPremiumBlocked storyHint="Функция доступна только с подпиской Telegram Premium." hint="" onClose={()=>{}} onAdmin={()=>{}} onSave={()=>{}} onShare={()=>{}} onStory={()=>{}} onDismissStoryHint={()=>{}}/></div>};
