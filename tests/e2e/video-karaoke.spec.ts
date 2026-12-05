@@ -35,8 +35,9 @@ test('fullscreen video capture keeps controls above camera and exports a file',a
  expect(await page.evaluate(async u=>(await (await fetch(u!)).blob()).size,href)).toBeGreaterThan(1000);
  // A guest can invite friends to sing the same song without uploading the recording.
  await page.locator('.video-result-actions').getByRole('button',{name:'Поделиться песней',exact:true}).click();
- const invitation=page.getByRole('dialog',{name:'Поделиться приложением'});
- await expect(invitation.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue('https://t.me/anyminusbot?startapp=track_101');
+ const invitation=page.getByRole('dialog',{name:'Поделиться песней'});
+ await expect(invitation.locator('[data-share-template="spotlight"]')).toBeVisible();
+ await expect(invitation.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue('https://anyminus-demo-search-dev.demo-search.workers.dev/share/song?start=track_101');
  await invitation.getByRole('button',{name:'Закрыть',exact:true}).click();
  await expect(invitation).toHaveCount(0);await expect(save).toHaveAttribute('href',href!);
  await expect(page.getByLabel('Предпросмотр камеры')).toHaveCount(0);

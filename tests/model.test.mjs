@@ -654,3 +654,13 @@ test('ready inbox sorts by completion, never labels request time as ready time',
  const newer={'102':{...a,requestedAt:500,readyAt:undefined}};
  assert.equal(JSON.parse(mergeKaraokeOrders(JSON.stringify(local),JSON.stringify(local),JSON.stringify(newer)))['102'].readyAt,undefined);
 });
+
+import {songShareLink} from '../src/shareReferral.mjs';
+test('song preview link preserves plain and attributed public start tokens including settings and time',()=>{
+ const code='0123456789abcdef0123456789abcdef',origin='https://anyminus-demo-search-dev.demo-search.workers.dev';
+ const direct=miniAppShareUrl('/track/520?t=93'),start=new URL(direct).searchParams.get('startapp');
+ const tracked=trackedShareUrl(code,'520',start);
+ for(const source of [direct,tracked,plainShareUrl('520')]){const preview=new URL(songShareLink(source));assert.equal(preview.origin,origin);assert.equal(preview.pathname,'/share/song');assert.equal(preview.searchParams.get('start'),new URL(source).searchParams.get('startapp'));}
+ assert.equal(miniAppStartPath(new URL(songShareLink(tracked)).searchParams.get('start')),'/track/520?t=93');
+ for(const source of [plainShareUrl(),trackedShareUrl(code),miniAppShareUrl(artistPath('Artist')), 'https://evil.invalid/?startapp=track_520'])assert.equal(songShareLink(source),source);
+});

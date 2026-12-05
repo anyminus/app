@@ -17,6 +17,19 @@ export function trackedShareUrl(code,trackId=null,navigation=null){
 }
 /** @param {string|null} [trackId] @param {string|null} [navigation] */
 export function plainShareUrl(trackId=null,navigation=null){const route=parseShareNavigation(navigation);if(route&&route.trackId===trackId)return 'https://t.me/anyminusbot?startapp='+navigation;return trackId&&/^\d{1,20}$/.test(trackId)?'https://t.me/anyminusbot?startapp=track_'+trackId:plainAppShareUrl;}
+/** Public song preview links wrap only a validated Telegram song start token. App and artist invitations remain unchanged.
+ * @param {string|null} url @returns {string|null}
+ */
+export function songShareLink(url){
+ if(!url)return null;
+ try{
+  const u=new URL(url),start=u.searchParams.get('startapp');
+  if(u.origin!=='https://t.me'||u.pathname!=='/anyminusbot'||u.searchParams.size!==1||u.username||u.password||u.hash||!start||start.length>512)return url;
+  const tracked=parseTrackedShareStart(start),route=parseShareNavigation(start);
+  if(!tracked?.trackId&&!/^track_\d{1,20}$/.test(start)&&route?.kind!=='track')return url;
+  return 'https://anyminus-demo-search-dev.demo-search.workers.dev/share/song?start='+encodeURIComponent(start);
+ }catch{return url}
+}
 /** @param {any} value @param {string|null} [trackId] @param {number} [now] @param {string|null} [navigation] */
 export function normalizePreparedShare(value,trackId=null,now=Date.now(),navigation=null){
  if(!value||typeof value.code!=='string')return null;
