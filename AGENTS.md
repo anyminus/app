@@ -1,4 +1,8 @@
 
+## Friendly Stories waiting feedback — owner decision 2026-12-06
+Use friendly localized phase-specific waiting phrases with gentle fading, reduced-motion support, and actual progress only. After native Story editor request show waiting feedback, never claim publication, then manual retry/save guidance after 24 seconds. Keep local Save/Share and cancellation available. No automatic retry or recording pipeline change. See docs/telegram-sharing.md.
+
+
 ## Personal recording Stories — Telegram Premium (owner decision 2026-12-06)
 Keep the result-screen Stories button visible but visually inactive for Mini App users without explicit Telegram Premium; tap opens localized contextual help. Recheck before preparing/uploading media and before the native editor; do not start a transfer for non-Premium/unknown users. Preserve Save/Share and existing video implementation. See docs/telegram-sharing.md. Client launch data is a snapshot; not a server authorization boundary. Full CI for this mixed UI/translation/video change.
 

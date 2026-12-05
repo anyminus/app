@@ -1,6 +1,17 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+"Готовим твоё выступление…":["Getting your performance ready…","Dein Auftritt wird vorbereitet…","Preparando tu actuación…","Ετοιμάζουμε την εμφάνισή σου…"],
+"Твой звёздный момент уже в пути!":["Your star moment is on its way!","Dein großer Moment ist unterwegs!","¡Tu momento estelar está en camino!","Η λαμπερή σου στιγμή είναι καθ’ οδόν!"],
+"Делаем видео лёгким, чтобы им было проще поделиться.":["Making your video easier to share.","Wir machen dein Video leichter zu teilen.","Hacemos que tu vídeo sea más fácil de compartir.","Κάνουμε το βίντεό σου πιο εύκολο στην κοινοποίηση."],
+"Готовим видео к выходу на сцену.":["Getting your video ready for the spotlight.","Wir bereiten dein Video für die Bühne vor.","Preparamos tu vídeo para salir al escenario.","Ετοιμάζουμε το βίντεό σου για τη σκηνή."],
+"Отправляем видео в Telegram…":["Sending your video for Telegram…","Dein Video wird für Telegram übertragen…","Enviando tu vídeo para Telegram…","Στέλνουμε το βίντεό σου για το Telegram…"],
+"Ещё немного, видео уже почти отправлено!":["Nearly there, your video is almost sent!","Noch ein bisschen, dein Video ist fast übertragen!","¡Un poquito más, tu vídeo está casi enviado!","Λίγο ακόμη, το βίντεό σου έχει σχεδόν σταλεί!"],
+"Осталось дождаться Telegram.":["Now we're waiting for Telegram.","Jetzt warten wir auf Telegram.","Ahora solo esperamos a Telegram.","Τώρα περιμένουμε το Telegram."],
+"Открываем Stories в Telegram…":["Opening Stories in Telegram…","Stories in Telegram werden geöffnet…","Abriendo Stories en Telegram…","Ανοίγουμε τα Stories στο Telegram…"],
+"Видео готово! Ждём Telegram.":["Your video is ready! Waiting for Telegram.","Dein Video ist fertig! Wir warten auf Telegram.","¡Tu vídeo está listo! Esperamos a Telegram.","Το βίντεό σου είναι έτοιμο! Περιμένουμε το Telegram."],
+"Твоё выступление заслуживает оваций!":["Your performance deserves applause!","Dein Auftritt verdient Applaus!","¡Tu actuación merece aplausos!","Η εμφάνισή σου αξίζει χειροκρότημα!"],
+"Telegram пока не открыл Stories? Попробуй ещё раз или сохрани видео.":["Still no Stories editor? Try again or save your video.","Stories noch nicht geöffnet? Versuche es erneut oder speichere dein Video.","¿Stories aún no se abre? Inténtalo de nuevo o guarda tu vídeo.","Δεν άνοιξαν ακόμη τα Stories; Δοκίμασε ξανά ή αποθήκευσε το βίντεό σου."],
 "Сжимаем видео…":["Compressing video…","Video wird komprimiert…","Comprimiendo vídeo…","Συμπίεση βίντεο…"],
 "Загружаем видео…":["Uploading video…","Video wird hochgeladen…","Subiendo vídeo…","Μεταφόρτωση βίντεο…"],
 "Отменить передачу":["Cancel transfer","Übertragung abbrechen","Cancelar transferencia","Ακύρωση μεταφοράς"],

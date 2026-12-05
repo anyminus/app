@@ -33,3 +33,12 @@ export function requestRecordingStory(native,value,origin,link,now=Date.now()){
   return true;
  }catch{return false}
 }
+
+// Friendly copy is tied to measured work, never a fabricated completion estimate.
+const storyWaitingCopy={prepare:["Готовим твоё выступление…","Готовим видео к выходу на сцену."],compress:["Делаем видео лёгким, чтобы им было проще поделиться.","Готовим видео к выходу на сцену."],upload:["Отправляем видео в Telegram…","Твой звёздный момент уже в пути!"],almost:["Ещё немного, видео уже почти отправлено!","Осталось дождаться Telegram."],editor:["Видео готово! Ждём Telegram.","Твоё выступление заслуживает оваций!","Осталось дождаться Telegram."]};
+export function storyWaitingMessage(stage,elapsedMs){
+ const elapsed=Math.max(0,Number.isFinite(elapsedMs)?elapsedMs:0);
+ if(stage==='editor'&&elapsed>=24000)return "Telegram пока не открыл Stories? Попробуй ещё раз или сохрани видео.";
+ const phrases=storyWaitingCopy[stage]??storyWaitingCopy.prepare;
+ return phrases[Math.floor(elapsed/4000)%phrases.length];
+}
