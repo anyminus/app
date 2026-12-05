@@ -728,3 +728,6 @@ html:has(.app[data-channel="experimental"])::after{content:"";position:fixed;top
 
 /* Friendly waiting copy uses the existing result status layout, with no fake progress. */
 .recording-story-waiting-line,.recording-story-progress>.recording-story-waiting-line{display:grid;place-items:center;text-align:center;min-height:2.8em;line-height:1.4;font-size:var(--am-font-body,14px);color:var(--muted);overflow-wrap:anywhere}.recording-story-waiting-line>span{animation:recording-story-waiting-fade 4s ease}.recording-story-editor-wait{display:grid;gap:4px;min-width:0}.recording-story-editor-wait .recording-story-waiting-line{color:var(--text)}.recording-story-waiting-line[data-settled=true]>span{animation:none}@keyframes recording-story-waiting-fade{0%{opacity:0;transform:translateY(3px)}12%,88%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-3px)}}@media(prefers-reduced-motion:reduce){.recording-story-waiting-line>span{animation:none}}
+
+/* Nonbreaking word groups; emergency wrapping protects narrow/large-text layouts. */
+.help-bubble-body p,.help-bubble-body strong,.help-bubble-body dd,.help-bubble-body dt,.recording-story-premium-bubble .help-bubble-body>span{min-width:0;overflow-wrap:anywhere;word-break:normal}

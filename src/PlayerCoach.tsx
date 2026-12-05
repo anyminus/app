@@ -1,3 +1,4 @@
+import {keepUiWords} from './titleTypography.mjs';
 import {useLayoutEffect,useRef,useState,type CSSProperties} from 'react';
 import {CircleHelp,ChevronLeft,X} from 'lucide-react';
 import {t as trUi} from './i18n.mjs';
@@ -87,9 +88,9 @@ export function PlayerCoach({hasCover,timed,pitchAvailable,mixerExpanded,onMixer
   {step&&position&&<aside ref={panel} className="player-coach-panel help-bubble" data-side={position.side} data-arrow={String(position.showArrow)} aria-label={trUi('Подсказки плеера')} data-step={step.id} style={{left:position.left,top:position.top,width:position.width,maxHeight:position.maxHeight,'--bubble-arrow':position.arrow+'px'} as CSSProperties}>
    <div className="help-bubble-tail" aria-hidden="true"/><div className="help-bubble-body">
    <div className="player-coach-heading"><span>{trUi('Подсказки плеера')} · {index+1}/{tour.length}</span><button type="button" aria-label={trUi('Закрыть подсказки')} onClick={close}><X size={18}/></button></div>
-   <strong>{trUi(step.title)}</strong><p role="status">{trUi(step.message)}</p>
+   <strong>{keepUiWords(trUi(step.title))}</strong><p role="status">{keepUiWords(trUi(step.message))}</p>
    <div className="player-coach-dots" aria-hidden="true">{tour.map((s,i)=><i key={s.id} className={i===index?'active':undefined}/>)}</div>
-   <div className="player-coach-actions">{index>0&&<button type="button" aria-label={trUi('Предыдущая подсказка')} onClick={()=>setIndex(n=>n-1)}><ChevronLeft size={20}/></button>}<button type="button" onClick={close}>{trUi('Пропустить обучение')}</button><button type="button" className="player-coach-next" onClick={()=>index===tour.length-1?close():setIndex(n=>n+1)}>{trUi(index===tour.length-1?'Завершить обучение':'Далее')}</button></div>
+   <div className="player-coach-actions">{index>0&&<button type="button" aria-label={trUi('Предыдущая подсказка')} onClick={()=>setIndex(n=>n-1)}><ChevronLeft size={20}/></button>}<button type="button" onClick={close}>{keepUiWords(trUi('Пропустить обучение'))}</button><button type="button" className="player-coach-next" onClick={()=>index===tour.length-1?close():setIndex(n=>n+1)}>{trUi(index===tour.length-1?'Завершить обучение':'Далее')}</button></div>
   </div></aside>}
  </div>
 }

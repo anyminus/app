@@ -395,7 +395,7 @@ test('avatar crop gestures clamp source boundaries and preserve pinch anchor',()
  const min=transformAvatarCrop(800,400,max,{x:0,y:0},{x:0,y:0},.001);assert.equal(min.zoom,1);
 });
 
-import {keepTitleWords} from '../src/titleTypography.mjs';
+import {keepTitleWords,keepUiWords} from '../src/titleTypography.mjs';
 test('title typography joins short words without changing visible spelling or punctuation',()=>{
  assert.equal(keepTitleWords('Король и Шут'),'Король и\u00a0Шут');
  assert.equal(keepTitleWords('Песня о любви'),'Песня о\u00a0любви');
@@ -718,7 +718,7 @@ test('Pages publisher posts only one verified version to a fixed endpoint and ve
  await assert.rejects(announcePublishedBuild(version,token,()=>Promise.resolve(Response.json({published:true,version:'0.8.8+15.1'}))),/did not acknowledge/);
 });
 
-import {normalizeRecordingStory,recordingStoryPremium,requestRecordingStory} from '../src/recordingStory.mjs';
+import {normalizeRecordingStory,recordingStoryPremium,recordingStoryAllowed,requestRecordingStory} from '../src/recordingStory.mjs';
 test('personal story media is bounded to the API origin, expires, and uses a tracked widget without reporting publication',()=>{const now=1796490000000,origin='https://example.test',expiresAt=now+900000,media={url:origin+'/v1/recording-story/media/'+expiresAt+'-0123456789abcdef0123456789abcdef.mp4',expiresAt},link=trackedShareUrl('0123456789abcdef0123456789abcdef','101');assert.equal(normalizeRecordingStory(media,origin,now),media.url);assert.equal(normalizeRecordingStory({...media,url:media.url.replace(origin,'https://evil.test')},origin,now),null);assert.equal(normalizeRecordingStory(media,origin,expiresAt),null);assert.equal(normalizeRecordingStory({...media,url:media.url+'?x=1'},origin,now),null);const calls=[];const native={initDataUnsafe:{user:{is_premium:true}},isVersionAtLeast:()=>true,shareToStory:(...args)=>calls.push(args)};assert.equal(requestRecordingStory({...native,initDataUnsafe:{user:{}}},media,origin,link,now),false);assert.equal(calls.length,0);assert.equal(requestRecordingStory(native,media,origin,link,now),true);assert.deepEqual(calls,[[media.url,{text:'AnyMinus Karaoke\n'+link,widget_link:{url:link,name:'Спеть караоке'}}]]);assert.equal(requestRecordingStory(native,media,origin,'https://t.me/anyminusbot?startapp=track_101',now),false);assert.equal(calls.length,1);});
 
 import {storyVideoPlan} from '../src/recordingStory.mjs';
@@ -728,3 +728,9 @@ test('recording Stories requires explicit Telegram Premium and fails closed on a
 
 import {storyWaitingMessage} from '../src/recordingStory.mjs';
 test('friendly Stories waiting copy changes every four seconds and does not promise native publication',()=>{assert.equal(storyWaitingMessage('prepare',0),"Готовим твоё выступление…");assert.notEqual(storyWaitingMessage('compress',0),storyWaitingMessage('compress',4000));assert.equal(storyWaitingMessage('upload',0),"Отправляем видео в Telegram…");assert.equal(storyWaitingMessage('almost',0),"Ещё немного, видео уже почти отправлено!");assert.equal(storyWaitingMessage('editor',0),"Видео готово! Ждём Telegram.");assert.notEqual(storyWaitingMessage('editor',0),storyWaitingMessage('editor',4000));assert.equal(storyWaitingMessage('editor',24000),"Telegram пока не открыл Stories? Попробуй ещё раз или сохрани видео.");assert.equal(storyWaitingMessage('editor',60000),"Telegram пока не открыл Stories? Попробуй ещё раз или сохрани видео.");assert.equal(storyWaitingMessage('unknown',NaN),"Готовим твоё выступление…")});
+
+
+test('UI typography joins conjunctions and prepositions in five locales and preserves explicit line breaks',()=>{
+ for(const [raw,expected] of [['Функция доступна только с подпиской Telegram Premium.','Функция доступна только с\u00a0подпиской Telegram Premium.'],['И в лесу','И\u00a0в\u00a0лесу'],['Listen with headphones','Listen with\u00a0headphones'],['Musik für dich','Musik für\u00a0dich'],['Canta con amigos','Canta con\u00a0amigos'],['Μουσική για όλους','Μουσική για\u00a0όλους'],['Песня в\nлесу','Песня в\nлесу']]){assert.equal(keepUiWords(raw),expected);assert.equal(keepUiWords(expected),expected)}
+});
+test('only verified admin bypasses the Premium gate and uses native Story without a premium widget',()=>{const now=1796490000000,origin='https://example.test',expiresAt=now+900000,media={url:origin+'/v1/recording-story/media/'+expiresAt+'-0123456789abcdef0123456789abcdef.mp4',expiresAt},link=trackedShareUrl('0123456789abcdef0123456789abcdef','101');const calls=[],native={initDataUnsafe:{user:{is_premium:false}},isVersionAtLeast:()=>true,shareToStory:(...args)=>calls.push(args)};assert.equal(recordingStoryAllowed(native,false),false);assert.equal(recordingStoryAllowed(native,'true'),false);assert.equal(recordingStoryAllowed(native,true),true);assert.equal(requestRecordingStory(native,media,origin,link,now),false);assert.equal(requestRecordingStory(native,media,origin,link,now,true),true);assert.deepEqual(calls,[[media.url,{text:'AnyMinus Karaoke\n'+link}]]);assert.equal(requestRecordingStory({...native,isVersionAtLeast:()=>false},media,origin,link,now,true),false)});
