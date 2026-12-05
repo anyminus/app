@@ -1,10 +1,10 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {generationCooldownRemaining} from './generation-availability.mjs';
-type State={enabled:boolean;revision:number};
+type State={enabled:boolean;revision:number;reason?:'temporarily_unavailable'};
 function parse(value:unknown):State|null{
  if(!value||typeof value!=='object')return null;
  const x=value as Record<string,unknown>;
- return typeof x.enabled==='boolean'&&typeof x.revision==='number'&&Number.isSafeInteger(x.revision)&&x.revision>=0?{enabled:x.enabled,revision:x.revision}:null;
+ return typeof x.enabled==='boolean'&&typeof x.revision==='number'&&Number.isSafeInteger(x.revision)&&x.revision>=0?{enabled:x.enabled,revision:x.revision,...(x.reason==='temporarily_unavailable'?{reason:'temporarily_unavailable' as const}:{})}:null;
 }
 export function useGenerationControl(origin:string,read:(signal:AbortSignal)=>Promise<unknown>){
  const [state,setState]=useState<State|null>(null);
@@ -63,5 +63,5 @@ export function useGenerationControl(origin:string,read:(signal:AbortSignal)=>Pr
   document.addEventListener('visibilitychange',visible);window.addEventListener('focus',visible);window.addEventListener('online',visible);
   return()=>{stopped=true;trigger.current=()=>{};request?.abort();window.clearInterval(interval);document.removeEventListener('visibilitychange',visible);window.removeEventListener('focus',visible);window.removeEventListener('online',visible);try{socket?.close()}catch{}};
  },[origin,read]);
- return {enabled:state?.enabled===true&&blockedUntil===0,known:state!==null,unavailable:blockedUntil!==0,invalidate,deferCreation};
+ return {enabled:state?.enabled===true&&blockedUntil===0,known:state!==null,unavailable:blockedUntil!==0||state?.reason==='temporarily_unavailable',invalidate,deferCreation};
 }
