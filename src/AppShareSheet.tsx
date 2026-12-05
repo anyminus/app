@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {Copy,Share2,X} from 'lucide-react';
+import {Clock3,Copy,Share2,X} from 'lucide-react';
 import {AppBrandIcon,BottomSheet,Button,IconButton} from './design-system';
 import {ShareLinkField} from './ShareLinkField';
 import {Artwork} from './components';
@@ -12,6 +12,15 @@ type PrepareInput={requestId:string;placement:SharePlacement;locale:string;track
 type Prepare=(input:PrepareInput,token:string,signal:AbortSignal)=>Promise<unknown>;
 type Report=(code:string,kind:'sent'|'failed'|'copied',token:string,signal:AbortSignal)=>Promise<unknown>;
 type SongPreview={title:string;artist:string;color:string;artworkUrl?:string|null};
+/** Spotlight: reuse the approved brand mark, canonical track artwork and accessible share controls. */
+export function SongSpotlightPreview({song,trackId,time}:{song:SongPreview;trackId?:string|null;time?:number|null}){
+ const start=typeof time==='number'&&Number.isInteger(time)&&time>=0&&time<=900?Math.floor(time/60)+':'+String(time%60).padStart(2,'0'):null;
+ return <div className="song-spotlight" data-share-template="spotlight">
+  <div className="song-spotlight-brand"><AppBrandIcon size={34}/><span>Anyminus Karaoke</span><small aria-hidden="true">YOUR VOICE</small></div>
+  <div className="song-spotlight-cover"><Artwork color={song.color} title={song.title} src={song.artworkUrl} trackId={trackId??undefined}/></div>
+  <div className="song-spotlight-info"><strong>{song.title}</strong><p>{song.artist}</p>{start!==null&&<span className="song-spotlight-time"><Clock3 size={14} aria-hidden="true"/>{trUi('Начать воспроизведение с')} {start}</span>}</div>
+ </div>;
+}
 type Props={song?:SongPreview;placement:SharePlacement;locale:string;token:string|null;mode:'mini'|'checking'|'browser';trackId?:string|null;navigation?:string|null;file?:File|null;onDone:()=>void;notify:(message:string)=>void;prepare?:Prepare;report?:Report};
 const defaultPrepare:Prepare=(input,token,signal)=>api.sharePrepare(input,token,signal);
 const defaultReport:Report=(code,kind,token,signal)=>api.shareResult(code,kind,token,signal);
@@ -119,7 +128,7 @@ export function AppShareSheet(props:Omit<Props,'onDone'>&{onClose:()=>void}){
  const label=trUi(props.trackId?'Поделиться песней':props.placement==='playlist'?'Поделиться подборкой':'Поделиться приложением');
  return <BottomSheet label={label} onClose={props.onClose}>
   <div className="sheet-title"><h2>{label}</h2><IconButton label={trUi('Закрыть')} onClick={props.onClose}><X/></IconButton></div>
-  <div className="share-preview">{props.song?<><Artwork color={props.song.color} title={props.song.title} src={props.song.artworkUrl} trackId={props.trackId??undefined}/><div><strong>{props.song.title}</strong><p className="metadata">{props.song.artist}</p></div></>:<><AppBrandIcon size={64}/><div><strong>AnyMinus Karaoke</strong><p className="metadata">{trUi('Караоке прямо в Telegram')}</p></div></>}</div>
+  {props.song?<SongSpotlightPreview song={props.song} trackId={props.trackId}/>:<div className="share-preview"><AppBrandIcon size={64}/><div><strong>AnyMinus Karaoke</strong><p className="metadata">{trUi('Караоке прямо в Telegram')}</p></div></div>}
   {props.placement==='playlist'&&<p className="metadata">{trUi('В ссылку входят только песни подборки, без имени и личных данных владельца.')}</p>}
   <ShareInviteActions {...props} onDone={props.onClose}/>
  </BottomSheet>;

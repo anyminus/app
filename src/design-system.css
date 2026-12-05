@@ -383,3 +383,17 @@ html,body{overscroll-behavior-y:none}
 .ds-profile-account:not(:has(> :not(.ds-visually-hidden))){padding:0}
 
 .track-queue-action:disabled{opacity:.55;cursor:not-allowed;white-space:normal;text-align:start}
+
+/* Song share / Spotlight — approved composition; app theme remains the source of UI colors. */
+.song-spotlight{display:grid;gap:12px;padding:14px;border:1px solid var(--border);border-radius:var(--am-radius-xl);background:radial-gradient(ellipse at 50% 20%,color-mix(in srgb,var(--accent) 15%,var(--card)),var(--card) 72%);min-width:0}
+.song-spotlight-brand{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:650;min-width:0}
+.song-spotlight-brand small{margin-left:auto;font-size:10px;letter-spacing:.08em;color:var(--muted);white-space:nowrap}
+.song-spotlight-cover{display:grid;place-items:center}
+.song-spotlight-cover .artwork{width:clamp(112px,40vw,184px);height:auto;aspect-ratio:1;border-radius:var(--am-radius-lg);box-shadow:0 10px 24px #0003;flex:none}
+.song-spotlight-info{text-align:center;min-width:0;display:grid;gap:5px}
+.song-spotlight-info strong{font-size:clamp(19px,5.6vw,26px);font-weight:750;line-height:1.12;letter-spacing:-.025em;overflow-wrap:anywhere}
+.song-spotlight-info p{font-size:var(--am-font-secondary);color:var(--muted);overflow-wrap:anywhere}
+.song-spotlight-time{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--accent);font-size:var(--am-font-secondary);font-variant-numeric:tabular-nums}
+.ds-bottom-sheet:has(.song-spotlight) .primary{border-radius:var(--am-radius-full)}
+@media(max-width:320px){.song-spotlight-brand small{display:none}.song-spotlight{padding:10px;gap:8px}}
+@media(max-height:650px){.song-spotlight-cover .artwork{width:clamp(100px,32vw,138px)}}

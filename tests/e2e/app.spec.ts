@@ -260,3 +260,15 @@ test('terminal lyric preparation failure stops spinner and manual check is read-
 });
 
 function decodeSongLink(url:string){const start=new URL(url).searchParams.get('start')!;expect(start).toMatch(/^am1_/);return JSON.parse(Buffer.from(start.slice(4),'base64url').toString('utf8'));}
+
+test('Spotlight is the default song share preview with artwork and conditional timestamp',async({page})=>{
+ await mockApi(page);await page.setViewportSize({width:320,height:664});await page.goto('/#/track/101?t=3');
+ await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled();
+ await page.getByRole('button',{name:'Поделиться песней',exact:true}).click();
+ const sheet=page.getByRole('dialog',{name:'Поделиться песней'}),preview=sheet.locator('[data-share-template="spotlight"]');
+ await expect(preview).toBeVisible();await expect(preview.getByText('Test song one',{exact:true})).toBeVisible();await expect(preview.getByText('Test artist',{exact:true})).toBeVisible();await expect(preview.locator('.artwork')).toBeVisible();
+ await expect(preview.locator('.song-spotlight-time')).toHaveCount(0);
+ await sheet.getByRole('checkbox',{name:/Передать таймкод песни/}).check();await expect(preview.locator('.song-spotlight-time')).toBeVisible();
+ await sheet.getByRole('checkbox',{name:/Передать таймкод песни/}).uncheck();await expect(preview.locator('.song-spotlight-time')).toHaveCount(0);
+ expect(await preview.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+});
