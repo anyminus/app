@@ -1,0 +1,14 @@
+// Conservative reference canceller. Train only with high correlation, freeze during double talk.
+export class Canceller {
+ constructor(rate){this.rate=rate;this.dec=Math.max(1,Math.round(rate/2000));this.taps=64;this.maxDelay=2*rate;let size=1;while(size<3*rate)size*=2;this.ref=new Float32Array(size);this.mask=size-1;this.lr=new Float32Array(8192);this.lm=new Float32Array(8192);this.w=new Float32Array(64);this.n=0;this.ln=0;this.sr=0;this.sm=0;this.dn=0;this.delay=-1;this.scan=null;this.next=0;this.corr=0;this.wet=0;this.learned=0;this.ep=0;this.pp=0}
+ scanStep(){const win=192,max=Math.min(Math.floor(this.maxDelay/this.dec),this.ln-win-1);
+ if(!this.scan&&this.ln>=this.next&&max>=0){let mean=0,power=0,end=this.ln-1;for(let k=0;k<win;k++){const y=this.lm[(end-k)&8191];mean+=y;power+=y*y}power-=mean*mean/win;if(power<1e-7){this.next=this.ln+200;return}this.scan={end,mean,power,at:0,max,best:0,score:0}}
+ const s=this.scan;if(!s)return;for(let j=0;j<40&&s.at<=s.max;j++,s.at++){let xy=0,xx=0,sum=0;for(let k=0;k<win;k++){const x=this.lr[(s.end-k-s.at)&8191],y=this.lm[(s.end-k)&8191];xy+=x*y;xx+=x*x;sum+=x}const vx=xx-sum*sum/win;if(vx<1e-7)continue;const c=Math.abs(xy-sum*s.mean/win)/Math.sqrt(vx*s.power);if(c>s.score){s.score=c;s.best=s.at}}
+ if(s.at<=s.max)return;this.scan=null;this.next=this.ln+Math.round(.35*this.rate/this.dec);this.corr=s.score;
+ if(s.score<.85)return;const next=Math.max(0,s.best*this.dec-21);
+ if(this.delay<0||Math.abs(next-this.delay)>21){if(this.delay>=0&&s.score<.94)return;this.delay=next;this.w.fill(0);this.learned=0;this.wet=0;this.ep=0;this.pp=0}}
+ process(mic,reference,out){for(let i=0;i<out.length;i++){const y=mic?.[i]??0,x=reference?.[i]??0,n=this.n++;this.ref[n&this.mask]=x;this.sr+=x;this.sm+=y;if(++this.dn===this.dec){this.lr[this.ln&8191]=this.sr/this.dec;this.lm[this.ln&8191]=this.sm/this.dec;this.ln++;this.sr=this.sm=this.dn=0}if(this.delay<0){out[i]=y;continue}let p=0,e=1e-6;for(let k=0;k<64;k++){const v=this.ref[(n-this.delay-k)&this.mask];p+=this.w[k]*v;e+=v*v}const err=y-p;this.ep+=.002*(err*err-this.ep);this.pp+=.002*(p*p-this.pp);
+ if((n&3)===0&&this.corr>=.90&&e>1e-5&&(this.learned<this.rate/8||this.ep<.35*this.pp+1e-7)){const step=.12*err/e;for(let k=0;k<64;k++){const v=this.ref[(n-this.delay-k)&this.mask];this.w[k]=Math.max(-2,Math.min(2,this.w[k]+step*v))}this.learned+=4}
+ const target=this.learned>this.rate/12?.85:0;this.wet+=.001*(target-this.wet);out[i]=Math.max(-1,Math.min(1,y-this.wet*p))}this.scanStep()}
+}
+if(typeof AudioWorkletProcessor!=='undefined'){class MusicBleedProcessor extends AudioWorkletProcessor{constructor(){super();this.filter=new Canceller(sampleRate)}process(inputs,outputs){const out=outputs[0]?.[0];if(out)this.filter.process(inputs[0]?.[0],inputs[1]?.[0],out);return true}}registerProcessor('anyminus-music-bleed',MusicBleedProcessor)}

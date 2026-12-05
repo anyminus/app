@@ -1,0 +1,317 @@
+[
+  [
+    "Запрос",
+    "Request",
+    "Anfrage",
+    "Solicitud",
+    "Αίτημα"
+  ],
+  [
+    "Один тап запускает целую систему.",
+    "One tap sets an entire system in motion.",
+    "Ein Tippen setzt ein ganzes System in Gang.",
+    "Un toque pone en marcha todo un sistema.",
+    "Ένα άγγιγμα ενεργοποιεί ολόκληρο το σύστημα."
+  ],
+  [
+    "Вы ищете любимую песню на телефоне. AnyMinus передаёт запрос в облако, где проверяются данные и доступ пользователя.",
+    "Find your favorite song on your phone. AnyMinus sends the request to the cloud, where data and user access are checked.",
+    "Suchen Sie Ihren Lieblingssong auf dem Telefon. AnyMinus sendet die Anfrage in die Cloud, wo Daten und Benutzerzugriff geprüft werden.",
+    "Busca tu canción favorita en el teléfono. AnyMinus envía la solicitud a la nube, donde se comprueban los datos y el acceso del usuario.",
+    "Αναζητήστε το αγαπημένο σας τραγούδι στο κινητό. Το AnyMinus στέλνει το αίτημα στο cloud, όπου ελέγχονται τα δεδομένα και η πρόσβαση χρήστη."
+  ],
+  [
+    "Телефон не разделяет песню на дорожки — вычисления происходят на отдельных серверах.",
+    "Your phone does not split the song into stems — separate servers do the computing.",
+    "Das Telefon trennt den Song nicht in Spuren – die Berechnung erfolgt auf separaten Servern.",
+    "El teléfono no separa la canción en pistas: el cálculo se realiza en servidores independientes.",
+    "Το κινητό δεν διαχωρίζει το τραγούδι σε κομμάτια ήχου· οι υπολογισμοί γίνονται σε ξεχωριστούς διακομιστές."
+  ],
+  [
+    "Телефон → облачный API",
+    "Phone → cloud API",
+    "Telefon → Cloud-API",
+    "Teléfono → API en la nube",
+    "Κινητό → API cloud"
+  ],
+  [
+    "Поиск",
+    "Search",
+    "Suche",
+    "Búsqueda",
+    "Αναζήτηση"
+  ],
+  [
+    "Найти нужную песню.",
+    "Find the right song.",
+    "Den passenden Song finden.",
+    "Encuentra la canción adecuada.",
+    "Βρείτε το σωστό τραγούδι."
+  ],
+  [
+    "Облачный Python-адаптер обращается к музыкальному каталогу, получает сведения об исполнителе, обложку, доступный текст и источник аудио.",
+    "A cloud Python adapter queries the music catalog for artist details, artwork, available lyrics and an audio source.",
+    "Ein Python-Adapter in der Cloud fragt den Musikkatalog nach Künstlerdaten, Cover, verfügbarem Liedtext und Audioquelle ab.",
+    "Un adaptador Python en la nube consulta el catálogo musical para obtener datos del artista, portada, letra disponible y fuente de audio.",
+    "Ένας προσαρμογέας Python στο cloud αναζητά στον μουσικό κατάλογο στοιχεία καλλιτέχνη, εξώφυλλο, διαθέσιμους στίχους και πηγή ήχου."
+  ],
+  [
+    "Система ищет готовое караоке по идентификатору трека: если оно уже создано, дорогие вычисления не нужны.",
+    "The system looks for prepared karaoke by track ID: if it already exists, expensive computation is unnecessary.",
+    "Das System sucht fertiges Karaoke anhand der Track-ID: Ist es bereits vorhanden, sind aufwendige Berechnungen unnötig.",
+    "El sistema busca karaoke preparado por ID de pista: si ya existe, no hacen falta cálculos costosos.",
+    "Το σύστημα αναζητά έτοιμο καραόκε με το αναγνωριστικό του τραγουδιού: αν υπάρχει ήδη, δεν χρειάζονται δαπανηροί υπολογισμοί."
+  ],
+  [
+    "Музыкальный каталог → метаданные",
+    "Music catalog → metadata",
+    "Musikkatalog → Metadaten",
+    "Catálogo musical → metadatos",
+    "Μουσικός κατάλογος → μεταδεδομένα"
+  ],
+  [
+    "Очередь",
+    "Queue",
+    "Warteschlange",
+    "Cola",
+    "Ουρά"
+  ],
+  [
+    "Задание ждёт своей очереди.",
+    "The job waits for its turn.",
+    "Der Auftrag wartet auf seine Ausführung.",
+    "La tarea espera su turno.",
+    "Η εργασία περιμένει τη σειρά της."
+  ],
+  [
+    "Если готовой версии нет, диспетчер создаёт задачу. Cloudflare Queues доставляет сигнал, Supabase резервирует исполнение и контролирует попытки.",
+    "If no prepared version exists, the coordinator creates a job. Cloudflare Queues delivers the signal; Supabase reserves execution and tracks attempts.",
+    "Falls keine fertige Version existiert, erstellt der Koordinator einen Auftrag. Cloudflare Queues liefert das Signal; Supabase reserviert die Ausführung und überwacht Versuche.",
+    "Si no existe una versión preparada, el coordinador crea una tarea. Cloudflare Queues entrega la señal; Supabase reserva la ejecución y controla los intentos.",
+    "Αν δεν υπάρχει έτοιμη έκδοση, ο συντονιστής δημιουργεί εργασία. Το Cloudflare Queues παραδίδει το σήμα· το Supabase δεσμεύει την εκτέλεση και ελέγχει τις προσπάθειες."
+  ],
+  [
+    "Повторное сообщение не должно породить лишнюю сепарацию: база хранит состояние и право завершить задачу.",
+    "A repeated message must not trigger redundant separation: the database tracks state and the right to complete the job.",
+    "Eine wiederholte Nachricht darf keine doppelte Trennung auslösen: Die Datenbank speichert Zustand und Abschlussberechtigung.",
+    "Un mensaje repetido no debe provocar una separación innecesaria: la base registra el estado y el derecho a completar la tarea.",
+    "Ένα επαναλαμβανόμενο μήνυμα δεν πρέπει να προκαλεί περιττό διαχωρισμό: η βάση διατηρεί την κατάσταση και το δικαίωμα ολοκλήρωσης της εργασίας."
+  ],
+  [
+    "Сигнал → резервирование → запуск",
+    "Signal → reservation → execution",
+    "Signal → Reservierung → Ausführung",
+    "Señal → reserva → ejecución",
+    "Σήμα → δέσμευση → εκτέλεση"
+  ],
+  [
+    "Нейросеть",
+    "AI model",
+    "KI-Modell",
+    "Modelo de IA",
+    "Μοντέλο ΤΝ"
+  ],
+  [
+    "Из одной песни — два сигнала.",
+    "One song, two signals.",
+    "Ein Song, zwei Signale.",
+    "Una canción, dos señales.",
+    "Ένα τραγούδι, δύο σήματα."
+  ],
+  [
+    "Облачный ГПУ сервер с ИИ запускает модель MDX-Net. Она анализирует музыкальный сигнал и оценивает две составляющие: инструментальную часть и вокал.",
+    "A cloud AI GPU server runs MDX-Net. It analyzes the musical signal and estimates two components: instrumental audio and vocals.",
+    "Ein Cloud-GPU-Server mit KI führt MDX-Net aus. Das Modell analysiert das Musiksignal und schätzt zwei Komponenten: Instrumentalspur und Gesang.",
+    "Un servidor GPU de IA en la nube ejecuta MDX-Net. Analiza la señal musical y estima dos componentes: instrumental y voz.",
+    "Ένας διακομιστής GPU με ΤΝ στο cloud εκτελεί το MDX-Net. Αναλύει το μουσικό σήμα και εκτιμά δύο συνιστώσες: οργανική μουσική και φωνητικά."
+  ],
+  [
+    "Это восстановление источников из готового микса, а не скачивание оригинальных студийных дорожек.",
+    "This reconstructs sources from a mixed recording; it does not download original studio tracks.",
+    "Dabei werden Quellen aus einer fertigen Mischung rekonstruiert, keine originalen Studiospuren heruntergeladen.",
+    "Se reconstruyen fuentes a partir de una mezcla, no se descargan las pistas originales de estudio.",
+    "Πρόκειται για ανακατασκευή πηγών από τη μίξη, όχι για λήψη των αρχικών ηχογραφήσεων του στούντιο."
+  ],
+  [
+    "Оригинал → модель → музыка + голос",
+    "Original → model → music + vocals",
+    "Original → Modell → Musik + Gesang",
+    "Original → modelo → música + voz",
+    "Πρωτότυπο → μοντέλο → μουσική + φωνή"
+  ],
+  [
+    "Проверка",
+    "Verification",
+    "Prüfung",
+    "Verificación",
+    "Έλεγχος"
+  ],
+  [
+    "Готово только после проверки.",
+    "Ready only after verification.",
+    "Erst nach Prüfung fertig.",
+    "Listo solo tras verificar.",
+    "Έτοιμο μόνο μετά τον έλεγχο."
+  ],
+  [
+    "Результаты кодируются и сохраняются в R2. Сервис перечитывает оба файла и сверяет размер и цифровой отпечаток SHA-256 перед публикацией.",
+    "The results are encoded and stored in R2. Before publication the service rereads both files and checks their size and SHA-256 digest.",
+    "Die Ergebnisse werden kodiert und in R2 gespeichert. Vor der Veröffentlichung liest der Dienst beide Dateien erneut und prüft Größe und SHA-256-Prüfsumme.",
+    "Los resultados se codifican y guardan en R2. Antes de publicar, el servicio vuelve a leer ambos archivos y comprueba su tamaño y huella SHA-256.",
+    "Τα αποτελέσματα κωδικοποιούνται και αποθηκεύονται στο R2. Πριν τη δημοσίευση η υπηρεσία διαβάζει ξανά τα δύο αρχεία και ελέγχει το μέγεθος και το αποτύπωμα SHA-256."
+  ],
+  [
+    "Одних стемов недостаточно, если известный текст ещё ждёт таймкодов: плеер открывается после валидного LRC.",
+    "Stems alone are not enough if known lyrics still await timestamps: the player opens after valid LRC is available.",
+    "Spuren allein reichen nicht, wenn ein vorhandener Liedtext noch Zeitmarken benötigt: Der Player öffnet sich erst mit gültigem LRC.",
+    "Las pistas no bastan si una letra conocida aún espera marcas de tiempo: el reproductor se abre cuando hay un LRC válido.",
+    "Τα κομμάτια ήχου δεν αρκούν αν οι γνωστοί στίχοι περιμένουν χρονισμό: η αναπαραγωγή ανοίγει μετά από έγκυρο LRC."
+  ],
+  [
+    "Два файла → проверка → каталог",
+    "Two files → verification → catalog",
+    "Zwei Dateien → Prüfung → Katalog",
+    "Dos archivos → verificación → catálogo",
+    "Δύο αρχεία → έλεγχος → κατάλογος"
+  ],
+  [
+    "Доставка",
+    "Delivery",
+    "Bereitstellung",
+    "Entrega",
+    "Παράδοση"
+  ],
+  [
+    "Караоке возвращается к вам.",
+    "Karaoke comes back to you.",
+    "Das Karaoke kommt zu Ihnen zurück.",
+    "El karaoke vuelve a ti.",
+    "Το καραόκε επιστρέφει σε εσάς."
+  ],
+  [
+    "Клиент получает уведомление или проверяет статус. Защищённая выдача медиа передаёт две дорожки и доступный текст, а браузер может сохранить их в локальном кэше.",
+    "The client gets a notification or checks status. Protected media delivery sends two stems and available lyrics; the browser can keep them in its local cache.",
+    "Der Client erhält eine Benachrichtigung oder prüft den Status. Die geschützte Medienbereitstellung liefert zwei Spuren und verfügbaren Liedtext; der Browser kann sie lokal zwischenspeichern.",
+    "El cliente recibe una notificación o consulta el estado. La entrega protegida proporciona dos pistas y la letra disponible; el navegador puede guardarlas en caché local.",
+    "Η εφαρμογή λαμβάνει ειδοποίηση ή ελέγχει την κατάσταση. Η προστατευμένη παράδοση παρέχει δύο κομμάτια ήχου και διαθέσιμους στίχους· ο browser μπορεί να τα αποθηκεύσει στην τοπική cache."
+  ],
+  [
+    "Следующий пользователь может воспроизвести уже готовую версию без повторной сепарации. При необходимости система автоматически готовит LRC.",
+    "The next user can play the prepared version without separating it again. The system prepares LRC automatically when needed.",
+    "Der nächste Nutzer kann die fertige Version ohne erneute Trennung abspielen. Bei Bedarf erstellt das System automatisch LRC.",
+    "El siguiente usuario puede reproducir la versión lista sin repetir la separación. El sistema prepara LRC automáticamente cuando hace falta.",
+    "Ο επόμενος χρήστης μπορεί να αναπαραγάγει την έτοιμη έκδοση χωρίς νέο διαχωρισμό. Το σύστημα δημιουργεί αυτόματα LRC όταν χρειάζεται."
+  ],
+  [
+    "Облачное хранилище → телефон",
+    "Cloud storage → phone",
+    "Cloud-Speicher → Telefon",
+    "Almacenamiento en la nube → teléfono",
+    "Αποθήκευση cloud → κινητό"
+  ],
+  [
+    "Пение",
+    "Singing",
+    "Singen",
+    "Canto",
+    "Τραγούδι"
+  ],
+  [
+    "Теперь вы управляете миксом.",
+    "Now you control the mix.",
+    "Jetzt steuern Sie die Mischung.",
+    "Ahora tú controlas la mezcla.",
+    "Τώρα ελέγχετε τη μίξη."
+  ],
+  [
+    "Инструментал и голос воспроизводятся по общему времени, но с независимой громкостью. Тон, скорость и текст с таймкодами управляются на устройстве.",
+    "Instrumental and vocals play on a shared timeline with independent volume. Pitch, speed and timed lyrics are controlled on the device.",
+    "Instrumentalspur und Gesang laufen synchron mit unabhängiger Lautstärke. Tonhöhe, Tempo und zeitcodierter Liedtext werden auf dem Gerät gesteuert.",
+    "Instrumental y voz se reproducen con un tiempo común y volumen independiente. El tono, la velocidad y la letra sincronizada se controlan en el dispositivo.",
+    "Η οργανική μουσική και η φωνή αναπαράγονται με κοινό χρονισμό αλλά ανεξάρτητη ένταση. Ο τόνος, η ταχύτητα και οι συγχρονισμένοι στίχοι ελέγχονται στη συσκευή."
+  ],
+  [
+    "Попробуйте ползунки ниже: они меняют визуальные сигналы, не воспроизводя настоящую песню.",
+    "Try the sliders below: they change the visual signals without playing an actual song.",
+    "Probieren Sie die Regler aus: Sie ändern die sichtbaren Signale, ohne einen echten Song abzuspielen.",
+    "Prueba los controles deslizantes: cambian las señales visuales sin reproducir una canción real.",
+    "Δοκιμάστε τα ρυθμιστικά παρακάτω: αλλάζουν τα οπτικά σήματα χωρίς να αναπαράγουν πραγματικό τραγούδι."
+  ],
+  [
+    "Интерактивная визуальная модель микшера",
+    "Interactive visual mixer model",
+    "Interaktives visuelles Mischpultmodell",
+    "Modelo visual interactivo del mezclador",
+    "Διαδραστικό οπτικό μοντέλο μίκτη"
+  ],
+  [
+    "Студия",
+    "Studio",
+    "Studio",
+    "Estudio",
+    "Στούντιο"
+  ],
+  [
+    "Из караоке — в своё видео.",
+    "From karaoke to your own video.",
+    "Vom Karaoke zum eigenen Video.",
+    "Del karaoke a tu propio vídeo.",
+    "Από το καραόκε στο δικό σας βίντεο."
+  ],
+  [
+    "Камера и микрофон захватывают выступление. Браузер соединяет запись, музыку, эффекты, маску и наложение текста; при необходимости выполняет мастеринг.",
+    "Camera and microphone capture the performance. The browser combines recording, music, effects, mask and lyric overlay, with mastering when needed.",
+    "Kamera und Mikrofon erfassen den Auftritt. Der Browser kombiniert Aufnahme, Musik, Effekte, Maske und Texteinblendung; bei Bedarf folgt Mastering.",
+    "La cámara y el micrófono capturan la actuación. El navegador combina grabación, música, efectos, máscara y letra superpuesta, con masterización si se necesita.",
+    "Η κάμερα και το μικρόφωνο καταγράφουν την εμφάνιση. Ο browser συνδυάζει εγγραφή, μουσική, εφέ, μάσκα και επικάλυψη στίχων, με mastering όταν χρειάζεται."
+  ],
+  [
+    "Обработка записи происходит на устройстве. Фактические возможности кодирования и качество зависят от браузера и телефона.",
+    "Recording is processed on the device. Actual encoding capabilities and quality depend on the browser and phone.",
+    "Die Aufnahme wird auf dem Gerät verarbeitet. Kodiermöglichkeiten und Qualität hängen vom Browser und Telefon ab.",
+    "La grabación se procesa en el dispositivo. Las capacidades de codificación y la calidad dependen del navegador y del teléfono.",
+    "Η επεξεργασία της εγγραφής γίνεται στη συσκευή. Οι δυνατότητες κωδικοποίησης και η ποιότητα εξαρτώνται από τον browser και το κινητό."
+  ],
+  [
+    "Камера + микрофон + караоке → видео",
+    "Camera + microphone + karaoke → video",
+    "Kamera + Mikrofon + Karaoke → Video",
+    "Cámara + micrófono + karaoke → vídeo",
+    "Κάμερα + μικρόφωνο + καραόκε → βίντεο"
+  ],
+  [
+    "Инженерия",
+    "Engineering",
+    "Entwicklung",
+    "Ingeniería",
+    "Μηχανική λογισμικού"
+  ],
+  [
+    "Всё это нужно поддерживать.",
+    "Keeping it all running.",
+    "Alles muss zuverlässig laufen.",
+    "Hay que mantenerlo todo en marcha.",
+    "Όλα αυτά χρειάζονται συντήρηση."
+  ],
+  [
+    "Исходники, автоматические сборки, браузерные тесты, миграции базы и облачные развёртывания помогают обновлять сервис без смешивания независимых компонентов.",
+    "Source code, automated builds, browser tests, database migrations and cloud deployments help update the service without mixing independent components.",
+    "Quellcode, automatische Builds, Browsertests, Datenbankmigrationen und Cloud-Deployments helfen, den Dienst zu aktualisieren, ohne unabhängige Komponenten zu vermischen.",
+    "Código fuente, compilaciones automáticas, pruebas de navegador, migraciones y despliegues en la nube permiten actualizar el servicio sin mezclar componentes independientes.",
+    "Ο πηγαίος κώδικας, οι αυτόματες μεταγλωττίσεις, οι δοκιμές browser, οι μεταφορές βάσης και οι αναπτύξεις cloud βοηθούν στην ενημέρωση χωρίς ανάμειξη ανεξάρτητων στοιχείων."
+  ],
+  [
+    "Клиент и серверные процессы имеют разные жизненные циклы. Код, деплой и подтверждение работы — не одно и то же.",
+    "Client and server processes have different lifecycles. Code, deployment and verified operation are not the same thing.",
+    "Client und Serverprozesse haben unterschiedliche Lebenszyklen. Code, Deployment und bestätigter Betrieb sind nicht dasselbe.",
+    "El cliente y los procesos de servidor tienen ciclos de vida distintos. Código, despliegue y funcionamiento verificado no son lo mismo.",
+    "Η εφαρμογή και οι διεργασίες διακομιστή έχουν διαφορετικούς κύκλους ζωής. Κώδικας, ανάπτυξη και επιβεβαιωμένη λειτουργία δεν είναι το ίδιο."
+  ],
+  [
+    "Код → проверки → публикация",
+    "Code → checks → publication",
+    "Code → Prüfungen → Veröffentlichung",
+    "Código → pruebas → publicación",
+    "Κώδικας → έλεγχοι → δημοσίευση"
+  ]
+]

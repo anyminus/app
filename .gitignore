@@ -1,0 +1,17 @@
+node_modules/
+dist/
+playwright-report/
+test-results/
+.env*
+!.env.example
+
+/public/face-models/*.bin
+
+# Deterministic exports of the checked-in official logo
+/public/icons/generated/
+/generated-icons/
+
+# Generated public architecture assets (reproducible, source is checked in)
+/public/architecture/system-map.html
+/public/architecture/archify-*.txt
+/public/architecture/vendor/

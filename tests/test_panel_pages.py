@@ -1,0 +1,55 @@
+import importlib.util
+from pathlib import Path
+import tempfile
+import unittest
+
+spec=importlib.util.spec_from_file_location("panel_pages",Path(__file__).resolve().parents[1]/"scripts/assemble-panel-pages.py")
+module=importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+
+def write(root,files):
+    for name,data in files.items():
+        p=root/name
+        p.parent.mkdir(parents=True,exist_ok=True)
+        p.write_text(data,encoding="utf-8")
+
+def candidate(root):
+    write(root,{"index.html":'<script src="/app/panel/assets/index-X.js"></script><link href="/app/panel/assets/index-X.css">',"assets/index-X.js":"console.log(1)","assets/index-X.css":"body{}"})
+
+class PanelPagesTests(unittest.TestCase):
+    def test_preserve_exact_previous_app_architecture_and_other_sites(self):
+        with tempfile.TemporaryDirectory() as t:
+            root=Path(t)
+            site,src=root/"site",root/"candidate"
+            write(site,{"index.html":"old app","version.json":"old version","assets/app.js":"old js","architecture/index.html":"old architecture","storybook/index.html":"old storybook","prototype/index.html":"old preview","motion/index.html":"old motion",".nojekyll":"","panel/obsolete.js":"old panel"})
+            candidate(src)
+            before=module.outside_manifest(site)
+            self.assertEqual(module.overlay_panel(site,src),len(before))
+            self.assertEqual(module.outside_manifest(site),before)
+            self.assertFalse((site/"panel/obsolete.js").exists())
+            self.assertEqual((site/"panel/assets/index-X.js").read_text(),"console.log(1)")
+    def test_reject_unexpected_files_and_bad_refs_before_overwrite(self):
+        with tempfile.TemporaryDirectory() as t:
+            root=Path(t)
+            src,site=root/"candidate",root/"site"
+            candidate(src)
+            write(site,{"index.html":"old","version.json":"v","panel/index.html":"old panel"})
+            write(src,{"assets/index-X.js.map":"private"})
+            with self.assertRaisesRegex(RuntimeError,"Unexpected panel file"): module.overlay_panel(site,src)
+            self.assertEqual((site/"panel/index.html").read_text(),"old panel")
+            (src/"assets/index-X.js.map").unlink()
+            (src/"index.html").write_text('<script src="https://invalid.test/x.js"></script>')
+            with self.assertRaisesRegex(RuntimeError,"asset references"): module.validate(src)
+    def test_reject_private_marker(self):
+        with tempfile.TemporaryDirectory() as t:
+            src=Path(t)
+            candidate(src)
+            (src/"assets/index-X.js").write_text("DEMO-JOB-")
+            with self.assertRaisesRegex(RuntimeError,"Private marker"): module.validate(src)
+    def test_missing_previous_site_fails_closed(self):
+        with tempfile.TemporaryDirectory() as t:
+            root=Path(t)
+            candidate(root/"candidate")
+            with self.assertRaisesRegex(RuntimeError,"Prior Pages archive missing"): module.overlay_panel(root/"empty",root/"candidate")
+
+if __name__=="__main__": unittest.main()
