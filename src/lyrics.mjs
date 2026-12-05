@@ -41,10 +41,23 @@ export function retryLyricsStatus(status){return status===0||status===408||statu
 /** @param {number} progress */
 export function lyricScrollEase(progress){const t=Math.max(0,Math.min(1,progress));const curve=x=>1-(1+7*x)*Math.exp(-7*x);return t===0?0:t===1?1:curve(t)/curve(1)}
 
-// Only long intros with a validated source timestamp qualify. Countdown follows
-// the audio position, not wall time; ceil avoids a visible zero before singing.
+// Both playback and video use the final five real seconds of an eligible intro.
+export const INTRO_COUNTDOWN_SECONDS=5;
+/** @param {number} rate */
+function introRate(rate){return Number.isFinite(rate)&&rate>0?rate:1}
+/** @param {number|undefined} firstStartMs @param {number} [rate] */
+export function hasIntroCountdown(firstStartMs,rate=1){return typeof firstStartMs==='number'&&Number.isFinite(firstStartMs)&&firstStartMs/1000/introRate(rate)>=INTRO_COUNTDOWN_SECONDS}
 /** @param {number|undefined} firstStartMs @param {number} positionSeconds @param {number} [rate] */
-export function introCountdown(firstStartMs,positionSeconds,rate=1){if(typeof firstStartMs!=='number'||!Number.isFinite(firstStartMs)||firstStartMs<=10000||!Number.isFinite(positionSeconds))return null;const remaining=firstStartMs-Math.max(0,positionSeconds)*1000;return remaining>0?Math.ceil(remaining/1000/(Number.isFinite(rate)&&rate>0?rate:1)):null}
+export function introCountdown(firstStartMs,positionSeconds,rate=1){
+ if(typeof firstStartMs!=='number'||!hasIntroCountdown(firstStartMs,rate)||!Number.isFinite(positionSeconds))return null;
+ const remaining=(firstStartMs-Math.max(0,positionSeconds)*1000)/1000/introRate(rate);
+ return remaining>0&&remaining<=INTRO_COUNTDOWN_SECONDS?Math.ceil(remaining):null;
+}
+/** The camera reveals lyrics with the countdown, or immediately for short intros.
+ * @param {number|undefined} firstStartMs @param {number} positionSeconds @param {number} [rate] */
+export function videoIntroLyricsVisible(firstStartMs,positionSeconds,rate=1){
+ return !hasIntroCountdown(firstStartMs,rate)||introCountdown(firstStartMs,positionSeconds,rate)!==null||(typeof firstStartMs==='number'&&positionSeconds*1000>=firstStartMs);
+}
 
 // Only explicit line ends can establish an instrumental gap. A missing end
 // or a long interval between starts alone is not evidence of silence.
@@ -59,12 +72,6 @@ export function interludeCountdown(lines,active,positionSeconds,rate=1){
  return Math.ceil((start-now)/1000/(Number.isFinite(rate)&&rate>0?rate:1));
 }
 
-/** Last three real seconds before the first timed lyric, for recorded video only.
- * @param {number|undefined} firstStartMs @param {number} positionSeconds @param {number} [rate]
- */
-export function videoIntroCountdown(firstStartMs,positionSeconds,rate=1){
- if(typeof firstStartMs!=='number'||!Number.isFinite(firstStartMs)||firstStartMs<=3000||!Number.isFinite(positionSeconds))return null;
- const remaining=(firstStartMs/1000-Math.max(0,positionSeconds))/(Number.isFinite(rate)&&rate>0?rate:1);
- return remaining>0&&remaining<=3?Math.ceil(remaining):null;
-}
+// Keep the video-facing export as an alias to the shared playback rule.
+export const videoIntroCountdown=introCountdown;
 

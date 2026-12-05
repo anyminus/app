@@ -554,35 +554,37 @@ test('optional listening boost stays outside recording mix and restores normal o
 });
 
 
-test('recorded canvas counts down 3 2 1 before the first timed lyric and not afterwards',async({page})=>{
+test('recorded and display canvases reveal first lyric with 5 4 3 2 1 and retain its active size',async({page})=>{
  await page.addInitScript(()=>{
   localStorage.setItem('anyminus.video.sync.v1',JSON.stringify({mode:'off',manualMs:150}));
   localStorage.setItem('anyminus:prototype:smart-latency-v1','false');
   const fill=CanvasRenderingContext2D.prototype.fillText,clear=CanvasRenderingContext2D.prototype.clearRect,start=MediaRecorder.prototype.start,capture=HTMLCanvasElement.prototype.captureStream;
   Reflect.set(window,'__introDisplayFrames',[]);CanvasRenderingContext2D.prototype.clearRect=function(...args:Parameters<CanvasRenderingContext2D['clearRect']>){if(this.canvas.classList.contains('fullscreen-video-display')){const frames=Reflect.get(window,'__introDisplayFrames') as {text:string;y:number;bottom:number;dock:number}[][];frames.push([]);if(frames.length>400)frames.shift();}return clear.apply(this,args);};
-  Reflect.set(window,'__introCanvasTrack',null);Reflect.set(window,'__introRecording',false);Reflect.set(window,'__introFrames',[]);
+  Reflect.set(window,'__introCanvasTrack',null);Reflect.set(window,'__introRecording',false);Reflect.set(window,'__introFrames',[]);Reflect.set(window,'__introFontSamples',[]);
   HTMLCanvasElement.prototype.captureStream=function(rate?:number){const stream=capture.call(this,rate);if(this.classList.contains('video-overlay'))Reflect.set(window,'__introCanvasTrack',stream.getVideoTracks()[0]);return stream;};
   MediaRecorder.prototype.start=function(...args:Parameters<MediaRecorder['start']>){if(this.stream.getVideoTracks()[0]===Reflect.get(window,'__introCanvasTrack'))Reflect.set(window,'__introRecording',true);return start.apply(this,args);};
-  CanvasRenderingContext2D.prototype.fillText=function(...args:Parameters<CanvasRenderingContext2D['fillText']>){if(this.canvas.classList.contains('fullscreen-video-display')&&this.globalAlpha>0){const box=this.canvas.getBoundingClientRect(),dock=document.querySelector('.karaoke-dock')?.getBoundingClientRect(),size=Number(this.font.match(/([0-9.]+)px/)?.[1]??0),scale=box.height/this.canvas.height,frames=Reflect.get(window,'__introDisplayFrames') as {text:string;y:number;bottom:number;dock:number}[][];frames.at(-1)?.push({text:args[0],y:box.top+args[2]*scale,bottom:box.top+(args[2]+size)*scale,dock:dock?.top??box.bottom});}if(this.canvas.classList.contains('video-overlay')&&Reflect.get(window,'__introRecording')&&this.globalAlpha>0){const list=Reflect.get(window,'__introFrames') as string[];list.push(args[0]);}return fill.apply(this,args);};
+  CanvasRenderingContext2D.prototype.fillText=function(...args:Parameters<CanvasRenderingContext2D['fillText']>){if(this.canvas.classList.contains('fullscreen-video-display')&&this.globalAlpha>0){const box=this.canvas.getBoundingClientRect(),dock=document.querySelector('.karaoke-dock')?.getBoundingClientRect(),size=Number(this.font.match(/([0-9.]+)px/)?.[1]??0),scale=box.height/this.canvas.height,frames=Reflect.get(window,'__introDisplayFrames') as {text:string;y:number;bottom:number;dock:number}[][];frames.at(-1)?.push({text:args[0],y:box.top+args[2]*scale,bottom:box.top+(args[2]+size)*scale,dock:dock?.top??box.bottom});}if(this.canvas.classList.contains('video-overlay')&&Reflect.get(window,'__introRecording')&&this.globalAlpha>0){const list=Reflect.get(window,'__introFrames') as string[];list.push(args[0]);(Reflect.get(window,'__introFontSamples') as {text:string;size:number}[]).push({text:args[0],size:Number(this.font.match(/([0-9.]+)px/)?.[1]??0)});}return fill.apply(this,args);};
  });
  await mockApi(page);
- await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/lyrics(?:\?|$)/,r=>r.fulfill({json:{state:'available',format:'LRC',timing:'line',lines:[{text:'Alpha',startMs:5000,endMs:6500,startOrigin:'source'},{text:'Bravo',startMs:6500,endMs:7300,startOrigin:'source'},{text:'Charlie',startMs:7300,endMs:7900,startOrigin:'source'}]},headers:{'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true'}}));
+ await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/lyrics(?:\?|$)/,r=>r.fulfill({json:{state:'available',format:'LRC',timing:'line',lines:[{text:'Alpha',startMs:6000,endMs:6500,startOrigin:'source'},{text:'Bravo',startMs:6500,endMs:7300,startOrigin:'source'},{text:'Charlie',startMs:7300,endMs:7900,startOrigin:'source'}]},headers:{'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true'}}));
  await page.goto('/#/track/101');await expect(page.getByRole('button',{name:'Alpha',exact:true})).toBeVisible();
  await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeEnabled();const introSlider=page.getByRole('slider',{name:'Позиция песни'});await expect(introSlider).toBeEnabled();await introSlider.press('Home');await expect(introSlider).toHaveValue('0');
  const displayFrames=()=>page.evaluate(()=>Reflect.get(window,'__introDisplayFrames') as {text:string;y:number;bottom:number;dock:number}[][]);
  const hasThree=(frame:{text:string}[])=>['Alpha','Bravo','Charlie'].every(text=>frame.some(row=>row.text===text));
- await expect.poll(async()=> (await displayFrames()).some(frame=>hasThree(frame)&&!frame.some(row=>['3','2','1'].includes(row.text))&&frame.at(-1)!.dock-frame.at(-1)!.bottom<50&&frame.at(-1)!.dock>=frame.at(-1)!.bottom)).toBe(true);
+ await page.evaluate(()=>{(Reflect.get(window,'__introDisplayFrames') as unknown[]).length=0;});
+ await expect.poll(async()=> (await displayFrames()).length).toBeGreaterThan(1);
+ expect((await displayFrames()).some(frame=>frame.some(row=>row.text==='Alpha'||/^[1-5]$/.test(row.text)))).toBe(false);
  await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();
  const frames=()=>page.evaluate(()=>Reflect.get(window,'__introFrames') as string[]);
- await expect.poll(async()=> (await frames()).includes('3'),{timeout:5000}).toBe(true);
- await expect.poll(async()=> (await frames()).includes('2'),{timeout:3000}).toBe(true);
- await expect.poll(async()=> (await frames()).includes('1'),{timeout:3000}).toBe(true);
- for(const digit of ['3','2','1'])await expect.poll(async()=> (await displayFrames()).some(frame=>hasThree(frame)&&frame.some(row=>row.text===digit))).toBe(true);
- const sequence=(await frames()).filter(v=>['3','2','1'].includes(v));expect([...new Set(sequence)]).toEqual(['3','2','1']);
- await expect.poll(async()=> (await frames()).includes('Alpha'),{timeout:4000}).toBe(true);
- await expect.poll(async()=>Number(await page.getByRole('slider',{name:'Позиция песни'}).inputValue()),{timeout:3000}).toBeGreaterThan(5.2);
+ const digits=['5','4','3','2','1'];
+ for(const digit of digits){await expect.poll(async()=> (await frames()).includes(digit),{timeout:5000}).toBe(true);await expect.poll(async()=> (await displayFrames()).some(frame=>hasThree(frame)&&frame.some(row=>row.text===digit)&&frame.at(-1)!.dock-frame.at(-1)!.bottom<50&&frame.at(-1)!.dock>=frame.at(-1)!.bottom)).toBe(true);}
+ const sequence=(await frames()).filter(v=>digits.includes(v));expect([...new Set(sequence)]).toEqual(digits);
+ const samples=await page.evaluate(()=>Reflect.get(window,'__introFontSamples') as {text:string;size:number}[]);
+ for(const digit of digits){const i=samples.findIndex(row=>row.text===digit);expect(samples[i+1]?.text).toBe('Alpha');expect(samples[i+1]?.size).toBe(samples[i].size);}
+ await expect.poll(async()=> (await displayFrames()).some(frame=>frame.some(row=>row.text==='Alpha')&&!frame.some(row=>digits.includes(row.text))),{timeout:4000}).toBe(true);
+ const screenFrames=await displayFrames();const before=screenFrames.find(frame=>frame.some(row=>row.text==='1')&&frame.some(row=>row.text==='Alpha'))?.find(row=>row.text==='Alpha');const after=screenFrames.find(frame=>frame.some(row=>row.text==='Alpha')&&!frame.some(row=>digits.includes(row.text)))?.find(row=>row.text==='Alpha');expect(before).toBeDefined();expect(after).toBeDefined();expect(before!.bottom-before!.y).toBeCloseTo(after!.bottom-after!.y,4);
  await page.evaluate(()=>{(Reflect.get(window,'__introFrames') as string[]).length=0;});
- await expect.poll(async()=> (await frames()).includes('Alpha')).toBe(true);expect((await frames()).some(v=>['3','2','1'].includes(v))).toBe(false);
+ await expect.poll(async()=> (await frames()).includes('Alpha')).toBe(true);expect((await frames()).some(v=>digits.includes(v))).toBe(false);
  await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
 });
 
