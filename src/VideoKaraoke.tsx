@@ -363,14 +363,17 @@ export function VideoKaraoke(props:Props){
   const controller=new AbortController();videoShareAbort.current=controller;const attempt=++shareAttempt.current;
   const current=()=>mounted.current&&videoShareAbort.current===controller&&shareAttempt.current===attempt&&!controller.signal.aborted&&latest.current.accountToken===token;
   shareBusy.current=true;setSharing(true);setVideoShareBusy(true);setSocialTarget(null);setShareHint(trUi('Готовим видео для отправки…'));previewResult.current?.pause();resultThumb.current?.pause();pauseStems();
-  const timer=window.setTimeout(()=>controller.abort(),300000);
+  const timer=window.setTimeout(()=>controller.abort(new DOMException('Timeout','TimeoutError')),300000);
+  let stage:'compress'|'upload'|'dialog'='compress';
   try{
    const preparedFile=await prepareStoryFile(file,controller.signal,p=>{if(current())setShareHint(trUi('Готовим видео для отправки…')+' '+p+'%')});
    if(!current())return;
+   stage='upload';
    setShareHint(trUi('Отправляем видео в Telegram…'));
    const value=await api.recordingVideoSharePrepare(preparedFile,{requestId:crypto.randomUUID(),trackId,locale:getLanguage()},token,controller.signal,(p:number)=>{if(current())setShareHint(trUi('Отправляем видео в Telegram…')+' '+p+'%')});
    if(!current())return;
    const prepared=normalizePreparedShare(value,trackId),sdk=nativeShareClient();
+   stage='dialog';
    if(!prepared?.messageId||!supportsPreparedShare(sdk)||document.hidden)throw Error('Prepared video unavailable');
    setShareHint(trUi('Выберите чат в Telegram.'));
    const sent=await new Promise<boolean|null>((resolve,reject)=>{
@@ -384,7 +387,15 @@ export function VideoKaraoke(props:Props){
    if(!current())return;
    if(sent!==null){setShareHint(trUi(sent?'Видео отправлено.':'Отправка отменена. Оригинал сохранён.'));void api.shareResult(prepared.code,sent?'sent':'failed',token,controller.signal).catch(()=>{})}
    else setShareHint(trUi('Не удалось подтвердить отправку. Оригинал сохранён.'));
-  }catch{if(mounted.current&&videoShareAbort.current===controller&&latest.current.accountToken===token)setShareHint(trUi('Не удалось подготовить видео для отправки. Повторите попытку или сохраните оригинал.'))}
+  }catch(cause){if(mounted.current&&videoShareAbort.current===controller&&latest.current.accountToken===token){
+   if(controller.signal.aborted&&controller.signal.reason?.name!=='TimeoutError')setShareHint(trUi('Отправка отменена. Оригинал сохранён.'));
+   else{
+    const err=cause as {status?:number;apiCode?:string}|null;
+    const code=controller.signal.aborted?'timeout':stage==='compress'?'video_codec':stage==='dialog'?'native_dialog':err?.apiCode&&/^[a-z_]{1,64}$/.test(err.apiCode)?err.apiCode:typeof err?.status==='number'?(err.status===0?'network':'http_'+err.status):'upload';
+    const label=stage==='compress'?'Не удалось подготовить формат видео. Оригинал можно сохранить.':stage==='dialog'?'Telegram не открыл выбор чата. Оригинал можно сохранить.':'Не удалось передать видео. Повторите попытку или сохраните оригинал.';
+    setShareHint(trUi(label)+' ('+code+')');
+   }
+  }}
   finally{clearTimeout(timer);if(videoShareAbort.current===controller){videoShareAbort.current=null;shareBusy.current=false;if(mounted.current){setSharing(false);setVideoShareBusy(false)}}}
  }
  async function share(target?:SocialPlatform){
