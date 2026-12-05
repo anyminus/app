@@ -134,7 +134,8 @@ function AppContent({telegram,query,setQuery,restoreNavigation}:{restoreNavigati
  useEffect(()=>{if(route.page!=='settings')return;let live=true;void cacheStats().then(value=>{if(live)setStemCacheInfo(value)});return()=>{live=false}},[route.page]);
  async function emptyCache(){setCacheBusy(true);setCacheError(false);const ok=await clearStemCache();setStemCacheInfo(await cacheStats());setCacheError(!ok);setCacheBusy(false);}const searchInput=useRef<HTMLInputElement>(null);
  function focusSearch(){const input=searchInput.current;if(input){input.focus({preventScroll:true});input.setSelectionRange(input.value.length,input.value.length)}}
- useLayoutEffect(()=>{if(route.page==='search')focusSearch()},[route.page]);
+ // Search is transient to its page; keep submitted history and route ancestry independently.
+ useLayoutEffect(()=>{if(route.page==='search')focusSearch();else setQuery('')},[route.page,setQuery]);
  const [storedSearchHistory,setSearchHistory]=useStored<string[]>('search-history-v1',[]);
  const searchHistory=normalizeSearchHistory(storedSearchHistory);
  const searchHistoryWriter=useRef(setSearchHistory);searchHistoryWriter.current=setSearchHistory;

@@ -31,7 +31,7 @@ test('search focuses on direct entry, reload, bottom tab and returning from anot
  await nav.getByRole('button',{name:'Поиск',exact:true}).click();await expect(input).toBeFocused();await expect(page.locator('html')).toHaveAttribute('data-search-tab-focused','true');
  await input.fill('Test song');await expect(page.getByRole('button',{name:'Test song one',exact:true})).toBeVisible();await input.blur();
  await nav.getByRole('button',{name:'Поиск',exact:true}).click();await expect(input).toBeFocused();await expect(input).toHaveValue('Test song');expect(await input.evaluate((el:HTMLInputElement)=>el.selectionStart)).toBe(9);
- await nav.getByRole('button',{name:'Главная',exact:true}).click();await expect(input).toHaveCount(0);await page.goBack();await expect(input).toBeFocused();
+ await nav.getByRole('button',{name:'Главная',exact:true}).click();await expect(input).toHaveCount(0);await page.goBack();await expect(input).toBeFocused();await expect(input).toHaveValue('');await expect(page.getByRole('region',{name:'История поиска'}).getByRole('button',{name:'Test song',exact:true})).toBeVisible();
 });
 
 test('search requests up to fifteen songs in a single combined response',async({page})=>{
@@ -55,14 +55,21 @@ test('shared compact empty state preserves the search hint',async({page})=>{
  await mockApi(page);await page.goto('/#/search');await expect(page.locator('.ds-empty-inline')).toHaveText('Введите минимум 2 символа');
 });
 
-test('search scroll position is restored after switching tabs and reloading results',async({page})=>{
+test('leaving search resets the field and results even after scrolling',async({page})=>{
  await mockApi(page);await page.setViewportSize({width:390,height:568});
  const items=Array.from({length:15},(_,i)=>({providerTrackId:String(700+i),title:'Scroll song '+i,artist:'Artist',durationMs:8000,providerLyricsFormat:'LRC'}));
  await page.route(/^https:\/\/[^/]+\/demo\/search\?/,r=>r.fulfill({json:{items,nextCursor:null},headers:{'Access-Control-Allow-Origin':'*'}}));
  await page.goto('/#/search');const input=page.getByRole('textbox',{name:'Поиск песни'}),nav=page.getByRole('navigation');
  await input.fill('Scroll song');await expect(page.locator('.track-row')).toHaveCount(15);
  await page.evaluate(()=>window.scrollTo(0,400));await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeGreaterThan(350);
- const offset=await page.evaluate(()=>window.scrollY);
  await nav.getByRole('button',{name:'Профиль',exact:true}).click();await expect(page.getByRole('heading',{name:'Профиль',exact:true})).toBeVisible();await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBe(0);
- await nav.getByRole('button',{name:'Поиск',exact:true}).click();await expect(input).toHaveValue('Scroll song');await expect(input).toBeFocused();await expect(page.locator('.track-row')).toHaveCount(15);await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeCloseTo(offset,0);
+ await nav.getByRole('button',{name:'Поиск',exact:true}).click();await expect(input).toHaveValue('');await expect(input).toBeFocused();await expect(page.locator('.track-row')).toHaveCount(0);await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBe(0);await expect(page.getByRole('region',{name:'История поиска'}).getByRole('button',{name:'Scroll song',exact:true})).toBeVisible();
+});
+
+
+test('opening a song clears the query but preserves submitted search history',async({page})=>{
+ await mockApi(page);await page.goto('/#/search');const input=page.getByRole('textbox',{name:'Поиск песни'});
+ await input.fill('Test song');await page.getByRole('button',{name:'Test song two',exact:true}).click();await expect(page).toHaveURL(/#\/track\/102$/);
+ await page.getByRole('button',{name:'Назад',exact:true}).click();await expect(input).toHaveValue('');await expect(page.locator('.track-row')).toHaveCount(0);
+ await page.getByRole('region',{name:'История поиска'}).getByRole('button',{name:'Test song',exact:true}).click();await expect(input).toHaveValue('Test song');await expect(page.getByRole('button',{name:'Test song two',exact:true})).toBeVisible();
 });

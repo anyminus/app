@@ -235,7 +235,7 @@ test('unknown lyrics can be verified on track open and the verified capability i
  await page.route(/^https:\/\/[^/]+\/demo\/track-metadata\/107\?lyricsPreflight=1$/,r=>{if(r.request().method()==='OPTIONS')return r.fallback();checked++;return r.fulfill({json:{providerTrackId:'107',title:'Verify lyrics',artist:'Artist',durationMs:8000,providerLyricsFormat:'TEXT'},headers})});
  await page.goto('/#/search');await page.getByRole('textbox',{name:'Поиск песни'}).fill('Verify');await expect(page.getByRole('button',{name:'Проверить текст',exact:true})).toHaveCount(0);await page.getByRole('button',{name:'Verify lyrics',exact:true}).click();
  await expect(page.locator('.song-lyrics-preview').getByText('Текст доступен',{exact:true})).toBeVisible();expect(checked).toBe(1);
- await page.getByRole('button',{name:'Назад',exact:true}).click();await expect(page.locator('.track-row').getByText('Создать караоке',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Назад',exact:true}).click();const input=page.getByRole('textbox',{name:'Поиск песни'});await expect(input).toHaveValue('');await input.fill('Verify');await expect(page.locator('.track-row').getByText('Создать караоке',{exact:true})).toBeVisible();
 });
 
 test('ready artist row retains confirmed timed lyrics after a partial catalog response and after playback',async({page})=>{

@@ -12,7 +12,7 @@ test('edge swipe navigates back, short/vertical/interior gestures do not',async(
  await swipe(page,35);await expect(page).toHaveURL(/#\/track\/102/);
  await swipe(page,20,150);await expect(page).toHaveURL(/#\/track\/102/);
  await swipe(page,180,0,100);await expect(page).toHaveURL(/#\/track\/102/);
- await swipe(page,180);await expect(page.locator('html')).toHaveAttribute('data-edge-preview','true');await expect(page.locator('.ds-back-preview')).toHaveCount(0);await expect(page).toHaveURL(/#\/search/);await expect(page.getByRole('textbox',{name:'Поиск песни'})).toHaveValue('Test song');
+ await swipe(page,180);await expect(page.locator('html')).toHaveAttribute('data-edge-preview','true');await expect(page.locator('.ds-back-preview')).toHaveCount(0);await expect(page).toHaveURL(/#\/search/);await expect(page.getByRole('textbox',{name:'Поиск песни'})).toHaveValue('');await expect(page.locator('.track-row')).toHaveCount(0);
  await swipe(page,180);await expect(page).toHaveURL(/#\/search/);
 });
 test('edge swipe exits karaoke via existing back route',async({page})=>{
@@ -73,5 +73,5 @@ test('long previous list remains visible during the edge gesture',async({page})=
  const previous=preview.getByText('Long result 24',{exact:true});await expect(previous).toBeVisible();expect(Math.abs(await previous.evaluate(el=>el.getBoundingClientRect().top)-oldY)).toBeLessThan(12);
  await expect(preview.locator('audio,video,canvas,input,[id]')).toHaveCount(0);
  await page.evaluate(()=>{const target=document.querySelector('.app > .content')!;const t=new Touch({identifier:9,target,clientX:190,clientY:target.getBoundingClientRect().top+200});target.dispatchEvent(new TouchEvent('touchend',{bubbles:true,cancelable:true,changedTouches:[t]}))});
- await expect(page).toHaveURL(/#\/search$/);await expect(preview).toHaveCount(0);
+ await expect(page).toHaveURL(/#\/search$/);await expect(preview).toHaveCount(0);await expect(page.getByRole('textbox',{name:'Поиск песни'})).toHaveValue('');
 });
