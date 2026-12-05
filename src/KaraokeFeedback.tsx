@@ -1,20 +1,22 @@
 import {useEffect,useRef,useState} from 'react';
-import {TriangleAlert} from 'lucide-react';
-import {BottomSheet,Button,DialogHeading,ErrorState,IconButton} from './design-system';
+import {TriangleAlert,Star,Check,Plus,ChevronRight,Timer} from 'lucide-react';
+import {BottomSheet,Button,DialogHeading,ErrorState,IconButton,Switch} from './design-system';
 import {t} from './i18n.mjs';
+import {Artwork} from './components';
 import './lyrics-quality-feedback.css';
 
 export type KaraokeFeedbackBody={trackId:string;pairId:string;idempotencyKey:string;rating:number;reasons:string[];comment:string;positionMs:number|null};
 type Props={trackId:string;pairId:string;title:string;artist:string;getPosition:()=>number;getToken:()=>string|null;onLogin:()=>void;send:(body:KaraokeFeedbackBody,token:string,signal:AbortSignal)=>Promise<unknown>};
-const reasonsList=[['wrong_words','Неверные слова'],['missing_lines','Пропущенные строки'],['extra_lines','Лишние строки'],['text_ahead','Текст опережает музыку'],['text_behind','Текст отстаёт от музыки'],['bad_audio','Проблема со звуком'],['other','Другая ошибка']] as const;
+const ratings=['Непригодно для караоке','Петь неудобно','Заметные ошибки','Незначительные ошибки','Идеально'];
+const reasonsList:readonly (readonly [string,string,string?])[]=[['wrong_words','Неверные слова'],['missing_lines','Пропущенные строки','Пропущены строки'],['extra_lines','Лишние строки'],['text_ahead','Текст опережает музыку','Текст опережает'],['text_behind','Текст отстаёт от музыки','Текст отстаёт'],['bad_audio','Проблема со звуком'],['other','Другая ошибка']];
 export function KaraokeFeedback({trackId,pairId,title,artist,getPosition,getToken,onLogin,send}:Props){
- const [open,setOpen]=useState(false),[rating,setRating]=useState(0),[reasons,setReasons]=useState<string[]>([]),[comment,setComment]=useState(''),[position,setPosition]=useState<number|null>(null),[includePosition,setIncludePosition]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[number,setNumber]=useState<number|null>(null);
+ const [open,setOpen]=useState(false),[rating,setRating]=useState(0),[reasons,setReasons]=useState<string[]>([]),[comment,setComment]=useState(''),[commentOpen,setCommentOpen]=useState(false),[position,setPosition]=useState<number|null>(null),[includePosition,setIncludePosition]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[number,setNumber]=useState<number|null>(null);
  const flight=useRef<AbortController|null>(null),pending=useRef<KaraokeFeedbackBody|null>(null);
  useEffect(()=>()=>flight.current?.abort(),[]);
  const label=t('Сообщить о проблеме караоке');
  function show(){if(!getToken()){onLogin();return}const at=getPosition();if(!pending.current)setPosition(Number.isFinite(at)?Math.max(0,Math.round(at)):null);setOpen(true)}
  function edited(){pending.current=null;setError('')}
- function close(){if(busy)return;setOpen(false);if(number!==null){setNumber(null);setRating(0);setReasons([]);setComment('');setIncludePosition(false)}}
+ function close(){if(busy)return;setOpen(false);if(number!==null){setNumber(null);setRating(0);setReasons([]);setComment('');setCommentOpen(false);setIncludePosition(false)}}
  async function submit(){
   if(flight.current||rating<1||number!==null)return;
   const token=getToken();if(!token){onLogin();return}
@@ -36,17 +38,28 @@ export function KaraokeFeedback({trackId,pairId,title,artist,getPosition,getToke
  return <>
   <IconButton className="karaoke-report-action" label={label} onClick={show}><TriangleAlert size={20} aria-hidden="true"/></IconButton>
   {open&&<BottomSheet label={label} onClose={close} onSubmit={e=>{e.preventDefault();void submit()}}>
-   <DialogHeading title={label} closeLabel={t('Закрыть')} onClose={close}/>
-   <p className="metadata">{title} · {artist}</p>
-   {number!==null?<p role="status">{t('Обращение отправлено в поддержку')}: #{number}</p>:<div className="lyrics-quality-form">
-    <fieldset disabled={busy}><legend>{t('Оцените качество караоке')}</legend>{[5,4,3,2,1].map(n=><label key={n}><input type="radio" name="karaoke-support-rating" checked={rating===n} onChange={()=>{edited();setRating(n)}}/>{n} ★</label>)}</fieldset>
-    <fieldset disabled={busy}><legend>{t('Что нужно исправить?')}</legend>{reasonsList.map(([key,name])=><label key={key}><input type="checkbox" checked={reasons.includes(key)} onChange={e=>{edited();setReasons(old=>e.target.checked?[...old,key]:old.filter(x=>x!==key))}}/>{t(name)}</label>)}</fieldset>
-    <label>{t('Комментарий')}<textarea maxLength={1000} disabled={busy} rows={2} value={comment} onChange={e=>{edited();setComment(e.target.value)}}/></label>
-    {position!==null&&<label className="karaoke-report-position"><input type="checkbox" disabled={busy} checked={includePosition} onChange={e=>{edited();setIncludePosition(e.target.checked)}}/>{t('Приложить позицию песни')}: {Math.floor(position/60000)}:{String(Math.floor(position/1000)%60).padStart(2,'0')}</label>}
-    <p className="metadata">{t('Обращение увидят сотрудники поддержки AnyMinus в Telegram.')}</p>
-    {error&&<ErrorState inline>{error}</ErrorState>}
-    <Button type="submit" disabled={!rating||busy} busy={busy}>{t('Отправить в поддержку')}</Button>
-   </div>}
+   <div className="karaoke-feedback-sheet">
+    <DialogHeading title={t('Качество караоке')} closeLabel={t('Закрыть')} onClose={close}/>
+    <div className="karaoke-feedback-song"><Artwork title={title} color="#7961bd" trackId={trackId}/><p className="metadata">{title} · {artist}</p></div>
+    {number!==null?<p role="status">{t('Обращение отправлено в поддержку')}: #{number}</p>:<>
+     <div className="karaoke-feedback-scroll">
+      <fieldset className="karaoke-feedback-rating" disabled={busy}><legend>{t('Оцените качество караоке')}</legend>
+       <div className="karaoke-feedback-stars">{[1,2,3,4,5].map(n=><label key={n} className={rating>=n?'is-filled':''}><input type="radio" name="karaoke-support-rating" aria-label={n+' ★'} checked={rating===n} onChange={()=>{edited();setRating(n)}}/><Star size={30} strokeWidth={1.7} fill={rating>=n?'currentColor':'none'} aria-hidden="true"/></label>)}</div>
+       <p className="metadata" aria-live="polite">{t(rating?ratings[rating-1]!:'Выберите оценку')}</p>
+      </fieldset>
+      <fieldset className="karaoke-feedback-reasons" disabled={busy}><legend>{t('Что нужно исправить?')}</legend>
+       <div className="karaoke-feedback-chips">{reasonsList.map(([key,name,short])=><label key={key} className={reasons.includes(key)?'is-selected':''}><input type="checkbox" aria-label={t(name)} checked={reasons.includes(key)} onChange={e=>{edited();setReasons(old=>e.target.checked?[...old,key]:old.filter(x=>x!==key))}}/>{reasons.includes(key)&&<Check size={15} aria-hidden="true"/>}<span>{t(short??name)}</span></label>)}</div>
+      </fieldset>
+      <div className="karaoke-feedback-options">
+       <button type="button" className="karaoke-feedback-option" aria-expanded={commentOpen} aria-controls="karaoke-feedback-comment" disabled={busy} onClick={()=>setCommentOpen(v=>!v)}><Plus size={20} aria-hidden="true"/><span>{t('Добавить комментарий')}</span><ChevronRight size={18} aria-hidden="true" className={commentOpen?'is-expanded':''}/></button>
+       <div id="karaoke-feedback-comment" hidden={!commentOpen}><textarea aria-label={t('Комментарий')} maxLength={1000} disabled={busy} rows={2} value={comment} onChange={e=>{edited();setComment(e.target.value)}}/></div>
+       {position!==null&&<label className="karaoke-feedback-option karaoke-report-position"><Timer size={20} aria-hidden="true"/><span>{t('Приложить позицию песни')}</span><strong>{Math.floor(position/60000)}:{String(Math.floor(position/1000)%60).padStart(2,'0')}</strong><Switch checked={includePosition} disabled={busy} onChange={e=>{edited();setIncludePosition(e.target.checked)}}/></label>}
+      </div>
+      {error&&<ErrorState inline>{error}</ErrorState>}
+     </div>
+     <div className="karaoke-feedback-footer"><Button type="submit" disabled={!rating||busy} busy={busy}>{t('Отправить в поддержку')}</Button><p className="metadata">{t('Обращение увидят сотрудники поддержки AnyMinus в Telegram.')}</p></div>
+    </>}
+   </div>
   </BottomSheet>}
  </>;
 }

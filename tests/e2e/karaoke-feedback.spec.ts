@@ -20,8 +20,17 @@ test('ordinary synced song can report karaoke to the support bot with explicit c
  await expect(report).toBeVisible();expect(posts).toBe(0);
  await expect(report.getByText('Обращение увидят сотрудники поддержки AnyMinus в Telegram.')).toBeVisible();
  await expect(report.getByRole('checkbox',{name:/Приложить позицию песни/})).not.toBeChecked();
+ const stars=report.locator('.karaoke-feedback-stars label');
+ expect(await stars.count()).toBe(5);
+ const first=(await stars.first().boundingBox())!,last=(await stars.last().boundingBox())!;
+ expect(Math.abs(first.y-last.y)).toBeLessThan(2);
+ expect(first.height).toBeGreaterThanOrEqual(44);
  await report.getByRole('radio',{name:'2 ★',exact:true}).check();
+ await expect(report.getByText('Петь неудобно',{exact:true})).toBeVisible();
  await report.getByRole('checkbox',{name:'Текст отстаёт от музыки',exact:true}).check();
+ await expect(report.getByRole('textbox',{name:'Комментарий'})).toBeHidden();
+ await expect(report.getByRole('button',{name:'Отправить в поддержку',exact:true})).toBeInViewport();
+ await report.getByRole('button',{name:'Добавить комментарий'}).click();
  await report.getByRole('textbox',{name:'Комментарий'}).fill('Test report');
  await report.getByRole('button',{name:'Отправить в поддержку',exact:true}).click();
  await expect(report.getByRole('status')).toHaveText('Обращение отправлено в поддержку: #42');
