@@ -1,4 +1,4 @@
-// Only used by the authenticated, fixed-origin personal Story endpoint.
+// Only used by the authenticated, fixed-origin personal recording upload endpoints.
 export function uploadWithProgress(url,init,onProgress,create=()=>new XMLHttpRequest()){
  return new Promise((resolve,reject)=>{
   const signal=init.signal;if(signal?.aborted){reject(signal.reason);return}
