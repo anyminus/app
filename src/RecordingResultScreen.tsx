@@ -5,9 +5,10 @@ import {AppBrandIcon,Button,IconButton} from './design-system';
 import {t as trUi} from './i18n.mjs';
 function StoryWaitingLine({stage}:{stage:'prepare'|'compress'|'upload'|'almost'|'editor'}){
  const [elapsed,setElapsed]=useState(0);
- useEffect(()=>{const start=Date.now();const timer=window.setInterval(()=>setElapsed(Date.now()-start),4000);return()=>window.clearInterval(timer)},[]);
+ useEffect(()=>{const start=Date.now();const timer=window.setInterval(()=>{const next=Date.now()-start;setElapsed(next);if(stage==='editor'&&next>=24000)window.clearInterval(timer)},4000);return()=>window.clearInterval(timer)},[stage]);
  const message=storyWaitingMessage(stage,elapsed);
- return <div className="recording-story-waiting-line" aria-hidden="true"><span key={message}>{trUi(message)}</span></div>;
+ const settled=stage==='editor'&&elapsed>=24000;
+ return <div className="recording-story-waiting-line" aria-hidden={settled?undefined:true} role={settled?'status':undefined} data-settled={settled}><span key={message}>{trUi(message)}</span></div>;
 }
 type Props={url:string;filename:string;mini:boolean;admin:boolean;busy:boolean;storyBusy:boolean;storyProgress?:number|null;storyStage?:string;storyHint?:string;storyPremiumBlocked?:boolean;onDismissStoryHint?:()=>void;onCancelStory?:()=>void;hint:string;warning?:string;videoRef?:Ref<HTMLVideoElement>;onClose:()=>void;onAdmin:()=>void;onSave:()=>void;onShare:()=>void;onStory:()=>void};
 export function RecordingResultScreen({url,filename,mini,admin,busy,storyBusy,storyProgress,storyStage,storyHint,storyPremiumBlocked=false,onDismissStoryHint,onCancelStory,hint,warning,videoRef,onClose,onAdmin,onSave,onShare,onStory}:Props){

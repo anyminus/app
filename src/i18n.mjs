@@ -1,6 +1,7 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+"Финальные штрихи — отправляем видео.":["Finishing touches — sending your video.","Der letzte Schliff — dein Video wird übertragen.","Últimos retoques: estamos enviando tu vídeo.","Τελευταίες πινελιές — στέλνουμε το βίντεό σου."],
 "Готовим твоё выступление…":["Getting your performance ready…","Dein Auftritt wird vorbereitet…","Preparando tu actuación…","Ετοιμάζουμε την εμφάνισή σου…"],
 "Твой звёздный момент уже в пути!":["Your star moment is on its way!","Dein großer Moment ist unterwegs!","¡Tu momento estelar está en camino!","Η λαμπερή σου στιγμή είναι καθ’ οδόν!"],
 "Делаем видео лёгким, чтобы им было проще поделиться.":["Making your video easier to share.","Wir machen dein Video leichter zu teilen.","Hacemos que tu vídeo sea más fácil de compartir.","Κάνουμε το βίντεό σου πιο εύκολο στην κοινοποίηση."],
