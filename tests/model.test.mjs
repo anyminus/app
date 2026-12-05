@@ -596,7 +596,7 @@ test('native reload restores the exact active tab route chain, not a home fallba
  assert.equal(nav.current,'#/track/101');
 });
 
-import {orderReadinessPhase} from '../src/karaokeOrderState.mjs';
+import {orderReadinessPhase,orderProcessingPhase} from '../src/karaokeOrderState.mjs';
 test('order readiness distinguishes stored audio, explicit lyric errors and current published lyrics',()=>{
  const track={providerLyricsFormat:'TEXT'};
  assert.equal(orderReadinessPhase({state:'running'},track),null);
@@ -673,4 +673,11 @@ test('generation circuit blocks only mutation outages and respects retry-after',
 test('legacy HTTP 502 generation response is classified without technical text in UI',async()=>{
  const api=createDemoApi('https://api.example.test',async()=>Response.json({error:{code:'karaoke_enqueue_failed'}},{status:502}));
  await assert.rejects(api.enqueue({providerTrackId:'123',title:'Demo',artist:'Demo',durationMs:96000},'token'),e=>generationFailureDelay(e)===120000);
+});
+
+test('accepted, legacy reserved and confirmed executing karaoke have distinct UI phases',()=>{
+ for(const raw of [{state:'queued'},{state:'running'},{state:'running',stage:'separating',processingStarted:false},{state:'running',processingStarted:'true'}])assert.equal(orderProcessingPhase(normalizeJob(raw)),'queued');
+ assert.equal(orderProcessingPhase(normalizeJob({state:'running',processingStarted:true})),'processing');
+ assert.equal(orderProcessingPhase(normalizeJob({state:'running',stage:'publishing'})),'publishing');
+ assert.equal(orderProcessingPhase(normalizeJob({state:'ready',processingStarted:true})),null);
 });

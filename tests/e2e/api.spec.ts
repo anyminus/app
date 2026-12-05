@@ -152,7 +152,7 @@ test('home shuffles the whole catalog server-side on reload and keeps one seed f
 test('karaoke completion notice follows navigation, opens the ready track and never enqueues twice',async({page})=>{
  const api=await mockApi(page,'accepted');let ready=false;const pair='00000000-0000-4000-8000-000000000001';
  await page.route(/^https:\/\/[^/]+\/demo\/karaoke\/status(?:\?|$)/,r=>{if(r.request().method()==='OPTIONS'||new URL(r.request().url()).searchParams.get('providerTrackId')!=='102')return r.fallback();return r.fulfill({json:ready?{state:'ready',pairOperationId:pair,lyricsFormat:'LRC'}:{state:api.enqueued?'running':'none'},headers:{'Access-Control-Allow-Origin':'*'}})});
- await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён')).toHaveClass('ds-visually-hidden');await page.getByRole('navigation').getByRole('button',{name:'Поиск',exact:true}).click();await page.getByRole('textbox',{name:'Поиск песни'}).fill('Test song');await page.getByRole('button',{name:'Test song two',exact:true}).click();await page.getByRole('button',{name:'Создать караоке'}).click();await expect(page.getByText('Караоке готовится…',{exact:true})).toBeVisible();await expect(page.getByText('Не обязательно ждать здесь',{exact:true})).toBeVisible();await expect(page.getByText('Вы можете выбрать другую песню. Когда караоке будет готово, мы пришлём уведомление в открытом приложении.',{exact:true})).toBeVisible();expect(api.enqueued).toBe(1);
+ await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён')).toHaveClass('ds-visually-hidden');await page.getByRole('navigation').getByRole('button',{name:'Поиск',exact:true}).click();await page.getByRole('textbox',{name:'Поиск песни'}).fill('Test song');await page.getByRole('button',{name:'Test song two',exact:true}).click();await page.getByRole('button',{name:'Создать караоке'}).click();await expect(page.getByText('Ожидает начала обработки',{exact:true})).toBeVisible();await expect(page.getByText('Не обязательно ждать здесь',{exact:true})).toBeVisible();await expect(page.getByText('Вы можете выбрать другую песню. Когда караоке будет готово, мы пришлём уведомление в открытом приложении.',{exact:true})).toBeVisible();expect(api.enqueued).toBe(1);
  await page.getByRole('navigation').getByRole('button',{name:'Главная',exact:true}).click();await page.getByRole('navigation').getByRole('button',{name:'Профиль',exact:true}).click();await expect(page.getByRole('button',{name:'Мои заказы',exact:true})).toBeVisible();await expect(page.locator('.ds-profile .lyric-notice-row')).toHaveCount(0);
  ready=true;const notice=page.getByRole('complementary',{name:'Уведомление о готовом караоке'});await expect(notice).toBeVisible({timeout:20000});await expect(notice.getByText('Test song two',{exact:true})).toBeVisible();expect(api.media).toBe(0);
  await notice.getByRole('button',{name:/Открыть караоке/}).click();await expect(page).toHaveURL(/#\/track\/102$/);await expect(notice).toHaveCount(0);await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:10000});expect(api.enqueued).toBe(1);expect(api.media).toBe(2);
@@ -163,7 +163,7 @@ test('ready WebSocket hint immediately confirms only subscribed track and opens 
  await page.addInitScript(()=>{class MockSocket extends EventTarget{onopen:((e:Event)=>void)|null=null;onmessage:((e:MessageEvent)=>void)|null=null;onerror:((e:Event)=>void)|null=null;onclose:((e:Event)=>void)|null=null;constructor(_url:string,protocols:string[]){super();Reflect.set(window,'__readySocket',this);Reflect.set(window,'__readyProtocols',protocols);window.setTimeout(()=>{this.onopen?.(new Event('open'));this.onmessage?.(new MessageEvent('message',{data:JSON.stringify({type:'subscribed',v:1})}))},10)}send(message:string){if(message==='ping')this.onmessage?.(new MessageEvent('message',{data:'pong'}))}close(){}}Object.defineProperty(window,'WebSocket',{configurable:true,value:MockSocket});});
  await page.route(/^https:\/\/[^/]+\/demo\/notifications\/ticket$/,r=>{const req=r.request();if(req.method()==='OPTIONS')return r.fallback();subscriptions.push(req.postDataJSON().trackIds);return r.fulfill({json:{ticket:'payload.signature',expiresIn:60},headers:{'Access-Control-Allow-Origin':'*'}})});
  await page.route(/^https:\/\/[^/]+\/demo\/karaoke\/status(?:\?|$)/,r=>{if(r.request().method()==='OPTIONS'||new URL(r.request().url()).searchParams.get('providerTrackId')!=='102')return r.fallback();statusChecks++;return r.fulfill({json:ready?{state:'ready',pairOperationId:pair,lyricsFormat:'LRC'}:{state:api.enqueued?'running':'none'},headers:{'Access-Control-Allow-Origin':'*'}})});
- await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён')).toHaveClass('ds-visually-hidden');await page.getByRole('navigation').getByRole('button',{name:'Поиск',exact:true}).click();await page.getByRole('textbox',{name:'Поиск песни'}).fill('Test song');await page.getByRole('button',{name:'Test song two',exact:true}).click();await page.getByRole('button',{name:'Создать караоке'}).click();await expect(page.getByText('Караоке готовится…',{exact:true})).toBeVisible();await expect(page.getByText('Не обязательно ждать здесь',{exact:true})).toBeVisible();await expect(page.getByText('Вы можете выбрать другую песню. Когда караоке будет готово, мы пришлём уведомление в открытом приложении.',{exact:true})).toBeVisible();
+ await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён')).toHaveClass('ds-visually-hidden');await page.getByRole('navigation').getByRole('button',{name:'Поиск',exact:true}).click();await page.getByRole('textbox',{name:'Поиск песни'}).fill('Test song');await page.getByRole('button',{name:'Test song two',exact:true}).click();await page.getByRole('button',{name:'Создать караоке'}).click();await expect(page.getByText('Ожидает начала обработки',{exact:true})).toBeVisible();await expect(page.getByText('Не обязательно ждать здесь',{exact:true})).toBeVisible();await expect(page.getByText('Вы можете выбрать другую песню. Когда караоке будет готово, мы пришлём уведомление в открытом приложении.',{exact:true})).toBeVisible();
  await page.getByRole('navigation').getByRole('button',{name:'Главная',exact:true}).click();await expect.poll(()=>subscriptions.length).toBe(1);await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__readyProtocols')?.[0])).toBe('anyminus.ready.v1');expect(subscriptions[0]).toEqual(['102']);
  await page.waitForTimeout(500);const before=statusChecks;
  await page.evaluate(()=>Reflect.get(window,'__readySocket').onmessage(new MessageEvent('message',{data:JSON.stringify({type:'karaoke.ready',v:1,trackId:'999'})})));await page.waitForTimeout(200);expect(statusChecks).toBe(before);
@@ -420,7 +420,7 @@ test('old failed karaoke notices resume monitoring and announce verified automat
  await expect.poll(()=>page.evaluate(()=>!!Reflect.get(window,'__retrySocket'))).toBe(true);
  state='running';
  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
- await expect(page.getByText('Караоке готовится…',{exact:true})).toBeVisible({timeout:12000});
+ await expect(page.getByText('Ожидает начала обработки',{exact:true})).toBeVisible({timeout:12000});
  state='ready';
  await page.evaluate(()=>Reflect.get(window,'__retrySocket').onmessage(new MessageEvent('message',{data:JSON.stringify({type:'karaoke.ready',v:1,trackId:'102'})})));
  const notice=page.getByRole('complementary',{name:'Уведомление о готовом караоке'});await expect(notice).toBeVisible();
@@ -561,7 +561,7 @@ for(const state of ['found','not_found','unavailable','disabled'] as const)test(
  await expect(page.getByText(expected,{exact:true})).toBeVisible();
  expect(api.enqueued).toBe(0);expect(api.media).toBe(0);expect(checked).toBe(1);
  const create=page.getByRole('button',{name:'Создать караоке',exact:true});
- if(state==='found'){await expect(create).toBeEnabled();await create.click();await expect(page.getByText('Караоке готовится…',{exact:true})).toBeVisible();expect(api.enqueued).toBe(1);expect(api.media).toBe(0)}
+ if(state==='found'){await expect(create).toBeEnabled();await create.click();await expect(page.getByText('Ожидает начала обработки',{exact:true})).toBeVisible();expect(api.enqueued).toBe(1);expect(api.media).toBe(0)}
  else{await expect(create).toHaveCount(0);if(state!=='disabled'){await page.getByRole('button',{name:'Повторить проверку',exact:true}).click();await expect.poll(()=>checked).toBe(2)}expect(api.enqueued).toBe(0)}
 });
 
@@ -732,4 +732,22 @@ test('generation 502 disables creation across the app without hiding ready playb
  await page.getByRole('textbox',{name:'Поиск песни'}).fill('Other artist');
  await page.getByRole('button',{name:'Test song three',exact:true}).click();
  await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
+});
+
+test('queued karaoke has no processing spinner until server confirms execution',async({page})=>{
+ const api=await mockApi(page,'accepted');let started=false;
+ await page.route(/^https:\/\/[^/]+\/demo\/karaoke\/status(?:\?|$)/,r=>{
+  if(r.request().method()==='OPTIONS'||new URL(r.request().url()).searchParams.get('providerTrackId')!=='102')return r.fallback();
+  return r.fulfill({json:api.enqueued?{state:'running',stage:'separating',processingStarted:started}:{state:'none'},headers:{'Access-Control-Allow-Origin':'*'}});
+ });
+ await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён')).toHaveClass('ds-visually-hidden');
+ await page.getByRole('navigation').getByRole('button',{name:'Поиск',exact:true}).click();
+ await page.getByRole('textbox',{name:'Поиск песни'}).fill('Test song');
+ await page.getByRole('button',{name:'Test song two',exact:true}).click();
+ await page.getByRole('button',{name:'Создать караоке'}).click();
+ await expect(page.getByText('Ожидает начала обработки',{exact:true})).toBeVisible();
+ await expect(page.getByText('Караоке готовится…',{exact:true})).toHaveCount(0);
+ started=true;
+ await expect(page.getByText('Караоке готовится…',{exact:true})).toBeVisible({timeout:25000});
+ expect(api.enqueued).toBe(1);
 });

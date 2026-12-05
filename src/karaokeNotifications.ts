@@ -1,12 +1,12 @@
 import {foregroundOrderReceipt} from './foregroundOrderReceipt.mjs';
 import {useEffect,useRef,useState} from 'react';
-import {orderReadinessPhase} from './karaokeOrderState.mjs';
+import {orderReadinessPhase,orderProcessingPhase} from './karaokeOrderState.mjs';
 import {api,origin,isTrackId,type LiveTrack} from './catalog';
 import {normalizeJob,validPairId} from './api.mjs';
 export type KaraokeNotice={track:LiveTrack;state:'waiting'|'ready'|'failed';requestedAt:number;seen?:boolean;readyAt?:number};
 export type KaraokeNotices=Record<string,KaraokeNotice>;
 const watched=(entry:KaraokeNotice|undefined):entry is KaraokeNotice=>entry?.state==='waiting'||entry?.state==='failed';
-type OrderPhase=Exclude<ReturnType<typeof orderReadinessPhase>,'ready'|null>;
+type OrderPhase=Exclude<ReturnType<typeof orderReadinessPhase>,'ready'|null>|Exclude<ReturnType<typeof orderProcessingPhase>,null>;
 const PROTOCOL='anyminus.ready.v1';
 // One foreground socket for this tab's pending tracks; hints never make a track
 // ready on their own. The existing status API remains the source of truth.
@@ -67,7 +67,7 @@ export function useKaraokeWatch(entries:KaraokeNotices,currentTrackId:string|nul
        setPhase(id,null);
        const duration=Number(raw.durationSeconds);
        latest.current.update(id,'ready',{...entry.track,karaokeAvailable:job.karaokeAvailable,karaokeUnavailableReason:job.karaokeUnavailableReason,qualityEditorRevisionId:job.qualityEditorRevisionId,externalLyricsEligible:job.externalLyricsEligible,pairOperationId:job.pairOperationId,readyObserved:true,lyricsFormat:job.lyricsFormat,durationMs:Number.isFinite(duration)&&duration>0?Math.round(duration*1000):entry.track.durationMs});
-      }else if(job.state==='queued'||job.state==='running'){setPhase(id,null);latest.current.update(id,'waiting')}
+      }else if(job.state==='queued'||job.state==='running'){setPhase(id,orderProcessingPhase(job));latest.current.update(id,'waiting')}
       else if(job.state==='failed'||(job.state==='none'&&Date.now()-entry.requestedAt>120000)){setPhase(id,null);latest.current.update(id,'failed')}
      }catch(e){if(!stopped&&e instanceof Error&&'status' in e&&e.status===401)api.invalidateAuth()}
     }));

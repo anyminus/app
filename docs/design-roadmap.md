@@ -378,3 +378,7 @@ Hide the existing playback persistence switch in Settings → Lyrics and disable
 
 ## Generation service outage — owner decision 2026-12-05 (Unreleased)
 Preserve the existing global generation switch and ready-song playback. On a failed generation mutation (network/502/503/504/500/429), temporarily disable creation across song rows and the detail view; exclude song-specific eligibility and authentication errors. Display a neutral localized unavailable label, not technical API codes. Keep the existing queued and ready states. A bounded two-minute client cooldown (longer when Retry-After is supplied, or explicit quota-reset code) survives reload within the session; an enabled WebSocket snapshot does not bypass it. After cooldown, revalidate the global switch; no automatic replay of the user's mutation. Five locales, existing disabled controls and accessible status. No new graphics or release. Code/unit coverage added; CI and physical device acceptance pending.
+
+
+### Karaoke order state (2026-12-05)
+A saved request is queued, not processing. The existing status response must explicitly confirm execution before showing the active preparation spinner; an old running response alone is insufficient. Publishing has a separate label. List rows and My Orders reuse the existing bounded status watcher. No new polling or automatic resubmission. Localized for all five languages. CI/device acceptance pending.

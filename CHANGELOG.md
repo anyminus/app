@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Distinguish accepted/queued karaoke from confirmed execution and publication in song details, list rows and My Orders. Older API running snapshots without execution confirmation remain waiting; no added status requests.
+
 - Temporarily disable creation across song rows and detail screens after a generation-specific service outage, with localized messaging and bounded cooldown; retain existing manual pause, playback and account behavior. CI/device acceptance pending.
 
 - Raise the client per-stem download and cache limit from 19 MB to 50 MB; keep the 300 MB total cache budget and existing range/size validation. Update localized error messages.

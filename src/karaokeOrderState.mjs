@@ -15,3 +15,15 @@ export function orderReadinessPhase(job,track){
  if(job.lyricsPreparationState==='pending'||job.karaokeUnavailableReason==='lyrics_generation_pending')return 'lyrics_pending';
  return 'lyrics_unknown';
 }
+
+/** The legacy running state can mean a reserved attempt, not remote execution.
+ * Only the explicit execution receipt is allowed to claim processing.
+ * @param {{state:string,processingStarted?:boolean,stage?:string}} job
+ * @returns {'queued'|'processing'|'publishing'|null}
+ */
+export function orderProcessingPhase(job){
+ if(job.state==='queued')return 'queued';
+ if(job.state!=='running')return null;
+ if(job.stage==='publishing')return 'publishing';
+ return job.processingStarted===true?'processing':'queued';
+}
