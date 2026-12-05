@@ -88,7 +88,7 @@ export class StemDownload {
     }else if(res.status===200){
      // Server ignored Range; discard old prefix, never append a full response.
      if(offset)await this.discard(s,url);s.total=size;expectedEnd=size;
-     if(size!==null&&(!Number.isSafeInteger(size)||size<=0||size>LIMIT))throw new PermanentError(trUi('Дорожка превышает допустимый размер 19 МБ'));
+     if(size!==null&&(!Number.isSafeInteger(size)||size<=0||size>LIMIT))throw new PermanentError(trUi('Дорожка превышает допустимый размер 50 МБ'));
     }else throw new PermanentError(trUi('Некорректный ответ сервера'));
     s.phase='loading';emit(true);
     while(true){

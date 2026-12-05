@@ -97,3 +97,8 @@ Goal: the singer must know whether audio or lyrics are still unavailable, withou
 
 ### Global creation pause
 Use one shared generation availability state across search, artist, lists, and track detail. A paused or unconfirmed service status disables the creation action, including manual retries, without affecting ready playback, accepted orders, or profile/lyrics actions. Use the existing button styles and localized labels; do not rely on color alone. Re-enable from live status without a reload. WebSocket with bounded HTTP fallback; server remains authoritative. Focused E2E covers live disable, enable and ready playback. No formal release or version bump.
+
+
+## Review 2026-12-05 — per-song playback persistence pause
+
+Owner goal: reliable standard stem levels after reload. Alternatives: merely change the default (fails existing opted-in profiles), show a disabled switch (unnecessary visual noise), or gate the existing setting and runtime behavior together. Choose the reversible shared flag; the Lyrics group retains size and auto-scroll, with no new actions, layout tokens, translations or graphics. Conditional removal also removes the switch from keyboard and accessibility navigation; guest and authorized profiles use the same gate. Preserve live mixing and explicit shared playback. Acceptance: regression E2E for legacy opted-in storage, adjustment, reload and absence of the switch; existing shared-link coverage retained. Storybook pause applies; CI and device verification pending.

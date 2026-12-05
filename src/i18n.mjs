@@ -828,7 +828,7 @@ const dictionary={
  "Сервер не отдал дорожку (HTTP": ["Server did not return track (HTTP","Server lieferte keine Spur (HTTP","El servidor no devolvió la pista (HTTP","Ο διακομιστής δεν επέστρεψε το ηχητικό κομμάτι (HTTP"],
  "Сервер вернул неверный диапазон дорожки": ["Server returned invalid track range","Server lieferte ungültigen Spurbereich","El servidor devolvió un rango no válido","Ο διακομιστής επέστρεψε μη έγκυρο εύρος δεδομένων"],
  "Размер или диапазон дорожки изменился. Повторите загрузку.": ["Track size or range changed. Retry download.","Spurgröße oder Bereich geändert. Erneut laden.","Cambió el tamaño o rango de la pista. Reintenta.","Το μέγεθος ή το εύρος του κομματιού άλλαξε. Επαναλάβετε τη φόρτωση."],
- "Дорожка превышает допустимый размер 19 МБ": ["Track exceeds 19 MB limit","Spur überschreitet 19 MB","La pista supera el límite de 19 MB","Το κομμάτι υπερβαίνει το επιτρεπόμενο μέγεθος των 19 MB"],
+ "Дорожка превышает допустимый размер 50 МБ": ["Track exceeds 50 MB limit","Spur überschreitet 50 MB","La pista supera el límite de 50 MB","Το κομμάτι υπερβαίνει το επιτρεπόμενο μέγεθος των 50 MB"],
  "Некорректный ответ сервера": ["Invalid server response","Ungültige Serverantwort","Respuesta del servidor no válida","Μη έγκυρη απάντηση διακομιστή"],
  "Некорректный размер дорожки": ["Invalid track size","Ungültige Spurgröße","Tamaño de pista no válido","Μη έγκυρο μέγεθος κομματιού"],
  "Дорожка получена не полностью": ["Track download incomplete","Spur unvollständig geladen","Descarga de pista incompleta","Η λήψη του κομματιού δεν ολοκληρώθηκε"],

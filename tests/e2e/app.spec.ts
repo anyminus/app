@@ -258,3 +258,42 @@ test('terminal lyric preparation failure stops spinner and manual check is read-
  await expect.poll(()=>checks).toBe(2);await expect(page.getByText('Не удалось подготовить текст',{exact:true})).toBeVisible();
  expect(api.enqueued).toBe(0);expect(api.media).toBe(0);
 });
+
+test('per-song playback persistence is disabled even for existing opted-in profiles',async({page})=>{
+ await mockApi(page);
+ const previous={music:48,vocals:67,musicMuted:false,vocalsMuted:false,pitch:0,speed:1};
+ await page.addInitScript(saved=>{
+  if(sessionStorage.getItem('playback-persistence-fixture'))return;
+  sessionStorage.setItem('playback-persistence-fixture','1');
+  localStorage.setItem('anyminus:remember-song-playback','true');
+  localStorage.setItem('anyminus:song-playback-v1:101',JSON.stringify(saved));
+ },previous);
+ await page.goto('/#/track/101');
+ await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:15000});
+ const music=page.getByRole('slider',{name:'Музыка',exact:true}),vocals=page.getByRole('slider',{name:'Голос артиста',exact:true});
+ await expect(music).toHaveValue('100');await expect(vocals).toHaveValue('15');
+ await music.fill('60');await vocals.fill('35');
+ await expect(music).toHaveValue('60');await expect(vocals).toHaveValue('35');
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus:song-playback-v1:101')??'null'))).toEqual(previous);
+ await page.reload();
+ await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:15000});
+ await expect(music).toHaveValue('100');await expect(vocals).toHaveValue('15');
+ await page.goto('/#/settings');
+ await expect(page.getByRole('heading',{name:'Настройки',exact:true})).toBeVisible();
+ await expect(page.getByText('Сохранять настройки воспроизведения караоке',{exact:true})).toHaveCount(0);
+});
+
+// A valid eight-second WAV with a RIFF padding chunk exercises the old 19 MB boundary without decoding a huge duration.
+test('downloads and caches a stem larger than the former 19 MB limit',async({page})=>{
+ await mockApi(page);
+ const audioBytes=384000,padding=20_000_000;
+ const wav=Buffer.alloc(44+audioBytes+8+padding);
+ wav.write('RIFF',0);wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(24000,24);wav.writeUInt32LE(48000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(audioBytes,40);wav.write('JUNK',44+audioBytes);wav.writeUInt32LE(padding,48+audioBytes);
+ let downloads=0;
+ await page.route(/[/]demo[/]catalog[/]media[/][^/]+[/]instrumental$/,async route=>{
+  if(route.request().method()==='OPTIONS'){await route.fallback();return}
+  downloads++;await route.fulfill({body:wav,contentType:'audio/wav',headers:{'Access-Control-Allow-Origin':route.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true','Access-Control-Expose-Headers':'content-length','Content-Length':String(wav.length)}});
+ });
+ await page.goto('/#/track/101');await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:30000});expect(downloads).toBe(1);
+ await page.reload();await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:30000});expect(downloads).toBe(1);
+});
