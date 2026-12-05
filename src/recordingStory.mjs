@@ -1,4 +1,7 @@
 import {parseTrackedShareStart} from './shareReferral.mjs';
+import {t,getLanguage} from './i18n.mjs';
+const personalStoryCaption="🎤 Твой голос. Твоя сцена!\n\nЛюбимые песни в караоке прямо в Telegram. Меняй тональность и темп, пой под синхронный текст, записывай видео и делись выступлениями.\n\nПопробуй и спой по-своему! 🎶";
+export function recordingStoryCaption(language=getLanguage()){return t(personalStoryCaption,language)}
 export const storyMaxBytes=30_000_000;
 export function storyVideoPlan(duration,width){
  if(!Number.isFinite(duration)||duration<=0||duration>600||!Number.isFinite(width)||width<=0)throw Error('Unsupported story duration or geometry');
@@ -28,9 +31,9 @@ export function requestRecordingStory(native,value,origin,link,now=Date.now(),ve
  try{
   const url=new URL(link),start=url.searchParams.get('startapp');
   if(url.origin!=='https://t.me'||url.pathname!=='/anyminusbot'||url.username||url.password||url.hash||url.searchParams.size!==1||!parseTrackedShareStart(start))return false;
-  const caption='AnyMinus Karaoke\n'+url.href;
-  if([...caption].length>200)return false;
-  native.shareToStory(media,recordingStoryPremium(native)?{text:caption,widget_link:{url:url.href,name:'Спеть караоке'}}:{text:caption});
+  const caption=recordingStoryCaption();
+  if(caption.length>200)return false;
+  native.shareToStory(media,recordingStoryPremium(native)?{text:caption,widget_link:{url:url.href,name:t('Спеть караоке')}}:{text:caption});
   return true;
  }catch{return false}
 }

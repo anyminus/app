@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Replace personal recording Stories' visible raw URL with localized promotional copy; keep the tracked link exclusively in the native Premium link widget.
+
 - Compact karaoke quality report: single-row stars, selectable reason chips, collapsible comment, explicit playback-position switch and fixed submit footer; keep player hints behind the dialog. Preserve the existing support API and consent defaults.
 
 - Announce verified Mini App updates through the existing notifications WebSocket and replay the latest build on reconnect. Keep the version-check fallback until the tab confirms a current server snapshot. Do not interrupt playback or recording with an automatic reload.
