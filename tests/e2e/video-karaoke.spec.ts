@@ -127,7 +127,8 @@ test('timed lyrics are drawn into the captured video canvas and follow a seek',a
 });
 
 test('opening camera retains playing position and recording resumes both stems from that offset',async({page})=>{
- await page.addInitScript(()=>{const original=AudioBufferSourceNode.prototype.start;const offsets:number[]=[];Reflect.set(window,'__recordingOffsets',offsets);AudioBufferSourceNode.prototype.start=function(...args:Parameters<AudioBufferSourceNode['start']>){offsets.push(args[1]??0);return original.apply(this,args)}});
+ await page.addInitScript(()=>{const original=AudioBufferSourceNode.prototype.start;const offsets:number[]=[];Reflect.set(window,'__recordingOffsets',offsets);AudioBufferSourceNode.prototype.start=function(...args:Parameters<AudioBufferSourceNode['start']>){// Calibration probes use start(when); actual stems use start(when,offset).
+ if(args.length>=2)offsets.push(args[1]??0);return original.apply(this,args)}});
  const api=await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
  const slider=page.getByRole('slider',{name:'Позиция песни'});const position=async()=>Number(await slider.inputValue());
  await expect.poll(position).toBeGreaterThan(1.5);
@@ -269,7 +270,9 @@ test('video pitch and tempo use a continuous recording audio bus',async({page})=
  await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeEnabled();
  await expect(page.getByRole('button',{name:'Свернуть микшер',exact:true})).toBeVisible();const pitch=page.getByLabel('Тональность в полутонах'),speed=page.getByLabel('Скорость воспроизведения'),slider=page.getByRole('slider',{name:'Позиция песни'});
  await expect(pitch).toHaveText('0');await expect(speed).toHaveText('1.0×');await slider.press('Home');await expect(slider).toHaveValue('0');
- await page.getByRole('button',{name:'Настройки звука',exact:true}).click();const overlay=page.getByRole('checkbox',{name:'Текст на видео'});if(await overlay.isEnabled())await overlay.uncheck();await page.getByRole('button',{name:'Закрыть настройки звука'}).click();
+ await page.getByRole('button',{name:'Настройки звука',exact:true}).click();const overlay=page.getByRole('checkbox',{name:'Текст на видео'});if(await overlay.isEnabled())await overlay.uncheck();
+ // Select a unique backing gain for the analyser hook, independent of the survey preset.
+ await page.locator('[data-settings-group="levels"]>summary').press('Enter');await page.getByRole('slider',{name:'Музыка в записи',exact:true}).fill('70');await page.getByRole('button',{name:'Закрыть настройки звука'}).click();
  await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();
  const frequency=()=>page.evaluate(()=>{const a=Reflect.get(window,'__recordingMusicAnalyser') as AnalyserNode;if(!a)return 0;const bins=new Float32Array(a.frequencyBinCount);a.getFloatFrequencyData(bins);let peak=0;for(let i=1;i<bins.length;i++)if(bins[i]>bins[peak])peak=i;return bins[peak]>-70?peak*a.context.sampleRate/a.fftSize:0;});
  await expect.poll(async()=>Math.abs(await frequency()-440),{timeout:3000}).toBeLessThan(15);
