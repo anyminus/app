@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {mockApi} from './fixture';
-import {VIDEO_MASK_ENABLED} from '../../src/recordingAccount';
+import {VIDEO_MASK_ENABLED} from '../../src/recordingFeatureFlags';
 test.use({launchOptions:{args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']},permissions:['camera','microphone']});
 test('Face mask respects the global availability gate even with an existing enabled preference',async({page,request})=>{
  test.setTimeout(60000);

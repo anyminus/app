@@ -2,8 +2,8 @@ import {useEffect,useRef,useState} from 'react';
 import {api} from './catalog';
 import {defaultVoiceEffects,type RecordingLevels,type VoiceEffects,type SyncSettings} from './recordingSync';
 export type RecordingAudioProfile={levels:RecordingLevels;effects:VoiceEffects;sync:SyncSettings;carplaySync:SyncSettings;monitorBoost:boolean;smart:{enabled:boolean;offsetDb:number};smartLatency:boolean;hifi:'standard'|'rebuild'|'stream'|'auto'|'reset';mastering:boolean;vocalMonitorVolume:number;vocalMonitorPreferred:boolean;maskEnabled:boolean;includeLyrics:boolean};
-// Owner decision: temporarily disable face masks for every recording. Keep the implementation and stored preference for restoration.
-export const VIDEO_MASK_ENABLED: boolean = false;
+import {VIDEO_MASK_ENABLED} from './recordingFeatureFlags';
+export {VIDEO_MASK_ENABLED} from './recordingFeatureFlags';
 export const recordingDefaults:RecordingAudioProfile={levels:{music:70,voice:100},effects:{...defaultVoiceEffects},sync:{mode:'auto',manualMs:150},carplaySync:{mode:'auto',manualMs:300},monitorBoost:false,smart:{enabled:true,offsetDb:2},smartLatency:false,hifi:'standard',mastering:false,vocalMonitorVolume:25,vocalMonitorPreferred:false,maskEnabled:false,includeLyrics:true};
 type Patch=Partial<RecordingAudioProfile>;
 type Cache={settings:Patch;pending:Patch};
