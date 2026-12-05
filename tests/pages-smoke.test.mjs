@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {verifyProduction,entryAssets} from '../scripts/pages-smoke.mjs';
+import {verifyProduction,entryAssets,observePublishedBuild} from '../scripts/pages-smoke.mjs';
 const files={'version.json':JSON.stringify({version:'0.8.8+10.1',channel:'production'}),'index.html':'<script src="./assets/index-a.js"></script><link href="./assets/index-b.css">','./assets/index-a.js':'js','./assets/index-b.css':'css'};
 const local=p=>Buffer.from(files[p]);
 const remote=overrides=>async p=>Buffer.from(overrides[p]??files[p]);
@@ -23,4 +23,40 @@ test('publisher identity is requested only from the runtime endpoint for the rel
  });
  assert.equal(token,'test.signed.claims');
  await assert.rejects(pagesPublisherToken({},()=>{throw Error('must not fetch')}),/credentials unavailable/);
+});
+
+test('release observer accepts URL-safe Worker tickets and waits for the exact subscribed build',async()=>{
+ const version='0.8.8+100.1', ticket='eyJ2IjoxLCJpZHMiOltdfQ.S9-_jX0NH2';
+ let socket;
+ class WorkerSocket extends EventTarget{
+  constructor(url,options){
+   super();socket=this;
+   assert.equal(url.protocol,'wss:');
+   assert.equal(url.pathname,'/demo/notifications/ws');
+   assert.deepEqual(options,{protocols:['anyminus.ready.v1',ticket],headers:{origin:'https://anyminus.github.io'}});
+   queueMicrotask(()=>this.frame({v:1,type:'subscribed'}));
+  }
+  frame(data){this.dispatchEvent(new MessageEvent('message',{data:JSON.stringify(data)}))}
+  close(){this.dispatchEvent(new Event('close'))}
+ }
+ const observer=await observePublishedBuild(version,{Socket:WorkerSocket,fetcher:async(url,request)=>{
+  assert.equal(url.pathname,'/demo/notifications/ticket');
+  assert.equal(request.headers.origin,'https://anyminus.github.io');
+  assert.deepEqual(JSON.parse(request.body),{trackIds:[],appUpdates:true});
+  return Response.json({ticket});
+ }});
+ try{
+  let received=false;const wait=observer.wait().then(()=>{received=true});
+  socket.frame({v:1,type:'app.updated',version:'0.8.8+99.1'});
+  await new Promise(resolve=>setTimeout(resolve,150));
+  assert.equal(received,false);
+  socket.frame({v:1,type:'app.updated',version});
+  await wait;assert.equal(received,true);
+ }finally{observer.close()}
+});
+test('release observer rejects malformed or oversized tickets before opening a socket',async()=>{
+ class NeverSocket{constructor(){assert.fail('Socket opened with invalid ticket')}}
+ for(const ticket of ['a\\w.b','a.b\n','a..b','a.b.c','.b','a.','a.b=','a.'+'x'.repeat(2200)]){
+  await assert.rejects(observePublishedBuild('0.8.8+100.1',{Socket:NeverSocket,fetcher:async()=>Response.json({ticket})}),/Invalid release observer ticket/);
+ }
 });

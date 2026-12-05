@@ -23,6 +23,12 @@ export async function verifyProduction(local,remote,run,attempt){
  }));
  return expected.version;
 }
+// Match the Worker and browser URL-safe ticket format without regex escaping drift.
+function validSignedSegments(value,count,maxLength){
+ if(typeof value!=='string'||value.length>maxLength)return false;
+ const segments=value.split('.');
+ return segments.length===count&&segments.every(part=>part.length>0&&!/[^A-Za-z0-9_-]/u.test(part));
+}
 export async function pagesPublisherToken(env=process.env,fetcher=fetch){
  const endpoint=env.ACTIONS_ID_TOKEN_REQUEST_URL,token=env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
  if(!endpoint||!token)throw Error('Pages OIDC credentials unavailable');
@@ -32,19 +38,19 @@ export async function pagesPublisherToken(env=process.env,fetcher=fetch){
  const response=await fetcher(url,{headers:{authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(6000)});
  if(!response.ok)throw Error('Pages OIDC token HTTP '+response.status);
  const {value}=await response.json();
- if(typeof value!=='string'||!/^[-\w]+\.[-\w]+\.[-\w]+$/.test(value)||value.length>11993)throw Error('Invalid Pages OIDC token');
+ if(!validSignedSegments(value,3,11993))throw Error('Invalid Pages OIDC token');
  return value;
 }
 const notifications=new URL('https://anyminus-demo-search-dev.demo-search.workers.dev/demo/notifications/');
-async function observePublishedBuild(version){
+export async function observePublishedBuild(version,{fetcher=fetch,Socket=WebSocket}={}){
  const origin='https://anyminus.github.io';
- const r=await fetch(new URL('ticket',notifications),{method:'POST',headers:{origin,'content-type':'application/json'},
+ const r=await fetcher(new URL('ticket',notifications),{method:'POST',headers:{origin,'content-type':'application/json'},
   body:JSON.stringify({trackIds:[],appUpdates:true}),redirect:'error',signal:AbortSignal.timeout(5000)});
  if(!r.ok)throw Error('Release observer ticket HTTP '+r.status);
  const {ticket}=await r.json();
- if(typeof ticket!=='string'||!/^[-\\w]+\\.[-\\w]+$/.test(ticket))throw Error('Invalid release observer ticket');
+ if(!validSignedSegments(ticket,2,2200))throw Error('Invalid release observer ticket');
  const url=new URL('ws',notifications);url.protocol='wss:';
- const socket=new WebSocket(url,{protocols:['anyminus.ready.v1',ticket],headers:{origin}});
+ const socket=new Socket(url,{protocols:['anyminus.ready.v1',ticket],headers:{origin}});
  let subscribed=false,updated=false,closed=false;
  socket.addEventListener('message',({data})=>{
   if(typeof data!=='string'||data.length>4096)return;
