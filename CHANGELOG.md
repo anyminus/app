@@ -10,6 +10,8 @@
 
 - Temporarily disable creation across song rows and detail screens after a generation-specific service outage, with localized messaging and bounded cooldown; retain existing manual pause, playback and account behavior. CI/device acceptance pending.
 
+- Show the first lyric at active size in playback and video; use a shared final five-second intro countdown only for eligible intros. Reveal the first video lyric with the countdown or immediately for short intros. Preserve interlude countdowns and audio timing.
+
 - Raise the client per-stem download and cache limit from 19 MB to 50 MB; keep the 300 MB total cache budget and existing range/size validation. Update localized error messages.
 
 - Temporarily disable per-song playback settings persistence for every profile and hide its Settings switch; retain the reversible implementation and previous values. Ordinary reloads restore default levels, pitch and speed; explicit shared playback remains supported. Regression verification pending.
