@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { planVisualScope } from './visual-scope.mjs';
+import {proveFastScope,verifiedFullJobs,verifiedFastJobs} from './fast-scope.mjs';
 
 // Only explicitly isolated paths qualify. Unknown paths, CI, dependencies,
 // app code, shared assets and releases always select full verification.
@@ -36,6 +37,29 @@ function trustedMainBase(env) {
   }
   return null;
 }
+// Fast scopes use the last fully verified production ancestor, not a Storybook
+// baseline. Require the immediate predecessor to have actually deployed; failed,
+// pending, mixed, ambiguous or expired evidence falls back to full.
+function trustedFastBase(env){
+ const repo=env.GITHUB_REPOSITORY;
+ const workflow=command('gh',['api',`repos/${repo}/actions/runs/${env.GITHUB_RUN_ID}`,'--jq','.workflow_id']);
+ const runs=JSON.parse(command('gh',['api',`repos/${repo}/actions/workflows/${workflow}/runs?branch=main&status=completed&per_page=20`])).workflow_runs;
+ const previous=runs.filter(r=>r.run_number<Number(env.GITHUB_RUN_NUMBER)).sort((a,b)=>b.run_number-a.run_number)[0];
+ if(!previous||previous.head_sha!==env.PUSH_BEFORE||previous.conclusion!=='success')return null;
+ const jobs=r=>JSON.parse(command('gh',['api',`repos/${repo}/actions/runs/${r.id}/attempts/${r.run_attempt}/jobs?per_page=100`])).jobs;
+ const artifacts=JSON.parse(command('gh',['api',`repos/${repo}/actions/runs/${previous.id}/artifacts?per_page=100`])).artifacts;
+ if(!artifacts.some(a=>a.name==='github-pages'&&!a.expired))return null;
+ const prevJobs=jobs(previous);
+ if(!verifiedFullJobs(prevJobs)&&!verifiedFastJobs(prevJobs))return null;
+ for(const r of runs.filter(r=>r.conclusion==='success'&&r.run_number<=previous.run_number).sort((a,b)=>b.run_number-a.run_number)){
+  if(!/^[a-f0-9]{40}$/.test(r.head_sha))continue;
+  if(!verifiedFullJobs(r.id===previous.id?prevJobs:jobs(r)))continue;
+  git('merge-base','--is-ancestor',r.head_sha,'HEAD');
+  git('merge-base','--is-ancestor',r.head_sha,env.PUSH_BEFORE);
+  return {sha:r.head_sha,id:r.id};
+ }
+ return null;
+}
 const changedPaths=base=>execFileSync('git',['diff','--no-renames','--name-only','-z',base,'HEAD'],{encoding:'utf8',maxBuffer:32*1024*1024}).split('\0').filter(Boolean);
 export function select(env=process.env) {
   if(env.ARCHITECTURE_ONLY==='true'&&env.PANEL_ONLY==='true')throw Error('Conflicting isolated publication inputs');
@@ -59,6 +83,17 @@ export function select(env=process.env) {
       if(mode==='architecture'||mode==='panel')return {mode,reason:'isolated '+mode+' push; preserve deployed app',paths:immediate};
       if(isPanelBootstrap(immediate,message))return {mode:'panel',reason:'explicit panel publication bootstrap; preserve deployed app',paths:immediate};
     } catch {}
+  }
+  if(!visualUpdate&&env.STORYBOOK_PAUSED==='true'&&env.GITHUB_EVENT_NAME==='push'&&env.GITHUB_REF==='refs/heads/main'&&/^[a-f0-9]{40}$/.test(env.PUSH_BEFORE||'')){
+    try {
+      git('merge-base','--is-ancestor',env.PUSH_BEFORE,'HEAD');
+      const trusted=trustedFastBase(env);
+      if(trusted){
+        const paths=changedPaths(trusted.sha);
+        const proof=proveFastScope({paths,docs,read:(rev,path)=>git('show',(rev==='base'?trusted.sha:'HEAD')+':'+path)});
+        if(proof)return {...proof,paths,base:trusted.sha,reason:'proven '+proof.feature+' against fully verified production '+trusted.sha};
+      }
+    } catch(error){console.warn('Fast scope proof unavailable: '+String(error));}
   }
   let base,reference;
   if (env.GITHUB_EVENT_NAME==='pull_request') {
@@ -86,6 +121,6 @@ if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   try { result=select(); } catch(error) { result={mode:'full',reason:'scope evidence unavailable; fail closed'}; console.warn(String(error)); }
   const visualScope=effectiveVisualScope(result,process.env,git('log','-1','--format=%B'));
   console.log(JSON.stringify({...result,visualScope},null,2));
-  appendFileSync(process.env.GITHUB_OUTPUT,`mode=${result.mode}\nvisual_scope=${visualScope}\nvisual_reference=${result.reference||''}\nvisual_base=${result.base||''}\n`);
+  appendFileSync(process.env.GITHUB_OUTPUT,`mode=${result.mode}\nvisual_scope=${visualScope}\nvisual_reference=${result.reference||''}\nvisual_base=${result.base||''}\nfast_tests=${(result.tests||[]).join(' ')}\n`);
   if(process.env.GITHUB_STEP_SUMMARY)appendFileSync(process.env.GITHUB_STEP_SUMMARY,`### Verification scope: ${result.mode}\n${result.reason}\n`);
 }

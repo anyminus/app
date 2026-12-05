@@ -66,3 +66,13 @@ test('temporary Storybook pause never bypasses explicit release or baseline capt
  assert.match(workflow,/needs\.prepare\.outputs\.visual_scope != 'paused'.*github\.ref.*main/);
  assert.match(workflow,/VISUAL_RESULT.*success.*VISUAL_SCOPE.*none/);
 });
+
+
+test('fast modes still require prepare and package success, and release depends on live smoke',()=>{
+ const workflow=readFileSync(new URL('../.github/workflows/pages.yml',import.meta.url),'utf8');
+ assert.match(workflow,/needs\.prepare\.result == 'success'/);
+ assert.match(workflow,/MODE.*ultra.*MODE.*smart.*PREVIEWS_RESULT.*success.*PACKAGE_RESULT.*success/);
+ assert.match(workflow,/Targeted E2E on the exact built artifact/);
+ assert.match(workflow,/--shard=\$\{\{ matrix\.shard \}\}\/4/);
+ assert.match(workflow,/needs: \[assemble, deploy, smoke\]/);
+});

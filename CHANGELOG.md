@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Introduce conservative automatic Ultra Fast/Smart CI scopes against a fully verified production ancestor, four full E2E shards, Chromium caching and post-deploy version/asset smoke checks. Full fallback for unproven changes; automatic rollback not yet enabled.
+
 - Clear the active search query on leaving the Search page (including opening songs/artists, switching tabs or returning through navigation); preserve recent searches and same-page actions. Regression tests updated; CI/device verification pending.
 
 - Distinguish accepted/queued karaoke from confirmed execution and publication in song details, list rows and My Orders. Older API running snapshots without execution confirmation remain waiting; no added status requests.
