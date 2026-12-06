@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fit karaoke lyrics to compact portrait screens such as iPhone SE with safe wrapping and spacing. Keep standard typography on larger screens and preserve playback and tap-to-seek.
+
 - Restore song loading and karaoke creation on older iOS WebKit with feature-detected AbortSignal timeout and combined-signal fallbacks, preserving request cancellation and modern native methods. Physical-device acceptance pending.
 
 - Refresh the investor-facing architecture experience, with distinct 3D AI timing, native video sharing and audience-growth scenes. Limit its profile entry to server-confirmed administrators. Keep all twelve progress segments in a single non-overlapping navigation row and verify admin/guest profile behavior across affected test suites.

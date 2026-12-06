@@ -100,6 +100,32 @@ body.karaoke-open .tab-bar{display:none}
 .karaoke-lyrics .lyric.current .lyric-text,.karaoke-lyrics .lyric.adjacent .lyric-text{font-size:1em}
 @media(prefers-reduced-motion:reduce){.karaoke-lyrics .lyric,.karaoke-lyrics .lyric-text{transition:none!important}}
 
+/* Fit the scrolling lyric column to compact portrait screens in CSS pixels,
+   independent of pixel density. Reflow on cue changes without animating metrics. */
+@media (orientation:portrait) and (max-width:375px),
+       (orientation:portrait) and (max-height:600px) and (max-width:480px){
+ .karaoke-lyrics{
+  --lyric-compact-max:clamp(26px,8vw,30px);
+  -webkit-text-size-adjust:100%;
+  text-size-adjust:100%;
+ }
+ .karaoke-lyrics .lyric,.karaoke-focus .karaoke-lyrics .lyric{
+  font-size:clamp(20px,calc(var(--lyric-size,32px) * .9),var(--lyric-compact-max));
+  min-height:0;
+  padding:4px 0;
+  appearance:none;
+  -webkit-appearance:none;
+ }
+ .karaoke-lyrics .lyric-text{
+  line-height:1.34;
+  letter-spacing:normal;
+  overflow-wrap:break-word;
+  overflow-wrap:anywhere;
+  transition:none;
+ }
+}
+
+
 
 
 
