@@ -36,3 +36,28 @@ test('production baseline requires all exact gates and deploy, never just a gree
  assert.equal(verifiedFastJobs(fast.map(j=>j.name==='prepare'?{...j,steps:[]}:j)),false);
  assert.equal(verifiedFullJobs(four.filter(j=>j.name!=='Production smoke')),false);
 });
+
+test('local CSS uses targeted verification, never blanket stylesheet or server exemptions',()=>{
+ const p='src/styles.css',a='.shared{display:flex}\n.karaoke-transport .play-main{width:50px;height:50px;flex:none}\n.karaoke-dock .mixer{gap:4px}';
+ const b=a.replace('\n.karaoke-dock','\n/* Center the SVG independently of native button insets, including iOS WebKit. */\n.karaoke-transport .play-main:not(.video-record-main){-webkit-appearance:none;appearance:none;padding:0;display:flex;align-items:center;justify-content:center}\n.karaoke-transport .play-main:not(.video-record-main)>svg{display:block;flex:none;margin:0}\n.karaoke-dock');
+ const prove=(next,paths=[p],read=(r)=>r==='base'?a:next)=>proveFastScope({paths,docs,read});
+ assert.equal(prove(b)?.mode,'ultra');
+ assert.ok(prove(b).tests.includes('tests/e2e/player-layout.spec.ts'));
+ for(const next of [b.replace('.shared{display:flex}','.shared{display:none}'),b.replace('padding:0','pointer-events:none'),b.replace('padding:0','padding:999px'),b.replace('>svg{','>svg,input{'),b.replace('margin:0','margin:0;background:url(x)'),b.replace('display:block','display:none')])assert.equal(prove(next),null);
+ assert.equal(prove(b,[p,'src/api.mjs']),null);
+ assert.equal(prove(b,[p,'src/videoOverlay.ts']),null);
+ const t='tests/e2e/player-layout.spec.ts';
+ assert.equal(prove(b,[p,t],(r,path)=>path===p?(r==='base'?a:b):r==='base'?'test("old",()=>{});':'test("old",()=>{});\nfor(const width of [320,390]){\n test("new",()=>{});\n}').mode,'ultra');
+ assert.equal(prove(b,[p,t],(r,path)=>path===p?(r==='base'?a:b):r==='base'?'test("old",()=>{});':'test("old",()=>{});\ntest.skip("new",()=>{});'),null);
+ const feedback='src/lyrics-quality-feedback.css';
+ assert.equal(proveFastScope({paths:[feedback],docs,read:r=>r==='base'?'.karaoke-feedback-success{margin:2px;color:var(--text)}':'.karaoke-feedback-success{margin:4px;color:var(--text)}'})?.mode,'ultra');
+ assert.equal(proveFastScope({paths:[feedback],docs,read:r=>r==='base'?'.karaoke-feedback-reasons-wrap{visibility:hidden}':'.karaoke-feedback-reasons-wrap{visibility:visible}'}),null);
+});
+test('isolated feature Smart retains unit and feature tests; changed imports and critical paths stay full',()=>{
+ const p='src/PlayerCoach.tsx',a='import React from "react";\nexport function Coach(){\n return <div>Before</div>;\n}',b=a.replace('Before','After');
+ const prove=(next,paths=[p])=>proveFastScope({paths,docs,read:r=>r==='base'?a:next});
+ assert.equal(prove(b)?.mode,'smart');
+ assert.equal(prove(b.replace('"react"','"other"')),null);
+ assert.equal(prove(b+'\nfetch("https://example.com")'),null);
+ assert.equal(prove(b,[p,'src/LiveCatalog.tsx']),null);
+});

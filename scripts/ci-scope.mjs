@@ -1,7 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { planVisualScope } from './visual-scope.mjs';
 import {proveFastScope,verifiedFullJobs,verifiedFastJobs} from './fast-scope.mjs';
 
 // Only explicitly isolated paths qualify. Unknown paths, CI, dependencies,
@@ -26,17 +25,6 @@ export function isPanelBootstrap(paths,message){
 }
 const command = (cmd,args) => execFileSync(cmd,args,{encoding:'utf8',maxBuffer:32*1024*1024}).trim();
 const git = (...args) => command('git',args);
-function trustedMainBase(env) {
-  const repo = env.GITHUB_REPOSITORY;
-  const workflow = command('gh',['api',`repos/${repo}/actions/runs/${env.GITHUB_RUN_ID}`,'--jq','.workflow_id']);
-  const artifacts = new Set(command('gh',['api','--paginate',`repos/${repo}/actions/artifacts?name=visual-baseline-v1&per_page=100`,'--jq','.artifacts[] | select(.expired==false and .name=="visual-baseline-v1" and .workflow_run.head_branch=="main") | .workflow_run.id']).split(/\s+/));
-  const rows = command('gh',['api','--paginate',`repos/${repo}/actions/workflows/${workflow}/runs?branch=main&status=success&per_page=100`,'--jq','.workflow_runs[] | select(.conclusion=="success" and .head_branch=="main") | [.run_number,.id,.head_sha] | @tsv']).split('\n').map(s=>s.split('\t')).sort((a,b)=>Number(b[0])-Number(a[0]));
-  for (const [number,id,sha] of rows) {
-    if (Number(number)>=Number(env.GITHUB_RUN_NUMBER) || !artifacts.has(id) || !/^[a-f0-9]{40}$/.test(sha||'')) continue;
-    try { git('merge-base','--is-ancestor',sha,'HEAD'); return {sha,id}; } catch {}
-  }
-  return null;
-}
 // Fast scopes use the last fully verified production ancestor, not a Storybook
 // baseline. Require the immediate predecessor to have actually deployed; failed,
 // pending, mixed, ambiguous or expired evidence falls back to full.
@@ -80,14 +68,17 @@ export function select(env=process.env) {
       git('merge-base','--is-ancestor',env.PUSH_BEFORE,'HEAD');
       const immediate=changedPaths(env.PUSH_BEFORE);
       const mode=classify(immediate);
+      if(mode==='docs')return {mode,reason:'documentation only; no application build or deployment',paths:immediate};
       if(mode==='architecture'||mode==='panel')return {mode,reason:'isolated '+mode+' push; preserve deployed app',paths:immediate};
       if(isPanelBootstrap(immediate,message))return {mode:'panel',reason:'explicit panel publication bootstrap; preserve deployed app',paths:immediate};
     } catch {}
   }
-  if(!visualUpdate&&env.STORYBOOK_PAUSED==='true'&&env.GITHUB_EVENT_NAME==='push'&&env.GITHUB_REF==='refs/heads/main'&&/^[a-f0-9]{40}$/.test(env.PUSH_BEFORE||'')){
+  if(!visualUpdate&&env.GITHUB_EVENT_NAME==='push'&&env.GITHUB_REF==='refs/heads/main'&&/^[a-f0-9]{40}$/.test(env.PUSH_BEFORE||'')){
     try {
       git('merge-base','--is-ancestor',env.PUSH_BEFORE,'HEAD');
-      const trusted=trustedFastBase(env);
+      const immediate=changedPaths(env.PUSH_BEFORE);
+      const immediateProof=proveFastScope({paths:immediate,docs,read:(rev,path)=>git('show',(rev==='base'?env.PUSH_BEFORE:'HEAD')+':'+path)});
+      const trusted=immediateProof?trustedFastBase(env):null;
       if(trusted){
         const paths=changedPaths(trusted.sha);
         const proof=proveFastScope({paths,docs,read:(rev,path)=>git('show',(rev==='base'?trusted.sha:'HEAD')+':'+path)});
@@ -95,25 +86,22 @@ export function select(env=process.env) {
       }
     } catch(error){console.warn('Fast scope proof unavailable: '+String(error));}
   }
-  let base,reference;
-  if (env.GITHUB_EVENT_NAME==='pull_request') {
-    if (!/^[a-f0-9]{40}$/.test(env.PR_BASE||'')) return {mode:'full',reason:'missing PR base'};
-    base=env.PR_BASE;
-  } else if (env.GITHUB_REF==='refs/heads/main') {
-    const trusted=trustedMainBase(env);
-    base=trusted?.sha;reference=trusted?.id;
+  if(env.GITHUB_EVENT_NAME==='pull_request'&&/^[a-f0-9]{40}$/.test(env.PR_BASE||'')){
+    const paths=changedPaths(env.PR_BASE);
+    if(!visualUpdate){
+      const mode=classify(paths);
+      if(mode!=='full')return {mode,paths,base:env.PR_BASE,reason:'isolated PR scope'};
+      const proof=proveFastScope({paths,docs,read:(rev,path)=>git('show',(rev==='base'?env.PR_BASE:'HEAD')+':'+path)});
+      if(proof)return {...proof,paths,base:env.PR_BASE,reason:'mapped PR scope; main still requires production ancestry proof'};
+    }
+    return {mode:'full',paths,base:env.PR_BASE,reason:'mixed, shared, critical or unknown PR'};
   }
-  if (!base) return {mode:'full',reason:'no verified base'};
-  // --no-renames includes the old and new paths, so moving app code into a
-  // documentation folder cannot bypass its previous checks.
-  const paths=changedPaths(base);
-  return {mode:visualUpdate?'full':classify(paths),reason:'changed paths against '+base,paths,base,reference};
+  return {mode:'full',reason:'no scoped proof; functional safety fallback'};
 }
 // The pause is explicit, never equivalent to verified visual coverage.
 export function effectiveVisualScope(result,env=process.env,message=''){
   if(env.PUBLISH_RELEASE==='true'||env.APPROVE_VISUAL_BASELINE==='true'||/^(Release-Approved|Release-Notes-Approved|Visual-Baseline-Bootstrap):/m.test(message))return 'full';
-  if(env.STORYBOOK_PAUSED==='true')return 'paused';
-  return planVisualScope(result,env);
+  return 'paused';
 }
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   if((process.env.ARCHITECTURE_ONLY==='true'&&process.env.PANEL_ONLY==='true')||((process.env.ARCHITECTURE_ONLY==='true'||process.env.PANEL_ONLY==='true')&&(process.env.PUBLISH_RELEASE==='true'||process.env.APPROVE_VISUAL_BASELINE==='true')))throw Error('Conflicting publication inputs');
