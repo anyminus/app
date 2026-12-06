@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Remove the redundant optional text-error link above karaoke lyrics; keep the report triangle, required synchronization survey and authorized editor.
+
 - Apply the Transitions.dev Number pop-in digit transition to existing karaoke player countdowns and live/recorded canvas intro digits, preserving lyric timing, paused/seek states and reduced-motion support.
 
 - Align player onboarding and karaoke quality feedback vertically at the upper right of the lyrics, with matching transparent accent icons and accessible touch targets. Explain the quality-report triangle in the guided tour in all five languages.
