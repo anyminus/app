@@ -15,14 +15,27 @@ export function playbackSession(type='playback'){try{const session=(navigator as
 class OutputClockError extends Error {}
 export class RemoteAudio {
  private readonly outputMode=readAudioOutputMode();private profile:'normal'='normal';
- private routeCompatibility=false;
+ private routeCompatibility=false;private routeIntent=0;
+ cancelAutoRoute(){this.routeIntent++;}
  get autoRouteCompatibility(){return this.outputMode==='auto'&&this.routeCompatibility;}
  get automaticRouteMonitoring(){return this.outputMode==='auto'&&!this.nativeActive&&!this.capturing&&!this.nativeCapture}
  async applyAutoCarPlay(enabled:boolean){
   if(this.outputMode!=='auto'||this.capturing||this.nativeCapture||this.buffers.length!==2||this.routeCompatibility===enabled)return;
-  const resume=this.playing||(enabled&&this.interrupted);this.pause();this.starting=null;this.routeCompatibility=enabled;this.profile='normal';
-  if(!enabled){this.native?.dispose();this.native=null;this.rebuildOutput();}
-  if(resume)await this.play(true);
+  const resume=this.playing||this.interrupted,intent=++this.routeIntent;
+  this.pause();this.starting=null;this.routeCompatibility=enabled;this.profile='normal';
+  if(!enabled){this.native?.dispose();this.native=null;this.retireOutput();}
+  if(!resume)return;
+  const valid=()=>intent===this.routeIntent&&this.buffers.length===2&&!this.capturing&&!this.nativeCapture&&!document.hidden;
+  if(!valid())return;
+  try{await this.play(true,true)}
+  catch(e){
+   // NativeMix retries its own transient starts. Web Audio gets one fresh
+   // context after a failed switch back, never an endless recovery loop.
+   if(enabled||!valid()||(e instanceof DOMException&&e.name==='NotAllowedError'))throw e;
+   await new Promise<void>(resolve=>window.setTimeout(resolve,250));
+   if(!valid())return;
+   this.retireOutput();await this.play(true,true);
+  }
  }
  private native:NativeMix|null=null;private nativeCapture=false;
  private get nativeActive(){return this.usesNativeRoute&&!this.nativeCapture&&!this.capturing}
@@ -179,7 +192,7 @@ export class RemoteAudio {
  }
  private async waitForClock(ctx:AudioContext){const deadline=performance.now()+1800;while(this.context===ctx&&this.running){if(ctx.state==='running'&&ctx.currentTime>this.start+.02)return;if(performance.now()>=deadline)break;await new Promise<void>(resolve=>window.setTimeout(resolve,60))}if(this.context!==ctx||!this.running)return;throw new OutputClockError(trUi('Аудиовыход не запустился. Нажмите воспроизведение ещё раз.'));}
  async play(userInitiated=false,automaticRecovery=false){if(this.starting)return this.starting;
- if(this.nativeActive){if(this.buffers.length!==2)throw Error(trUi('Аудио не загружено'));const epoch=this.playEpoch;const task=(async()=>{const ctx=this.context;if(ctx){for(const gain of this.gains)gain.disconnect();this.gains=[];this.clearPitch();this.output?.disconnect();this.output=null;if(ctx.state!=='closed')await ctx.close();if(this.context===ctx)this.context=null;}if(epoch!==this.playEpoch||!this.nativeActive||this.buffers.length!==2)return;playbackSession('playback');await this.nativeEngine().play(this.nativeParams())})();this.starting=task;try{await task}finally{if(this.starting===task)this.starting=null}return;}if(this.buffers.length!==2)throw Error(trUi('Аудио не загружено'));if(!this.context)await this.ensureOutput();if(!this.context)throw Error(trUi('Аудиовыход недоступен. Повторите запись.'));playbackSession(this.capturing?this.captureSession:this.sessionType);
+ if(this.nativeActive){if(this.buffers.length!==2)throw Error(trUi('Аудио не загружено'));const epoch=this.playEpoch;const task=(async()=>{const ctx=this.context;if(ctx){for(const gain of this.gains)gain.disconnect();this.gains=[];this.clearPitch();this.output?.disconnect();this.output=null;if(ctx.state!=='closed')await ctx.close();if(this.context===ctx)this.context=null;}if(epoch!==this.playEpoch||!this.nativeActive||this.buffers.length!==2)return;playbackSession('playback');await this.nativeEngine().play(this.nativeParams())})();this.starting=task;try{await task}finally{if(this.starting===task)this.starting=null}return;}if(this.buffers.length!==2)throw Error(trUi('Аудио не загружено'));const requestEpoch=this.playEpoch;if(!this.context)await this.ensureOutput();if(requestEpoch!==this.playEpoch)return;if(!this.context)throw Error(trUi('Аудиовыход недоступен. Повторите запись.'));playbackSession(this.capturing?this.captureSession:this.sessionType);
  if((userInitiated||automaticRecovery)&&(this.needsRecovery||this.interrupted||String(this.context.state)==='interrupted')){if(this.capturing)throw Error(trUi('Аудиовыход прерван. Повторите запись.'));this.rebuildOutput();}
  const ctx=this.context!,epoch=this.playEpoch;
  const start=async()=>{let timeout:number|undefined;try{await Promise.race([ctx.resume(),new Promise<never>((_,reject)=>{timeout=window.setTimeout(()=>reject(Error(trUi('Браузер заблокировал звук. Нажмите воспроизведение ещё раз.'))),4000)})]);}finally{clearTimeout(timeout)}
@@ -328,5 +341,5 @@ export class RemoteAudio {
  try{setVoiceEffects(effects,true);setMonitorBoost(boostListening)}catch(e){close();throw e}
  return {stream:destination.stream,musicStream:musicExport.stream,voiceStream:voiceExport.stream,delayMs,diagnostics,calibration,hifi:activeHiFi,sessionType:currentAudioSession(),setVocalMonitor:(enabled:boolean,volume:number,onUnsafe?:()=>void)=>!closed&&setVocalMonitor(enabled,volume,onUnsafe),setLevels:(value:RecordingLevels)=>{if(!closed){currentLevels=value;setLevels(value);smartVocal.set({...smartCurrent,enabled:smartCurrent.enabled&&value.voice>0})}},setSmartVocal:(value:SmartVocalSettings)=>{if(!closed){smartCurrent=value;smartVocal.set({...value,enabled:value.enabled&&currentLevels.voice>0})}},setVoiceEffects:(value:VoiceEffects)=>{if(!closed){currentEffects=value;setVoiceEffects(value)}},setMonitorBoost:(enabled:boolean)=>{if(!closed)setMonitorBoost(enabled)},close};
  }
- dispose(){this.pause();this.native?.dispose();this.native=null;const ctx=this.context;this.clearPitch();this.output?.disconnect();this.output=null;this.context=null;this.buffers=[];this.gains=[];this.semitones=0;this.rate=1;this.needsRecovery=false;if(ctx&&ctx.state!=='closed')void ctx.close().catch(()=>{});}
+ dispose(){this.cancelAutoRoute();this.pause();this.native?.dispose();this.native=null;const ctx=this.context;this.clearPitch();this.output?.disconnect();this.output=null;this.context=null;this.buffers=[];this.gains=[];this.semitones=0;this.rate=1;this.needsRecovery=false;if(ctx&&ctx.state!=='closed')void ctx.close().catch(()=>{});}
 }

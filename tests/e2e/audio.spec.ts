@@ -135,3 +135,45 @@ test('auto switches to native on a latency change during an already playing song
  await expect.poll(()=>native.evaluate(el=>{const a=el as HTMLAudioElement;return !a.paused&&a.currentTime>.2}),{timeout:5000}).toBe(true);
  expect(api.media).toBe(2);expect(await page.evaluate(()=>localStorage.getItem('anyminus:audio-output-mode'))).toBe('auto');
 });
+
+test('automatic CarPlay handoff retries a transient native play rejection without another tap',async({page})=>{
+ await page.addInitScript(()=>{
+  localStorage.setItem('anyminus:audio-output-mode','auto');
+  Reflect.set(window,'__handoffLatency',.015);Reflect.set(window,'__nativeStarts',0);
+  Object.defineProperty(AudioContext.prototype,'outputLatency',{configurable:true,get:()=>Reflect.get(window,'__handoffLatency')});
+  Object.defineProperty(navigator.mediaDevices,'enumerateDevices',{configurable:true,value:async()=>[]});
+  const play=HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play=function(){
+   if(this.dataset.nativeMix){const count=Number(Reflect.get(window,'__nativeStarts'))+1;Reflect.set(window,'__nativeStarts',count);if(count===1)return Promise.reject(new DOMException('route settling','AbortError'))}
+   return play.call(this);
+  };
+ });
+ const api=await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();
+ const pause=page.getByRole('button',{name:'Пауза',exact:true});await expect(pause).toBeEnabled();
+ await page.waitForTimeout(750);await page.evaluate(()=>Reflect.set(window,'__handoffLatency',1.614));
+ const native=page.locator('audio[data-native-mix]');await expect(native).toHaveCount(1,{timeout:3000});
+ await expect.poll(()=>native.evaluate(el=>{const a=el as HTMLAudioElement;return !a.paused&&a.currentTime>.5}),{timeout:5000}).toBe(true);
+ await expect(pause).toBeEnabled();expect(await page.evaluate(()=>Reflect.get(window,'__nativeStarts'))).toBe(2);expect(api.media).toBe(2);
+});
+test('native autoplay rejection retains the prepared mix for a single explicit Play gesture',async({page})=>{
+ await page.addInitScript(()=>{
+  localStorage.setItem('anyminus:audio-output-mode','auto');
+  Reflect.set(window,'__handoffLatency',.015);Reflect.set(window,'__nativeStarts',0);
+  Object.defineProperty(AudioContext.prototype,'outputLatency',{configurable:true,get:()=>Reflect.get(window,'__handoffLatency')});
+  Object.defineProperty(navigator.mediaDevices,'enumerateDevices',{configurable:true,value:async()=>[]});
+  const play=HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play=function(){
+   if(this.dataset.nativeMix){const count=Number(Reflect.get(window,'__nativeStarts'))+1;Reflect.set(window,'__nativeStarts',count);if(count===1)return Promise.reject(new DOMException('gesture required','NotAllowedError'))}
+   return play.call(this);
+  };
+ });
+ const api=await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeEnabled();await page.waitForTimeout(750);
+ await page.evaluate(()=>Reflect.set(window,'__handoffLatency',1.614));
+ const native=page.locator('audio[data-native-mix]');await expect(native).toHaveCount(1,{timeout:3000});
+ const play=page.getByRole('button',{name:'Воспроизвести',exact:true});await expect(play).toBeEnabled({timeout:5000});
+ const url=await native.evaluate(el=>(el as HTMLAudioElement).src);
+ expect(await page.evaluate(()=>Reflect.get(window,'__nativeStarts'))).toBe(1);
+ await play.click();await expect.poll(()=>native.evaluate(el=>{const a=el as HTMLAudioElement;return !a.paused&&a.currentTime>.5}),{timeout:5000}).toBe(true);
+ await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeEnabled();expect(await native.evaluate(el=>(el as HTMLAudioElement).src)).toBe(url);expect(await page.evaluate(()=>Reflect.get(window,'__nativeStarts'))).toBe(2);expect(api.media).toBe(2);
+});

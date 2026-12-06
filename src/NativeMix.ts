@@ -31,7 +31,7 @@ export class NativeMix {
  private desired:Params={music:100,vocals:15,pitch:0,speed:1};
  private applied:Params|null=null;
  private pcm:Blob|null=null;private pcmKey='';private url='';private factor=1;
- private pending:Promise<void>|null=null;private timer=0;private at=0;private swapping=false;private wanted=false;private failed=false;
+ private pending:Promise<void>|null=null;private intent=0;private timer=0;private at=0;private swapping=false;private wanted=false;private failed=false;
  private readonly frames:number;private readonly sampleRate:number;
  constructor(private readonly stems:AudioBuffer[],private readonly length:number,position:number){
   this.sampleRate=stems[0].sampleRate;
@@ -89,12 +89,42 @@ export class NativeMix {
   a.addEventListener('loadedmetadata',ready);a.addEventListener('error',fail);signal.addEventListener('abort',cancel,{once:true});timer=window.setTimeout(fail,10000);a.src=url;a.load();
  })}
  private async startElement(){
-  if(!this.wanted||this.abort.signal.aborted)return;
-  let timer=0;try{await Promise.race([this.element.play(),new Promise<never>((_,reject)=>{timer=window.setTimeout(()=>reject(error()),5000)})]);if(!this.wanted||this.abort.signal.aborted)this.element.pause()}
-  catch(e){this.element.pause();this.failed=true;throw e}finally{clearTimeout(timer)}
+  const intent=this.intent,valid=()=>this.wanted&&!this.abort.signal.aborted&&intent===this.intent;
+  for(let attempt=0;attempt<3;attempt++){
+   if(!valid())return;
+   let timer=0;
+   try{
+    await Promise.race([this.element.play(),new Promise<never>((_,reject)=>{timer=window.setTimeout(()=>reject(error()),5000)})]);
+    if(!valid()){if(!this.wanted||this.abort.signal.aborted)this.element.pause();return}
+    // A resolved play() alone does not prove that the new output is advancing.
+    const from=this.element.currentTime,deadline=performance.now()+900;
+    while(valid()&&!document.hidden&&!this.element.paused&&!this.element.ended&&this.element.currentTime<=from+.015&&performance.now()<deadline){
+     await new Promise<void>(resolve=>window.setTimeout(resolve,60));
+    }
+    if(!valid())return;
+    if(!this.element.ended&&(this.element.paused||(!document.hidden&&this.element.currentTime<=from+.015)))throw error();
+    this.failed=false;return;
+   }catch(e){
+    if(!valid())return;
+    this.element.pause();
+    // A genuine activation restriction needs a gesture; preserve the
+    // configured URL so a subsequent click starts the element directly.
+    if(attempt===2||document.hidden||(e instanceof DOMException&&e.name==='NotAllowedError')){this.failed=true;throw e}
+   }finally{clearTimeout(timer)}
+   await new Promise<void>(resolve=>window.setTimeout(resolve,attempt===0?150:350));
+  }
  }
- async play(p:Params){this.wanted=true;this.failed=false;try{await this.configure(p);if(this.wanted&&this.position>=this.length-.001)this.seek(0);if(this.wanted&&this.element.paused)await this.startElement()}catch(e){this.wanted=false;this.element.pause();throw e}}
- pause(){this.wanted=false;this.element.pause();}
+ async play(p:Params){
+  this.wanted=true;this.failed=false;const intent=++this.intent;
+  try{
+   if(this.applied&&same(this.applied,p)&&this.url&&!this.pending&&!this.swapping){this.desired={...p};this.rate();if(this.position>=this.length-.001)this.seek(0);if(this.element.paused)await this.startElement();return}
+   await this.configure(p);
+   if(!this.wanted||intent!==this.intent)return;
+   if(this.position>=this.length-.001)this.seek(0);
+   if(this.element.paused)await this.startElement();
+  }catch(e){if(intent!==this.intent)return;this.wanted=false;this.element.pause();throw e}
+ }
+ pause(){this.intent++;this.wanted=false;this.element.pause();}
  seek(position:number){this.at=Math.max(0,Math.min(this.length,position));if(this.url&&!this.swapping&&Number.isFinite(this.element.duration))this.element.currentTime=Math.min(this.element.duration,this.at/this.factor);}
- dispose(){this.wanted=false;clearTimeout(this.timer);this.abort.abort();this.element.pause();this.element.removeAttribute('src');this.element.load();this.element.remove();if(this.url)URL.revokeObjectURL(this.url);this.url='';this.pcm=null;}
+ dispose(){this.intent++;this.wanted=false;clearTimeout(this.timer);this.abort.abort();this.element.pause();this.element.removeAttribute('src');this.element.load();this.element.remove();if(this.url)URL.revokeObjectURL(this.url);this.url='';this.pcm=null;}
 }
