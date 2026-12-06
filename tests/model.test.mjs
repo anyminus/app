@@ -779,3 +779,11 @@ test('automatic Web Audio watchdog detects a sustained stall in 480 ms without c
  for(let n=1680;n<2080;n+=80)assert.equal(w.sample(1.6,n,true,400),false);
  assert.equal(w.sample(1.6,2080,true,400),true);
 });
+
+import {countdownPopContinuous,countdownPopDigits,countdownPopFrame,COUNTDOWN_POP_DURATION,COUNTDOWN_POP_EXIT} from '../src/countdownPop.mjs';
+test('countdown pop-in preserves unchanged digits and settles within one second',()=>{
+ assert.equal(countdownPopContinuous(12,11),true);assert.equal(countdownPopContinuous(12,9),false);assert.equal(countdownPopContinuous(3,4),false);assert.equal(countdownPopContinuous(null,5),false);assert.equal(countdownPopContinuous(1,null),false);
+ assert.deepEqual(countdownPopDigits(11,12).map(d=>[d.digit,d.old,d.changed]),[['1',null,false],['1','2',true]]);assert.deepEqual(countdownPopDigits(9,10).map(d=>[d.digit,d.old]),[['9','0']]);assert.equal(countdownPopDigits(5,null)[0].changed,false);
+ assert.deepEqual(countdownPopFrame(0),{offset:.52,scale:.7,alpha:0,blur:1});assert.deepEqual(countdownPopFrame(COUNTDOWN_POP_DURATION),{offset:0,scale:1,alpha:1,blur:0});assert.equal(countdownPopFrame(240).scale>1,true);assert.equal(countdownPopFrame(0,true).alpha,1);assert.equal(countdownPopFrame(COUNTDOWN_POP_EXIT,true).alpha,0);
+ for(let t=0;t<=COUNTDOWN_POP_DURATION;t+=7){const f=countdownPopFrame(t);assert.ok(f.alpha>=0&&f.alpha<=1&&Number.isFinite(f.scale));}
+});

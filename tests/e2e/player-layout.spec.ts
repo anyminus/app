@@ -94,6 +94,9 @@ test('player shows only final five seconds, preserves first lyric size, pauses a
  await slider.press('Home');await expect(slider).toHaveValue('0');await expect(hint).toBeVisible();await expect(hintWrap).toHaveCSS('opacity','1');await expect(lyrics).toHaveAttribute('aria-describedby','lyric-seek-hint');
 
  await slider.press('Home');await expect(slider).toHaveValue('0');await expect(timer).toHaveCount(0);await expect(first).toBeInViewport();await expect(firstText).toHaveCSS('font-size',firstSize);expect(await page.evaluate(()=>window.scrollY)).toBe(0);
+ await page.emulateMedia({reducedMotion:'no-preference'});await slider.fill('10');await expect(timer).toHaveText('5');await expect(timer.locator('.countdown-pop-old')).toHaveCount(0);
+ await page.getByRole('button',{name:'Воспроизвести',exact:true}).click();await expect(timer).toHaveText('4');await expect(timer.locator('.countdown-pop-enter')).toHaveCSS('animation-name','countdown-pop-in');await expect(timer.locator('.countdown-pop-old')).toHaveAttribute('aria-hidden','true');await expect(timer.locator('.countdown-pop-old')).toHaveAttribute('data-digit','5');
+ await page.emulateMedia({reducedMotion:'reduce'});await expect(timer.locator('.countdown-pop-enter')).toHaveCSS('animation-name','none');await expect(timer.locator('.countdown-pop-old')).toBeHidden();await page.getByRole('button',{name:'Пауза',exact:true}).click();await expect(timer.locator('.countdown-pop-old')).toHaveCount(0);
 });
 
 test('shared pitch shifter changes actual output frequency without changing duration or downloading stems again',async({page})=>{
