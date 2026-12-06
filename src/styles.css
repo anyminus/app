@@ -100,6 +100,36 @@ body.karaoke-open .tab-bar{display:none}
 .karaoke-lyrics .lyric.current .lyric-text,.karaoke-lyrics .lyric.adjacent .lyric-text{font-size:1em}
 @media(prefers-reduced-motion:reduce){.karaoke-lyrics .lyric,.karaoke-lyrics .lyric-text{transition:none!important}}
 
+/* Fit the scrolling lyric column to compact portrait screens in CSS pixels,
+   independent of pixel density. Reflow on cue changes without animating metrics. */
+@media (orientation:portrait) and (max-width:375px),
+       (orientation:portrait) and (max-height:600px) and (max-width:480px){
+ .karaoke-lyrics{
+  --lyric-compact-max:clamp(26px,8vw,30px);
+  -webkit-text-size-adjust:100%;
+  text-size-adjust:100%;
+ }
+ .karaoke-lyrics .lyric,.karaoke-focus .karaoke-lyrics .lyric{
+  font-size:clamp(20px,calc(var(--lyric-size,32px) * .9),var(--lyric-compact-max));
+  min-height:0;
+  padding:4px 0;
+  appearance:none;
+  -webkit-appearance:none;
+ }
+ .karaoke-lyrics .lyric-text{
+  line-height:1.34;
+  letter-spacing:-.015em;
+  overflow-wrap:break-word;
+  overflow-wrap:anywhere;
+  transition:none;
+ }
+}
+@media (orientation:portrait) and (max-width:350px){
+ .karaoke-lyrics{--lyric-compact-max:clamp(23px,7.5vw,26px);padding:6px 0}
+ .karaoke-screen:not(.karaoke-video-mode) .karaoke-dock{gap:3px;padding-top:4px}
+}
+
+
 
 
 
@@ -336,7 +366,10 @@ html.karaoke-edge-active body::before{opacity:.9}
 .search-track-list>.metadata,.search-track-list>.live-error,.search-track-list>.secondary{margin-top:10px}
 
 /* Shared non-modal karaoke onboarding; overlay never changes the player grid. */
-.player-coach-layer{position:absolute;inset:0;z-index:4;pointer-events:none}
+/* Keep coaching below the header stacking context, including on older WebKit. */
+.player-coach-layer{position:absolute;inset:0;z-index:1;pointer-events:none}
+/* Modal surfaces own interaction; hide player coaching while one is open. */
+body:has(.modal-backdrop,dialog[open],[aria-modal="true"]) .player-coach-layer{visibility:hidden}
 .player-coach-panel{position:absolute;overflow:auto;overscroll-behavior:contain;pointer-events:auto;box-sizing:border-box;padding:10px 12px;border-radius:14px;background:var(--raised);color:var(--text);border:1px solid var(--border);box-shadow:0 8px 28px #0005}
 .player-coach-panel strong{font-size:15px;line-height:1.25;display:block}
 .player-coach-panel p{font-size:13px;line-height:1.4;margin:5px 0 8px;overflow-wrap:anywhere}
@@ -418,7 +451,7 @@ html[data-telegram-fullscreen] .video-settings-dialog{top:calc(var(--am-content-
 .video-stem-row{display:grid;grid-template-columns:minmax(64px,.7fr) minmax(0,1.5fr) 34px;align-items:center;gap:5px;min-height:38px;color:var(--text);font-size:11px}
 .video-stem-row>span{overflow-wrap:anywhere}.video-stem-row audio{width:100%;min-width:0;height:34px}.video-stem-row a,.video-stem-row button{display:grid;place-items:center;min-height:34px;border-radius:8px;background:var(--raised);color:var(--accent);padding:0}.video-stem-row small{grid-column:2/-1;color:var(--muted)}
 
-.player-coach-invite{position:absolute;width:min(245px,70vw);padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--raised);color:var(--text);font-size:13px;box-shadow:0 8px 24px #0005;pointer-events:auto}.player-coach-invite p{margin:0 0 5px}.player-coach-invite button{color:var(--accent);min-height:30px;font-weight:650}.player-coach-layer{z-index:30}.coach-settings-demo[open]{display:block;z-index:20;position:absolute;inset:0;margin:auto;max-height:72dvh;pointer-events:none}.coach-settings-demo #video-sync-settings{overflow:hidden}.coach-camera{display:grid;place-items:center;gap:4px;min-width:90px;min-height:88px;background:var(--raised);border-radius:8px;color:var(--muted)}.coach-video-preview,.coach-video-result{pointer-events:none}.coach-video-preview .video-capture-options label{display:flex;align-items:center;gap:4px}.coach-video-result .video-result-actions{width:100%}
+.player-coach-invite{position:absolute;width:min(245px,70vw);padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--raised);color:var(--text);font-size:13px;box-shadow:0 8px 24px #0005;pointer-events:auto}.player-coach-invite p{margin:0 0 5px}.player-coach-invite button{color:var(--accent);min-height:30px;font-weight:650}.coach-settings-demo[open]{display:block;z-index:20;position:absolute;inset:0;margin:auto;max-height:72dvh;pointer-events:none}.coach-settings-demo #video-sync-settings{overflow:hidden}.coach-camera{display:grid;place-items:center;gap:4px;min-width:90px;min-height:88px;background:var(--raised);border-radius:8px;color:var(--muted)}.coach-video-preview,.coach-video-result{pointer-events:none}.coach-video-preview .video-capture-options label{display:flex;align-items:center;gap:4px}.coach-video-result .video-result-actions{width:100%}
 
 /* Contextual help: native top layer also works over recording settings. */
 .context-help-button{display:inline-grid!important;place-items:center;flex:0 0 auto;vertical-align:middle;width:22px;height:22px;min-width:22px!important;min-height:22px!important;padding:0!important;margin:0 2px;border:0!important;border-radius:50%!important;background:transparent!important;color:var(--accent)!important;opacity:.8;cursor:pointer;touch-action:manipulation}.context-help-button:hover,.context-help-button:focus-visible{opacity:1;background:var(--raised)!important}.context-help-button svg{width:16px;height:16px;flex:none}.context-help-dialog{position:fixed;inset:0;box-sizing:border-box;margin:auto;width:min(calc(100vw - 32px),380px);max-width:none;max-height:calc(100dvh - 48px);padding:0;border:1px solid var(--border);border-radius:16px;background:var(--card);color:var(--text);overflow:auto;box-shadow:0 12px 60px #0008}.context-help-dialog::backdrop{background:#0006}.context-help-content{padding:16px;display:grid;gap:12px}.context-help-content header{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:17px}.context-help-content header button{display:grid;place-items:center;min-width:36px;min-height:36px;color:var(--accent)}.context-help-content p{margin:0;font-size:14px;line-height:1.5;overflow-wrap:anywhere}.context-help-ok{background:var(--raised);color:var(--accent);border-radius:10px;min-height:40px;font-weight:650}.context-check{display:flex;align-items:center;gap:3px;min-width:0}.context-check>label{flex:1;min-width:0}.video-sync-settings legend .context-help-button{margin-inline-start:4px}.video-sync-settings .video-recording-level>span{align-items:center;flex-wrap:wrap}.video-sync-settings .video-recording-level>span strong{margin-inline-start:auto}.karaoke-mix-tools .mixer-title{display:flex!important;align-items:center;justify-content:center;gap:2px;line-height:1.1}.karaoke-mix-tools .context-help-button{width:18px;height:18px;min-width:18px!important;min-height:18px!important;margin:0}.karaoke-mix-tools .context-help-button svg{width:14px;height:14px}.gain-help-label{display:inline-flex;align-items:center;gap:2px;min-width:0;flex-wrap:wrap}.karaoke-mix-tools .gain-label{flex-wrap:nowrap}.player-local-help{position:absolute;right:max(16px,env(safe-area-inset-right,0px));top:calc(max(env(safe-area-inset-top,0px),var(--am-player-safe-top,0px)) + var(--am-player-control-top,0px) + 58px);display:flex;gap:3px;z-index:3}.karaoke-screen:has(.video-capture-panel) .player-local-help,.karaoke-screen:has(.video-result-panel) .player-local-help{display:none}html[data-telegram-fullscreen] .context-help-dialog{top:calc(var(--am-content-top));bottom:max(8px,var(--am-safe-bottom));max-height:calc(100dvh - max(env(safe-area-inset-top,0px),var(--am-tg-safe-top,0px)) - var(--am-tg-content-top,44px) - 16px)}
@@ -714,3 +747,21 @@ html:has(.app[data-channel="experimental"])::after{content:"";position:fixed;top
    accessible even on narrow phones; desktop controls stay around the portrait frame. */
 .karaoke-screen:has(.video-capture-panel) .video-capture-panel .video-karaoke-preview{inset:50% auto auto 50%;width:min(100vw,56.25dvh);height:min(100dvh,177.7777778vw);aspect-ratio:9/16;transform:translate(-50%,-50%);background:#101019}
 @media(orientation:landscape){.karaoke-screen:has(.video-capture-panel){width:min(100vw,max(360px,56.25dvh));left:0;right:0;margin-inline:auto;column-gap:0}}
+
+/* Recording result is a full player overlay. Old technical panel is staff-only. */
+.recording-result-screen{position:absolute;inset:0;z-index:12;display:flex;flex-direction:column;align-items:center;gap:12px;padding:calc(max(12px,var(--am-content-top,0px)) + 8px) max(16px,env(safe-area-inset-right,0px)) max(16px,var(--am-safe-bottom,0px)) max(16px,env(safe-area-inset-left,0px));background:var(--base);color:var(--text);overflow:auto;overscroll-behavior:contain;font-size:var(--am-font-body,14px);box-sizing:border-box}
+.recording-result-heading{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;width:min(100%,440px);gap:8px;flex:none;text-align:center}.recording-result-heading h1{margin:0;font-size:clamp(18px,5vw,24px);line-height:1.2;overflow-wrap:anywhere}.recording-result-heading .icon-button{width:44px;height:44px;min-width:44px;min-height:44px}
+.recording-result-preview{display:flex;align-items:center;justify-content:center;flex:1 0 auto;min-height:160px;width:100%}.recording-result-preview video{display:block;width:min(100%,300px,calc((100dvh - 290px)*.5625));min-width:min(100%,125px);height:auto;aspect-ratio:9/16;object-fit:contain;max-height:none;border-radius:16px;background:#09090d;box-shadow:0 8px 32px #0003}
+.recording-result-footer{width:min(100%,440px);display:grid;gap:10px;flex:none;margin-top:auto}.recording-result-footer>.ds-button{width:100%;min-height:48px}.recording-result-secondary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.recording-result-secondary .ds-button,.recording-result-save{min-height:48px;width:100%;display:flex;justify-content:center;align-items:center;gap:8px;text-align:center;overflow-wrap:anywhere}.recording-result-save{background:var(--raised);color:var(--text);border:1px solid var(--border);border-radius:12px;font:inherit;font-weight:650;text-decoration:none;padding:8px;box-sizing:border-box}.recording-result-save[aria-disabled=true]{opacity:.5;pointer-events:none}.recording-result-secondary svg,.recording-result-footer svg{flex:none}.recording-result-status{margin:0;color:var(--muted);font-size:12px;line-height:1.35;text-align:center;overflow-wrap:anywhere}.recording-result-brand{display:flex;align-items:center;justify-content:center;gap:7px;color:var(--muted);font-size:12px}.recording-result-admin .video-result-panel{width:min(100%,440px);flex:none;align-items:flex-start}.recording-result-admin .video-result-panel .video-result-actions{font-size:12px}.recording-result-admin .video-result-actions>button,.recording-result-admin .video-result-actions>a{min-height:44px}.recording-result-admin>p{width:min(100%,440px);overflow-wrap:anywhere}
+
+.recording-story-progress{display:grid;gap:6px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--text);font-size:12px}.recording-story-progress>div{display:flex;justify-content:space-between;gap:8px}.recording-story-progress progress{width:100%;height:7px;accent-color:var(--accent)}.recording-story-progress button{min-height:44px;background:transparent;color:var(--accent);border:0;font:inherit;cursor:pointer;justify-self:end;padding:0 8px}.recording-result-footer>.primary{width:100%;min-height:48px}
+
+/* The visually unavailable Stories action still accepts a tap to explain eligibility. */
+.recording-story-action{position:relative;min-width:0}.recording-story-action>.primary{width:100%;min-height:48px}.recording-story-action>.primary[aria-disabled=true]{opacity:.5;cursor:not-allowed;pointer-events:auto;filter:none}.recording-story-premium-bubble{position:absolute;z-index:2;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);width:min(300px,100%)}.recording-story-premium-bubble .help-bubble-body{display:flex;align-items:center;gap:8px;font-size:var(--am-font-body,14px);line-height:1.4;overflow-wrap:anywhere}.recording-story-premium-bubble .icon-button{flex:none;min-width:44px;min-height:44px}
+.recording-story-premium-link{color:var(--accent);text-decoration:underline;text-underline-offset:2px;font-weight:650;white-space:nowrap}.recording-story-premium-link:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}
+
+/* Friendly waiting copy uses the existing result status layout, with no fake progress. */
+.recording-story-waiting-line,.recording-story-progress>.recording-story-waiting-line{display:grid;place-items:center;text-align:center;min-height:2.8em;line-height:1.4;font-size:var(--am-font-body,14px);color:var(--muted);overflow-wrap:anywhere}.recording-story-waiting-line>span{animation:recording-story-waiting-fade 4s ease}.recording-story-editor-wait{display:grid;gap:4px;min-width:0}.recording-story-editor-wait .recording-story-waiting-line{color:var(--text)}.recording-story-waiting-line[data-settled=true]>span{animation:none}@keyframes recording-story-waiting-fade{0%{opacity:0;transform:translateY(3px)}12%,88%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-3px)}}@media(prefers-reduced-motion:reduce){.recording-story-waiting-line>span{animation:none}}
+
+/* Nonbreaking word groups; emergency wrapping protects narrow/large-text layouts. */
+.help-bubble-body p,.help-bubble-body strong,.help-bubble-body dd,.help-bubble-body dt,.recording-story-premium-bubble .help-bubble-body>span{min-width:0;overflow-wrap:anywhere;word-break:normal}

@@ -44,7 +44,7 @@ test('native activation restores a stale visible SDK button and its lost listene
  await expect(page.getByRole('button',{name:'Назад',exact:true})).toHaveCount(0);
 });
 
-test('native Back retains search and artist ancestry after reload and activation',async({page})=>{
+test('native player Back opens Search after reload and activation despite restored artist ancestry',async({page})=>{
  await mockApi(page,'accepted',false,undefined,'supported');
  await page.setViewportSize({width:390,height:844});await page.goto('/#/search');
  await expect(page.getByRole('heading',{name:'Поиск',exact:true})).toBeVisible();await page.getByRole('textbox',{name:'Поиск песни'}).fill('Test song');await expect(page.getByRole('button',{name:'Test song one',exact:true})).toBeVisible();
@@ -56,11 +56,9 @@ test('native Back retains search and artist ancestry after reload and activation
  await page.reload();
  await expect.poll(()=>page.evaluate(()=>window.history.state?.anyminusNavigation?.active)).toBe('search');
  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__testNativeBack').visible)).toBe(true);
+ await expect(page.getByRole('region',{name:'Плеер караоке'})).toBeVisible();
  await page.evaluate(()=>{const back=Reflect.get(window,'__testNativeBack');back.loseBridge();back.activate();back.press()});
- await expect(page).toHaveURL(/#\/artist\/Test%20artist\?author_id=42$/);
  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__testNativeBack').activationListeners)).toBe(1);
- await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__testNativeBack').visible)).toBe(true);
- await page.evaluate(()=>Reflect.get(window,'__testNativeBack').press());
  await expect(page).toHaveURL(/#\/search$/);await expect(page.getByRole('textbox',{name:'Поиск песни'})).toHaveValue('');
  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__testNativeBack').visible)).toBe(false);
 });

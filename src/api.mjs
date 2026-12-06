@@ -1,3 +1,4 @@
+import {uploadWithProgress} from './storyUpload.mjs';
 import {t as trUi} from './i18n.mjs';
 export function apiOrigin(value){if(typeof value!=='string'||!value.trim())return null;const u=new URL(value);if(u.protocol!=='https:'||u.origin!==value||u.username||u.password)throw new Error(trUi('Укажите точный HTTPS origin без пути'));return u.origin;}
 export const MEDIA_PROTOCOL='2';
@@ -8,11 +9,11 @@ function abortable(promise,signal){if(!signal)return promise;if(signal.aborted)r
 
 function client(origin,fetcher){
  const base=apiOrigin(origin);if(!base)throw Error(trUi('API origin не настроен'));const cooldowns=new Map();
- return async(path,{query,body,token,signal,method='GET',credentials='omit',headers={},responseType='json'}={})=>{
+ return async(path,{query,body,token,signal,method='GET',credentials='omit',headers={},responseType='json',onUploadProgress}={})=>{
  if(signal?.aborted)throw signal.reason;const route=method+' '+path;const remaining=(cooldowns.get(route)??0)-Date.now();if(remaining>0)throw new ApiError(429,remaining,path);cooldowns.delete(route);
  const url=new URL(path,base);for(const [key,value] of Object.entries(query??{}))if(value!==null&&value!==undefined)url.searchParams.set(key,String(value));
- let response;try{response=await fetcher(url.toString(),{method,signal,credentials,cache:'no-store',redirect:'error',headers:{...headers,...(token?{Authorization:'Bearer '+token}:{}),...(body!==undefined?{'Content-Type':'application/json'}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})})}catch(e){if(signal?.aborted)throw e;throw new ApiError(0,0,path);}
- if(!response.ok){const retryHeader=response.headers.get('retry-after');const wait=response.status===429||(response.status===503&&retryHeader!==null)?retryAfterMs(retryHeader):0;if(wait&&response.status===429)cooldowns.set(route,Date.now()+wait);const error=new ApiError(response.status,wait,path);error.lyricsProvenance=response.headers.get('x-anyminus-lyrics-provenance');if(/^\/demo\/catalog\/media\/[0-9a-f-]{36}\/lyrics$/i.test(path)&&response.status===503){try{const data=await response.json();if(['failed','review'].includes(data?.preparationState))error.lyricsPreparationState=data.preparationState}catch{}}if(path==='/demo/catalog/playback'||(/^\/demo\/catalog\/media\/[0-9a-f-]{36}\/lyrics$/i.test(path)&&response.status===409)||path==='/v1/auth/telegram/exchange'||path==='/v1/auth/telegram/start'||path==='/demo/karaoke'||path==='/demo/karaoke/status'||path==='/demo/queue/requeue'){try{const data=await response.json();const code=data?.error?.code??data?.error;if(typeof code==='string'&&/^[a-z_]{1,64}$/.test(code))error.apiCode=code}catch{}}throw error}if(response.status===204)return null;if(responseType==='audio')return boundedEditorAudio(response);return response.json();
+ let response;try{const init={method,signal,credentials,cache:'no-store',redirect:'error',headers:{...headers,...(token?{Authorization:'Bearer '+token}:{}),...(body!==undefined?{'Content-Type':body instanceof Blob?body.type:'application/json'}:{})},...(body!==undefined?{body:body instanceof Blob?body:JSON.stringify(body)}:{})};response=(path==='/v1/recording-story/upload'||path==='/v1/recording-share/prepare')&&typeof onUploadProgress==='function'?await uploadWithProgress(url.toString(),init,onUploadProgress):await fetcher(url.toString(),init)}catch(e){if(signal?.aborted)throw e;throw new ApiError(0,0,path);}
+ if(!response.ok){const retryHeader=response.headers.get('retry-after');const wait=response.status===429||(response.status===503&&retryHeader!==null)?retryAfterMs(retryHeader):0;if(wait&&response.status===429)cooldowns.set(route,Date.now()+wait);const error=new ApiError(response.status,wait,path);error.lyricsProvenance=response.headers.get('x-anyminus-lyrics-provenance');if(/^\/demo\/catalog\/media\/[0-9a-f-]{36}\/lyrics$/i.test(path)&&response.status===503){try{const data=await response.json();if(['failed','review'].includes(data?.preparationState))error.lyricsPreparationState=data.preparationState}catch{}}if(path==='/demo/catalog/playback'||(/^\/demo\/catalog\/media\/[0-9a-f-]{36}\/lyrics$/i.test(path)&&response.status===409)||path==='/v1/auth/telegram/exchange'||path==='/v1/auth/telegram/start'||path==='/demo/karaoke'||path==='/demo/karaoke/status'||path==='/demo/queue/requeue'||path==='/v1/recording-share/prepare'){try{const data=await response.json();const code=data?.error?.code??data?.error;if(typeof code==='string'&&/^[a-z_]{1,64}$/.test(code))error.apiCode=code}catch{}}throw error}if(response.status===204)return null;if(responseType==='audio')return boundedEditorAudio(response);return response.json();
  };
 }
 async function boundedEditorAudio(response){
@@ -60,9 +61,12 @@ export function createDemoApi(origin,fetcher=fetch){
  trackArtists:(ids,signal)=>{if(!ids.length||ids.length>20||ids.some(id=>!/^\d{1,20}$/.test(id)))throw Error(trUi('Некорректные ID песен'));return call('/demo/track-artists',{query:{ids:ids.join(',')},signal})},
  /** @param {string|null} cursor @param {AbortSignal} [signal] @param {string} [seed] */
  catalog:(cursor,signal,seed=undefined,limit=100)=>call('/demo/catalog',{query:{limit,cursor,seed},signal}),
+ /** @param {string} id @param {AbortSignal} [signal] */
+ catalogTrack:(id,signal)=>{if(!/^\d{1,20}$/.test(id))throw Error(trUi('Некорректные ID песен'));return call('/demo/catalog',{query:{providerTrackId:id},signal})},
  auth,
  /** @param {Array<{playbackId:string,trackId:string,mode:string,kind:string}>} events @param {string} token @param {AbortSignal} [signal] */
  analytics:(events,token,signal)=>call('/v1/analytics/events',{method:'POST',body:{events},token,signal}),
+ guestVisit:(installationId,token,signal)=>call('/v1/guest/first-visit',{method:'POST',body:{installationId},token,signal}),
  shortcutAnalytics:(events,token,signal)=>call('/v1/product/shortcuts',{method:'POST',body:{events},token,signal}),
  productConsent:(token,enabled,signal)=>call('/v1/product/consent',{method:enabled===undefined?'GET':'POST',...(enabled===undefined?{}:{body:{enabled}}),token,signal}),
  invalidateAuth:()=>{session=null},
@@ -72,6 +76,9 @@ export function createDemoApi(origin,fetcher=fetch){
  telegramRenew:(proof,signal)=>rawCall('/v1/auth/telegram/renew',{method:'POST',body:proof,signal}),
  telegram:(initData,signal)=>call('/v1/auth/telegram',{method:'POST',body:{initData},signal}),
  /** @param {{requestId:string,placement:string,locale:string,trackId:string|null,navigation?:string}} input @param {string} token @param {AbortSignal} [signal] */
+ recordingVideoSharePrepare:(file,query,token,signal,onUploadProgress)=>call('/v1/recording-share/prepare',{method:'POST',query,body:file,token,signal,onUploadProgress}),
+ recordingStoryAccess:(token,signal)=>call('/v1/recording-story/access',{token,signal}),
+ recordingStoryUpload:(file,token,signal,onUploadProgress)=>call('/v1/recording-story/upload',{method:'POST',body:file,token,signal,onUploadProgress}),
  sharePrepare:(input,token,signal)=>call('/v1/share/prepare',{method:'POST',body:input,token,signal}),
  /** @param {string} code @param {'sent'|'failed'|'copied'} kind @param {string} token @param {AbortSignal} [signal] */
  shareResult:(code,kind,token,signal)=>call('/v1/share/result',{method:'POST',body:{code,kind},token,signal}),
@@ -90,8 +97,8 @@ export function createDemoApi(origin,fetcher=fetch){
  lyricsPreflight:(id,token,signal)=>call('/demo/track-metadata/'+encodeURIComponent(id)+'?lyricsPreflight=1',{token,signal}),
  metadata:(id,token,signal,verifyLyrics=false)=>call('/demo/track-metadata/'+encodeURIComponent(id)+(verifyLyrics?'?verifyLyrics=1':''),{token,signal}),
  lyrics:(id,durationMs,signal,telegramToken)=>call('/demo/lyrics',{query:{id,format:'LRC',durationMs},signal,token:telegramToken}),
- /** @param {string[]} trackIds @param {string} token @param {AbortSignal} [signal] */
- readyTicket:(trackIds,token,signal)=>call('/demo/notifications/ticket',{method:'POST',body:{trackIds},token,signal}),
+ /** @param {string[]} trackIds @param {string|undefined} token @param {AbortSignal} [signal] */
+ readyTicket:(trackIds,token,signal,appUpdates=false)=>call('/demo/notifications/ticket',{method:'POST',body:{trackIds,...(appUpdates?{appUpdates:true}:{})},token,signal}),
  /** @param {{trackId:string,requestedAt:number,pairOperationId:string}} receipt @param {string} token @param {AbortSignal} [signal] */
  readyAcknowledgement:(receipt,token,signal)=>call('/demo/notifications/ack',{method:'POST',body:receipt,token,signal}),
  status:(providerTrackId,token,signal)=>call('/demo/karaoke/status',{query:{providerTrackId},token,signal}),

@@ -215,7 +215,7 @@ test('player tour replaces individual mixer help without changing playback',asyn
 });
 
 test('mixer visibility persists globally across player reopen and reload, default expanded',async({page})=>{
- await mockApi(page);await page.addInitScript(()=>{localStorage.setItem('anyminus:cover-background-coach-v1','true');localStorage.setItem('anyminus:player-coach-v1',JSON.stringify({seen:[],skipped:true}))});await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();const mixer=page.getByRole('region',{name:'Микшер'});await expect(mixer).toBeVisible();await page.getByRole('button',{name:'Свернуть микшер',exact:true}).click();await expect(mixer).toHaveCount(0);await page.getByRole('button',{name:'Назад',exact:true}).click();await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Показать микшер',exact:true})).toBeVisible();await expect(mixer).toHaveCount(0);await page.reload();await expect(page.getByRole('button',{name:'Показать микшер',exact:true})).toBeVisible();await page.getByRole('button',{name:'Показать микшер',exact:true}).click();await expect(mixer).toBeVisible();await page.reload();await expect(mixer).toBeVisible();
+ await mockApi(page);await page.addInitScript(()=>{localStorage.setItem('anyminus:cover-background-coach-v1','true');localStorage.setItem('anyminus:player-coach-v1',JSON.stringify({seen:[],skipped:true}))});await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();const mixer=page.getByRole('region',{name:'Микшер'});await expect(mixer).toBeVisible();await page.getByRole('button',{name:'Свернуть микшер',exact:true}).click();await expect(mixer).toHaveCount(0);await page.getByRole('button',{name:'Назад',exact:true}).click();await expect(page).toHaveURL(/#\/search$/);await page.getByRole('navigation').getByRole('button',{name:'Главная',exact:true}).click();await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Показать микшер',exact:true})).toBeVisible();await expect(mixer).toHaveCount(0);await page.reload();await expect(page.getByRole('button',{name:'Показать микшер',exact:true})).toBeVisible();await page.getByRole('button',{name:'Показать микшер',exact:true}).click();await expect(mixer).toBeVisible();await page.reload();await expect(mixer).toBeVisible();
 });
 
 
@@ -277,3 +277,71 @@ test('song end hides recording entry and sing again starts from the beginning wi
 });
 
 test('finished song buttons share symmetric internal insets',async({page})=>{await mockApi(page);await page.setViewportSize({width:320,height:664});await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await page.getByRole('button',{name:'Пауза',exact:true}).click();await page.getByRole('slider',{name:'Позиция песни'}).press('End');const panel=page.locator('.karaoke-end-panel');await expect(panel).toBeVisible();const buttons=panel.getByRole('button');await expect(buttons).toHaveCount(4);await expect(panel.getByRole('button',{name:'Поделиться песней',exact:true})).toBeVisible();for(const button of await buttons.all()){await expect(button).toHaveCSS('padding-left','16px');await expect(button).toHaveCSS('padding-right','16px');expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(48)}const artist=panel.locator('.karaoke-end-artist'),name=artist.locator('.karaoke-end-artist-name'),arrow=artist.locator('.karaoke-end-arrow');const b=(await artist.boundingBox())!,n=(await name.boundingBox())!,a=(await arrow.boundingBox())!;expect(n.x-b.x).toBeCloseTo(16,0);expect(b.x+b.width-a.x-a.width).toBeCloseTo(16,0);await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)});
+
+test('compact karaoke lays out long lyric wraps without overlap and preserves normal sizing', async ({page}) => {
+ const words=[
+  'За горизонтом всё ещё светится широкая полоса вечернего неба',
+  'Здесь мелодия тянется над крышами, и мы поём её до рассвета',
+  'СверхдлиннаяСтрокаБезПробеловЧтобыПроверитьПереносНаКомпактномЭкране',
+  'Последний куплет снова возвращает нас туда, где всё начиналось. '.repeat(8).trim(),
+ ];
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.setViewportSize({width:320,height:568});
+ await mockApi(page);
+ await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/lyrics(?:\?|$)/,r=>r.fulfill({
+  json:{state:'available',format:'LRC',timing:'line',lines:words.map((text,i)=>({text,startMs:i*2000,endMs:(i+1)*2000,startOrigin:'source'}))},
+  headers:{'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true'},
+ }));
+ await page.goto('/');
+ await page.getByRole('button',{name:'Test song one',exact:true}).click();
+ await page.getByRole('button',{name:'Пауза',exact:true}).click();
+ const stage=page.getByLabel('Текст песни',{exact:true});
+ const current=stage.locator('button[aria-current=true] .lyric-text');
+ const size=()=>current.evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
+
+ for(const viewport of [{width:320,height:568},{width:375,height:667},{width:390,height:550}]){
+  await page.setViewportSize(viewport);
+  for(const text of words.slice(1,3)){
+   await stage.getByRole('button',{name:text,exact:true}).click();
+   await expect(current).toHaveText(text);
+   const measure=()=>stage.evaluate(el=>{
+    const stageBox=el.getBoundingClientRect();
+    const rows=Array.from(el.querySelectorAll<HTMLButtonElement>('button.lyric')).map(button=>{
+     const span=button.querySelector('.lyric-text')!,style=getComputedStyle(span),box=button.getBoundingClientRect();
+     const range=document.createRange();
+     range.selectNodeContents(span);
+     const rects=Array.from(range.getClientRects());
+     const tops=Array.from(new Set(rects.map(rect=>rect.top))).sort((a,b)=>a-b);
+     return {top:box.top,bottom:box.bottom,wraps:tops.length,
+      lineHeight:parseFloat(style.lineHeight),fontSize:parseFloat(style.fontSize),
+      rowGap:tops.length>1?Math.min(...tops.slice(1).map((top,i)=>top-tops[i])):Infinity,
+      fits:rects.every(rect=>rect.left>=stageBox.left-1&&rect.right<=stageBox.right+1)};
+    });
+    const active=el.querySelector('[aria-current=true]')!.getBoundingClientRect();
+    return {rows,visible:active.top>=stageBox.top-1&&(active.height>el.clientHeight?active.top<stageBox.top+2:active.bottom<=stageBox.bottom+1)};
+   });
+   expect(await size()).toBeGreaterThanOrEqual(24);
+   expect(await size()).toBeLessThanOrEqual(30);
+   await expect.poll(async()=>(await measure()).visible).toBe(true);
+   const geometry=await measure();
+   expect(geometry.rows.slice(0,3).every(row=>row.wraps>1)).toBe(true);
+   for(const [i,row] of geometry.rows.entries()){
+    expect(row.fits).toBe(true);
+    expect(row.lineHeight/row.fontSize).toBeGreaterThanOrEqual(1.3);
+    expect(row.rowGap).toBeGreaterThanOrEqual(row.fontSize);
+    if(i>0)expect(row.top).toBeGreaterThanOrEqual(geometry.rows[i-1].bottom-1);
+   }
+  }
+ }
+ // For a cue taller than the whole stage, start at the beginning, not
+ // the middle, and leave the lower words in the scrollable stream.
+ await page.setViewportSize({width:320,height:568});
+ await page.getByRole('slider',{name:'Позиция песни'}).fill('6.2');
+ await expect(current).toHaveText(words[3]);
+ await expect.poll(()=>current.evaluate(el=>{
+  const viewport=el.closest('.karaoke-lyrics')!,row=el.parentElement!;
+  return row.offsetHeight>viewport.clientHeight&&Math.abs(row.getBoundingClientRect().top-viewport.getBoundingClientRect().top)<=2;
+ })).toBe(true);
+ await page.setViewportSize({width:430,height:850});
+ await expect.poll(size).toBeCloseTo(32,0);
+});

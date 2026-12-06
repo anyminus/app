@@ -33,13 +33,12 @@ test('fullscreen video capture keeps controls above camera and exports a file',a
  await expect(save).toBeVisible();
  const href=await save.getAttribute('href');expect(href).toMatch(/^blob:/);
  expect(await page.evaluate(async u=>(await (await fetch(u!)).blob()).size,href)).toBeGreaterThan(1000);
- // A guest can invite friends to sing the same song without uploading the recording.
- await page.locator('.video-result-actions').getByRole('button',{name:'Поделиться песней',exact:true}).click();
- const invitation=page.getByRole('dialog',{name:'Поделиться песней'});
- await expect(invitation.locator('[data-share-template=spotlight]')).toContainText('Test song one');
- await expect(invitation.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue('https://anyminus-demo-search-dev.demo-search.workers.dev/share/song?start=track_101');
- await invitation.getByRole('button',{name:'Закрыть',exact:true}).click();
- await expect(invitation).toHaveCount(0);await expect(save).toHaveAttribute('href',href!);
+ await expect(page.getByRole('heading',{name:'Видео готово!'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Технические параметры записи'})).toHaveCount(0);
+ await expect(page.getByRole('link',{name:'Скачать музыку'})).toHaveCount(0);
+ await page.getByRole('button',{name:'Опубликовать в Stories'}).click();
+ await expect(page.getByText('Откройте AnyMinus в актуальном Telegram или сохраните видео для Stories.')).toBeVisible();
+ await expect(save).toHaveAttribute('href',href!);
  await expect(page.getByLabel('Предпросмотр камеры')).toHaveCount(0);
  expect(api.media).toBe(2);expect(api.enqueued).toBe(0);
 });
@@ -185,16 +184,13 @@ test('native Apple recording prefers MP4 and shares only the actual file with ma
  await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();
  expect((await page.evaluate(()=>Reflect.get(window,'__codecAttempts') as string[])).every(type=>(type.startsWith('video/mp4')||type.startsWith('audio/mp4')))).toBe(true);
  await page.waitForTimeout(1100);await page.getByRole('button',{name:'Остановить',exact:true}).click();const save=page.getByRole('link',{name:'Сохранить видео'});await expect(save).toBeVisible();
- await page.getByRole('button',{name:'Поделиться',exact:true}).click();await expect(page.getByRole('button',{name:'Открыто меню отправки…'})).toBeDisabled();await expect(save).toBeVisible();
+ await page.getByRole('button',{name:'Поделиться',exact:true}).click();await expect(page.getByRole('button',{name:'Открыто меню отправки…'})).toBeDisabled();await expect(save).toBeVisible();await expect(save).toHaveAttribute('aria-disabled','true');await expect(save).toHaveAttribute('href',/^blob:/);
  const payload=await page.evaluate(()=>Reflect.get(window,'__shareData') as {keys:string[];name:string;type:string;size:number});
  expect(payload.keys).toEqual(['files']);expect(payload.type).toBe('video/mp4');expect(payload.name).toMatch(/^AnyMinus-\d+\.mp4$/);expect(payload.name.endsWith(payload.type.split('/')[1])).toBe(true);expect(payload.size).toBeGreaterThan(1000);
  await page.evaluate(()=>Reflect.get(window,'__rejectShare')());await expect(page.getByText('Не удалось передать файл. Сохраните видео и прикрепите его в мессенджере.')).toBeVisible();await expect(save).toBeVisible();await expect(page.getByRole('button',{name:'Поделиться',exact:true})).toBeEnabled();
- const instagram=page.getByRole('button',{name:'Опубликовать в Instagram'}),tiktok=page.getByRole('button',{name:'Опубликовать в TikTok'});
- await instagram.click();await expect(tiktok).toBeDisabled();await expect(page.getByText(/Выберите Instagram в системном меню/)).toBeVisible();
- expect(await page.evaluate(()=>Reflect.get(window,'__shareData'))).toEqual(payload);
- await page.evaluate(()=>Reflect.get(window,'__rejectShare')());await expect(page.getByRole('link',{name:'Открыть Instagram'})).toHaveAttribute('href','https://www.instagram.com/');await expect(save).toBeVisible();await expect(tiktok).toBeEnabled();
- await tiktok.click();await expect(instagram).toBeDisabled();expect(await page.evaluate(()=>Reflect.get(window,'__shareData'))).toEqual(payload);await page.evaluate(()=>Reflect.get(window,'__rejectShare')());await expect(page.getByRole('link',{name:'Открыть TikTok'})).toHaveAttribute('href','https://www.tiktok.com/upload');
- await page.evaluate(()=>Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>false}));await tiktok.click();await expect(page.getByText('Сохраните видео, откройте TikTok и выберите файл для публикации.',{exact:true})).toBeVisible();await expect(save).toBeVisible();
+ await expect(page.getByRole('button',{name:'Опубликовать в Instagram'})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Опубликовать в TikTok'})).toHaveCount(0);
+
 });
 
 test('iPhone without MP4 support never opens camera or falls back to WebM',async({page})=>{
@@ -469,9 +465,10 @@ test('recording levels default to voice 100, can be changed during capture, and 
  const gains=()=>page.evaluate(()=>((Reflect.get(window,'__recordGains') as GainNode[]).map(n=>Math.round(n.gain.value*100))));
  await expect.poll(gains).toEqual([20,80]);await page.getByRole('button',{name:'Настройки звука',exact:true}).click();await page.locator('[data-settings-group="levels"]>summary').press('Enter');await voice.fill('60');await expect.poll(gains).toEqual([20,60]);await page.getByRole('button',{name:'Закрыть настройки звука'}).click();
  await page.waitForTimeout(1100);await page.getByRole('button',{name:'Остановить',exact:true}).click();const save=page.getByRole('link',{name:'Сохранить видео'});await expect(save).toBeVisible();
- await expect(page.getByRole('link',{name:'Скачать музыку'})).toBeVisible();await expect(page.getByRole('link',{name:'Скачать вокал'})).toBeVisible();
- await page.getByRole('button',{name:'Просмотреть',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Просмотр записи'});await expect(dialog).toBeVisible();const video=dialog.getByLabel('Видео для просмотра');await expect(video).toBeVisible();expect((await video.boundingBox())!.width).toBeGreaterThan(300);await expect(video).toHaveAttribute('playsinline','');
- await dialog.getByRole('button',{name:'Закрыть просмотр видео'}).click();await expect(dialog).toHaveCount(0);await expect(save).toBeVisible();
+ await expect(page.getByRole('link',{name:'Скачать музыку'})).toHaveCount(0);await expect(page.getByRole('link',{name:'Скачать вокал'})).toHaveCount(0);
+ const video=page.getByLabel('Записанное видео');await expect(video).toBeVisible();expect((await video.boundingBox())!.width).toBeGreaterThan(180);await expect(video).toHaveAttribute('playsinline','');await expect(video).toHaveAttribute('controls','');
+ await expect(save).toBeVisible();
+
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus.video.levels.v1')!))).toEqual({music:20,voice:60});
 });
 
@@ -884,9 +881,10 @@ test('fullscreen lyric stack stays separated during wrapped-line transitions and
  await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
 });
 
-test('Mini App saves video and both audio stems as original local files without media navigation',async({page})=>{
- await mockApi(page);await page.addInitScript(()=>{
-  Object.defineProperty(window,'Telegram',{configurable:true,value:{WebApp:{platform:'ios',initData:'',isFullscreen:true,safeAreaInset:{top:48},contentSafeAreaInset:{top:44},ready(){},expand(){}}}});
+test('verified Mini App admin saves video and both audio stems as original local files without media navigation',async({page})=>{
+ await mockApi(page,'accepted');await page.route('**/v1/recording-story/access',async route=>{const req=route.request(),headers={'Access-Control-Allow-Origin':req.headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'authorization','Access-Control-Allow-Methods':'GET, OPTIONS'};if(req.method()==='OPTIONS'){await route.fulfill({status:204,headers});return}expect(req.headers().authorization).toBe('Bearer test-telegram-only');await route.fulfill({json:{admin:true},headers});});
+ await page.addInitScript(()=>{
+  const sdk=Reflect.get(window,'Telegram').WebApp;Object.assign(sdk,{platform:'ios',isFullscreen:true,safeAreaInset:{top:48},contentSafeAreaInset:{top:44},expand(){}});
   Reflect.set(window,'__savedRecordingFiles',[]);
   Object.defineProperty(navigator,'canShare',{configurable:true,value:(data:ShareData)=>data.files?.length===1&&data.files[0] instanceof File});
   Object.defineProperty(navigator,'share',{configurable:true,value:async(data:ShareData)=>{const file=data.files?.[0];(Reflect.get(window,'__savedRecordingFiles') as unknown[]).push({name:file?.name,type:file?.type,size:file?.size,keys:Object.keys(data)});if(Reflect.get(window,'__cancelSave'))throw new DOMException('Cancelled','AbortError');}});
@@ -894,6 +892,8 @@ test('Mini App saves video and both audio stems as original local files without 
  await page.goto('/');await expect(page.locator('html')).toHaveAttribute('data-telegram-fullscreen','');await page.getByRole('button',{name:'Test song one',exact:true}).click();
  await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();
  await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();await page.waitForTimeout(1200);await page.getByRole('button',{name:'Остановить',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Технические параметры записи'})).toBeVisible();await expect(page.getByRole('button',{name:'Опубликовать в Stories'})).toBeEnabled();await expect(page.getByRole('button',{name:'Скачать музыку'})).toHaveCount(0);
+ await page.getByRole('button',{name:'Технические параметры записи'}).click();
  const before=page.url(),save=page.getByRole('button',{name:'Сохранить видео',exact:true}),music=page.getByRole('button',{name:'Скачать музыку',exact:true}),voice=page.getByRole('button',{name:'Скачать вокал',exact:true});
  await expect(save).toBeEnabled();await expect(music).toBeEnabled();await expect(voice).toBeEnabled();
  for(const button of [save,music,voice]){await button.click();await expect(button).toBeEnabled();expect(page.url()).toBe(before);}
@@ -921,4 +921,34 @@ test('PiP is hidden with one camera or after concurrent capture is rejected',asy
  await expect(dual).toBeVisible();expect(await page.evaluate(()=>Reflect.get(window,'__dualRequests'))).toBe(0);
  await dual.click();await expect(dual).toHaveCount(0);await expect(start).toBeEnabled();await expect(flip).toBeVisible();
  expect(await page.evaluate(()=>Reflect.get(window,'__dualRequests'))).toBe(1);await expect(page.getByLabel('Предпросмотр камеры')).toBeVisible();
+});
+
+ test('personal story upload does not lock local Save or Share, uses parallel referral and reuses uploaded media',async({page})=>{
+ await mockApi(page,'accepted');await page.addInitScript(()=>{Object.defineProperty(navigator,'platform',{configurable:true,value:'iPhone'});Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>true});Object.defineProperty(navigator,'share',{configurable:true,value:async()=>{}});const sdk=Reflect.get(window,'Telegram').WebApp;sdk.shareToStory=(url:string,params:unknown)=>{const calls=Reflect.get(window,'__recordStoryCalls')??[];calls.push({url,params});Reflect.set(window,'__recordStoryCalls',calls);if(calls.length===1)throw Error('native editor unavailable')};sdk.isVersionAtLeast=()=>true;sdk.initDataUnsafe={user:{id:42,is_premium:false}}});
+ let uploads=0,links=0;let unblock:()=>void=()=>{};const gate=new Promise<void>(resolve=>{unblock=resolve});const cors=(req:import('@playwright/test').Request)=>({'Access-Control-Allow-Origin':req.headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'GET, POST, OPTIONS'});
+ await page.route('**/v1/recording-story/access',async r=>{const headers=cors(r.request());if(r.request().method()==='OPTIONS')await r.fulfill({status:204,headers});else await r.fulfill({json:{admin:false},headers})});
+ await page.route('**/v1/share/prepare',async r=>{const headers=cors(r.request());if(r.request().method()==='OPTIONS'){await r.fulfill({status:204,headers});return}links++;await gate;await r.fulfill({json:{code:'0123456789abcdef0123456789abcdef',url:'https://t.me/anyminusbot?startapp=sh1_0123456789abcdef0123456789abcdef_t_101'},headers})});
+ await page.route('**/v1/recording-story/upload',async r=>{const req=r.request(),headers=cors(req);if(req.method()==='OPTIONS'){await r.fulfill({status:204,headers});return}uploads++;expect(req.headers()['content-type']).toBe('video/mp4');await gate;const expiresAt=Date.now()+900000;await r.fulfill({json:{url:new URL(req.url()).origin+'/v1/recording-story/media/'+expiresAt+'-0123456789abcdef0123456789abcdef.mp4',expiresAt},headers})});
+ await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();await page.waitForTimeout(1100);await page.getByRole('button',{name:'Остановить',exact:true}).click();
+ const story=page.getByRole('button',{name:'Опубликовать в Stories'});await expect(story).toHaveAttribute('aria-disabled','true');await story.click({force:true});const premiumHint=page.locator('#recording-story-premium-hint');await expect(premiumHint).toBeVisible();await expect(premiumHint).toHaveText('Функция доступна подписчикам Telegram Premium');const premiumLink=premiumHint.getByRole('link',{name:'Telegram Premium',exact:true});await expect(premiumLink).toHaveAttribute('href','tg://premium_offer');await expect(premiumLink).toBeVisible();expect([uploads,links]).toEqual([0,0]);await expect(page.getByRole('button',{name:'Сохранить видео'})).toBeEnabled();await expect(page.getByRole('button',{name:'Поделиться',exact:true})).toBeEnabled();
+ // Simulate a new SDK entitlement snapshot before dismissing the bubble and retrying.
+ await page.evaluate(()=>{Reflect.get(window,'Telegram').WebApp.initDataUnsafe.user.is_premium=true});await page.getByRole('button',{name:'Закрыть подсказку'}).click();await expect(story).toBeEnabled();await story.click();
+ try{await expect.poll(()=>[uploads,links]).toEqual([1,1]);await expect(page.locator('.recording-story-waiting-line')).toBeVisible();await expect(page.getByRole('progressbar')).toBeVisible();await expect(page.getByRole('button',{name:'Сохранить видео'})).toBeEnabled();await expect(page.getByRole('button',{name:'Поделиться',exact:true})).toBeEnabled();await expect(page.getByRole('button',{name:'Отменить передачу'})).toBeEnabled();await expect(page.getByLabel('Записанное видео')).toBeVisible();}finally{unblock()}
+ await expect(page.getByText('Не удалось подготовить Stories. Повторите попытку или сохраните видео.')).toBeVisible();await story.click();await expect(page.getByText('Открываем Stories в Telegram…',{exact:true})).toBeVisible();await expect(page.locator('.recording-story-waiting-line')).toBeVisible();await expect(page.getByRole('progressbar')).toHaveCount(0);await expect(page.getByRole('button',{name:'Сохранить видео'})).toBeEnabled();await expect(page.getByRole('button',{name:'Поделиться',exact:true})).toBeEnabled();expect(uploads).toBe(1);expect(links).toBe(1);expect(await page.evaluate(()=>Reflect.get(window,'__recordStoryCalls').length)).toBe(2);const nativeStory=await page.evaluate(()=>Reflect.get(window,'__recordStoryCalls').at(-1).params);expect(nativeStory).toEqual({text:"🎤 Твой голос. Твоя сцена!\n\nЛюбимые песни в караоке прямо в Telegram. Меняй тональность и темп, пой под синхронный текст, записывай видео и делись выступлениями.\n\nПопробуй и спой по-своему! 🎶",widget_link:{url:'https://t.me/anyminusbot?startapp=sh1_0123456789abcdef0123456789abcdef_t_101',name:'Спеть караоке'}});
+ });
+
+
+test('native Mini App video sharing prepares a video message for user confirmation without Premium or system file share',async({page})=>{
+ await mockApi(page,'accepted');await page.addInitScript(()=>{Object.defineProperty(navigator,'platform',{configurable:true,value:'iPhone'});const sdk=Reflect.get(window,'Telegram').WebApp;sdk.initDataUnsafe={user:{id:42,is_premium:false}};sdk.isVersionAtLeast=()=>true;sdk.shareMessage=(id:string,done:(sent:boolean)=>void)=>{Reflect.set(window,'__videoMessage',id);done(true)};Object.defineProperty(navigator,'share',{configurable:true,value:()=>{throw Error('unexpected OS file share')}})});
+ let prepared=0,reported=0;const cors=(req:import('@playwright/test').Request)=>({'Access-Control-Allow-Origin':req.headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'GET, POST, OPTIONS'});
+ // Use the same real iOS MP4 recording path as the successful personal Stories scenario.
+ // Linux headless Chromium cannot transcode WebM to AVC/AAC; that codec boundary is not a Telegram share contract.
+ await page.route('**/v1/recording-story/access',async r=>{const headers=cors(r.request());if(r.request().method()==='OPTIONS')await r.fulfill({status:204,headers});else await r.fulfill({json:{admin:false},headers})});
+ await page.route('**/v1/analytics/events',async r=>{const headers=cors(r.request());if(r.request().method()==='OPTIONS')await r.fulfill({status:204,headers});else await r.fulfill({json:{accepted:true},headers})});
+ await page.route(/^https:\/\/[^/]+\/v1\/recording-share\/prepare\?/,async r=>{const req=r.request(),headers=cors(req);if(req.method()==='OPTIONS'){await r.fulfill({status:204,headers});return}prepared++;const u=new URL(req.url());expect(u.searchParams.get('trackId')).toBe('101');expect(u.searchParams.get('locale')).toBe('ru');expect(req.headers()['content-type']).toBe('video/mp4');expect(req.headers().authorization).toBe('Bearer test-telegram-only');await r.fulfill({json:{code:'0123456789abcdef0123456789abcdef',url:'https://t.me/anyminusbot?startapp=sh1_0123456789abcdef0123456789abcdef_t_101',messageId:'video-fixture',expiresAt:Math.floor(Date.now()/1000)+600},headers})});
+ await page.route('**/v1/share/result',async r=>{const headers=cors(r.request());if(r.request().method()==='OPTIONS'){await r.fulfill({status:204,headers});return}reported++;expect(r.request().postDataJSON().kind).toBe('sent');await r.fulfill({json:{accepted:true},headers})});
+ await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();await page.waitForTimeout(1100);await page.getByRole('button',{name:'Остановить',exact:true}).click();const share=page.getByRole('button',{name:'Поделиться',exact:true});await expect(share).toBeEnabled();expect(prepared).toBe(0);const videoType=await page.getByLabel('Записанное видео').evaluate(async element=>{const video=element as HTMLVideoElement;return (await (await fetch(video.currentSrc||video.src)).blob()).type});expect(videoType).toBe('video/mp4');await share.click();await expect.poll(async()=>({prepared,reported,confirmation:await page.evaluate(()=>Reflect.get(window,'__videoMessage')??null),status:await page.locator('.recording-result-status').allTextContents()}),{timeout:15000,message:'Native video preparation and confirmed callback; report visible status on failure'}).toMatchObject({prepared:1,reported:1,confirmation:'video-fixture'});await expect(page.getByText('Видео отправлено.',{exact:true})).toBeVisible();expect(await page.evaluate(()=>Reflect.get(window,'__videoMessage'))).toBe('video-fixture');await expect(page.getByRole('button',{name:'Сохранить видео'})).toBeEnabled();
+ // A real upstream rejection must expose only its safe diagnostic code and keep the original available.
+ await page.route(/^https:\/\/[^/]+\/v1\/recording-share\/prepare\?/,async r=>{const headers=cors(r.request());if(r.request().method()==='OPTIONS'){await r.fulfill({status:204,headers});return}await r.fulfill({status:503,json:{error:'telegram_media_unavailable'},headers})});
+ await share.click();await expect(page.locator('.recording-result-status').filter({hasText:'(telegram_media_unavailable)'})).toBeVisible({timeout:15000});await expect(page.getByRole('button',{name:'Сохранить видео'})).toBeEnabled();expect(reported).toBe(1);
 });

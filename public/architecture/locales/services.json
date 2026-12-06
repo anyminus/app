@@ -117,38 +117,38 @@
     "py",
     [
       "Python Worker",
-      "Music catalog adapter. Retrieves tracks, artists, popular songs, lyrics and original audio."
+      "Music catalog adapter: tracks, artists, popular songs and source audio."
     ],
     [
       "Python Worker",
-      "Adapter für den Musikkatalog. Ruft Tracks, Künstler, beliebte Songs, Liedtexte und Originalaudio ab."
+      "Musikkatalog-Adapter: Songs, Künstler, beliebte Titel und Quellaudio."
     ],
     [
       "Python Worker",
-      "Adaptador del catálogo musical. Obtiene canciones, artistas, temas populares, letras y audio original."
+      "Adaptador del catálogo musical: canciones, artistas, populares y audio original."
     ],
     [
       "Python Worker",
-      "Προσαρμογέας μουσικού καταλόγου. Ανακτά τραγούδια, καλλιτέχνες, δημοφιλή κομμάτια, στίχους και αρχικό ήχο."
+      "Προσαρμογέας καταλόγου: τραγούδια, καλλιτέχνες, δημοφιλή κομμάτια και αρχικός ήχος."
     ]
   ],
   [
     "ym",
     [
       "Yandex Music",
-      "External source of catalog data, artwork, original recordings and available lyrics."
+      "Music catalog, metadata, artwork and original recordings."
     ],
     [
       "Yandex Music",
-      "Externe Quelle für Katalog, Cover, Originalaufnahmen und verfügbare Liedtexte."
+      "Musikkatalog, Metadaten, Cover und Originalaufnahmen."
     ],
     [
       "Yandex Music",
-      "Fuente externa de catálogo, portadas, grabaciones originales y letras disponibles."
+      "Catálogo musical, metadatos, portadas y grabaciones originales."
     ],
     [
       "Yandex Music",
-      "Εξωτερική πηγή καταλόγου, εξωφύλλων, αρχικών ηχογραφήσεων και διαθέσιμων στίχων."
+      "Μουσικός κατάλογος, μεταδεδομένα, εξώφυλλα και αρχικές ηχογραφήσεις."
     ]
   ],
   [
@@ -174,38 +174,38 @@
     "queue",
     [
       "Cloudflare Queues",
-      "Signals the processor when new work arrives. Messages may be repeated; the database holds authoritative state."
+      "Event-driven signal channel; job state and coordination reside in Supabase."
     ],
     [
       "Cloudflare Queues",
-      "Signalisiert neue Arbeit an den Prozessor. Nachrichten können wiederholt eintreffen; der maßgebliche Zustand liegt in der Datenbank."
+      "Ereignisbasierter Signalkanal; Auftragszustand und Koordination liegen in Supabase."
     ],
     [
       "Cloudflare Queues",
-      "Avisa al procesador de nuevas tareas. Los mensajes pueden repetirse; la base conserva el estado real."
+      "Canal de señales por eventos; el estado y la coordinación residen en Supabase."
     ],
     [
       "Cloudflare Queues",
-      "Ειδοποιεί τον επεξεργαστή για νέα εργασία. Τα μηνύματα μπορεί να επαναληφθούν· η βάση κρατά την έγκυρη κατάσταση."
+      "Κανάλι σημάτων βάσει συμβάντων· η κατάσταση και ο συντονισμός βρίσκονται στο Supabase."
     ]
   ],
   [
     "cron",
     [
-      "Scheduler",
-      "Resends signals for eligible incomplete jobs. Full production recovery has not been confirmed."
+      "Supabase scheduler",
+      "Dispatches eligible jobs to GPU workers and manages retries."
     ],
     [
-      "Planer",
-      "Sendet Signale für zulässige offene Aufträge erneut. Die vollständige Wiederherstellung im Produktivbetrieb ist nicht bestätigt."
+      "Supabase-Scheduler",
+      "Verteilt verfügbare Aufträge an GPU-Worker und steuert Wiederholungen."
     ],
     [
-      "Planificador",
-      "Reenvía señales de tareas pendientes elegibles. La recuperación completa en producción no está confirmada."
+      "Planificador Supabase",
+      "Distribuye tareas disponibles a ejecutores GPU y gestiona reintentos."
     ],
     [
-      "Χρονοπρογραμματιστής",
-      "Επαναστέλλει σήματα για επιλέξιμες ημιτελείς εργασίες. Η πλήρης ανάκτηση παραγωγής δεν έχει επιβεβαιωθεί."
+      "Προγραμματιστής Supabase",
+      "Κατανέμει διαθέσιμες εργασίες σε GPU και διαχειρίζεται επαναλήψεις."
     ]
   ],
   [
@@ -249,39 +249,39 @@
   [
     "gpu",
     [
-      "Cloud AI GPU server",
-      "A neural network on a cloud GPU analyzes original audio and separates music and vocals."
+      "Modal AI GPU",
+      "Cloud GPUs perform audio separation and automatic lyric alignment."
     ],
     [
-      "Cloud-GPU mit KI",
-      "Ein neuronales Netz auf einer Cloud-GPU analysiert das Originalaudio und trennt Musik und Gesang."
+      "Modal KI-GPU",
+      "Cloud-GPUs trennen Audio und synchronisieren Liedtexte automatisch."
     ],
     [
-      "GPU de IA en la nube",
-      "Una red neuronal en GPU analiza el audio original y separa música y voz."
+      "GPU de IA en Modal",
+      "Las GPU en la nube separan audio y sincronizan la letra."
     ],
     [
-      "GPU cloud με ΤΝ",
-      "Ένα νευρωνικό δίκτυο σε GPU cloud αναλύει τον αρχικό ήχο και διαχωρίζει μουσική και φωνή."
+      "GPU ΤΝ Modal",
+      "Οι GPU cloud διαχωρίζουν ήχο και συγχρονίζουν αυτόματα στίχους."
     ]
   ],
   [
     "model",
     [
       "MDX-Net",
-      "Pinned source separation model. Estimates instrumental audio and vocals; it does not perfectly reconstruct studio stems."
+      "The neural network separates music into instrumental and vocal stems."
     ],
     [
       "MDX-Net",
-      "Festgelegtes Modell zur Quellentrennung. Schätzt Instrumentalspur und Gesang; keine perfekte Rekonstruktion von Studiospuren."
+      "Das neuronale Netz trennt Musik in Instrumental- und Gesangsspuren."
     ],
     [
       "MDX-Net",
-      "Modelo de separación fijado. Estima instrumental y voz; no reconstruye perfectamente las pistas de estudio."
+      "La red neuronal separa música en pistas instrumentales y vocales."
     ],
     [
       "MDX-Net",
-      "Σταθερή έκδοση μοντέλου διαχωρισμού πηγών. Εκτιμά μουσική και φωνητικά· δεν ανακατασκευάζει τέλεια τις ηχογραφήσεις στούντιο."
+      "Το νευρωνικό δίκτυο διαχωρίζει τη μουσική σε οργανική και φωνητική διαδρομή."
     ]
   ],
   [
@@ -345,19 +345,19 @@
     "cat",
     [
       "Prepared catalog",
-      "A pair enters the catalog only after successful verification. The next listener can open it without new separation."
+      "Prepared stems and synchronized lyrics are available to future listeners without regenerating them."
     ],
     [
       "Fertiger Katalog",
-      "Ein Paar erscheint erst nach erfolgreicher Prüfung im Katalog. Der nächste Hörer kann es ohne neue Trennung öffnen."
+      "Fertige Spuren und synchronisierter Text stehen weiteren Hörern ohne erneute Generierung zur Verfügung."
     ],
     [
       "Catálogo preparado",
-      "El par aparece en el catálogo solo tras una verificación correcta. El siguiente oyente puede abrirlo sin nueva separación."
+      "Las pistas y letras sincronizadas se reutilizan sin nueva generación."
     ],
     [
       "Έτοιμος κατάλογος",
-      "Το ζεύγος μπαίνει στον κατάλογο μόνο μετά από επιτυχή έλεγχο. Ο επόμενος ακροατής το ανοίγει χωρίς νέο διαχωρισμό."
+      "Τα έτοιμα κομμάτια και οι συγχρονισμένοι στίχοι επαναχρησιμοποιούνται χωρίς νέα δημιουργία."
     ]
   ],
   [
@@ -459,38 +459,38 @@
     "record",
     [
       "Video studio",
-      "Camera, microphone, mix, effects and lyrics overlay combine into a recording. Processing takes place on the device."
+      "Camera, microphone, music, synchronized lyrics and vocal processing combine into a vertical video on the device."
     ],
     [
       "Videostudio",
-      "Kamera, Mikrofon, Mix, Effekte und Texteinblendung ergeben eine Aufnahme. Die Verarbeitung erfolgt auf dem Gerät."
+      "Kamera, Mikrofon, Musik, synchronisierter Text und Sprachbearbeitung ergeben ein vertikales Video auf dem Gerät."
     ],
     [
       "Estudio de vídeo",
-      "Cámara, micrófono, mezcla, efectos y letra superpuesta se combinan en una grabación. Se procesa en el dispositivo."
+      "Cámara, micrófono, música, letra sincronizada y procesamiento vocal crean un vídeo vertical en el dispositivo."
     ],
     [
       "Στούντιο βίντεο",
-      "Κάμερα, μικρόφωνο, μίξη, εφέ και επικάλυψη στίχων συνδυάζονται σε εγγραφή. Η επεξεργασία γίνεται στη συσκευή."
+      "Κάμερα, μικρόφωνο, μουσική, συγχρονισμένοι στίχοι και επεξεργασία φωνής συνδυάζονται σε κάθετο βίντεο στη συσκευή."
     ]
   ],
   [
     "mask",
     [
-      "Mask and mastering",
-      "Local face detection and graphic overlay; optional volume processing for the finished recording."
+      "Vocal effects",
+      "Echo, reverb, automatic level and mastering shape the performance sound."
     ],
     [
-      "Maske und Mastering",
-      "Lokale Gesichtserkennung und Grafikeinblendung; optional Lautstärkebearbeitung der fertigen Aufnahme."
+      "Stimmeffekte",
+      "Echo, Hall, automatische Pegelregelung und Mastering formen den Klang des Auftritts."
     ],
     [
-      "Máscara y masterización",
-      "Detección facial y gráficos locales; procesamiento opcional del volumen de la grabación final."
+      "Efectos vocales",
+      "Eco, reverberación, nivel automático y masterización permiten ajustar el sonido."
     ],
     [
-      "Μάσκα και mastering",
-      "Τοπική ανίχνευση προσώπου και επικάλυψη γραφικών· προαιρετική επεξεργασία έντασης τελικής εγγραφής."
+      "Φωνητικά εφέ",
+      "Ηχώ, αντήχηση, αυτόματη στάθμη και mastering διαμορφώνουν τον ήχο."
     ]
   ],
   [
@@ -592,19 +592,133 @@
     "support",
     [
       "User support",
-      "Authenticated users contact the bot privately. Requests go to a closed team group, with each conversation in its own topic. Replies return via the bot. Client button and end-to-end delivery need verification."
+      "Users can contact the team and report karaoke quality through Telegram."
     ],
     [
       "Nutzersupport",
-      "Authentifizierte Nutzer schreiben dem Bot privat. Anfragen gehen in eine geschlossene Teamgruppe mit eigenem Thema je Gespräch. Antworten kommen über den Bot. Client-Schaltfläche und durchgängige Zustellung sind zu prüfen."
+      "Nutzer können das Team kontaktieren und Karaoke-Qualität über Telegram melden."
     ],
     [
       "Soporte al usuario",
-      "Los usuarios autenticados escriben al bot en privado. Las solicitudes llegan a un grupo cerrado del equipo, con un tema por conversación. Las respuestas vuelven por el bot. El botón y la entrega integral requieren verificación."
+      "Los usuarios pueden contactar al equipo y comunicar la calidad del karaoke a través de Telegram."
     ],
     [
       "Υποστήριξη χρηστών",
-      "Οι ταυτοποιημένοι χρήστες γράφουν ιδιωτικά στο bot. Τα αιτήματα φτάνουν σε κλειστή ομάδα με ξεχωριστό θέμα ανά συνομιλία. Οι απαντήσεις επιστρέφουν μέσω του bot. Το κουμπί και η πλήρης παράδοση χρειάζονται έλεγχο."
+      "Οι χρήστες μπορούν να επικοινωνούν με την ομάδα και να αναφέρουν την ποιότητα καραόκε μέσω Telegram."
+    ]
+  ],
+  [
+    "align",
+    [
+      "AI timing",
+      "Automatically aligns known lyrics to vocals and creates LRC without manual timing."
+    ],
+    [
+      "KI-Timing",
+      "Synchronisiert bekannten Text automatisch mit Gesang und erstellt LRC ohne manuelles Timing."
+    ],
+    [
+      "Tiempos con IA",
+      "Alinea automáticamente la letra conocida con la voz y crea LRC sin sincronización manual."
+    ],
+    [
+      "Χρονισμός ΤΝ",
+      "Συγχρονίζει αυτόματα γνωστούς στίχους με τη φωνή και δημιουργεί LRC χωρίς χειροκίνητο χρονισμό."
+    ]
+  ],
+  [
+    "share",
+    [
+      "Performance sharing",
+      "Local export, Telegram Stories editor for Premium and video sharing in chats on compatible clients."
+    ],
+    [
+      "Auftritte teilen",
+      "Lokaler Export, Telegram-Stories-Editor für Premium und Videoteilen in Chats auf kompatiblen Clients."
+    ],
+    [
+      "Compartir actuaciones",
+      "Exportación local, editor de Telegram Stories para Premium y vídeo en chats compatibles."
+    ],
+    [
+      "Κοινοποίηση εμφανίσεων",
+      "Τοπική εξαγωγή, επεξεργαστής Telegram Stories για Premium και κοινοποίηση βίντεο σε συμβατές συνομιλίες."
+    ]
+  ],
+  [
+    "referral",
+    [
+      "Invitations & analytics",
+      "Canonical Mini App links, referral invitations and events for acquisition analytics."
+    ],
+    [
+      "Einladungen & Analyse",
+      "Kanonische Mini-App-Links, Referral-Einladungen und Ereignisse für die Akquiseanalyse."
+    ],
+    [
+      "Invitaciones y analítica",
+      "Enlaces canónicos de Mini App, invitaciones y eventos de referidos para analizar la captación."
+    ],
+    [
+      "Προσκλήσεις και ανάλυση",
+      "Κανονικοί σύνδεσμοι Mini App, προσκλήσεις παραπομπής και συμβάντα ανάλυσης προσέλκυσης."
+    ]
+  ],
+  [
+    "panel",
+    [
+      "Control Center",
+      "A single space for managing catalog, jobs, resources, support and audience metrics."
+    ],
+    [
+      "Kontrollzentrum",
+      "Ein gemeinsamer Bereich für Katalog, Aufträge, Ressourcen, Support und Publikumskennzahlen."
+    ],
+    [
+      "Centro de control",
+      "Un espacio único para catálogo, tareas, recursos, soporte y métricas de audiencia."
+    ],
+    [
+      "Κέντρο ελέγχου",
+      "Ενιαίος χώρος για κατάλογο, εργασίες, πόρους, υποστήριξη και δείκτες κοινού."
+    ]
+  ],
+  [
+    "promo",
+    [
+      "Promotional site",
+      "Public product showcase with feature demonstrations and a link into the Telegram Mini App."
+    ],
+    [
+      "Promoseite",
+      "Öffentliche Produktpräsentation mit Funktionsdemos und Einstieg in die Telegram Mini App."
+    ],
+    [
+      "Sitio promocional",
+      "Escaparate público con demostraciones y acceso a la Mini App de Telegram."
+    ],
+    [
+      "Ιστότοπος προβολής",
+      "Δημόσια παρουσίαση προϊόντος με επιδείξεις και πρόσβαση στο Telegram Mini App."
+    ]
+  ],
+  [
+    "feedback",
+    [
+      "Feedback",
+      "Karaoke quality feedback helps improve synchronization and the catalog. Reports reach the team through support."
+    ],
+    [
+      "Feedback",
+      "Karaoke-Feedback verbessert Synchronisierung und Katalog. Meldungen erreichen das Team über den Support."
+    ],
+    [
+      "Comentarios",
+      "Los comentarios sobre calidad ayudan a mejorar la sincronización y el catálogo. Los informes llegan al equipo mediante soporte."
+    ],
+    [
+      "Σχόλια",
+      "Τα σχόλια ποιότητας βοηθούν στη βελτίωση του συγχρονισμού και του καταλόγου. Οι αναφορές φτάνουν στην ομάδα μέσω υποστήριξης."
     ]
   ]
 ]

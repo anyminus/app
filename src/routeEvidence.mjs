@@ -38,25 +38,31 @@ export function createLatencyRouteDetector(){
 // Only route *clues* are available in WebKit. Debounce them, and retain native
 // playback when the browser hides labels or cannot report a live output latency.
 export function createAutoRouteDetector(){
- let namedSeen=false,nameCount=0,highCount=0,lowRateCount=0,slowClockCount=0,absentCount=0,lastAt=null;
- function reset(){namedSeen=false;nameCount=0;highCount=0;lowRateCount=0;slowClockCount=0;absentCount=0;lastAt=null}
+ let namedSeen=false,nameCount=0,highCount=0,lowRateCount=0,slowClockCount=0,absentCount=0,lastAt=null,lastDeviceRevision=null;
+ function suspend(){nameCount=highCount=lowRateCount=slowClockCount=absentCount=0;lastAt=null;lastDeviceRevision=null}
+ function reset(){namedSeen=false;suspend()}
  function sample(s,now){
   if(s.mode!=='auto'){reset();return null}
-  if(!s.playing||(!s.native&&s.contextState!=='running'))return null;
-  if(lastAt!==null&&now-lastAt<500)return null;
-  if(lastAt!==null&&now-lastAt>6000){nameCount=highCount=lowRateCount=slowClockCount=absentCount=0}
+  if(!s.playing||(!s.native&&s.contextState!=='running'&&!s.interrupted)){suspend();return null}
+  if(lastAt!==null&&now-lastAt<200)return null;
+  if(lastAt!==null&&now-lastAt>1000){nameCount=highCount=lowRateCount=slowClockCount=0}
   lastAt=now;
-  if(s.carPlayLabel){namedSeen=true;nameCount++;absentCount=0}
-  else {nameCount=0;absentCount=s.outputLabelsVisible?absentCount+1:0}
-  const high=!s.native&&typeof s.outputMs==='number'&&Number.isFinite(s.outputMs)&&s.outputMs>=1000;
+  const freshDevice=s.deviceRevision===undefined||s.deviceRevision!==lastDeviceRevision;
+  if(freshDevice){lastDeviceRevision=s.deviceRevision??null;
+   if(s.carPlayLabel){namedSeen=true;absentCount=0}
+   else absentCount=s.outputLabelsVisible?absentCount+1:0;
+  }
+  nameCount=s.carPlayLabel?nameCount+1:0;
+  const running=!s.native&&s.contextState==='running';
+  const high=!s.native&&(running||(s.interrupted&&s.recentDeviceChange))&&typeof s.outputMs==='number'&&Number.isFinite(s.outputMs)&&s.outputMs>=1000;
   highCount=high?highCount+1:0;
-  const lowRate=!s.native&&s.session==='playback'&&typeof s.sampleRate==='number'&&s.sampleRate>0&&s.sampleRate<=24000;
+  const lowRate=running&&s.session==='playback'&&typeof s.sampleRate==='number'&&s.sampleRate>0&&s.sampleRate<=24000;
   lowRateCount=lowRate?lowRateCount+1:0;
-  const slowClock=!s.native&&typeof s.clockRatio==='number'&&s.clockRatio>=0&&s.clockRatio<.75;
+  const slowClock=running&&typeof s.clockRatio==='number'&&s.clockRatio>=0&&s.clockRatio<.75;
   slowClockCount=slowClock?slowClockCount+1:0;
   if(!s.native){
    if(nameCount>=2)return 'carplay-output-name';
-   if(highCount>=3)return 'high-output-latency';
+   if(highCount>=2)return 'high-output-latency';
    if(lowRateCount>=3)return 'degraded-playback-rate';
    if(slowClockCount>=3)return 'slow-playback-clock';
   }else if(namedSeen&&absentCount>=3){
@@ -64,5 +70,5 @@ export function createAutoRouteDetector(){
   }
   return null;
  }
- return {sample,reset};
+ return {sample,reset,suspend};
 }

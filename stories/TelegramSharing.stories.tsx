@@ -24,3 +24,14 @@ function VideoResultInviteExample(){
 }
 export const ShareInviteVideoEntry:StoryObj<typeof meta>={...ShareInviteTracked,render:()=><VideoResultInviteExample/>};
 export const ShareInviteVideoEntryLight:StoryObj<typeof meta>={...ShareInviteVideoEntry,decorators:[Story=><div className="app light" style={{width:320,minHeight:520,padding:12}}><Story/></div>]};
+
+import {RecordingResultScreen} from '../src/RecordingResultScreen';
+function ResultScreenExample({admin=false}:{admin?:boolean}){return <div style={{position:'relative',height:760,width:'100%'}}><RecordingResultScreen url="" filename="fixture.mp4" mini admin={admin} busy={false} storyBusy={false} hint="" onClose={()=>{}} onAdmin={()=>{}} onSave={()=>{}} onShare={()=>{}} onStory={()=>{}}/></div>}
+export const PersonalRecordingResult:StoryObj<typeof meta>={...ShareInviteTracked,render:()=><ResultScreenExample/>};
+export const PersonalRecordingResultAdmin:StoryObj<typeof meta>={...ShareInviteTracked,render:()=><ResultScreenExample admin/>};
+
+export const PersonalRecordingTransfer:StoryObj<typeof meta>={...ShareInviteTracked,render:()=><div style={{position:'relative',height:760}}><RecordingResultScreen url="" filename="fixture.mp4" mini admin={false} busy={false} storyBusy storyProgress={68} storyStage="Загружаем видео…" hint="" onClose={()=>{}} onAdmin={()=>{}} onSave={()=>{}} onShare={()=>{}} onStory={()=>{}} onCancelStory={()=>{}}/></div>};
+
+export const PersonalRecordingWithoutPremium:StoryObj<typeof meta>={...ShareInviteTracked,render:()=><div style={{position:'relative',height:760}}><RecordingResultScreen url="" filename="fixture.mp4" mini admin={false} busy={false} storyBusy={false} storyPremiumBlocked storyHint="Функция доступна только с подпиской Telegram Premium." hint="" onClose={()=>{}} onAdmin={()=>{}} onSave={()=>{}} onShare={()=>{}} onStory={()=>{}} onDismissStoryHint={()=>{}}/></div>};
+
+export const PersonalRecordingWaitingForTelegram:StoryObj<typeof meta>={...ShareInviteTracked,render:()=><div style={{position:'relative',height:760}}><RecordingResultScreen url="" filename="fixture.mp4" mini admin={false} busy={false} storyBusy={false} storyHint="Запрошено открытие редактора истории. Публикация не подтверждена." hint="" onClose={()=>{}} onAdmin={()=>{}} onSave={()=>{}} onShare={()=>{}} onStory={()=>{}}/></div>};

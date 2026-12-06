@@ -8,21 +8,22 @@ export type KaraokeNotices=Record<string,KaraokeNotice>;
 const watched=(entry:KaraokeNotice|undefined):entry is KaraokeNotice=>entry?.state==='waiting'||entry?.state==='failed';
 type OrderPhase=Exclude<ReturnType<typeof orderReadinessPhase>,'ready'|null>|Exclude<ReturnType<typeof orderProcessingPhase>,null>;
 const PROTOCOL='anyminus.ready.v1';
-// One foreground socket for this tab's pending tracks; hints never make a track
-// ready on their own. The existing status API remains the source of truth.
-export function useKaraokeWatch(entries:KaraokeNotices,currentTrackId:string|null,getToken:()=>string|null,update:(id:string,state:KaraokeNotice['state'],track?:LiveTrack)=>void){
- const latest=useRef({entries,getToken,update});latest.current={entries,getToken,update};
+// One foreground socket for this tab's pending tracks and public release updates.
+// Hints never make a track ready. The authenticated status API remains authoritative.
+export function useKaraokeWatch(entries:KaraokeNotices,currentTrackId:string|null,getToken:()=>string|null,update:(id:string,state:KaraokeNotice['state'],track?:LiveTrack)=>void,onAppUpdate?:(message:unknown)=>void){
+ const latest=useRef({entries,getToken,update,onAppUpdate});latest.current={entries,getToken,update,onAppUpdate};
+ const appUpdates=typeof onAppUpdate==='function';
  const key=Object.values(entries).filter(e=>watched(e)&&isTrackId(e.track?.providerTrackId)&&e.track.providerTrackId!==currentTrackId).map(e=>e.track.providerTrackId).sort().slice(0,50).join(',');
  const nextIndex=useRef(0);
  const [phases,setPhases]=useState<Record<string,OrderPhase>>({});
  useEffect(()=>{
   const ids=key?key.split(','):[],allowed=new Set(ids),priority=new Set<string>();
   setPhases(old=>Object.keys(old).some(id=>!allowed.has(id))?Object.fromEntries(Object.entries(old).filter(([id])=>allowed.has(id))):old);
-  if(!ids.length)return;
+  if(!ids.length&&!appUpdates)return;
   let stopped=false,busy=false,healthy=false,connecting=false,forceAgain=false;let socket:WebSocket|null=null,controller:AbortController|null=null,ticketAbort:AbortController|null=null;
   let last=0,nextConnect=0,reconnectDelay=10000,lastPong=0,lastPing=0,opened=0;
   let timer:number|undefined,followup:number|undefined;
-  const foreground=()=>document.visibilityState!=='hidden';
+  const foreground=()=>document.visibilityState!=='hidden'&&navigator.onLine!==false;
   function setPhase(id:string,phase:OrderPhase|null){
    if(stopped)return;
    setPhases(old=>{if(phase===null){if(!old[id])return old;const next={...old};delete next[id];return next}return old[id]===phase?old:{...old,[id]:phase}});
@@ -79,7 +80,7 @@ export function useKaraokeWatch(entries:KaraokeNotices,currentTrackId:string|nul
    }
   }
   function offline(){
-   healthy=false;connecting=false;nextConnect=Date.now()+reconnectDelay;reconnectDelay=Math.min(reconnectDelay*2,60000);
+   healthy=false;connecting=false;nextConnect=Date.now()+reconnectDelay+Math.floor(Math.random()*2000);reconnectDelay=Math.min(reconnectDelay*2,60000);
    if(socket){const previous=socket;socket=null;try{previous.close()}catch{}}
    if(!stopped)void check();
   }
@@ -87,9 +88,9 @@ export function useKaraokeWatch(entries:KaraokeNotices,currentTrackId:string|nul
    if(stopped||!foreground()||typeof WebSocket==='undefined'||connecting||socket||Date.now()<nextConnect)return;
    connecting=true;const c=new AbortController();ticketAbort=c;const deadline=window.setTimeout(()=>c.abort(),10000);
    try{
-    const token=latest.current.getToken()??(await api.auth(c.signal)).accessToken;
-    const response=await api.readyTicket(ids,token,c.signal);
-    if(stopped||c.signal.aborted)return;
+    const token=ids.length?(latest.current.getToken()??(await api.auth(c.signal)).accessToken):undefined;
+    const response=await api.readyTicket(ids,token,c.signal,appUpdates);
+    if(stopped||c.signal.aborted||!foreground())return;
     if(typeof response?.ticket!=='string'||response.ticket.length>2200||!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(response.ticket))throw Error('invalid ticket');
     const url=new URL('/demo/notifications/ws',origin);url.protocol='wss:';
     const ws=new WebSocket(url.toString(),[PROTOCOL,response.ticket]);socket=ws;opened=Date.now();
@@ -100,13 +101,14 @@ export function useKaraokeWatch(entries:KaraokeNotices,currentTrackId:string|nul
      let message;try{message=JSON.parse(e.data)}catch{return}
      if(message?.v!==1)return;
      if(message.type==='subscribed'){healthy=true;reconnectDelay=10000;lastPong=Date.now();void check(true);return}
+     if(healthy&&message.type==='app.updated'&&appUpdates){latest.current.onAppUpdate?.(message);return}
      if(message.type==='karaoke.ready'&&allowed.has(message.trackId)&&watched(latest.current.entries[message.trackId])){
       priority.add(message.trackId);void check(true);
      }
     };
     ws.onerror=()=>{if(socket===ws)offline()};ws.onclose=()=>{if(socket===ws)offline()};
-   }catch{if(!stopped)offline()}
-   finally{clearTimeout(deadline);connecting=false}
+   }catch{if(!stopped&&ticketAbort===c&&foreground())offline()}
+   finally{clearTimeout(deadline);if(ticketAbort===c){ticketAbort=null;connecting=false}}
   }
   function tick(){
    if(stopped||!foreground())return;
@@ -119,10 +121,15 @@ export function useKaraokeWatch(entries:KaraokeNotices,currentTrackId:string|nul
    void connect();void check();
   }
   const initial=window.setTimeout(tick,750);timer=window.setInterval(tick,5000);
-  function visible(){if(foreground()){tick();void check(true)}}
-  document.addEventListener('visibilitychange',visible);window.addEventListener('focus',visible);
-  return()=>{stopped=true;controller?.abort();ticketAbort?.abort();clearTimeout(initial);clearTimeout(followup);clearInterval(timer);const old=socket;socket=null;try{old?.close()}catch{}document.removeEventListener('visibilitychange',visible);window.removeEventListener('focus',visible)};
- },[key]);
+  function suspend(){
+   healthy=false;connecting=false;nextConnect=0;
+   const pending=ticketAbort;ticketAbort=null;pending?.abort();controller?.abort();
+   const old=socket;socket=null;try{old?.close()}catch{}
+  }
+  function visible(){if(foreground()){tick();void check(true)}else suspend()}
+  document.addEventListener('visibilitychange',visible);window.addEventListener('focus',visible);window.addEventListener('online',visible);window.addEventListener('offline',visible);
+  return()=>{stopped=true;suspend();clearTimeout(initial);clearTimeout(followup);clearInterval(timer);document.removeEventListener('visibilitychange',visible);window.removeEventListener('focus',visible);window.removeEventListener('online',visible);window.removeEventListener('offline',visible)};
+ },[key,appUpdates]);
  return phases;
 }
 

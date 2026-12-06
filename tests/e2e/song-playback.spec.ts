@@ -3,7 +3,7 @@ test('disabled per-song persistence resets playback on reopening and reload',asy
  await mockApi(page);await page.goto('/');
  const music=page.getByRole('slider',{name:'Музыка',exact:true}),voice=page.getByRole('slider',{name:'Голос артиста',exact:true}),pitch=page.getByLabel('Тональность в полутонах'),speed=page.getByLabel('Скорость воспроизведения'),mute=page.getByRole('button',{name:'Приглушить: Голос артиста'});
  const open=async(title:string)=>{await page.getByRole('button',{name:title,exact:true}).click();await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:15000});};
- const home=async()=>{await page.getByRole('button',{name:'Назад',exact:true}).click();await expect(page.getByRole('button',{name:'Найти песню'})).toBeVisible()};
+ const home=async()=>{await page.getByRole('button',{name:'Назад',exact:true}).click();await expect(page).toHaveURL(/#\/search$/);await page.getByRole('navigation').getByRole('button',{name:'Главная',exact:true}).click();await expect(page.getByRole('button',{name:'Найти песню'})).toBeVisible()};
  const standard=async()=>{await expect(music).toHaveValue('100');await expect(voice).toHaveValue('15');await expect(mute).toHaveAttribute('aria-pressed','false');await expect(pitch).toHaveText('0');await expect(speed).toHaveText('1.0×')};
  await open('Test song one');await standard();await music.fill('82');await voice.fill('37');await mute.click();
  await page.getByRole('button',{name:'Понизить тональность'}).click();await expect(pitch).toHaveText('-1');await page.getByRole('button',{name:'Увеличить скорость'}).click();await expect(speed).toHaveText('1.1×');

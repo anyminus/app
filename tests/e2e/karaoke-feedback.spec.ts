@@ -18,12 +18,72 @@ test('ordinary synced song can report karaoke to the support bot with explicit c
  await entry.click();
  const report=page.getByRole('dialog',{name:'Сообщить о проблеме караоке',exact:true});
  await expect(report).toBeVisible();expect(posts).toBe(0);
+ await expect(report.locator('.ds-dialog-heading button')).toHaveCount(0);
+ await expect(report.locator('.karaoke-feedback-footer').getByRole('button',{name:'Закрыть',exact:true})).toBeInViewport();
  await expect(report.getByText('Обращение увидят сотрудники поддержки AnyMinus в Telegram.')).toBeVisible();
  await expect(report.getByRole('checkbox',{name:/Приложить позицию песни/})).not.toBeChecked();
+ const stars=report.locator('.karaoke-feedback-stars label');
+ expect(await stars.count()).toBe(5);
+ const first=(await stars.first().boundingBox())!,last=(await stars.last().boundingBox())!;
+ expect(Math.abs(first.y-last.y)).toBeLessThan(2);
+ expect(first.height).toBeGreaterThanOrEqual(44);
  await report.getByRole('radio',{name:'2 ★',exact:true}).check();
+ await expect(report.getByText('Петь неудобно',{exact:true})).toBeVisible();
  await report.getByRole('checkbox',{name:'Текст отстаёт от музыки',exact:true}).check();
+ await expect(report.getByRole('textbox',{name:'Комментарий'})).toBeHidden();
+ await expect(report.getByRole('button',{name:'Отправить в поддержку',exact:true})).toBeInViewport();
+ await report.getByRole('button',{name:'Добавить комментарий'}).click();
  await report.getByRole('textbox',{name:'Комментарий'}).fill('Test report');
  await report.getByRole('button',{name:'Отправить в поддержку',exact:true}).click();
- await expect(report.getByRole('status')).toHaveText('Обращение отправлено в поддержку: #42');
+ await expect(report.getByRole('status')).toHaveText('Спасибо за обратную связь! Служба поддержки обязательно проверит информацию.');
+ await expect(report).not.toContainText('#42');
+ await expect(report.locator('.ds-dialog-heading button')).toHaveCount(0);
+ const close=report.locator('.karaoke-feedback-footer').getByRole('button',{name:'Закрыть',exact:true});
+ await expect(close).toBeInViewport();
+ await expect(close).toBeFocused();
+ await page.keyboard.press('Tab');await expect(close).toBeFocused();
+ await page.keyboard.press('Shift+Tab');await expect(close).toBeFocused();
+ const closeBox=(await close.boundingBox())!;expect(closeBox.height).toBeGreaterThanOrEqual(48);
+ await page.keyboard.press('Enter');await expect(report).toBeHidden();await expect(entry).toBeFocused();
+ await entry.click();await expect(report.getByRole('radio',{name:'2 ★',exact:true})).not.toBeChecked();
+ await expect(report.getByRole('button',{name:'Отправить в поддержку',exact:true})).toBeDisabled();
+ await report.getByRole('button',{name:'Закрыть',exact:true}).click();await expect(report).toBeHidden();
  expect(posts).toBe(1);
+});
+
+test('unconfirmed karaoke report never shows the success message',async({page})=>{
+ await mockApi(page,'accepted');
+ await page.route(/\/demo\/karaoke\/feedback$/,async route=>{
+  const req=route.request();
+  const headers={'Access-Control-Allow-Origin':req.headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'authorization, content-type','Access-Control-Allow-Methods':'POST, OPTIONS'};
+  if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
+  return route.fulfill({headers,json:{accepted:true}});
+ });
+ await page.goto('/#/track/101');
+ await page.locator('.karaoke-header').getByRole('button',{name:'Сообщить о проблеме караоке',exact:true}).click();
+ const report=page.getByRole('dialog',{name:'Сообщить о проблеме караоке',exact:true});
+ await report.getByRole('radio',{name:'2 ★',exact:true}).check();
+ await report.getByRole('button',{name:'Отправить в поддержку',exact:true}).click();
+ await expect(report.getByRole('alert')).toHaveText('Не удалось подтвердить отправку в поддержку.');
+ await expect(report.getByText('Спасибо за обратную связь!',{exact:false})).toHaveCount(0);
+ await expect(report.getByRole('radio',{name:'2 ★',exact:true})).toBeChecked();
+ await expect(report.getByRole('button',{name:'Отправить в поддержку',exact:true})).toBeEnabled();
+});
+
+test('player onboarding stays below the karaoke quality modal and returns after closing',async({page})=>{
+ await mockApi(page,'accepted');await page.setViewportSize({width:390,height:844});await page.goto('/#/track/101');
+ const coach=page.locator('.player-coach-help');
+ const entry=page.locator('.karaoke-header').getByRole('button',{name:'Сообщить о проблеме караоке',exact:true});
+ await expect(coach).toBeVisible();await expect(entry).toBeVisible();
+ // Keep the stacking-order fallback for older WebKit without :has().
+ expect(await page.locator('.player-coach-layer').evaluate(el=>Number(getComputedStyle(el).zIndex))).toBeLessThan(await page.locator('.karaoke-header').evaluate(el=>Number(getComputedStyle(el).zIndex)));
+ for(const width of [390,320]){
+  await page.setViewportSize({width,height:844});await entry.click();
+  const report=page.getByRole('dialog',{name:'Сообщить о проблеме караоке',exact:true});
+  await expect(report).toBeVisible();await expect(coach).toBeHidden();
+  await report.getByRole('button',{name:'Закрыть',exact:true}).click();
+  await expect(report).toHaveCount(0);await expect(coach).toBeVisible();
+ }
+ await coach.click();await expect(page.locator('.player-coach-panel')).toBeVisible();
+ await page.getByRole('button',{name:'Закрыть подсказки',exact:true}).click();await expect(coach).toBeVisible();
 });

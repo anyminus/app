@@ -17,18 +17,6 @@ export function trackedShareUrl(code,trackId=null,navigation=null){
 }
 /** @param {string|null} [trackId] @param {string|null} [navigation] */
 export function plainShareUrl(trackId=null,navigation=null){const route=parseShareNavigation(navigation);if(route&&route.trackId===trackId)return 'https://t.me/anyminusbot?startapp='+navigation;return trackId&&/^\d{1,20}$/.test(trackId)?'https://t.me/anyminusbot?startapp=track_'+trackId:plainAppShareUrl;}
-/** Wrap only a valid song target; native Telegram still shares its prepared message and direct Mini App button.
- * @param {string|null} link @returns {string|null} */
-export function songShareLink(link){
- if(!link)return null;
- try{
-  const url=new URL(link),start=url.searchParams.get('startapp');
-  if(url.origin!=='https://t.me'||url.pathname!=='/anyminusbot'||url.username||url.password||url.hash||url.searchParams.size!==1||!start||start.length>512)return link;
-  const tracked=parseTrackedShareStart(start),plain=/^track_\d{1,20}$/.test(start),route=parseShareNavigation(start);
-  if(!tracked?.trackId&&!plain&&route?.kind!=='track')return link;
-  return 'https://anyminus-demo-search-dev.demo-search.workers.dev/share/song?start='+encodeURIComponent(start);
- }catch{return link}
-}
 /** @param {any} value @param {string|null} [trackId] @param {number} [now] @param {string|null} [navigation] */
 export function normalizePreparedShare(value,trackId=null,now=Date.now(),navigation=null){
  if(!value||typeof value.code!=='string')return null;

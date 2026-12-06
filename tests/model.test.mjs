@@ -277,7 +277,7 @@ test('silent CarPlay routing requires sustained evidence and never treats hidden
  const d=createAutoRouteDetector();
  assert.equal(d.sample(s,0),null);
  assert.equal(d.sample({...s,carPlayLabel:true,outputLabelsVisible:true},2000),null);
- assert.equal(d.sample({...s,carPlayLabel:true,outputLabelsVisible:true},4000),'carplay-output-name');
+ assert.equal(d.sample({...s,carPlayLabel:true,outputLabelsVisible:true},2250),'carplay-output-name');
  const native={...s,native:true,contextState:'closed',outputMs:null};
  for(let t=6000;t<=12000;t+=2000)assert.equal(d.sample(native,t),null);
  const absent={...native,outputLabelsVisible:true};
@@ -285,16 +285,16 @@ test('silent CarPlay routing requires sustained evidence and never treats hidden
  assert.equal(d.sample(absent,18000),'carplay-output-name-lost');
  const high={...s,outputMs:1614};d.reset();
  assert.equal(d.sample(high,20000),null);assert.equal(d.sample(high,20100),null);
- assert.equal(d.sample(high,22000),null);assert.equal(d.sample(high,24000),'high-output-latency');
+ assert.equal(d.sample(high,20250),'high-output-latency');
  for(let t=26000;t<=32000;t+=2000)assert.equal(d.sample(native,t),null);
  assert.equal(d.sample({...high,mode:'standard'},34000),null);
 });
 
 test('auto uses native for sustained voice-rate playback or slow clock even without device labels',()=>{
  const d=createAutoRouteDetector(),s={mode:'auto',native:false,contextState:'running',playing:true,session:'playback',sampleRate:24000,outputMs:152,carPlayLabel:false,outputLabelsVisible:false,clockRatio:1};
- assert.equal(d.sample(s,0),null);assert.equal(d.sample(s,2000),null);assert.equal(d.sample(s,4000),'degraded-playback-rate');
+ assert.equal(d.sample(s,0),null);assert.equal(d.sample(s,250),null);assert.equal(d.sample(s,500),'degraded-playback-rate');
  d.reset();const slow={...s,sampleRate:48000,outputMs:15,clockRatio:.5};
- assert.equal(d.sample(slow,0),null);assert.equal(d.sample(slow,2000),null);assert.equal(d.sample(slow,4000),'slow-playback-clock');
+ assert.equal(d.sample(slow,0),null);assert.equal(d.sample(slow,250),null);assert.equal(d.sample(slow,500),'slow-playback-clock');
  d.reset();const normal={...slow,clockRatio:1};for(let i=0;i<8;i++)assert.equal(d.sample(normal,i*2000),null);
 });
 
@@ -395,7 +395,7 @@ test('avatar crop gestures clamp source boundaries and preserve pinch anchor',()
  const min=transformAvatarCrop(800,400,max,{x:0,y:0},{x:0,y:0},.001);assert.equal(min.zoom,1);
 });
 
-import {keepTitleWords} from '../src/titleTypography.mjs';
+import {keepTitleWords,keepUiWords} from '../src/titleTypography.mjs';
 test('title typography joins short words without changing visible spelling or punctuation',()=>{
  assert.equal(keepTitleWords('Король и Шут'),'Король и\u00a0Шут');
  assert.equal(keepTitleWords('Песня о любви'),'Песня о\u00a0любви');
@@ -424,7 +424,7 @@ test('avatar encoding strips Safari EXIF, Photoshop and comment markers before u
 
 test('explicit admin access uses existing profile without changing ordinary deep links',()=>{assert.deepEqual(parseRoute('#/admin-access'),{page:'profile',id:''});assert.deepEqual(parseRoute('#/profile'),{page:'profile',id:''});assert.equal(parseRoute('#/admin-access/other').page,'home')});
 
-import {parseTrackedShareStart,trackedShareUrl,normalizePreparedShare,plainShareUrl,songShareLink} from '../src/shareReferral.mjs';
+import {parseTrackedShareStart,trackedShareUrl,normalizePreparedShare,plainShareUrl} from '../src/shareReferral.mjs';
 test('tracked sharing preserves public navigation and rejects noncanonical server links',()=>{
  const code='0123456789abcdef0123456789abcdef';
  const url=trackedShareUrl(code,'520');
@@ -684,15 +684,98 @@ test('accepted, legacy reserved and confirmed executing karaoke have distinct UI
  assert.equal(orderProcessingPhase(normalizeJob({state:'ready',processingStarted:true})),null);
 });
 
-test('Spotlight wraps only validated song links, keeping non-song Telegram links unchanged',()=>{
+test('song share links stay direct Telegram Mini App links with or without attribution and options',()=>{
  const code='0123456789abcdef0123456789abcdef';
- const plain=plainShareUrl('101');
- const tracked=trackedShareUrl(code,'101');
- for(const url of [plain,tracked]){
-  const preview=new URL(songShareLink(url));
-  assert.equal(preview.origin,'https://anyminus-demo-search-dev.demo-search.workers.dev');
-  assert.equal(preview.pathname,'/share/song');
-  assert.equal(preview.searchParams.get('start'),new URL(url).searchParams.get('startapp'));
+ const preset={music:85,vocals:23,musicMuted:false,vocalsMuted:true,pitch:-2,speed:1.2};
+ for(const path of [sharedTrackPath('101'),sharedTrackPath('101',null,157),sharedTrackPath('101',preset,157)]){
+  const direct=miniAppShareUrl(path),start=new URL(direct).searchParams.get('startapp');
+  const navigation=start.startsWith('am1_')?start:null;
+  const issued=trackedShareUrl(code,'101',navigation);
+  for(const url of [direct,plainShareUrl('101',navigation),normalizePreparedShare({code,url:issued},'101',1000,navigation).url]){
+   const link=new URL(url);
+   assert.equal(link.origin,'https://t.me');assert.equal(link.pathname,'/anyminusbot');assert.equal(link.searchParams.size,1);
+   assert.equal(miniAppStartPath(link.searchParams.get('startapp')),path);
+  }
  }
- for(const url of [plainShareUrl(),trackedShareUrl(code),'https://other.invalid/?startapp=track_101',plain+'&mode=fullscreen'])assert.equal(songShareLink(url),url);
+});
+test('release socket snapshots validate version and ignore unrelated frames',async()=>{
+ const {releaseSocketManifest}=await import('../src/release-version.mjs');
+ assert.equal(releaseSocketManifest({v:2,type:'app.updated',version:'0.8.8+15.2'}),null);
+ assert.equal(releaseSocketManifest({v:1,type:'karaoke.ready',version:'0.8.8+15.2'}),null);
+ assert.equal(releaseSocketManifest({v:1,type:'app.updated',version:'0.8.8-experimental'}),null);
+ assert.deepEqual(releaseSocketManifest({v:1,type:'app.updated',version:'0.8.8+15.2',highlights:[' one ','two','ignored']}),{schemaVersion:1,version:'0.8.8+15.2',highlights:['one','two']});
+});
+test('Pages publisher posts only one verified version to a fixed endpoint and verifies its receipt',async()=>{
+ const {announcePublishedBuild}=await import('../scripts/pages-smoke.mjs');
+ const token='x'.repeat(32),version='0.8.8+15.2';let called=0;
+ await announcePublishedBuild(version,token,async(url,init)=>{
+  called++;
+  assert.equal(url,'https://anyminus-demo-search-dev.demo-search.workers.dev/demo/notifications/app-update');
+  assert.equal(init.method,'POST');assert.equal(init.redirect,'error');
+  assert.equal(init.headers.authorization,'Bearer '+token);assert.deepEqual(JSON.parse(init.body),{version});
+  return Response.json({published:true,version});
+ });
+ assert.equal(called,1);
+ await assert.rejects(announcePublishedBuild(version,'',()=>{throw Error('must not fetch')}),/credential missing/);
+ await assert.rejects(announcePublishedBuild(version,token,()=>Promise.resolve(Response.json({published:true,version:'0.8.8+15.1'}))),/did not acknowledge/);
+});
+
+import {normalizeRecordingStory,recordingStoryPremium,recordingStoryAllowed,recordingStoryCaption,requestRecordingStory} from '../src/recordingStory.mjs';
+test('personal story media is bounded to the API origin, expires, and uses a tracked widget without reporting publication',()=>{const now=1796490000000,origin='https://example.test',expiresAt=now+900000,media={url:origin+'/v1/recording-story/media/'+expiresAt+'-0123456789abcdef0123456789abcdef.mp4',expiresAt},link=trackedShareUrl('0123456789abcdef0123456789abcdef','101');assert.equal(normalizeRecordingStory(media,origin,now),media.url);assert.equal(normalizeRecordingStory({...media,url:media.url.replace(origin,'https://evil.test')},origin,now),null);assert.equal(normalizeRecordingStory(media,origin,expiresAt),null);assert.equal(normalizeRecordingStory({...media,url:media.url+'?x=1'},origin,now),null);const calls=[];const native={initDataUnsafe:{user:{is_premium:true}},isVersionAtLeast:()=>true,shareToStory:(...args)=>calls.push(args)};assert.equal(requestRecordingStory({...native,initDataUnsafe:{user:{}}},media,origin,link,now),false);assert.equal(calls.length,0);assert.equal(requestRecordingStory(native,media,origin,link,now),true);assert.deepEqual(calls,[[media.url,{text:"🎤 Твой голос. Твоя сцена!\n\nЛюбимые песни в караоке прямо в Telegram. Меняй тональность и темп, пой под синхронный текст, записывай видео и делись выступлениями.\n\nПопробуй и спой по-своему! 🎶",widget_link:{url:link,name:'Спеть караоке'}}]]);assert.equal(requestRecordingStory(native,media,origin,'https://t.me/anyminusbot?startapp=track_101',now),false);assert.equal(calls.length,1);});
+
+import {storyVideoPlan} from '../src/recordingStory.mjs';
+test('story compression respects duration-based budget and never upscales',()=>{const short=storyVideoPlan(60,1080),long=storyVideoPlan(240,1080);assert.equal(short.width,720);assert.ok(long.width<short.width);assert.equal(long.audioBitrate,256000);assert.ok((long.videoBitrate+long.audioBitrate)*240/8<28_000_000);assert.equal(storyVideoPlan(60,320).width,320);assert.throws(()=>storyVideoPlan(601,720));assert.throws(()=>storyVideoPlan(0,720));});
+
+test('recording Stories requires explicit Telegram Premium and fails closed on absent or malformed launch data',()=>{for(const native of [undefined,{}, {initDataUnsafe:{user:{}}},{initDataUnsafe:{user:{is_premium:false}}},{initDataUnsafe:{user:{is_premium:'true'}}},{initData:'user=invalid'}])assert.equal(recordingStoryPremium(native),false);assert.equal(recordingStoryPremium({initDataUnsafe:{user:{is_premium:true}}}),true);assert.equal(recordingStoryPremium({initData:new URLSearchParams({user:JSON.stringify({is_premium:true})}).toString()}),true);assert.equal(recordingStoryPremium({initDataUnsafe:{user:{}},initData:new URLSearchParams({user:JSON.stringify({is_premium:true})}).toString()}),false)});
+
+import {storyWaitingMessage} from '../src/recordingStory.mjs';
+test('friendly Stories waiting copy changes every four seconds and does not promise native publication',()=>{assert.equal(storyWaitingMessage('prepare',0),"Готовим твоё выступление…");assert.notEqual(storyWaitingMessage('compress',0),storyWaitingMessage('compress',4000));assert.equal(storyWaitingMessage('upload',0),"Отправляем видео в Telegram…");assert.equal(storyWaitingMessage('almost',0),"Ещё немного, видео уже почти отправлено!");assert.equal(storyWaitingMessage('editor',0),"Видео готово! Ждём Telegram.");assert.notEqual(storyWaitingMessage('editor',0),storyWaitingMessage('editor',4000));assert.equal(storyWaitingMessage('editor',24000),"Telegram пока не открыл Stories? Попробуй ещё раз или сохрани видео.");assert.equal(storyWaitingMessage('editor',60000),"Telegram пока не открыл Stories? Попробуй ещё раз или сохрани видео.");assert.equal(storyWaitingMessage('unknown',NaN),"Готовим твоё выступление…")});
+
+
+test('UI typography joins conjunctions and prepositions in five locales and preserves explicit line breaks',()=>{
+ for(const [raw,expected] of [['Функция доступна только с подпиской Telegram Premium.','Функция доступна только с\u00a0подпиской Telegram Premium.'],['И в лесу','И\u00a0в\u00a0лесу'],['Listen with headphones','Listen with\u00a0headphones'],['Musik für dich','Musik für\u00a0dich'],['Canta con amigos','Canta con\u00a0amigos'],['Μουσική για όλους','Μουσική για\u00a0όλους'],['Песня в\nлесу','Песня в\nлесу']]){assert.equal(keepUiWords(raw),expected);assert.equal(keepUiWords(expected),expected)}
+});
+test('only verified admin bypasses the Premium gate and uses native Story without a premium widget',()=>{const now=1796490000000,origin='https://example.test',expiresAt=now+900000,media={url:origin+'/v1/recording-story/media/'+expiresAt+'-0123456789abcdef0123456789abcdef.mp4',expiresAt},link=trackedShareUrl('0123456789abcdef0123456789abcdef','101');const calls=[],native={initDataUnsafe:{user:{is_premium:false}},isVersionAtLeast:()=>true,shareToStory:(...args)=>calls.push(args)};assert.equal(recordingStoryAllowed(native,false),false);assert.equal(recordingStoryAllowed(native,'true'),false);assert.equal(recordingStoryAllowed(native,true),true);assert.equal(requestRecordingStory(native,media,origin,link,now),false);assert.equal(requestRecordingStory(native,media,origin,link,now,true),true);assert.deepEqual(calls,[[media.url,{text:"🎤 Твой голос. Твоя сцена!\n\nЛюбимые песни в караоке прямо в Telegram. Меняй тональность и темп, пой под синхронный текст, записывай видео и делись выступлениями.\n\nПопробуй и спой по-своему! 🎶"}]]);assert.equal(requestRecordingStory({...native,isVersionAtLeast:()=>false},media,origin,link,now,true),false)});
+
+
+test('personal recording Story uses approved localized promotional copy without a URL and fits the native caption limit',()=>{const expected={"ru":"🎤 Твой голос. Твоя сцена!\n\nЛюбимые песни в караоке прямо в Telegram. Меняй тональность и темп, пой под синхронный текст, записывай видео и делись выступлениями.\n\nПопробуй и спой по-своему! 🎶","en":"🎤 Your voice. Your stage!\n\nSing your favorite songs right in Telegram. Adjust pitch and tempo, sing along with synced lyrics, record videos and share your performances.\n\nSing your way! 🎶","de":"🎤 Deine Stimme. Deine Bühne!\n\nSing deine Lieblingssongs in Telegram. Ändere Tonart und Tempo, sing mit synchronen Texten, nimm Videos auf und teile deine Auftritte.\n\nSing auf deine Art! 🎶","es":"🎤 Tu voz. ¡Tu escenario!\n\nCanta tus canciones favoritas en Telegram. Cambia el tono y el tempo, sigue la letra sincronizada, graba vídeos y comparte tus actuaciones.\n\n¡Canta a tu manera! 🎶","el":"🎤 Η φωνή σου. Η σκηνή σου!\n\nΤραγούδα τα αγαπημένα σου τραγούδια στο Telegram. Άλλαξε τόνο και ρυθμό, τραγούδα με συγχρονισμένους στίχους, γράψε βίντεο και μοιράσου τα.\n\nΤραγούδα όπως θες! 🎶"};for(const [language,caption] of Object.entries(expected)){assert.equal(recordingStoryCaption(language),caption);assert.ok(caption.length<=200);assert.doesNotMatch(caption,/https?:\/\/|t\.me\//i)}});
+
+ test('player exit always resets Search and preserves unrelated non-playback tab routes',()=>{
+  for(const origin of ['#/home','#/search','#/favorites','#/history','#/artist/Test?author_id=42','#/collection/example','#/shared-playlist/example','#/playlists']){
+   const nav=createTabHistory(origin);nav.push('#/track/101');assert.equal(nav.backToSearch(),'#/search');assert.equal(nav.active,'search');assert.deepEqual(nav.snapshot(),{current:'#/search',active:'search',stack:['#/search']});
+   for(const tab of ['home','search','favorites','profile','playlists'])assert.notEqual(nav.select(tab),'#/track/101');
+  }
+  for(const path of ['#/track/101','#/player/101','#/prepare/101']){const nav=createTabHistory(path);assert.equal(nav.backToSearch(),'#/search')}
+  const nav=createTabHistory('#/profile');nav.push('#/history');nav.push('#/track/101');const restored=createTabHistory('#/track/101',nav.snapshot());assert.equal(restored.backToSearch(),'#/search');assert.equal(restored.select('profile'),'#/history');assert.equal(restored.back(),'#/profile');
+ });
+
+
+import {installAbortSignalCompat} from '../src/abortSignalCompat.mjs';
+test('legacy AbortSignal timeout aborts with TimeoutError',async()=>{const legacy={};installAbortSignalCompat(legacy);const signal=legacy.timeout(5);assert.equal(signal.aborted,false);await new Promise(resolve=>signal.addEventListener('abort',resolve,{once:true}));assert.equal(signal.aborted,true);assert.equal(signal.reason.name,'TimeoutError')});
+test('legacy AbortSignal any preserves first abort and handles already aborted signals',()=>{const legacy={};installAbortSignalCompat(legacy);const a=new AbortController(),b=new AbortController();const combined=legacy.any([a.signal,b.signal,a.signal]);assert.equal(combined.aborted,false);b.abort(new DOMException('cancelled','AbortError'));assert.equal(combined.reason,b.signal.reason);a.abort();assert.equal(combined.reason,b.signal.reason);assert.equal(legacy.any([b.signal,a.signal]).reason,b.signal.reason);assert.equal(legacy.any([]).aborted,false)});
+test('native AbortSignal methods are kept unchanged and installation is idempotent',()=>{const timeout=()=>{},any=()=>{};const modern={timeout,any};installAbortSignalCompat(modern);assert.equal(modern.timeout,timeout);assert.equal(modern.any,any);const legacy={};installAbortSignalCompat(legacy);const first=legacy.timeout;installAbortSignalCompat(legacy);assert.equal(legacy.timeout,first)});
+test('legacy combined signal retains timeout and user cancellation',async()=>{const legacy={};installAbortSignalCompat(legacy);const controller=new AbortController();const signal=legacy.any([controller.signal,legacy.timeout(5)]);await new Promise(resolve=>signal.addEventListener('abort',resolve,{once:true}));assert.equal(signal.reason.name,'TimeoutError');const cancel=new AbortController();const other=legacy.any([cancel.signal,legacy.timeout(5)]);cancel.abort();assert.equal(other.reason.name,'AbortError')});
+
+test('live route changes recover quickly without treating generic interruption or cached labels as new evidence',()=>{
+ const d=createAutoRouteDetector(),normal={mode:'auto',native:false,contextState:'running',playing:true,outputMs:15,carPlayLabel:false,outputLabelsVisible:false,clockRatio:1};
+ for(let t=0;t<2000;t+=250)assert.equal(d.sample(normal,t),null);
+ const high={...normal,outputMs:1614};
+ assert.equal(d.sample(high,2000),null);assert.equal(d.sample(normal,2250),null);
+ assert.equal(d.sample(high,2500),null);assert.equal(d.sample(high,2750),'high-output-latency');
+ d.reset();const interrupted={...high,interrupted:true,contextState:'interrupted'};
+ for(let t=0;t<=1000;t+=250)assert.equal(d.sample(interrupted,t),null);
+ assert.equal(d.sample({...interrupted,recentDeviceChange:true},1250),null);
+ assert.equal(d.sample({...interrupted,recentDeviceChange:true},1500),'high-output-latency');
+ d.reset();const named={...normal,carPlayLabel:true,outputLabelsVisible:true,deviceRevision:1};
+ assert.equal(d.sample(named,0),null);assert.equal(d.sample(named,250),'carplay-output-name');
+ const absent={...normal,native:true,contextState:'closed',outputLabelsVisible:true,deviceRevision:2};
+ for(let t=500;t<=2000;t+=250)assert.equal(d.sample(absent,t),null);
+ assert.equal(d.sample({...absent,deviceRevision:3},2250),null);assert.equal(d.sample({...absent,deviceRevision:4},2500),'carplay-output-name-lost');
+ d.reset();assert.equal(d.sample(high,0),null);d.suspend();assert.equal(d.sample(high,250),null);
+ assert.equal(d.sample({...high,mode:'standard'},500),null);
+});
+test('automatic Web Audio watchdog detects a sustained stall in 480 ms without changing native tolerance',()=>{
+ const w=createOutputWatchdog();for(let n=0;n<=1600;n+=80)assert.equal(w.sample(n/1000,n,true,400),false);
+ for(let n=1680;n<2080;n+=80)assert.equal(w.sample(1.6,n,true,400),false);
+ assert.equal(w.sample(1.6,2080,true,400),true);
 });

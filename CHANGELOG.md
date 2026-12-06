@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- Keep karaoke player onboarding below modal dialogs, including the quality report, and restore help after dismissal. Preserve older WebKit stacking fallback.
+
+- Fit karaoke lyrics to compact portrait screens such as iPhone SE with safe wrapping and spacing. Keep standard typography on larger screens and preserve playback and tap-to-seek.
+
+- Restore song loading and karaoke creation on older iOS WebKit with feature-detected AbortSignal timeout and combined-signal fallbacks, preserving request cancellation and modern native methods. Physical-device acceptance pending.
+
+- Refresh the investor-facing architecture experience, with distinct 3D AI timing, native video sharing and audience-growth scenes. Limit its profile entry to server-confirmed administrators. Keep all twelve progress segments in a single non-overlapping navigation row and verify admin/guest profile behavior across affected test suites.
+
+- Always return from the karaoke player to empty Search via Back or the application edge swipe, regardless of launch origin; retain ordinary song detail and modal/recording safeguards.
+
+- Shorten the Stories Premium hint and link Telegram Premium to the official subscription screen.
+
+- Use native prepared video messages with an approved promotional caption and a tracked karaoke button for compatible Telegram Mini App recording shares; retain original saving and older-client fallback.
+
+- Replace personal recording Stories' visible raw URL with localized promotional copy; keep the tracked link exclusively in the native Premium link widget.
+
+- Compact karaoke quality report: single-row stars, selectable reason chips, collapsible comment, explicit playback-position switch and fixed submit footer; keep player hints behind the dialog. Preserve the existing support API and consent defaults.
+
+- Announce verified Mini App updates through the existing notifications WebSocket and replay the latest build on reconnect. Keep the version-check fallback until the tab confirms a current server snapshot. Do not interrupt playback or recording with an automatic reload.
+
 - Introduce conservative automatic Ultra Fast/Smart CI scopes against a fully verified production ancestor, four full E2E shards, Chromium caching and post-deploy version/asset smoke checks. Full fallback for unproven changes; automatic rollback not yet enabled.
 
 - Clear the active search query on leaving the Search page (including opening songs/artists, switching tabs or returning through navigation); preserve recent searches and same-page actions. Regression tests updated; CI/device verification pending.

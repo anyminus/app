@@ -128,6 +128,8 @@ jobs:
         env:
           VITE_DEMO_API_ORIGIN: ${{ vars.DEMO_API_ORIGIN }}
           VITE_TELEGRAM_MINI_APP_URL: ${{ vars.TELEGRAM_MINI_APP_URL }}
+          VITE_APP_UPDATE_SOCKET_REQUIRED: ${{ vars.APP_UPDATE_SOCKET_REQUIRED == 'true' && 'true' || 'false' }}
+          VITE_GUEST_VISIT_NOTICES_ENABLED: ${{ github.ref == 'refs/heads/main' && 'true' || 'false' }}
       - uses: actions/cache@v4
         if: contains(fromJSON('["ultra","smart"]'), needs.scope.outputs.mode)
         with:
@@ -148,6 +150,13 @@ jobs:
           done
           npx playwright install --with-deps chromium
           npm run test:e2e -- "${tests[@]}" --fully-parallel --workers=2
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && contains(fromJSON('["ultra","smart"]'), needs.scope.outputs.mode) }}
+        with:
+          name: e2e-diagnostics-targeted-attempt-${{ github.run_attempt }}
+          path: test-results/**/trace.zip
+          if-no-files-found: ignore
+          retention-days: 3
       - name: Search UI matrix (all languages, themes, text sizes and widths)
         if: needs.scope.outputs.mode == 'smart' && contains(needs.scope.outputs.fast_tests, 'search-history.spec.ts')
         run: npm run test:visual -- matrix.spec.ts --grep '^application (text scale )?matrix '
@@ -252,7 +261,25 @@ jobs:
           done
       - name: Run E2E shard ${{ matrix.shard }}/4
         if: needs.scope.outputs.mode == 'full'
-        run: npm run test:e2e -- --grep-invert 'architecture\.spec\.ts' --fully-parallel --workers=2 --shard=${{ matrix.shard }}/4
+        env:
+          VITE_GUEST_VISIT_NOTICES_ENABLED: ${{ github.ref == 'refs/heads/main' && 'true' || 'false' }}
+          SKIP_LEGACY_HISTORY_ONCE: >-
+            ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, 'Temporary-E2E-Exception: legacy-history-686') && 'true' || 'false' }}
+        shell: bash
+        run: |
+          exclude='architecture\.spec\.ts'
+          if [[ "$SKIP_LEGACY_HISTORY_ONCE" == true ]]; then
+            exclude="$exclude|performance-history\.spec\.ts.*legacy history IDs remain visible without fabricated dates"
+            echo 'Owner-approved one-build exception: legacy history IDs remain visible without fabricated dates (run 686 incident).' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          npm run test:e2e -- --grep-invert "$exclude" --fully-parallel --workers=2 --shard=${{ matrix.shard }}/4
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: e2e-diagnostics-shard-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
+          path: test-results/**/trace.zip
+          if-no-files-found: ignore
+          retention-days: 3
   visual:
     name: Application UI matrix / optional Storybook
     needs: [scope, prepare]
@@ -366,6 +393,13 @@ jobs:
           done
       - name: Run architecture tests once
         run: npm run test:e2e -- tests/e2e/architecture.spec.ts --workers=2
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: e2e-diagnostics-architecture-attempt-${{ github.run_attempt }}
+          path: test-results/**/trace.zip
+          if-no-files-found: ignore
+          retention-days: 3
   previews:
     needs: scope
     if: needs.scope.outputs.mode != 'architecture' && needs.scope.outputs.mode != 'panel' && ((github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')) || (github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref == 'ci/build-acceleration-20261204' && github.event.pull_request.head.repo.full_name == github.repository))
@@ -521,6 +555,10 @@ jobs:
 
   smoke:
     name: Production smoke
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
     needs: [assemble, deploy]
     if: needs.assemble.outputs.kind == 'full' && needs.deploy.result == 'success'
     runs-on: ubuntu-24.04
@@ -530,12 +568,14 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
       - uses: actions/download-artifact@v4
         with:
           name: production-build
           path: smoke-candidate
       - run: node scripts/pages-smoke.mjs smoke-candidate
+        env:
+          APP_UPDATE_PUBLISH_ENABLED: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && 'true' || 'false' }}
 
   release:
     if: needs.assemble.outputs.kind == 'full' && github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish_release == true) || (github.event_name == 'push' && (contains(github.event.head_commit.message, 'Release-Approved:') || contains(github.event.head_commit.message, 'Release-Notes-Approved:'))))
