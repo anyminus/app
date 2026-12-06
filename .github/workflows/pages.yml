@@ -129,6 +129,7 @@ jobs:
           VITE_DEMO_API_ORIGIN: ${{ vars.DEMO_API_ORIGIN }}
           VITE_TELEGRAM_MINI_APP_URL: ${{ vars.TELEGRAM_MINI_APP_URL }}
           VITE_APP_UPDATE_SOCKET_REQUIRED: ${{ vars.APP_UPDATE_SOCKET_REQUIRED == 'true' && 'true' || 'false' }}
+          VITE_GUEST_VISIT_NOTICES_ENABLED: ${{ github.ref == 'refs/heads/main' && 'true' || 'false' }}
       - uses: actions/cache@v4
         if: contains(fromJSON('["ultra","smart"]'), needs.scope.outputs.mode)
         with:
@@ -261,6 +262,7 @@ jobs:
       - name: Run E2E shard ${{ matrix.shard }}/4
         if: needs.scope.outputs.mode == 'full'
         env:
+          VITE_GUEST_VISIT_NOTICES_ENABLED: ${{ github.ref == 'refs/heads/main' && 'true' || 'false' }}
           SKIP_LEGACY_HISTORY_ONCE: >-
             ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, 'Temporary-E2E-Exception: legacy-history-686') && 'true' || 'false' }}
         shell: bash
