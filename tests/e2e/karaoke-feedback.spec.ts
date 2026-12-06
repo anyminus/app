@@ -168,7 +168,7 @@ for(const feedbackRequired of [false,true]){
  test('generated lyrics show only the required synchronization survey (required='+feedbackRequired+')',async({page})=>{
   await mockApi(page,'accepted');
   await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/lyrics(?:\?|$)/,async route=>{
-   const req=route.request(),headers={'Access-Control-Allow-Origin':req.headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'authorization, content-type','Access-Control-Allow-Methods':'GET, OPTIONS'};
+   const req=route.request(),headers={'Access-Control-Allow-Origin':req.headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true','Access-Control-Allow-Headers':'authorization, content-type, x-anyminus-media-ticket','Access-Control-Allow-Methods':'GET, OPTIONS'};
    if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
    return route.fulfill({headers,json:{state:'available',format:'LRC',source:'external',timing:'line',timingOrigin:'aligned',reviewRequired:true,modelRevision:'a'.repeat(40),sourceBaseHash:'b'.repeat(64),generatedResultId:pair,sdkLyricsFormatAtGeneration:'NONE',generatedWithoutSdkText:true,reviewState:feedbackRequired?'unreviewed':'works',feedbackRequired,text:'Verified test line',lines:[{text:'Verified test line',startMs:100,endMs:null,startOrigin:'aligned'}]}});
   });
