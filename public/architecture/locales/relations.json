@@ -289,8 +289,8 @@
   [
     "Создание караоке",
     "Karaoke creation",
-    "Karaoke erstellen",
-    "Crear karaoke",
+    "Karaoke-Erstellung",
+    "Creación de karaoke",
     "Δημιουργία καραόκε"
   ],
   [
@@ -302,8 +302,8 @@
   ],
   [
     "Пение и запись",
-    "Singing and recording",
-    "Singen und Aufnahme",
+    "Singing & recording",
+    "Singen & Aufnahme",
     "Canto y grabación",
     "Τραγούδι και εγγραφή"
   ],
@@ -316,17 +316,17 @@
   ],
   [
     "Личный кабинет",
-    "Your account",
-    "Benutzerkonto",
-    "Tu cuenta",
-    "Ο λογαριασμός σας"
+    "Personal account",
+    "Persönliches Konto",
+    "Cuenta personal",
+    "Προσωπικός λογαριασμός"
   ],
   [
     "Вход, настройки, коллекции и помощь.",
-    "Sign-in, settings, collections and help.",
-    "Anmeldung, Einstellungen, Sammlungen und Hilfe.",
-    "Inicio de sesión, ajustes, colecciones y ayuda.",
-    "Σύνδεση, ρυθμίσεις, συλλογές και βοήθεια."
+    "Sign-in, settings, collections and support.",
+    "Anmeldung, Einstellungen, Sammlungen und Support.",
+    "Acceso, ajustes, colecciones y soporte.",
+    "Σύνδεση, ρυθμίσεις, συλλογές και υποστήριξη."
   ],
   [
     "Что развивается",
@@ -565,5 +565,103 @@
     "Nur öffentliche Komponentenrollen werden gezeigt; das Diagramm legt keine interne Infrastruktur oder Konfiguration offen.",
     "Solo se muestran funciones públicas; el diagrama no revela infraestructura interna ni configuración.",
     "Εμφανίζονται μόνο δημόσιοι ρόλοι στοιχείων· το διάγραμμα δεν αποκαλύπτει εσωτερικές υποδομές ή ρυθμίσεις."
+  ],
+  [
+    "Публичная карта возможностей · 06.12.2026",
+    "Public capability map · 06 Dec 2026",
+    "Öffentliche Funktionskarte · 06.12.2026",
+    "Mapa público de capacidades · 06.12.2026",
+    "Δημόσιος χάρτης δυνατοτήτων · 06.12.2026"
+  ],
+  [
+    "Две дорожки и автоматические таймкоды.",
+    "Two stems and automatic timing.",
+    "Zwei Spuren und automatisches Timing.",
+    "Dos pistas y sincronización automática.",
+    "Δύο κομμάτια και αυτόματος χρονισμός."
+  ],
+  [
+    "От синхронного плеера до вертикального видео.",
+    "From synchronized player to vertical video.",
+    "Vom synchronisierten Player zum vertikalen Video.",
+    "Del reproductor sincronizado al vídeo vertical.",
+    "Από συγχρονισμένο player σε κάθετο βίντεο."
+  ],
+  [
+    "Рост аудитории",
+    "Audience growth",
+    "Publikumswachstum",
+    "Crecimiento de audiencia",
+    "Ανάπτυξη κοινού"
+  ],
+  [
+    "Публикации, прямые ссылки и приглашения.",
+    "Posts, direct links and invitations.",
+    "Beiträge, Direktlinks und Einladungen.",
+    "Publicaciones, enlaces directos e invitaciones.",
+    "Δημοσιεύσεις, σύνδεσμοι και προσκλήσεις."
+  ],
+  [
+    "Масштабирование",
+    "Scaling",
+    "Skalierung",
+    "Escalabilidad",
+    "Κλιμάκωση"
+  ],
+  [
+    "Облачные вычисления, повторное использование и аналитика.",
+    "Cloud computing, reuse and analytics.",
+    "Cloud-Rechenleistung, Wiederverwendung und Analyse.",
+    "Cálculo en la nube, reutilización y analítica.",
+    "Υπολογισμός cloud, επαναχρησιμοποίηση και ανάλυση."
+  ],
+  [
+    "Технологическое преимущество",
+    "Technology advantage",
+    "Technologievorteil",
+    "Ventaja tecnológica",
+    "Τεχνολογικό πλεονέκτημα"
+  ],
+  [
+    "ИИ-сепарация и автоматическая генерация LRC.",
+    "AI separation and automatic LRC generation.",
+    "KI-Trennung und automatische LRC-Erzeugung.",
+    "Separación con IA y generación automática de LRC.",
+    "Διαχωρισμός ΤΝ και αυτόματη δημιουργία LRC."
+  ],
+  [
+    "Повторное использование готового караоке.",
+    "Reuse of prepared karaoke.",
+    "Wiederverwendung fertiger Karaoke-Songs.",
+    "Reutilización de karaoke preparado.",
+    "Επαναχρησιμοποίηση έτοιμου καραόκε."
+  ],
+  [
+    "Stories, видео и прямые приглашения в Mini App.",
+    "Stories, video and direct Mini App invitations.",
+    "Stories, Videos und direkte Mini-App-Einladungen.",
+    "Stories, vídeo e invitaciones directas a la Mini App.",
+    "Stories, βίντεο και άμεσες προσκλήσεις Mini App."
+  ],
+  [
+    "Реферальные события и аналитика аудитории.",
+    "Referral events and audience analytics.",
+    "Referral-Ereignisse und Publikumsanalyse.",
+    "Eventos de referidos y analítica de audiencia.",
+    "Συμβάντα παραπομπών και ανάλυση κοινού."
+  ],
+  [
+    "Направления развития",
+    "Roadmap",
+    "Weiterentwicklung",
+    "Hoja de ruta",
+    "Κατευθύνσεις ανάπτυξης"
+  ],
+  [
+    "Совместное улучшение таймкодов и расширение каталога.",
+    "Collaborative timing improvements and catalog expansion.",
+    "Gemeinsame Timing-Verbesserungen und Katalogerweiterung.",
+    "Mejora colaborativa de tiempos y expansión del catálogo.",
+    "Συνεργατική βελτίωση χρονισμού και επέκταση καταλόγου."
   ]
 ]

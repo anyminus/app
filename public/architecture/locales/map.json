@@ -78,58 +78,58 @@
   [
     "source",
     [
-      "Yandex Music",
-      "External source of metadata, artwork, available lyrics and original recordings. Prepared karaoke is reused; no need to separate an already processed song again."
+      "Music catalog",
+      "Song and artist discovery, metadata, artwork and original recordings."
     ],
     [
-      "Yandex Music",
-      "Externe Quelle für Metadaten, Cover, verfügbare Texte und Originalaufnahmen. Fertiges Karaoke wird wiederverwendet; ein bereits verarbeiteter Song muss nicht erneut getrennt werden."
+      "Musikkatalog",
+      "Song- und Künstlersuche, Metadaten, Cover und Originalaufnahmen."
     ],
     [
-      "Yandex Music",
-      "Fuente externa de metadatos, portadas, letra disponible y grabaciones originales. Se reutiliza el karaoke listo sin volver a separar la canción."
+      "Catálogo musical",
+      "Búsqueda de canciones y artistas, metadatos, portadas y grabaciones originales."
     ],
     [
-      "Yandex Music",
-      "Εξωτερική πηγή μεταδεδομένων, εξωφύλλων, διαθέσιμων στίχων και αρχικών ηχογραφήσεων. Το έτοιμο καραόκε επαναχρησιμοποιείται χωρίς νέο διαχωρισμό."
+      "Μουσικός κατάλογος",
+      "Αναζήτηση τραγουδιών και καλλιτεχνών, μεταδεδομένα, εξώφυλλα και αρχικές ηχογραφήσεις."
     ]
   ],
   [
     "queue",
     [
-      "Karaoke preparation",
-      "Coordinates asynchronous song preparation and retries. Existing stems awaiting lyrics do not need another separation."
+      "Job coordinator",
+      "Supabase coordinates jobs, slots and retries; Cloudflare Queues supports event delivery. Prepared stems are reused."
     ],
     [
-      "Karaoke-Vorbereitung",
-      "Koordiniert asynchrone Songvorbereitung und Wiederholungsversuche. Fertige Spuren, die auf Text warten, müssen nicht erneut getrennt werden."
+      "Auftragskoordination",
+      "Supabase koordiniert Aufträge, Slots und Wiederholungen; Cloudflare Queues unterstützt Ereignisse. Fertige Spuren werden wiederverwendet."
     ],
     [
-      "Preparación de karaoke",
-      "Coordina la preparación asíncrona y los reintentos. Las pistas existentes que esperan letra no necesitan otra separación."
+      "Coordinador de tareas",
+      "Supabase coordina tareas, slots y reintentos; Cloudflare Queues facilita eventos. Se reutilizan pistas preparadas."
     ],
     [
-      "Προετοιμασία καραόκε",
-      "Συντονίζει ασύγχρονη προετοιμασία και επαναλήψεις. Τα έτοιμα κομμάτια που περιμένουν στίχους δεν χρειάζονται νέο διαχωρισμό."
+      "Συντονιστής εργασιών",
+      "Το Supabase συντονίζει εργασίες, θέσεις και επαναλήψεις· το Cloudflare Queues υποστηρίζει συμβάντα. Τα έτοιμα κομμάτια επαναχρησιμοποιούνται."
     ]
   ],
   [
     "ai",
     [
-      "Cloud AI GPU",
-      "MDX-Net separates the original into instrumental audio and vocals. W2V-BERT aligns known lyrics to audio when the source has no timestamps. Computation happens in the cloud, not on the phone. Automatic LRC quality is checked separately."
+      "AI audio separation",
+      "MDX-Net on Modal cloud GPUs separates a recording into instrumentals and vocals. The result is reused."
     ],
     [
-      "Cloud-GPU mit KI",
-      "MDX-Net trennt das Original in Instrumentalspur und Gesang. W2V-BERT synchronisiert bekannte Texte, wenn die Quelle keine Zeitmarken liefert. Berechnung in der Cloud, nicht auf dem Telefon. Automatische LRC-Qualität wird separat geprüft."
+      "KI-Audiotrennung",
+      "MDX-Net auf Modal-Cloud-GPUs trennt eine Aufnahme in Instrumentalspur und Gesang. Das Ergebnis wird wiederverwendet."
     ],
     [
-      "GPU de IA en la nube",
-      "MDX-Net separa el original en instrumental y voz. W2V-BERT alinea la letra conocida con el audio cuando no hay tiempos. Se calcula en la nube, no en el teléfono. La calidad del LRC automático se verifica aparte."
+      "Separación de audio con IA",
+      "MDX-Net en GPU de Modal separa la grabación en instrumental y voz. El resultado se reutiliza."
     ],
     [
-      "GPU cloud με ΤΝ",
-      "Το MDX-Net διαχωρίζει το πρωτότυπο σε μουσική και φωνητικά. Το W2V-BERT συγχρονίζει γνωστούς στίχους με ήχο όταν λείπουν χρονικές σημάνσεις. Οι υπολογισμοί γίνονται στο cloud, όχι στο κινητό. Η ποιότητα αυτόματου LRC ελέγχεται χωριστά."
+      "Διαχωρισμός ήχου με ΤΝ",
+      "Το MDX-Net σε GPU Modal διαχωρίζει την ηχογράφηση σε μουσική και φωνή. Το αποτέλεσμα επαναχρησιμοποιείται."
     ]
   ],
   [
@@ -155,114 +155,228 @@
     "delivery",
     [
       "Audio delivery",
-      "The player receives two original stems and authorized lyric data. Next-generation protected delivery undergoes separate testing; access control is not DRM and does not guarantee copying is impossible."
+      "Controlled delivery of two audio stems and lyrics for synchronized playback."
     ],
     [
-      "Audiobereitstellung",
-      "Der Player erhält zwei Originalspuren und autorisierte Textdaten. Das neue geschützte Protokoll wird separat geprüft; Zugriffskontrolle ist kein DRM und garantiert keinen Kopierschutz."
+      "Audioübertragung",
+      "Kontrollierte Auslieferung zweier Audiospuren und Text für synchrone Wiedergabe."
     ],
     [
       "Entrega de audio",
-      "El reproductor recibe dos pistas originales y datos autorizados de letra. El nuevo protocolo protegido se valida aparte; el control de acceso no es DRM ni garantiza que copiar sea imposible."
+      "Entrega controlada de dos pistas y letra para reproducción sincronizada."
     ],
     [
       "Παράδοση ήχου",
-      "Η αναπαραγωγή λαμβάνει δύο αρχικά κομμάτια και εξουσιοδοτημένους στίχους. Το νέο προστατευμένο πρωτόκολλο ελέγχεται χωριστά· ο έλεγχος πρόσβασης δεν είναι DRM και δεν εγγυάται αδυναμία αντιγραφής."
+      "Ελεγχόμενη παράδοση δύο κομματιών και στίχων για συγχρονισμένη αναπαραγωγή."
     ]
   ],
   [
     "player",
     [
       "Karaoke player",
-      "Synchronized LRC, seeking, independent music and vocal levels, pitch and tempo. Local cache and multiple audio outputs; CarPlay and Bluetooth reliability remain separate work."
+      "Synchronized LRC, independent music and vocal levels, key, tempo, seeking and local cache."
     ],
     [
       "Karaoke-Player",
-      "Synchrones LRC, Spulen, unabhängige Musik- und Gesangspegel, Tonhöhe und Tempo. Lokaler Cache und verschiedene Audioausgänge; CarPlay- und Bluetooth-Stabilität bleiben separate Aufgaben."
+      "Synchronisiertes LRC, unabhängige Musik- und Gesangspegel, Tonart, Tempo, Spulen und lokaler Cache."
     ],
     [
-      "Reproductor karaoke",
-      "LRC sincronizado, búsqueda temporal, niveles de música y voz independientes, tono y tempo. Caché local y varias salidas; la estabilidad de CarPlay y Bluetooth sigue pendiente."
+      "Reproductor de karaoke",
+      "LRC sincronizado, niveles independientes de música y voz, tono, tempo, búsqueda temporal y caché local."
     ],
     [
       "Αναπαραγωγή καραόκε",
-      "Συγχρονισμένο LRC, μετακίνηση στον χρόνο, ανεξάρτητη ένταση μουσικής και φωνής, τόνος και τέμπο. Τοπική cache και διάφορες έξοδοι· η σταθερότητα CarPlay και Bluetooth παραμένει χωριστή εργασία."
+      "Συγχρονισμένο LRC, ανεξάρτητες στάθμες μουσικής και φωνής, τόνος, ρυθμός, αναζήτηση χρόνου και τοπική cache."
     ]
   ],
   [
     "studio",
     [
       "Video studio",
-      "Records a performance with lyrics, effects, mask, delay calibration and mastering. Processing on device; export video and recorded voice separately. Native CarPlay and App Store apps are planned."
+      "Vertical video recording, synchronized lyrics, mixer, vocal processing, echo, reverb and export. On-device processing."
     ],
     [
       "Videostudio",
-      "Aufnahme mit Text, Effekten, Maske, Latenzkalibrierung und Mastering. Verarbeitung auf dem Gerät; Export von Video und Stimme separat. Native CarPlay- und App Store-Apps sind geplant."
+      "Vertikale Videoaufnahme, synchronisierter Text, Mixer, Sprachbearbeitung, Echo, Hall und Export. Verarbeitung auf dem Gerät."
     ],
     [
       "Estudio de vídeo",
-      "Graba actuaciones con letra, efectos, máscara, calibración de latencia y masterización. Procesamiento en el dispositivo; exporta vídeo y voz por separado. Apps nativas CarPlay y App Store previstas."
+      "Grabación vertical, letra sincronizada, mezclador, procesamiento vocal, eco, reverberación y exportación. Procesamiento local."
     ],
     [
       "Στούντιο βίντεο",
-      "Εγγραφή εμφάνισης με στίχους, εφέ, μάσκα, βαθμονόμηση καθυστέρησης και mastering. Επεξεργασία στη συσκευή· εξαγωγή βίντεο και φωνής χωριστά. Σχεδιάζονται native εφαρμογές CarPlay και App Store."
+      "Κάθετη εγγραφή, συγχρονισμένοι στίχοι, μίκτης, επεξεργασία φωνής, ηχώ, αντήχηση και εξαγωγή. Επεξεργασία στη συσκευή."
     ]
   ],
   [
     "engineering",
     [
-      "Build & publish",
-      "TypeScript/Vite client build, automated unit, E2E and visual checks. Storybook and approved brand assets define the UI. Releases require a separate owner instruction."
+      "Cloud platform",
+      "Independent hosting for client, API, data and GPU computing lets the catalog and user features evolve separately."
     ],
     [
-      "Build & Publikation",
-      "TypeScript/Vite-Client-Build, automatische Unit-, E2E- und visuelle Prüfungen. Storybook und freigegebene Markenassets definieren die UI. Releases nur auf separate Anweisung des Eigentümers."
+      "Cloud-Plattform",
+      "Unabhängiges Hosting von Client, API, Daten und GPU-Rechenleistung lässt Katalog und Nutzerfunktionen getrennt wachsen."
     ],
     [
-      "Compilación y publicación",
-      "Compilación TypeScript/Vite, pruebas unitarias, E2E y visuales. Storybook y recursos de marca aprobados definen la interfaz. Releases solo por orden expresa del propietario."
+      "Plataforma en la nube",
+      "El alojamiento independiente de cliente, API, datos y GPU permite evolucionar catálogo y funciones por separado."
     ],
     [
-      "Ανάπτυξη και δημοσίευση",
-      "Μεταγλώττιση TypeScript/Vite, αυτόματες δοκιμές μονάδων, E2E και οπτικοί έλεγχοι. Storybook και εγκεκριμένα στοιχεία brand ορίζουν τη διεπαφή. Εκδόσεις μόνο με χωριστή εντολή ιδιοκτήτη."
+      "Πλατφόρμα cloud",
+      "Η ανεξάρτητη φιλοξενία client, API, δεδομένων και GPU επιτρέπει χωριστή ανάπτυξη καταλόγου και λειτουργιών."
     ]
   ],
   [
     "lyricsstudio",
     [
       "Lyrics Studio",
-      "Planned manual timestamp editing, version comparison, drafts and submission for review. Automatic LRC is implemented per documentation; the complete user editor is still in development."
+      "Roadmap: manual timing refinement, version comparison and collaborative alignment improvement."
     ],
     [
       "Lyrics Studio",
-      "Geplante manuelle Zeitmarkenkorrektur, Versionsvergleich, Entwürfe und Einreichung zur Prüfung. Automatisches LRC ist laut Dokumentation implementiert; der vollständige Editor ist noch in Entwicklung."
+      "Roadmap: manuelle Timing-Verfeinerung, Versionsvergleich und gemeinsame Verbesserung."
     ],
     [
       "Lyrics Studio",
-      "Proyecto de corrección manual de tiempos, comparación de versiones, borradores y envío a revisión. LRC automático implementado según documentación; el editor completo sigue en desarrollo."
+      "Hoja de ruta: ajuste manual de tiempos, comparación de versiones y mejora colaborativa."
     ],
     [
       "Lyrics Studio",
-      "Σχέδιο χειροκίνητης διόρθωσης χρονισμού, σύγκρισης εκδόσεων, προσχεδίων και υποβολής για έλεγχο. Το αυτόματο LRC έχει υλοποιηθεί σύμφωνα με την τεκμηρίωση· ο πλήρης επεξεργαστής είναι υπό ανάπτυξη."
+      "Κατεύθυνση ανάπτυξης: χειροκίνητη βελτίωση χρονισμού, σύγκριση εκδόσεων και συνεργατική βελτίωση."
     ]
   ],
   [
     "support",
     [
       "Support",
-      "Users message the bot privately after signing in. The team replies through the bot; end-to-end sending and receiving on a device need confirmation."
+      "Feedback and communication with the team through the Telegram bot."
     ],
     [
       "Support",
-      "Nutzer schreiben dem Bot nach der Anmeldung privat. Das Team antwortet über den Bot; Senden und Empfangen auf dem Gerät müssen noch bestätigt werden."
+      "Feedback und Kommunikation mit dem Team über den Telegram-Bot."
     ],
     [
       "Soporte",
-      "El usuario escribe al bot en privado tras iniciar sesión. El equipo responde por el bot; falta confirmar el envío y recepción en el dispositivo."
+      "Comentarios y comunicación con el equipo mediante el bot de Telegram."
     ],
     [
       "Υποστήριξη",
-      "Ο χρήστης γράφει ιδιωτικά στο bot μετά τη σύνδεση. Η ομάδα απαντά μέσω bot· η πλήρης αποστολή και λήψη στη συσκευή χρειάζεται επιβεβαίωση."
+      "Σχόλια και επικοινωνία με την ομάδα μέσω του Telegram bot."
+    ]
+  ],
+  [
+    "alignment",
+    [
+      "AI timing",
+      "Automatically aligns known lyrics to vocals and creates LRC without manual timing."
+    ],
+    [
+      "KI-Timing",
+      "Synchronisiert bekannten Text automatisch mit Gesang und erstellt LRC ohne manuelles Timing."
+    ],
+    [
+      "Tiempos con IA",
+      "Alinea automáticamente la letra conocida con la voz y crea LRC sin sincronización manual."
+    ],
+    [
+      "Χρονισμός ΤΝ",
+      "Συγχρονίζει αυτόματα γνωστούς στίχους με τη φωνή και δημιουργεί LRC χωρίς χειροκίνητο χρονισμό."
+    ]
+  ],
+  [
+    "sharing",
+    [
+      "Performance sharing",
+      "Local export, Telegram Stories editor for Premium and video sharing in chats on compatible clients."
+    ],
+    [
+      "Auftritte teilen",
+      "Lokaler Export, Telegram-Stories-Editor für Premium und Videoteilen in Chats auf kompatiblen Clients."
+    ],
+    [
+      "Compartir actuaciones",
+      "Exportación local, editor de Telegram Stories para Premium y vídeo en chats compatibles."
+    ],
+    [
+      "Κοινοποίηση εμφανίσεων",
+      "Τοπική εξαγωγή, επεξεργαστής Telegram Stories για Premium και κοινοποίηση βίντεο σε συμβατές συνομιλίες."
+    ]
+  ],
+  [
+    "referrals",
+    [
+      "Invitations & analytics",
+      "Canonical Mini App links, referral invitations and events for acquisition analytics."
+    ],
+    [
+      "Einladungen & Analyse",
+      "Kanonische Mini-App-Links, Referral-Einladungen und Ereignisse für die Akquiseanalyse."
+    ],
+    [
+      "Invitaciones y analítica",
+      "Enlaces canónicos de Mini App, invitaciones y eventos de referidos para analizar la captación."
+    ],
+    [
+      "Προσκλήσεις και ανάλυση",
+      "Κανονικοί σύνδεσμοι Mini App, προσκλήσεις παραπομπής και συμβάντα ανάλυσης προσέλκυσης."
+    ]
+  ],
+  [
+    "panel",
+    [
+      "Control Center",
+      "A single space for managing catalog, jobs, resources, support and audience metrics."
+    ],
+    [
+      "Kontrollzentrum",
+      "Ein gemeinsamer Bereich für Katalog, Aufträge, Ressourcen, Support und Publikumskennzahlen."
+    ],
+    [
+      "Centro de control",
+      "Un espacio único para catálogo, tareas, recursos, soporte y métricas de audiencia."
+    ],
+    [
+      "Κέντρο ελέγχου",
+      "Ενιαίος χώρος για κατάλογο, εργασίες, πόρους, υποστήριξη και δείκτες κοινού."
+    ]
+  ],
+  [
+    "promo",
+    [
+      "Promotional site",
+      "Public product showcase with feature demonstrations and a link into the Telegram Mini App."
+    ],
+    [
+      "Promoseite",
+      "Öffentliche Produktpräsentation mit Funktionsdemos und Einstieg in die Telegram Mini App."
+    ],
+    [
+      "Sitio promocional",
+      "Escaparate público con demostraciones y acceso a la Mini App de Telegram."
+    ],
+    [
+      "Ιστότοπος προβολής",
+      "Δημόσια παρουσίαση προϊόντος με επιδείξεις και πρόσβαση στο Telegram Mini App."
+    ]
+  ],
+  [
+    "feedback",
+    [
+      "Feedback",
+      "Karaoke quality feedback helps improve synchronization and the catalog. Reports reach the team through support."
+    ],
+    [
+      "Feedback",
+      "Karaoke-Feedback verbessert Synchronisierung und Katalog. Meldungen erreichen das Team über den Support."
+    ],
+    [
+      "Comentarios",
+      "Los comentarios sobre calidad ayudan a mejorar la sincronización y el catálogo. Los informes llegan al equipo mediante soporte."
+    ],
+    [
+      "Σχόλια",
+      "Τα σχόλια ποιότητας βοηθούν στη βελτίωση του συγχρονισμού και του καταλόγου. Οι αναφορές φτάνουν στην ομάδα μέσω υποστήριξης."
     ]
   ]
 ]

@@ -28,11 +28,11 @@
     "ήχου."
   ],
   [
-    "Что происходит в тот момент, когда вы нажимаете «Создать караоке»? Пройдите путь одной песни — от запроса до собственного выступления.",
-    "What happens when you tap Create karaoke? Follow a song from your request to your own performance.",
-    "Was passiert, wenn Sie Karaoke erstellen wählen? Begleiten Sie einen Song von der Anfrage bis zum eigenen Auftritt.",
-    "¿Qué ocurre al pulsar Crear karaoke? Sigue una canción desde la solicitud hasta tu propia actuación.",
-    "Τι συμβαίνει όταν πατάτε Δημιουργία καραόκε; Ακολουθήστε ένα τραγούδι από το αίτημα έως τη δική σας εμφάνιση."
+    "От любимой песни до собственной сцены. ИИ превращает музыку в караоке, а Telegram помогает выступлениям находить новую аудиторию. Исследуйте технологию в 3D.",
+    "From a favorite song to your own stage. AI transforms music into karaoke, and Telegram helps performances find new audiences. Explore the technology in 3D.",
+    "Vom Lieblingssong zur eigenen Bühne. KI verwandelt Musik in Karaoke, und Telegram hilft Auftritten, ein neues Publikum zu finden. Entdecken Sie die Technik in 3D.",
+    "De tu canción favorita a tu propio escenario. La IA transforma la música en karaoke y Telegram ayuda a llegar a nuevas audiencias. Explora la tecnología en 3D.",
+    "Από το αγαπημένο τραγούδι στη δική σας σκηνή. Η ΤΝ μετατρέπει τη μουσική σε καραόκε και το Telegram βοηθά τις εμφανίσεις να βρουν νέο κοινό. Εξερευνήστε την τεχνολογία σε 3D."
   ],
   [
     "подсистем",
@@ -217,11 +217,11 @@
     "Δηλώσεις πνευματικών δικαιωμάτων"
   ],
   [
-    "Архитектурная презентация, не мониторинг в реальном времени. Публичные возможности актуализированы 02.12.2026 по клиенту 0.8.5 и документации проекта. Планы и неподтверждённые функции отмечены на карте.",
-    "Architecture presentation, not live monitoring. Public features updated on 2 Dec 2026 using client 0.8.5 and project documentation. Plans and unverified features are marked on the map.",
-    "Architekturpräsentation, kein Live-Monitoring. Öffentliche Funktionen am 02.12.2026 anhand des Clients 0.8.5 und der Projektdokumentation aktualisiert. Geplante und unbestätigte Funktionen sind markiert.",
-    "Presentación de arquitectura, no monitorización en directo. Funciones públicas actualizadas el 02/12/2026 según el cliente 0.8.5 y la documentación del proyecto. El mapa señala planes y funciones no verificadas.",
-    "Παρουσίαση αρχιτεκτονικής, όχι ζωντανή παρακολούθηση. Οι δημόσιες λειτουργίες ενημερώθηκαν στις 02/12/2026 με βάση την εφαρμογή 0.8.5 και την τεκμηρίωση. Τα σχέδια και οι μη επιβεβαιωμένες λειτουργίες επισημαίνονται στον χάρτη."
+    "AnyMinus Karaoke · Технологии, творчество и органический рост. Архитектурная презентация · 06.12.2026.",
+    "AnyMinus Karaoke · Technology, creativity and organic growth. Architecture presentation · 06 Dec 2026.",
+    "AnyMinus Karaoke · Technologie, Kreativität und organisches Wachstum. Architekturpräsentation · 06.12.2026.",
+    "AnyMinus Karaoke · Tecnología, creatividad y crecimiento orgánico. Presentación de arquitectura · 06.12.2026.",
+    "AnyMinus Karaoke · Τεχνολογία, δημιουργικότητα και οργανική ανάπτυξη. Παρουσίαση αρχιτεκτονικής · 06.12.2026."
   ],
   [
     "Документация клиента",
@@ -273,25 +273,25 @@
     "Συνδέσεις με άλλες υπηρεσίες"
   ],
   [
-    "● Описан в существующем контуре",
-    "● Documented in the existing system",
-    "● Im bestehenden System dokumentiert",
-    "● Documentado en el sistema existente",
-    "● Τεκμηριωμένο στο υπάρχον σύστημα"
+    "● Технология платформы",
+    "● Platform technology",
+    "● Plattformtechnologie",
+    "● Tecnología de plataforma",
+    "● Τεχνολογία πλατφόρμας"
   ],
   [
-    "◐ Код или контракт; актуальный деплой отдельно не проверен",
-    "◐ Code or contract; current deployment not independently verified",
-    "◐ Code oder Vertrag; aktuelles Deployment nicht separat geprüft",
-    "◐ Código o contrato; despliegue actual no verificado por separado",
-    "◐ Κώδικας ή σύμβαση· η τρέχουσα ανάπτυξη δεν έχει ελεγχθεί χωριστά"
+    "◐ Возможность продукта",
+    "◐ Product capability",
+    "◐ Produktfunktion",
+    "◐ Capacidad del producto",
+    "◐ Δυνατότητα προϊόντος"
   ],
   [
-    "○ План; промышленная готовность не подтверждена",
-    "○ Planned; production readiness not confirmed",
-    "○ Geplant; Produktionsreife nicht bestätigt",
-    "○ Planificado; preparación para producción no confirmada",
-    "○ Σχεδιαζόμενο· ετοιμότητα παραγωγής μη επιβεβαιωμένη"
+    "○ Направление развития",
+    "○ Roadmap",
+    "○ Weiterentwicklung",
+    "○ Hoja de ruta",
+    "○ Κατεύθυνση ανάπτυξης"
   ],
   [
     "ГЛАВА ",

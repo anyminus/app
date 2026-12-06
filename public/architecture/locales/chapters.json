@@ -49,11 +49,11 @@
     "Βρείτε το σωστό τραγούδι."
   ],
   [
-    "Облачный Python-адаптер обращается к музыкальному каталогу, получает сведения об исполнителе, обложку, доступный текст и источник аудио.",
-    "A cloud Python adapter queries the music catalog for artist details, artwork, available lyrics and an audio source.",
-    "Ein Python-Adapter in der Cloud fragt den Musikkatalog nach Künstlerdaten, Cover, verfügbarem Liedtext und Audioquelle ab.",
-    "Un adaptador Python en la nube consulta el catálogo musical para obtener datos del artista, portada, letra disponible y fuente de audio.",
-    "Ένας προσαρμογέας Python στο cloud αναζητά στον μουσικό κατάλογο στοιχεία καλλιτέχνη, εξώφυλλο, διαθέσιμους στίχους και πηγή ήχου."
+    "Поиск объединяет музыкальный каталог и собственную библиотеку готового караоке. Находите артистов, песни и популярные композиции в одном интерфейсе.",
+    "Search combines the music catalog with our prepared karaoke library. Find artists, songs and popular tracks in one interface.",
+    "Die Suche verbindet den Musikkatalog mit der eigenen Karaoke-Bibliothek. Künstler, Songs und beliebte Titel in einer Oberfläche finden.",
+    "La búsqueda combina el catálogo musical con nuestra biblioteca de karaoke. Encuentra artistas, canciones y temas populares en una interfaz.",
+    "Η αναζήτηση συνδυάζει τον μουσικό κατάλογο με τη βιβλιοθήκη έτοιμου καραόκε. Βρείτε καλλιτέχνες, τραγούδια και δημοφιλή κομμάτια σε μία διεπαφή."
   ],
   [
     "Система ищет готовое караоке по идентификатору трека: если оно уже создано, дорогие вычисления не нужны.",
@@ -77,18 +77,18 @@
     "Ουρά"
   ],
   [
-    "Задание ждёт своей очереди.",
-    "The job waits for its turn.",
-    "Der Auftrag wartet auf seine Ausführung.",
-    "La tarea espera su turno.",
-    "Η εργασία περιμένει τη σειρά της."
+    "Облако распределяет задания.",
+    "The cloud distributes jobs.",
+    "Die Cloud verteilt Aufträge.",
+    "La nube distribuye tareas.",
+    "Το cloud κατανέμει εργασίες."
   ],
   [
-    "Если готовой версии нет, диспетчер создаёт задачу. Cloudflare Queues доставляет сигнал, Supabase резервирует исполнение и контролирует попытки.",
-    "If no prepared version exists, the coordinator creates a job. Cloudflare Queues delivers the signal; Supabase reserves execution and tracks attempts.",
-    "Falls keine fertige Version existiert, erstellt der Koordinator einen Auftrag. Cloudflare Queues liefert das Signal; Supabase reserviert die Ausführung und überwacht Versuche.",
-    "Si no existe una versión preparada, el coordinador crea una tarea. Cloudflare Queues entrega la señal; Supabase reserva la ejecución y controla los intentos.",
-    "Αν δεν υπάρχει έτοιμη έκδοση, ο συντονιστής δημιουργεί εργασία. Το Cloudflare Queues παραδίδει το σήμα· το Supabase δεσμεύει την εκτέλεση και ελέγχει τις προσπάθειες."
+    "Если готовой версии нет, Supabase координирует очередь и резервирует выполнение. Планировщик направляет задания на облачные GPU, а Cloudflare участвует в доставке сигналов.",
+    "If no prepared version exists, Supabase coordinates the queue and reserves execution. The scheduler dispatches jobs to cloud GPUs, with Cloudflare supporting signal delivery.",
+    "Falls keine fertige Version vorliegt, koordiniert Supabase die Warteschlange und reserviert die Ausführung. Der Scheduler verteilt Aufträge an Cloud-GPUs; Cloudflare unterstützt die Signalübertragung.",
+    "Si no existe una versión preparada, Supabase coordina la cola y reserva la ejecución. El planificador distribuye tareas a GPU en la nube y Cloudflare ayuda a enviar señales.",
+    "Αν δεν υπάρχει έτοιμη έκδοση, το Supabase συντονίζει την ουρά και δεσμεύει την εκτέλεση. Ο προγραμματιστής στέλνει εργασίες σε GPU cloud και το Cloudflare υποστηρίζει τα σήματα."
   ],
   [
     "Повторное сообщение не должно породить лишнюю сепарацию: база хранит состояние и право завершить задачу.",
@@ -147,18 +147,18 @@
     "Έλεγχος"
   ],
   [
-    "Готово только после проверки.",
-    "Ready only after verification.",
-    "Erst nach Prüfung fertig.",
-    "Listo solo tras verificar.",
-    "Έτοιμο μόνο μετά τον έλεγχο."
+    "Каталог растёт с каждой песней.",
+    "The catalog grows with every song.",
+    "Der Katalog wächst mit jedem Song.",
+    "El catálogo crece con cada canción.",
+    "Ο κατάλογος μεγαλώνει με κάθε τραγούδι."
   ],
   [
-    "Результаты кодируются и сохраняются в R2. Сервис перечитывает оба файла и сверяет размер и цифровой отпечаток SHA-256 перед публикацией.",
-    "The results are encoded and stored in R2. Before publication the service rereads both files and checks their size and SHA-256 digest.",
-    "Die Ergebnisse werden kodiert und in R2 gespeichert. Vor der Veröffentlichung liest der Dienst beide Dateien erneut und prüft Größe und SHA-256-Prüfsumme.",
-    "Los resultados se codifican y guardan en R2. Antes de publicar, el servicio vuelve a leer ambos archivos y comprueba su tamaño y huella SHA-256.",
-    "Τα αποτελέσματα κωδικοποιούνται και αποθηκεύονται στο R2. Πριν τη δημοσίευση η υπηρεσία διαβάζει ξανά τα δύο αρχεία και ελέγχει το μέγεθος και το αποτύπωμα SHA-256."
+    "Две аудиодорожки и синхронный текст сохраняются в облачной библиотеке. Готовая песня становится доступной в каталоге для следующих исполнителей.",
+    "Two audio stems and synchronized lyrics are stored in the cloud library. The prepared song becomes available to future singers.",
+    "Zwei Audiospuren und synchronisierter Text werden in der Cloud-Bibliothek gespeichert. Der fertige Song steht weiteren Sängern zur Verfügung.",
+    "Dos pistas de audio y la letra sincronizada se guardan en la biblioteca en la nube. La canción preparada queda disponible para nuevos cantantes.",
+    "Δύο κομμάτια ήχου και συγχρονισμένοι στίχοι αποθηκεύονται στη βιβλιοθήκη cloud. Το έτοιμο τραγούδι διατίθεται στους επόμενους τραγουδιστές."
   ],
   [
     "Одних стемов недостаточно, если известный текст ещё ждёт таймкодов: плеер открывается после валидного LRC.",
@@ -259,11 +259,11 @@
     "Από το καραόκε στο δικό σας βίντεο."
   ],
   [
-    "Камера и микрофон захватывают выступление. Браузер соединяет запись, музыку, эффекты, маску и наложение текста; при необходимости выполняет мастеринг.",
-    "Camera and microphone capture the performance. The browser combines recording, music, effects, mask and lyric overlay, with mastering when needed.",
-    "Kamera und Mikrofon erfassen den Auftritt. Der Browser kombiniert Aufnahme, Musik, Effekte, Maske und Texteinblendung; bei Bedarf folgt Mastering.",
-    "La cámara y el micrófono capturan la actuación. El navegador combina grabación, música, efectos, máscara y letra superpuesta, con masterización si se necesita.",
-    "Η κάμερα και το μικρόφωνο καταγράφουν την εμφάνιση. Ο browser συνδυάζει εγγραφή, μουσική, εφέ, μάσκα και επικάλυψη στίχων, με mastering όταν χρειάζεται."
+    "Камера и микрофон записывают выступление. Видеостудия объединяет музыку, голос, синхронный текст, реверберацию, эхо и обработку громкости.",
+    "Camera and microphone capture the performance. The video studio combines music, vocals, synchronized lyrics, reverb, echo and level processing.",
+    "Kamera und Mikrofon erfassen den Auftritt. Das Videostudio vereint Musik, Gesang, synchronisierten Text, Hall, Echo und Pegelbearbeitung.",
+    "La cámara y el micrófono capturan la actuación. El estudio combina música, voz, letra sincronizada, reverberación, eco y procesamiento de nivel.",
+    "Η κάμερα και το μικρόφωνο καταγράφουν την εμφάνιση. Το στούντιο συνδυάζει μουσική, φωνή, συγχρονισμένους στίχους, αντήχηση, ηχώ και επεξεργασία στάθμης."
   ],
   [
     "Обработка записи происходит на устройстве. Фактические возможности кодирования и качество зависят от браузера и телефона.",
@@ -313,5 +313,145 @@
     "Code → Prüfungen → Veröffentlichung",
     "Código → pruebas → publicación",
     "Κώδικας → έλεγχοι → δημοσίευση"
+  ],
+  [
+    "ИИ-таймкоды",
+    "AI timing",
+    "KI-Timing",
+    "Tiempos con IA",
+    "Χρονισμός ΤΝ"
+  ],
+  [
+    "ИИ превращает слова в синхронное караоке.",
+    "AI turns words into synchronized karaoke.",
+    "KI verwandelt Wörter in synchronisiertes Karaoke.",
+    "La IA convierte palabras en karaoke sincronizado.",
+    "Η ΤΝ μετατρέπει τις λέξεις σε συγχρονισμένο καραόκε."
+  ],
+  [
+    "W2V-BERT сопоставляет известный текст с вокалом и автоматически формирует таймкоды строк в формате LRC. Это расширяет каталог песнями, у которых изначально нет синхронизации.",
+    "W2V-BERT aligns known lyrics with vocals and automatically creates line timestamps in LRC format, expanding the catalog with songs that originally lack timing.",
+    "W2V-BERT gleicht bekannten Liedtext mit Gesang ab und erzeugt automatisch Zeilenzeiten im LRC-Format. So wächst der Katalog um Songs ohne ursprüngliches Timing.",
+    "W2V-BERT alinea la letra conocida con la voz y genera automáticamente tiempos de línea en formato LRC, ampliando el catálogo con canciones sin sincronización original.",
+    "Το W2V-BERT αντιστοιχίζει γνωστούς στίχους στη φωνή και δημιουργεί αυτόματα χρόνους γραμμών σε LRC, διευρύνοντας τον κατάλογο με τραγούδια χωρίς αρχικό χρονισμό."
+  ],
+  [
+    "Готовый LRC сохраняется вместе с караоке. Одной разметкой могут пользоваться следующие слушатели; для улучшения синхронизации предусмотрена обратная связь.",
+    "The resulting LRC is stored with the karaoke. Future listeners reuse the alignment; feedback helps improve synchronization.",
+    "Das fertige LRC wird mit dem Karaoke gespeichert. Weitere Hörer nutzen dasselbe Timing; Feedback hilft bei Verbesserungen.",
+    "El LRC resultante se guarda con el karaoke. Los siguientes oyentes reutilizan la sincronización; los comentarios ayudan a mejorarla.",
+    "Το LRC αποθηκεύεται μαζί με το καραόκε. Οι επόμενοι ακροατές χρησιμοποιούν τον ίδιο χρονισμό· τα σχόλια βοηθούν στη βελτίωσή του."
+  ],
+  [
+    "Вокал + текст → ИИ → LRC",
+    "Vocals + lyrics → AI → LRC",
+    "Gesang + Text → KI → LRC",
+    "Voz + letra → IA → LRC",
+    "Φωνή + στίχοι → ΤΝ → LRC"
+  ],
+  [
+    "Stories и видео",
+    "Stories & video",
+    "Stories & Video",
+    "Stories y vídeo",
+    "Stories και βίντεο"
+  ],
+  [
+    "Ваша сцена — прямо в Telegram.",
+    "Your stage, right inside Telegram.",
+    "Ihre Bühne – direkt in Telegram.",
+    "Tu escenario, directamente en Telegram.",
+    "Η σκηνή σας, απευθείας στο Telegram."
+  ],
+  [
+    "Вертикальное видео с выступлением можно сохранить или передать в редактор Telegram Stories. Для подписчиков Telegram Premium доступен виджет «Спеть караоке», ведущий прямо к песне в Mini App.",
+    "Save a vertical performance video or open it in the Telegram Stories editor. Telegram Premium subscribers can add a Sing karaoke link widget that opens the song in the Mini App.",
+    "Vertikale Auftrittsvideos lassen sich speichern oder im Telegram-Stories-Editor öffnen. Telegram-Premium-Abonnenten können ein Link-Widget zum Song in der Mini App hinzufügen.",
+    "Guarda el vídeo vertical de tu actuación o ábrelo en el editor de Telegram Stories. Los suscriptores de Telegram Premium pueden añadir un enlace a la canción en la Mini App.",
+    "Αποθηκεύστε το κάθετο βίντεο ή ανοίξτε το στον επεξεργαστή Telegram Stories. Οι συνδρομητές Telegram Premium μπορούν να προσθέσουν σύνδεσμο προς το τραγούδι στο Mini App."
+  ],
+  [
+    "Отдельный сценарий обмена видео в чатах использует нативное меню Telegram на совместимых клиентах. Пользователь сам выбирает аудиторию и подтверждает публикацию.",
+    "A separate video-sharing flow uses Telegram’s native chat menu on compatible clients. The user chooses the audience and confirms posting.",
+    "Ein eigener Video-Teilen-Ablauf nutzt auf kompatiblen Clients das native Telegram-Chatmenü. Nutzer wählen das Publikum und bestätigen die Veröffentlichung.",
+    "Un flujo independiente para compartir vídeos utiliza el menú nativo de chats en clientes compatibles. El usuario elige el público y confirma la publicación.",
+    "Ξεχωριστή ροή κοινοποίησης βίντεο χρησιμοποιεί το εγγενές μενού συνομιλιών σε συμβατούς clients. Ο χρήστης επιλέγει κοινό και επιβεβαιώνει τη δημοσίευση."
+  ],
+  [
+    "Выступление → Stories → песня",
+    "Performance → Stories → song",
+    "Auftritt → Stories → Song",
+    "Actuación → Stories → canción",
+    "Εμφάνιση → Stories → τραγούδι"
+  ],
+  [
+    "Рост аудитории",
+    "Audience growth",
+    "Publikumswachstum",
+    "Crecimiento de audiencia",
+    "Ανάπτυξη κοινού"
+  ],
+  [
+    "Каждое выступление может привести нового певца.",
+    "Every performance can bring in a new singer.",
+    "Jeder Auftritt kann neue Sänger gewinnen.",
+    "Cada actuación puede atraer a un nuevo cantante.",
+    "Κάθε εμφάνιση μπορεί να φέρει έναν νέο τραγουδιστή."
+  ],
+  [
+    "Прямые ссылки на песни, артистов и подборки, приглашения и промосайт превращают обмен музыкой в органический канал привлечения. Получатель открывает караоке прямо в Telegram.",
+    "Direct links to songs, artists and selections, invitations and the promotional site turn music sharing into an organic acquisition channel. Recipients open karaoke directly in Telegram.",
+    "Direktlinks zu Songs, Künstlern und Sammlungen, Einladungen und die Promoseite machen das Teilen von Musik zu einem organischen Wachstumskanal. Empfänger öffnen Karaoke direkt in Telegram.",
+    "Los enlaces a canciones, artistas y selecciones, las invitaciones y el sitio promocional convierten el intercambio musical en un canal de captación orgánico. El destinatario abre el karaoke en Telegram.",
+    "Σύνδεσμοι προς τραγούδια, καλλιτέχνες και συλλογές, προσκλήσεις και ο ιστότοπος προβολής μετατρέπουν την κοινοποίηση μουσικής σε οργανικό κανάλι προσέλκυσης. Ο παραλήπτης ανοίγει καραόκε στο Telegram."
+  ],
+  [
+    "Реферальные метки и события помогают анализировать путь приглашения и источники аудитории. Обычная ссылка работает и без атрибуции.",
+    "Referral tags and events help analyze invitation journeys and audience sources. Ordinary links work without attribution too.",
+    "Referral-Tags und Ereignisse helfen, Einladungswege und Publikumsquellen zu analysieren. Normale Links funktionieren auch ohne Attribution.",
+    "Las etiquetas y eventos de referidos ayudan a analizar las invitaciones y fuentes de audiencia. Los enlaces normales funcionan sin atribución.",
+    "Οι ετικέτες παραπομπών και τα συμβάντα βοηθούν στην ανάλυση των προσκλήσεων και πηγών κοινού. Οι απλοί σύνδεσμοι λειτουργούν και χωρίς απόδοση."
+  ],
+  [
+    "Певец → приглашение → новый певец",
+    "Singer → invitation → new singer",
+    "Sänger → Einladung → neuer Sänger",
+    "Cantante → invitación → nuevo cantante",
+    "Τραγουδιστής → πρόσκληση → νέος τραγουδιστής"
+  ],
+  [
+    "Платформа",
+    "Platform",
+    "Plattform",
+    "Plataforma",
+    "Πλατφόρμα"
+  ],
+  [
+    "Облачная платформа, готовая расти вместе с каталогом.",
+    "A cloud platform designed to grow with the catalog.",
+    "Eine Cloud-Plattform, die mit dem Katalog wachsen kann.",
+    "Una plataforma en la nube diseñada para crecer con el catálogo.",
+    "Μια πλατφόρμα cloud σχεδιασμένη να μεγαλώνει μαζί με τον κατάλογο."
+  ],
+  [
+    "Supabase координирует задания и данные, Modal предоставляет GPU-вычисления, Cloudflare обслуживает API и медиахранилище. Центр управления объединяет показатели работы, каталог, обращения и аналитику аудитории.",
+    "Supabase coordinates jobs and data, Modal provides GPU computing, and Cloudflare serves the API and media storage. Control Center brings together service metrics, catalog, feedback and audience analytics.",
+    "Supabase koordiniert Aufträge und Daten, Modal stellt GPU-Rechenleistung bereit und Cloudflare bedient API und Medienspeicher. Das Kontrollzentrum vereint Betriebskennzahlen, Katalog, Feedback und Publikumsanalyse.",
+    "Supabase coordina tareas y datos, Modal aporta cálculo GPU y Cloudflare sirve la API y el almacenamiento multimedia. El centro de control reúne métricas, catálogo, comentarios y analítica de audiencia.",
+    "Το Supabase συντονίζει εργασίες και δεδομένα, το Modal παρέχει GPU και το Cloudflare εξυπηρετεί API και αποθήκευση πολυμέσων. Το κέντρο ελέγχου συνδυάζει δείκτες, κατάλογο, σχόλια και ανάλυση κοινού."
+  ],
+  [
+    "Готовое караоке используется повторно, а новые песни обрабатываются асинхронно. Клиентская запись выполняется на устройстве, снижая потребность в облачных вычислениях.",
+    "Prepared karaoke is reused; new songs are processed asynchronously. Recording happens on the device, reducing demand for cloud computing.",
+    "Fertiges Karaoke wird wiederverwendet; neue Songs werden asynchron verarbeitet. Die Aufnahme erfolgt auf dem Gerät und senkt den Cloud-Rechenbedarf.",
+    "El karaoke preparado se reutiliza; las nuevas canciones se procesan de forma asíncrona. La grabación se realiza en el dispositivo, reduciendo la demanda de cálculo en la nube.",
+    "Το έτοιμο καραόκε επαναχρησιμοποιείται· νέα τραγούδια επεξεργάζονται ασύγχρονα. Η εγγραφή γίνεται στη συσκευή, μειώνοντας τις ανάγκες cloud."
+  ],
+  [
+    "Данные → вычисления → масштаб",
+    "Data → computing → scale",
+    "Daten → Rechenleistung → Wachstum",
+    "Datos → cálculo → escala",
+    "Δεδομένα → υπολογισμός → κλίμακα"
   ]
 ]

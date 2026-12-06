@@ -13,13 +13,16 @@ test('public architecture embeds the generated Archify viewer instead of the car
   await page.locator('#progress button').nth(3).click();
   await expect(page.locator('#sceneCode')).toContainText('INFERENCE');
   await page.locator('#next').click();
+  await expect(page.locator('#sceneCode')).toContainText('ALIGN');
+  await page.locator('#next').click();
   await expect(page.locator('#sceneCode')).toContainText('VERIFY');
 });
 
-test('all nine public journey chapters are navigable with reduced motion',async({page})=>{
+test('all twelve public journey chapters are navigable with reduced motion',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
  await page.goto('/architecture/');
- for(let i=0;i<9;i++){
+ await expect(page.locator('#progress button')).toHaveCount(12);
+ for(let i=0;i<12;i++){
   await page.locator('#progress button').nth(i).click();
   await expect(page.locator('#sceneCode')).toContainText(String(i+1).padStart(2,'0'));
   await expect(page.locator('#next')).toBeVisible();
@@ -86,3 +89,17 @@ test('architecture language selector localizes page, map, chapters and remembers
  await page.goto('/architecture/');
  await expect(page.locator('html')).toHaveAttribute('lang','en');
 });
+
+ test('new chapters expose AI timing, native sharing and audience growth',async({page})=>{
+  await page.goto('/architecture/?chapter=4');
+  await expect(page.locator('#sceneCode')).toContainText('ALIGN');
+  await expect(page.locator('#chapterLead')).toContainText('W2V-BERT');
+  await page.locator('#chapterList button').nth(9).click();
+  await expect(page.locator('#sceneCode')).toContainText('STORIES');
+  await expect(page.locator('#chapterLead')).toContainText('Telegram Premium');
+  await page.locator('#chapterList button').nth(10).click();
+  await expect(page.locator('#sceneCode')).toContainText('GROWTH');
+  await page.locator('#languagePicker').selectOption('en');
+  await expect(page.locator('#sceneCode')).toContainText('GROWTH');
+  await expect(page.locator('#chapterTitle')).toContainText('new singer');
+ });
