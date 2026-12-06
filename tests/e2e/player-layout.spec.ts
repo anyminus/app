@@ -283,7 +283,7 @@ test('compact karaoke lays out long lyric wraps without overlap and preserves no
   'За горизонтом всё ещё светится широкая полоса вечернего неба',
   'Здесь мелодия тянется над крышами, и мы поём её до рассвета',
   'СверхдлиннаяСтрокаБезПробеловЧтобыПроверитьПереносНаКомпактномЭкране',
-  'Последний куплет снова возвращает нас туда, где всё начиналось',
+  'Последний куплет снова возвращает нас туда, где всё начиналось. '.repeat(8).trim(),
  ];
  await page.emulateMedia({reducedMotion:'reduce'});
  await page.setViewportSize({width:320,height:568});
@@ -304,7 +304,7 @@ test('compact karaoke lays out long lyric wraps without overlap and preserves no
   for(const text of words.slice(1,3)){
    await stage.getByRole('button',{name:text,exact:true}).click();
    await expect(current).toHaveText(text);
-   const geometry=await stage.evaluate(el=>{
+   const measure=()=>stage.evaluate(el=>{
     const stageBox=el.getBoundingClientRect();
     const rows=Array.from(el.querySelectorAll<HTMLButtonElement>('button.lyric')).map(button=>{
      const span=button.querySelector('.lyric-text')!,style=getComputedStyle(span),box=button.getBoundingClientRect();
@@ -318,11 +318,12 @@ test('compact karaoke lays out long lyric wraps without overlap and preserves no
       fits:rects.every(rect=>rect.left>=stageBox.left-1&&rect.right<=stageBox.right+1)};
     });
     const active=el.querySelector('[aria-current=true]')!.getBoundingClientRect();
-    return {rows,visible:active.top>=stageBox.top-1&&active.bottom<=stageBox.bottom+1};
+    return {rows,visible:active.top>=stageBox.top-1&&(active.height>el.clientHeight?active.top<stageBox.top+2:active.bottom<=stageBox.bottom+1)};
    });
    expect(await size()).toBeGreaterThanOrEqual(24);
    expect(await size()).toBeLessThanOrEqual(30);
-   expect(geometry.visible).toBe(true);
+   await expect.poll(async()=>(await measure()).visible).toBe(true);
+   const geometry=await measure();
    expect(geometry.rows.slice(0,3).every(row=>row.wraps>1)).toBe(true);
    for(const [i,row] of geometry.rows.entries()){
     expect(row.fits).toBe(true);
@@ -332,6 +333,15 @@ test('compact karaoke lays out long lyric wraps without overlap and preserves no
    }
   }
  }
+ // For a cue taller than the whole stage, start at the beginning, not
+ // the middle, and leave the lower words in the scrollable stream.
+ await page.setViewportSize({width:320,height:568});
+ await page.getByRole('slider',{name:'Позиция песни'}).fill('6.2');
+ await expect(current).toHaveText(words[3]);
+ await expect.poll(()=>current.evaluate(el=>{
+  const viewport=el.closest('.karaoke-lyrics')!,row=el.parentElement!;
+  return row.offsetHeight>viewport.clientHeight&&Math.abs(row.getBoundingClientRect().top-viewport.getBoundingClientRect().top)<=2;
+ })).toBe(true);
  await page.setViewportSize({width:430,height:850});
  await expect.poll(size).toBeCloseTo(32,0);
 });

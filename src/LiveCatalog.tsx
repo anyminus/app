@@ -217,7 +217,14 @@ export function LiveCatalog({creationEnabled=true,creationUnavailable=false,onCr
    if(!line)return;
    // Font-size animation changes wrapping and row heights. Recompute the
    // target as the active line grows and the previous line shrinks.
-   const target=()=>{const delta=line.getBoundingClientRect().top-viewport.getBoundingClientRect().top+(line.offsetHeight-viewport.clientHeight)/2;return Math.max(0,Math.min(viewport.scrollHeight-viewport.clientHeight,viewport.scrollTop+delta));};
+   const target=()=>{
+     const available=viewport.clientHeight;
+     const row=line.getBoundingClientRect();
+     // When a very long lyric exceeds the stage, show its first line instead
+     // of centering on the middle of the wrapped text. It remains scrollable.
+     const delta=row.top-viewport.getBoundingClientRect().top+Math.min(0,(row.height-available)/2);
+     return Math.max(0,Math.min(viewport.scrollHeight-available,viewport.scrollTop+delta));
+   };
    const from=viewport.scrollTop;
    const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
    if(!smooth||reduced.matches){viewport.scrollTop=target();return}
