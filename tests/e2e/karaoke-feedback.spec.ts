@@ -41,8 +41,10 @@ test('ordinary synced song can report karaoke to the support bot with explicit c
  const close=report.locator('.karaoke-feedback-footer').getByRole('button',{name:'Закрыть',exact:true});
  await expect(close).toBeInViewport();
  await expect(close).toBeFocused();
+ await page.keyboard.press('Tab');await expect(close).toBeFocused();
+ await page.keyboard.press('Shift+Tab');await expect(close).toBeFocused();
  const closeBox=(await close.boundingBox())!;expect(closeBox.height).toBeGreaterThanOrEqual(48);
- await close.click();await expect(report).toBeHidden();await expect(entry).toBeFocused();
+ await page.keyboard.press('Enter');await expect(report).toBeHidden();await expect(entry).toBeFocused();
  await entry.click();await expect(report.getByRole('radio',{name:'2 ★',exact:true})).not.toBeChecked();
  await expect(report.getByRole('button',{name:'Отправить в поддержку',exact:true})).toBeDisabled();
  await report.getByRole('button',{name:'Закрыть',exact:true}).click();await expect(report).toBeHidden();

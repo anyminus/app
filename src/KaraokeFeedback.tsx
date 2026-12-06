@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {TriangleAlert,Star,Check,Plus,ChevronRight,Timer} from 'lucide-react';
 import {BottomSheet,Button,ErrorState,IconButton,Switch} from './design-system';
 import {t} from './i18n.mjs';
@@ -13,7 +13,13 @@ const reasonsList:readonly (readonly [string,string,string?])[]=[['wrong_words',
 export function KaraokeFeedback({trackId,pairId,title,artist,getPosition,getToken,onLogin,send}:Props){
  const [open,setOpen]=useState(false),[rating,setRating]=useState(0),[reasons,setReasons]=useState<string[]>([]),[comment,setComment]=useState(''),[commentOpen,setCommentOpen]=useState(false),[position,setPosition]=useState<number|null>(null),[includePosition,setIncludePosition]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[sent,setSent]=useState(false);
  const flight=useRef<AbortController|null>(null),pending=useRef<KaraokeFeedbackBody|null>(null);
+ const successFooter=useRef<HTMLDivElement>(null);
  useEffect(()=>()=>flight.current?.abort(),[]);
+ // React can reuse the submit button when switching to the receipt. Focus
+ // explicitly after the confirmed response is committed and the busy guard clears.
+ useLayoutEffect(()=>{
+  if(open&&sent&&!busy)successFooter.current?.querySelector<HTMLButtonElement>('button')?.focus({preventScroll:true});
+ },[open,sent,busy]);
  const label=t('Сообщить о проблеме караоке');
  function show(){if(!getToken()){onLogin();return}const at=getPosition();if(!pending.current)setPosition(Number.isFinite(at)?Math.max(0,Math.round(at)):null);setOpen(true)}
  function edited(){pending.current=null;setError('')}
@@ -44,7 +50,7 @@ export function KaraokeFeedback({trackId,pairId,title,artist,getPosition,getToke
     <div className="karaoke-feedback-song"><Artwork title={title} color="#7961bd" trackId={trackId}/><p className="metadata">{title} · {artist}</p></div>
     {sent?<>
      <p className="karaoke-feedback-success" role="status">{keepUiWords(t('Спасибо за обратную связь! Служба поддержки обязательно проверит информацию.'))}</p>
-     <div className="karaoke-feedback-footer"><Button onClick={close} autoFocus>{t('Закрыть')}</Button></div>
+     <div className="karaoke-feedback-footer" ref={successFooter}><Button onClick={close}>{t('Закрыть')}</Button></div>
     </>:<>
      <div className="karaoke-feedback-scroll">
       <fieldset className="karaoke-feedback-rating" disabled={busy}><legend>{t('Оцените качество караоке')}</legend>
