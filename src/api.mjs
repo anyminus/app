@@ -66,7 +66,7 @@ export function createDemoApi(origin,fetcher=fetch){
  auth,
  /** @param {Array<{playbackId:string,trackId:string,mode:string,kind:string}>} events @param {string} token @param {AbortSignal} [signal] */
  analytics:(events,token,signal)=>call('/v1/analytics/events',{method:'POST',body:{events},token,signal}),
- guestVisit:(installationId,token,signal)=>call('/v1/guest/first-visit',{method:'POST',body:{installationId},token,signal}),
+ guestVisit:(visitId,token,signal)=>call('/v1/analytics/guest-visit',{method:'POST',body:{visitId},token,signal}),
  shortcutAnalytics:(events,token,signal)=>call('/v1/product/shortcuts',{method:'POST',body:{events},token,signal}),
  productConsent:(token,enabled,signal)=>call('/v1/product/consent',{method:enabled===undefined?'GET':'POST',...(enabled===undefined?{}:{body:{enabled}}),token,signal}),
  invalidateAuth:()=>{session=null},
