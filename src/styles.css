@@ -765,3 +765,50 @@ html:has(.app[data-channel="experimental"])::after{content:"";position:fixed;top
 
 /* Nonbreaking word groups; emergency wrapping protects narrow/large-text layouts. */
 .help-bubble-body p,.help-bubble-body strong,.help-bubble-body dd,.help-bubble-body dt,.recording-story-premium-bubble .help-bubble-body>span{min-width:0;overflow-wrap:anywhere;word-break:normal}
+
+/* Number pop-in: Jakub Antalik / transitions.dev (free transition); same sampled curve as countdownMotion.mjs. */
+.countdown-pop{--countdown-blur:max(.067em,.171em - 2.1px);display:inline-flex;align-items:baseline;font-variant-numeric:tabular-nums;white-space:nowrap}
+.countdown-digit{display:inline-block;position:relative;min-width:0}
+.countdown-digit-new{display:inline-block}
+.countdown-digit-old{position:absolute;inset:0;text-align:center;pointer-events:none}
+.countdown-digit-old::before{content:attr(data-old)}
+.countdown-pop[data-animate=true] .countdown-digit-changed .countdown-digit-new{animation:countdown-digit-in 600ms linear both;animation-delay:calc(var(--countdown-stagger,0ms) + 50ms)}
+.countdown-pop[data-animate=true] .countdown-digit-old{animation:countdown-digit-out 155ms linear both;animation-delay:var(--countdown-stagger,0ms)}
+.countdown-pop[data-animate=false] .countdown-digit-old{display:none}
+@keyframes countdown-digit-in{
+ 0%{transform:translateY(0.52em) scale(0.7);opacity:0;filter:blur(calc(var(--countdown-blur) * 1))}
+ 5%{transform:translateY(0.51632em) scale(0.7);opacity:0.059;filter:blur(calc(var(--countdown-blur) * 1))}
+ 10%{transform:translateY(0.4736em) scale(0.7);opacity:0.245;filter:blur(calc(var(--countdown-blur) * 1))}
+ 15%{transform:translateY(0.3685em) scale(0.7);opacity:0.525;filter:blur(calc(var(--countdown-blur) * 1))}
+ 20%{transform:translateY(0.20612em) scale(0.7624);opacity:0.794;filter:blur(calc(var(--countdown-blur) * 0.9))}
+ 25%{transform:translateY(0.07032em) scale(0.8824);opacity:0.959;filter:blur(calc(var(--countdown-blur) * 0.75))}
+ 30%{transform:translateY(0.00413em) scale(0.9901);opacity:1;filter:blur(calc(var(--countdown-blur) * 0.6))}
+ 35%{transform:translateY(-0.02425em) scale(1.02133);opacity:1;filter:blur(calc(var(--countdown-blur) * 0.45))}
+ 40%{transform:translateY(-0.034em) scale(1.02991);opacity:1;filter:blur(calc(var(--countdown-blur) * 0.3))}
+ 45%{transform:translateY(-0.02975em) scale(1.0261);opacity:1;filter:blur(calc(var(--countdown-blur) * 0.15))}
+ 50%{transform:translateY(-0.01825em) scale(1.01605);opacity:1;filter:blur(calc(var(--countdown-blur) * 0))}
+ 55%{transform:translateY(-0.00625em) scale(1.00549);opacity:1;filter:blur(calc(var(--countdown-blur) * 0))}
+ 60%{transform:translateY(0.00238em) scale(0.99793);opacity:1;filter:blur(calc(var(--countdown-blur) * 0))}
+ 65%{transform:translateY(0.00625em) scale(0.99445);opacity:1;filter:blur(calc(var(--countdown-blur) * 0))}
+ 70%{transform:translateY(0.00638em) scale(0.99439);opacity:1;filter:blur(calc(var(--countdown-blur) * 0))}
+ 75%{transform:translateY(0.00438em) scale(0.99616);opacity:1;filter:blur(calc(var(--countdown-blur) * 0))}
+ 80%{transform:translateY(0.002em) scale(0.99829);opacity:1;filter:blur(calc(var(--countdown-blur) * 0))}
+ 85%{transform:translateY(0.00025em) scale(0.99979);opacity:1;filter:blur(calc(var(--countdown-blur) * 0))}
+ 90%{transform:translateY(-0.0005em) scale(1.00039);opacity:1;filter:blur(calc(var(--countdown-blur) * 0))}
+ 95%{transform:translateY(-0.00037em) scale(1.00033);opacity:1;filter:blur(calc(var(--countdown-blur) * 0))}
+ 100%{transform:translateY(0em) scale(1);opacity:1;filter:blur(calc(var(--countdown-blur) * 0))}
+}
+@keyframes countdown-digit-out{
+ 0%{transform:translateY(0em) scale(1);opacity:1;filter:blur(calc(var(--countdown-blur) * 0))}
+ 10%{transform:translateY(-0.00468em) scale(0.9973);opacity:1;filter:blur(calc(var(--countdown-blur) * 0.009))}
+ 20%{transform:translateY(-0.02184em) scale(0.9874);opacity:1;filter:blur(calc(var(--countdown-blur) * 0.042))}
+ 30%{transform:translateY(-0.05824em) scale(0.9664);opacity:1;filter:blur(calc(var(--countdown-blur) * 0.112))}
+ 40%{transform:translateY(-0.13104em) scale(0.9244);opacity:1;filter:blur(calc(var(--countdown-blur) * 0.252))}
+ 50%{transform:translateY(-0.26em) scale(0.85);opacity:0.833;filter:blur(calc(var(--countdown-blur) * 0.5))}
+ 60%{transform:translateY(-0.38896em) scale(0.7756);opacity:0.42;filter:blur(calc(var(--countdown-blur) * 0.748))}
+ 70%{transform:translateY(-0.46176em) scale(0.7336);opacity:0.187;filter:blur(calc(var(--countdown-blur) * 0.888))}
+ 80%{transform:translateY(-0.49816em) scale(0.7126);opacity:0.069;filter:blur(calc(var(--countdown-blur) * 0.958))}
+ 90%{transform:translateY(-0.51532em) scale(0.7027);opacity:0.015;filter:blur(calc(var(--countdown-blur) * 0.991))}
+ 100%{transform:translateY(-0.52em) scale(0.7);opacity:0;filter:blur(calc(var(--countdown-blur) * 1))}
+}
+@media(prefers-reduced-motion:reduce){.countdown-pop .countdown-digit-new{animation:none!important}.countdown-pop .countdown-digit-old{display:none}}

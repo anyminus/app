@@ -1,4 +1,5 @@
 import {videoIntroCountdown,hasIntroCountdown,videoIntroLyricsVisible} from './lyrics.mjs';
+import {isCountdownStep,sampleCountdownDigit,COUNTDOWN_ENTER_MS,COUNTDOWN_DELAY_MS} from './countdownMotion.mjs';
 import {classicVideoTemplate,type VideoTemplate} from './videoTemplate';
 import watermarkLogoUrl from '../docs/releases/assets/v0.8.0-logo.svg';
 
@@ -26,7 +27,7 @@ function layout(ctx:CanvasRenderingContext2D,text:string,width:number,base:numbe
  if(rows.length>2){rows=rows.slice(0,2);while(rows[1]&&ctx.measureText(rows[1]+'…').width>width)rows[1]=rows[1].slice(0,-1);rows[1]+='…';}
  return {size:Math.max(size,Math.floor(base*.65)),rows,weight};
 }
-type Motion={lines:readonly TimedLine[];index:number;previous:number;started:number;revision:number;seconds:number;now:number};
+type Motion={lines:readonly TimedLine[];index:number;previous:number;started:number;revision:number;seconds:number;now:number;countdown:number|null;countdownPrevious:number|null;countdownStarted:number;countdownAnimated:boolean};
 const motionByCanvas=new WeakMap<HTMLCanvasElement,Motion>();
 const layoutsByCanvas=new WeakMap<HTMLCanvasElement,Map<string,ReturnType<typeof layout>>>();
 const labelsByCanvas=new WeakMap<HTMLCanvasElement,Map<string,string>>();
@@ -60,9 +61,11 @@ export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement
  let motion=motionByCanvas.get(canvas);
  const duration=Math.max(0,display?480:template.lyrics.transitionMs);
  if(!motion||motion.lines!==lines||motion.revision!==revision||seconds<motion.seconds-.05||seconds-motion.seconds>Math.max(.25,(now-motion.now)/1000*2.5+.15)||!animate||duration===0){
-  motion={lines,index,previous:index,started:now,revision,seconds,now};motionByCanvas.set(canvas,motion);
+  motion={lines,index,previous:index,started:now,revision,seconds,now,countdown,countdownPrevious:null,countdownStarted:now,countdownAnimated:false};motionByCanvas.set(canvas,motion);
  }else if(motion.index!==index){motion.previous=index===0?index:index===motion.index+1?motion.index:index;motion.index=index;motion.started=now;}
+ if(motion.countdown!==countdown){motion.countdownAnimated=animate&&isCountdownStep(motion.countdown,countdown);motion.countdownPrevious=motion.countdown;motion.countdown=countdown;motion.countdownStarted=now;}
  motion.seconds=seconds;motion.now=now;
+ const digitMotion=motion;
  const elapsed=Math.min(1,Math.max(0,(now-motion.started)/Math.max(1,duration)));
  const progress=motion.previous===index?1:elapsed*elapsed*(3-2*elapsed);
  if(progress===1)motion.previous=index;
@@ -71,6 +74,25 @@ export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement
  const labels=labelsByCanvas.get(canvas)??new Map<string,string>();labelsByCanvas.set(canvas,labels);
  const font=(weight:number,size:number)=>weight+' '+size+'px '+template.fontFamily;
  const x=(align:CanvasTextAlign)=>align==='left'?margin:align==='right'?w-margin:w/2;
+ // Only the existing one-digit intro timer is drawn here. Use the current canvas
+ // frame clock and shared original curve; never start another RAF or clock.
+ function paintCountdown(item:ReturnType<typeof layout>,color:string,y:number,alpha:number){
+  if(countdown===null||!item.rows.length||alpha<=0)return;
+  ctx.font=font(item.weight,item.size);ctx.fillStyle=color;
+  const at=x(template.lyrics.align),age=now-digitMotion.countdownStarted;
+  if(!digitMotion.countdownAnimated||age>=COUNTDOWN_ENTER_MS+COUNTDOWN_DELAY_MS){ctx.globalAlpha=alpha;ctx.fillText(String(countdown),at,y,width);return;}
+  const draw=(digit:number,phase:'enter'|'exit')=>{
+   const frame=sampleCountdownDigit(phase,age);if(frame.opacity<=0)return;
+   ctx.save();try{
+    ctx.globalAlpha=alpha*frame.opacity;
+    const cy=y+item.size*.625,dy=frame.offset*item.size;
+    ctx.translate(at*(1-frame.scale),cy*(1-frame.scale)+dy);ctx.scale(frame.scale,frame.scale);
+    if(typeof ctx.filter==='string'&&frame.blur>0)ctx.filter='blur('+Math.max(.067*item.size,.171*item.size-2.1)*frame.blur+'px)';
+    ctx.fillText(String(digit),at,y,width);
+   }finally{ctx.restore();}
+  };
+  if(digitMotion.countdownPrevious!==null)draw(digitMotion.countdownPrevious,'exit');draw(countdown,'enter');
+ }
  function singleLine(text:string,size:number,weight:number,color:string,align:CanvasTextAlign,y:number){
   ctx.font=font(weight,size);ctx.textAlign=align;ctx.textBaseline='top';ctx.fillStyle=color;
   const value=cached(labels,JSON.stringify([text,width,ctx.font]),()=>{let value=text.trim().replace(/\s+/gu,' ');if(ctx.measureText(value).width>width){const chars=Array.from(value);while(chars.length&&ctx.measureText(chars.join('')+'…').width>width)chars.pop();value=chars.join('')+'…';}return value;});
@@ -149,7 +171,7 @@ export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement
   const top=Math.max(headerEnd,(rows[0]?.y??bottom)-compactGap),shadeStart=Math.max(0,top-margin);
   const shade=ctx.createLinearGradient(0,shadeStart,0,bottom+margin);shade.addColorStop(0,'rgba(0,0,0,0)');shade.addColorStop(.35,'rgba(0,0,0,.32)');shade.addColorStop(1,'rgba(0,0,0,.6)');ctx.fillStyle=shade;ctx.fillRect(0,shadeStart,w,Math.max(0,h-shadeStart));
   ctx.save();ctx.beginPath();ctx.rect(0,headerEnd,w,Math.max(0,bottom-headerEnd+1));ctx.clip();ctx.textAlign=template.lyrics.align;ctx.textBaseline='top';ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=Math.max(2,unit*.008);
-  for(const row of rows){if(row.alpha<=0)continue;ctx.globalAlpha=row.alpha;ctx.font=font(row.item.weight,row.item.size);ctx.fillStyle=row.color;let y=row.y;for(const text of row.item.rows){ctx.fillText(text,x(template.lyrics.align),y,width);y+=row.item.size*lineSpacing;}}
+  for(const row of rows){if(row.alpha<=0)continue;if(row.i===-1){paintCountdown(row.item,row.color,row.y,row.alpha);continue;}ctx.globalAlpha=row.alpha;ctx.font=font(row.item.weight,row.item.size);ctx.fillStyle=row.color;let y=row.y;for(const text of row.item.rows){ctx.fillText(text,x(template.lyrics.align),y,width);y+=row.item.size*lineSpacing;}}
   ctx.restore();return true;
  }
  const height=(item:ReturnType<typeof layout>)=>item.rows.length*item.size*1.24;
@@ -187,7 +209,7 @@ export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement
   paint(incoming,blendColor(template.lyrics.nextColor,template.lyrics.currentColor,progress),center,lerp(template.lyrics.nextOpacity,1,progress));
   paint(nextLine,template.lyrics.nextColor,nextEnteringCenter,template.lyrics.nextOpacity*progress);
  }else{
-  if(countdownLine)paint(countdownLine,template.lyrics.currentColor,countdownCenter,1);
+  if(countdownLine){const fade=Math.min(1,Math.max(0,(countdownCenter-clipTop)/(activeSize*1.24)),Math.max(0,(clipBottom-countdownCenter)/(nextSize*1.24)));paintCountdown(countdownLine,template.lyrics.currentColor,countdownCenter-height(countdownLine)/2,fade);}
   paint(currentLine,index<0?template.lyrics.nextColor:template.lyrics.currentColor,activeCenter,1);
   paint(nextLine,template.lyrics.nextColor,nextCenter,template.lyrics.nextOpacity);
  }
