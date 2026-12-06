@@ -1,5 +1,11 @@
 import {test,expect} from '@playwright/test';
 import {mockApi} from './fixture';
+
+// These scenarios test resume/migration, not the CI machine's quota. Exercise
+// the existing 300 MB fallback with a browser that cannot supply an estimate.
+test.beforeEach(async({page})=>{
+ await page.addInitScript(()=>Object.defineProperty(navigator.storage,'estimate',{configurable:true,value:async()=>{throw new DOMException('Estimate unavailable','NotSupportedError')}}));
+});
 test('stem progress survives background interruption and resumes the byte range',async({page})=>{
  await page.addInitScript(()=>{
   const fetchOriginal=window.fetch.bind(window);let injected=false;
