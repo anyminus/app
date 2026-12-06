@@ -116,3 +116,7 @@ Full production Pages only: deploy the existing artifact, run the exact live HTM
 3. After live smoke and device acceptance, optionally set the strict socket-only rollout flag. If an announcement fails, rerun only the smoke job for an exact still-live artifact. Keep the canonical manifest for deployment verification. Panel, architecture and previews do not announce.
 
 The separate generation safety socket and order status safety checks are not changed by this release-only rollout. Cloudflare Pages mirror and Telegram hostname failover are separate: no hosting change until mirror artifact parity, CORS/storage/Telegram auth acceptance, an independent stable routing origin, and approved health policy are in place. A Cloudflare-hosted router alone is not independent during a Cloudflare outage.
+
+## Formal application release: two production deployments
+
+Each authorized formal App release must be deployed to both frontend hosts. First verify GitHub Actions, the GitHub Pages production version and smoke checks, and the published release tag. Then promote that exact reviewed source tree to the `cloudflare-pages` production branch, preserving branch history and concurrent changes; never mirror every `main` push automatically. Verify Cloudflare Pages production `version.json` (version and `originBuild`) and entry assets. Release delivery is not complete until both hosts are verified. This procedure does not change the Telegram URL or failover settings. Keep hosting and infrastructure details out of public product announcements.

@@ -82,6 +82,13 @@
 
 - Rework the rejected sliding tab animation using the owner's two recordings: a transient glass lens with two-axis shape recovery, translucent rim and clipped magnified glyphs, followed by the unchanged selected capsule. Preserve reduced motion and navigation; CI/device comparison pending.
 
+## 0.9.0 — sing it, record it, share it
+
+- Record vertical karaoke performances and choose starting sound settings for singing with or without headphones.
+- Send a performance as a playable video in compatible Telegram chats, or share it to personal Stories with Telegram Premium.
+- See the first lyric with an animated five-second intro countdown when the song allows it.
+- Read lyrics more comfortably on compact screens, return directly to Search from playback, and report quality issues from the player.
+
 ## 0.8.8 — automatic lyric synchronization
 
 - Broaden the eligible karaoke catalog with automatic timing preparation for songs with existing plain lyrics. Karaoke availability depends on completed timing preparation; lyrics transcription for songs without any text remains in development. Backend live coverage and device acceptance are not established by frontend CI.
