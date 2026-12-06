@@ -424,7 +424,7 @@ test('avatar encoding strips Safari EXIF, Photoshop and comment markers before u
 
 test('explicit admin access uses existing profile without changing ordinary deep links',()=>{assert.deepEqual(parseRoute('#/admin-access'),{page:'profile',id:''});assert.deepEqual(parseRoute('#/profile'),{page:'profile',id:''});assert.equal(parseRoute('#/admin-access/other').page,'home')});
 
-import {parseTrackedShareStart,trackedShareUrl,normalizePreparedShare,plainShareUrl} from '../src/shareReferral.mjs';
+import {isTrackedShareLaunch,parseTrackedShareStart,trackedShareUrl,normalizePreparedShare,plainShareUrl} from '../src/shareReferral.mjs';
 test('tracked sharing preserves public navigation and rejects noncanonical server links',()=>{
  const code='0123456789abcdef0123456789abcdef';
  const url=trackedShareUrl(code,'520');
@@ -778,4 +778,13 @@ test('automatic Web Audio watchdog detects a sustained stall in 480 ms without c
  const w=createOutputWatchdog();for(let n=0;n<=1600;n+=80)assert.equal(w.sample(n/1000,n,true,400),false);
  for(let n=1680;n<2080;n+=80)assert.equal(w.sample(1.6,n,true,400),false);
  assert.equal(w.sample(1.6,2080,true,400),true);
+});
+
+
+test('the single owner alias is accepted only for launch reporting',()=>{
+ assert.equal(isTrackedShareLaunch('1'),true);
+ for(const value of ['0','2','01','1_t_520','promo_v1',null])assert.equal(isTrackedShareLaunch(value),false);
+ assert.equal(parseTrackedShareStart('1'),null);
+ assert.equal(trackedShareUrl('1'),null);
+ assert.equal(isTrackedShareLaunch('sh1_0123456789abcdef0123456789abcdef'),true);
 });
