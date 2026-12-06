@@ -953,3 +953,57 @@ test('native Mini App video sharing prepares a video message for user confirmati
  await page.route(/^https:\/\/[^/]+\/v1\/recording-share\/prepare\?/,async r=>{const headers=cors(r.request());if(r.request().method()==='OPTIONS'){await r.fulfill({status:204,headers});return}await r.fulfill({status:503,json:{error:'telegram_media_unavailable'},headers})});
  await share.click();await expect(page.locator('.recording-result-status').filter({hasText:'(telegram_media_unavailable)'})).toBeVisible({timeout:15000});await expect(page.getByRole('button',{name:'Сохранить видео'})).toBeEnabled();expect(reported).toBe(1);
 });
+
+test('compact camera uses one visible lyric layer without relational CSS selectors',async({page})=>{
+ await page.setViewportSize({width:320,height:568});
+ await mockApi(page);
+ await page.goto('/');
+ await page.getByRole('button',{name:'Test song one',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:/Записать видео/}).click();
+ await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();
+ const player=page.locator('.karaoke-screen'),camera=page.getByLabel('Предпросмотр камеры'),live=page.locator('canvas.fullscreen-video-display'),exportCanvas=page.locator('canvas.video-overlay'),header=page.locator('.karaoke-header');
+ await expect(player).toHaveClass(/karaoke-capture-active/);
+ await expect(camera).toBeVisible();
+ // Emulate old WebKit dropping entire rules whose selector contains :has().
+ // Only touch same-origin CSS; the app uses local Vite assets.
+ const removed=await page.evaluate(()=>{
+  let count=0;
+  function strip(group:CSSStyleSheet|CSSGroupingRule){
+   for(let i=group.cssRules.length-1;i>=0;i--){
+    const rule=group.cssRules[i];
+    if(rule instanceof CSSStyleRule&&rule.selectorText.includes(':has(')){group.deleteRule(i);count++;}
+    else if(rule instanceof CSSGroupingRule)strip(rule);
+   }
+  }
+  for(const sheet of Array.from(document.styleSheets)){try{strip(sheet);}catch{/* cross-origin styles */}}
+  const root=document.documentElement;root.setAttribute('data-telegram-fullscreen','');root.style.setProperty('--am-tg-safe-top','20px');root.style.setProperty('--am-tg-content-top','44px');
+  return count;
+ });
+ expect(removed).toBeGreaterThan(0);
+ async function layers(){
+  await expect(page.locator('.karaoke-lyrics')).toBeHidden();
+  await expect(exportCanvas).toHaveCSS('visibility','hidden');
+  await expect(exportCanvas).toHaveCSS('opacity','0');
+  await expect(live).toBeVisible();
+  const a=(await camera.boundingBox())!,b=(await live.boundingBox())!;
+  expect(a.width).toBeGreaterThan(310);
+  expect(a.width/a.height).toBeCloseTo(9/16,2);
+  for(const key of ['x','y','width','height'] as const)expect(b[key]).toBeCloseTo(a[key],0);
+ }
+ await layers();
+ await expect.poll(async()=>(await header.boundingBox())!.y).toBeCloseTo(68,0);
+ // A notched phone must still reserve the full native strip.
+ await page.evaluate(()=>{const root=document.documentElement;root.style.setProperty('--am-tg-safe-top','54px');root.style.setProperty('--am-tg-content-top','48px')});
+ await expect.poll(async()=>(await header.boundingBox())!.y).toBeCloseTo(106,0);
+ await page.evaluate(()=>{const root=document.documentElement;root.style.setProperty('--am-tg-safe-top','20px');root.style.setProperty('--am-tg-content-top','44px')});
+ await page.getByRole('button',{name:'Начать запись',exact:true}).click();
+ await expect(page.getByText('● REC',{exact:true})).toBeVisible();
+ await layers();
+ await page.waitForTimeout(1100);
+ await page.getByRole('button',{name:'Остановить',exact:true}).click();
+ const save=page.getByRole('link',{name:'Сохранить видео'});
+ await expect(save).toBeVisible();
+ expect(await page.evaluate(async href=>(await (await fetch(href!)).blob()).size,await save.getAttribute('href'))).toBeGreaterThan(1000);
+ await expect(player).not.toHaveClass(/karaoke-capture-active/);
+});

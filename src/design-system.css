@@ -335,7 +335,7 @@ html,body{overscroll-behavior-y:none}
 .ds-text-scale-setting select{min-height:var(--am-touch);max-width:45%;min-width:72px;color:var(--text);background:var(--raised);border:1px solid var(--border);border-radius:var(--am-radius-md);padding:var(--am-space-2)}
 .ds-text-scale-setting>span,.ds-settings-copy,.ds-settings-value,.ds-profile-heading h1,.ds-playlist-summary h1,.ds-song-detail .detail-title h1,.karaoke-end-artist-name{overflow-wrap:anywhere;min-width:0}
 .ds-capture-action,.video-result-actions>button,.video-result-actions>a,.video-stem-row a,.video-stem-row button,.video-effects-reset,.smart-mastering-progress button{min-height:var(--am-touch);padding-inline:var(--am-space-2);border-radius:var(--am-radius-md)}
-.video-karaoke .video-result-actions>button,.video-karaoke .video-result-actions>a,.karaoke-screen:has(.video-capture-panel) .video-capture-actions>button,.karaoke-top:has(.video-capture-panel) .video-capture-actions>button{min-height:var(--am-touch);padding-inline:var(--am-space-2)}
+.video-karaoke .video-result-actions>button,.video-karaoke .video-result-actions>a,.karaoke-screen.karaoke-capture-active .video-capture-actions>button,.karaoke-capture-active .karaoke-top .video-capture-actions>button{min-height:var(--am-touch);padding-inline:var(--am-space-2)}
 .video-stem-row{grid-template-columns:minmax(64px,.7fr) minmax(0,1.5fr) var(--am-touch);min-height:var(--am-touch)}
 .video-result-viewer header button,.audio-settings-v2 .video-sync-heading button,.video-sync-settings .video-sync-heading button,.ds-dialog-heading>button{min-width:var(--am-touch);min-height:var(--am-touch)}
 .video-sync-settings .video-sync-modes button,.video-sync-settings .video-sync-presets button{min-height:var(--am-touch);padding-inline:var(--am-space-2)}
