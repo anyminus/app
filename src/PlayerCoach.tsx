@@ -23,6 +23,12 @@ const STEPS=[
     "message": "Нажмите на строку, чтобы перейти к ней. Цифры показывают время до начала пения или следующего куплета."
   },
   {
+    "id": "quality",
+    "selector": ".karaoke-report-action",
+    "title": "Сообщить о проблеме караоке",
+    "message": "Нажмите на треугольник, если заметили ошибку в тексте, синхронизации или звуке. Оцените караоке и отправьте отзыв в поддержку."
+  },
+  {
     "id": "transport",
     "selector": ".play-main",
     "title": "Управление воспроизведением",
@@ -63,7 +69,7 @@ export function PlayerCoach({hasCover,timed,pitchAvailable,mixerExpanded,onMixer
  useLayoutEffect(()=>{onMixer(mixer);return()=>onMixer(false)},[mixer,onMixer]);
  function start(){
   const root=host.current?.closest('.karaoke-screen');
-  const items=STEPS.filter(s=>s.id==='cover'?hasCover:s.id==='lyrics'?timed:s.id==='pitch'?pitchAvailable:s.id==='video'?!!root?.querySelector('.video-karaoke-trigger:not(:disabled)'):true);
+  const items=STEPS.filter(s=>s.id==='cover'?hasCover:s.id==='lyrics'?timed:s.id==='pitch'?pitchAvailable:s.id==='video'||s.id==='quality'?!!root?.querySelector(s.selector+':not(:disabled)'):true);
   setIndex(0);setTour(items);
  }
  function close(){setTour([]);setIndex(0);requestAnimationFrame(()=>help.current?.focus({preventScroll:true}))}

@@ -20,6 +20,7 @@ export function KaraokeFeedback({trackId,pairId,title,artist,getPosition,getToke
  useLayoutEffect(()=>{
   if(open&&sent&&!busy)successFooter.current?.querySelector<HTMLButtonElement>('button')?.focus({preventScroll:true});
  },[open,sent,busy]);
+ const showReasons=rating>0&&rating<5;
  const label=t('Сообщить о проблеме караоке');
  function show(){if(!getToken()){onLogin();return}const at=getPosition();if(!pending.current)setPosition(Number.isFinite(at)?Math.max(0,Math.round(at)):null);setOpen(true)}
  function edited(){pending.current=null;setError('')}
@@ -27,7 +28,7 @@ export function KaraokeFeedback({trackId,pairId,title,artist,getPosition,getToke
  async function submit(){
   if(flight.current||rating<1||sent)return;
   const token=getToken();if(!token){onLogin();return}
-  const body=pending.current??{trackId,pairId,idempotencyKey:crypto.randomUUID(),rating,reasons:[...reasons],comment:comment.trim(),positionMs:includePosition?position:null};
+  const body=pending.current??{trackId,pairId,idempotencyKey:crypto.randomUUID(),rating,reasons:showReasons?[...reasons]:[],comment:comment.trim(),positionMs:includePosition?position:null};
   pending.current=body;
   const c=new AbortController();flight.current=c;setBusy(true);setError('');
   try{
@@ -43,7 +44,7 @@ export function KaraokeFeedback({trackId,pairId,title,artist,getPosition,getToke
   }finally{if(flight.current===c){flight.current=null;if(!c.signal.aborted)setBusy(false)}}
  }
  return <>
-  <IconButton className="karaoke-report-action" label={label} onClick={show}><TriangleAlert size={20} aria-hidden="true"/></IconButton>
+  <IconButton className="karaoke-report-action" label={label} onClick={show}><TriangleAlert size={21} aria-hidden="true"/></IconButton>
   {open&&<BottomSheet label={label} onClose={close} onSubmit={e=>{e.preventDefault();void submit()}}>
    <div className="karaoke-feedback-sheet">
     <div className="ds-dialog-heading"><strong>{keepUiWords(t('Качество караоке'))}</strong></div>
@@ -53,13 +54,19 @@ export function KaraokeFeedback({trackId,pairId,title,artist,getPosition,getToke
      <div className="karaoke-feedback-footer" ref={successFooter}><Button onClick={close}>{t('Закрыть')}</Button></div>
     </>:<>
      <div className="karaoke-feedback-scroll">
+      <div className="karaoke-feedback-rating-group">
       <fieldset className="karaoke-feedback-rating" disabled={busy}><legend>{t('Оцените качество караоке')}</legend>
-       <div className="karaoke-feedback-stars">{[1,2,3,4,5].map(n=><label key={n} className={rating>=n?'is-filled':''}><input type="radio" name="karaoke-support-rating" aria-label={n+' ★'} checked={rating===n} onChange={()=>{edited();setRating(n)}}/><Star size={30} strokeWidth={1.7} fill={rating>=n?'currentColor':'none'} aria-hidden="true"/></label>)}</div>
+       <div className="karaoke-feedback-stars">{[1,2,3,4,5].map(n=><label key={n} className={rating>=n?'is-filled':''}><input type="radio" name="karaoke-support-rating" aria-label={n+' ★'} checked={rating===n} onChange={()=>{edited();setRating(n);if(n===5)setReasons([])}}/><Star size={30} strokeWidth={1.7} fill={rating>=n?'currentColor':'none'} aria-hidden="true"/></label>)}</div>
        <p className="metadata" aria-live="polite">{t(rating?ratings[rating-1]!:'Выберите оценку')}</p>
       </fieldset>
-      <fieldset className="karaoke-feedback-reasons" disabled={busy}><legend>{t('Что нужно исправить?')}</legend>
+      <div className={'karaoke-feedback-reasons-wrap'+(showReasons?' is-visible':'')} aria-hidden={!showReasons}>
+       <div className="karaoke-feedback-reasons-inner">
+      <fieldset className="karaoke-feedback-reasons" disabled={busy||!showReasons}><legend>{t('Что нужно исправить?')}</legend>
        <div className="karaoke-feedback-chips">{reasonsList.map(([key,name,short])=><label key={key} className={reasons.includes(key)?'is-selected':''}><input type="checkbox" aria-label={t(name)} checked={reasons.includes(key)} onChange={e=>{edited();setReasons(old=>e.target.checked?[...old,key]:old.filter(x=>x!==key))}}/>{reasons.includes(key)&&<Check size={15} aria-hidden="true"/>}<span>{t(short??name)}</span></label>)}</div>
       </fieldset>
+       </div>
+      </div>
+      </div>
       <div className="karaoke-feedback-options">
        <button type="button" className="karaoke-feedback-option" aria-expanded={commentOpen} aria-controls="karaoke-feedback-comment" disabled={busy} onClick={()=>setCommentOpen(v=>!v)}><Plus size={20} aria-hidden="true"/><span>{t('Добавить комментарий')}</span><ChevronRight size={18} aria-hidden="true" className={commentOpen?'is-expanded':''}/></button>
        <div id="karaoke-feedback-comment" hidden={!commentOpen}><textarea aria-label={t('Комментарий')} maxLength={1000} disabled={busy} rows={2} value={comment} onChange={e=>{edited();setComment(e.target.value)}}/></div>

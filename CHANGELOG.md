@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Apply the Transitions.dev Number pop-in digit transition to existing karaoke player countdowns and live/recorded canvas intro digits, preserving lyric timing, paused/seek states and reduced-motion support.
+
+- Align player onboarding and karaoke quality feedback vertically at the upper right of the lyrics, with matching transparent accent icons and accessible touch targets. Explain the quality-report triangle in the guided tour in all five languages.
+
 - Keep karaoke player onboarding below modal dialogs, including the quality report, and restore help after dismissal. Preserve older WebKit stacking fallback.
 
 - Fit karaoke lyrics to compact portrait screens such as iPhone SE with safe wrapping and spacing. Keep standard typography on larger screens and preserve playback and tap-to-seek.
