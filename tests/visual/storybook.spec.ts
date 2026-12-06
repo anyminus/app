@@ -61,7 +61,28 @@ for(const name of stories)test('Storybook '+name,async({page})=>{
  for(const button of await actionButtons.all()){if(await button.isVisible()){const inset=await button.evaluate(el=>{const s=getComputedStyle(el);return [parseFloat(s.paddingLeft),parseFloat(s.paddingRight)]});expect(inset[0],name+' left button padding').toBeGreaterThanOrEqual(12);expect(inset[1],name+' right button padding').toBeGreaterThanOrEqual(12);expect(inset[0],name+' symmetric button padding').toBeCloseTo(inset[1],1)}}
 
  if(name==='SongFinishedWithShare'){await expect(page.locator('.karaoke-end-share')).toBeVisible();await expect(page.locator('.karaoke-end-panel').getByRole('button')).toHaveCount(4);}
- if(sharingStories.includes(name)){
+ if(name.startsWith('PersonalRecording')){
+  const result=page.getByRole('region',{name:'Видео готово!'});
+  await expect(result.getByRole('heading',{name:'Видео готово!'})).toBeVisible();
+  await expect(result.locator('video[aria-label="Записанное видео"]')).toBeVisible();
+  await expect(result.getByRole('button',{name:'Сохранить видео',exact:true})).toBeVisible();
+  await expect(result.getByRole('button',{name:'Поделиться',exact:true})).toBeVisible();
+  await expect(result.getByRole('button',{name:'Технические параметры записи',exact:true})).toHaveCount(name==='PersonalRecordingResultAdmin'?1:0);
+  await expect(page.getByRole('dialog',{name:'Поделиться приложением'})).toHaveCount(0);
+  if(name==='PersonalRecordingTransfer'){
+   await expect(result.getByRole('progressbar',{name:'Загружаем видео…'})).toHaveAttribute('value','68');
+   await expect(result.getByRole('button',{name:'Отменить передачу',exact:true})).toBeVisible();
+  }else{
+   const publish=result.getByRole('button',{name:'Опубликовать в Stories',exact:true});
+   await expect(publish).toBeVisible();
+   if(name==='PersonalRecordingWithoutPremium'){
+    await expect(publish).toBeDisabled();
+    await expect(result.getByRole('link',{name:'Telegram Premium'})).toHaveAttribute('href','tg://premium_offer');
+   }else await expect(publish).toBeEnabled();
+   if(name==='PersonalRecordingWaitingForTelegram')await expect(result.getByText('Открываем Stories в Telegram…',{exact:true})).toBeVisible();
+  }
+ }
+ if(name.startsWith('ShareInvite')){
   const dialog=page.getByRole('dialog',{name:'Поделиться приложением'});
   if(name==='ShareInviteHomeEntry'){await page.getByRole('button',{name:'Поделиться приложением',exact:true}).first().click();await expect(dialog.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue(/^https:\/\/t\.me\/anyminusbot\?startapp=sh1_/);await dialog.getByRole('button',{name:'Закрыть',exact:true}).click();await expect(dialog).toHaveCount(0);}
   else if(name==='ShareInviteVideoEntry'||name==='ShareInviteVideoEntryLight'){const invite=page.getByRole('button',{name:'Поделиться песней',exact:true});await expect(invite).toBeVisible();await invite.click();await expect(dialog.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue('https://t.me/anyminusbot?startapp=sh1_0123456789abcdef0123456789abcdef_t_520');await dialog.getByRole('button',{name:'Закрыть',exact:true}).click();await expect(dialog).toHaveCount(0);await expect(invite).toBeVisible();}
