@@ -17,9 +17,10 @@ export class RemoteAudio {
  private readonly outputMode=readAudioOutputMode();private profile:'normal'='normal';
  private routeCompatibility=false;
  get autoRouteCompatibility(){return this.outputMode==='auto'&&this.routeCompatibility;}
+ get automaticRouteMonitoring(){return this.outputMode==='auto'&&!this.nativeActive&&!this.capturing&&!this.nativeCapture}
  async applyAutoCarPlay(enabled:boolean){
   if(this.outputMode!=='auto'||this.capturing||this.nativeCapture||this.buffers.length!==2||this.routeCompatibility===enabled)return;
-  const resume=this.playing;this.pause();this.starting=null;this.routeCompatibility=enabled;this.profile='normal';
+  const resume=this.playing||(enabled&&this.interrupted);this.pause();this.starting=null;this.routeCompatibility=enabled;this.profile='normal';
   if(!enabled){this.native?.dispose();this.native=null;this.rebuildOutput();}
   if(resume)await this.play(true);
  }

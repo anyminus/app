@@ -12,8 +12,8 @@ export function clearRouteLog(){entries=[];last=null;try{localStorage.removeItem
 export function routeReport(){return JSON.stringify({schema:1,version:__ANYMINUS_VERSION__,samples:readLog()},null,2)}
 export function noteDeviceChange(){lastDeviceChange=Date.now();add({kind:'devicechange'})}
 export async function outputEvidence(){try{const d=await navigator.mediaDevices?.enumerateDevices?.();const outputs=d?.filter(x=>x.kind==='audiooutput');return {outputCount:outputs?.length??null,outputLabelsVisible:!!outputs?.some(x=>x.label.trim()),carPlayLabel:!!outputs?.some(x=>/\bcar\s*play\b/i.test(x.label))}}catch{return {outputCount:null,outputLabelsVisible:false,carPlayLabel:false}}}
-export function observeRoute(sample:AudioRouteSample,devices:{outputCount:number|null;outputLabelsVisible:boolean;carPlayLabel:boolean},clockRatio:number|null){
- const value:Sample={...sample,...devices,deviceChanged:Date.now()-lastDeviceChange<15000,clockRatio};last=value;add({kind:'sample',sample:value});return value;
+export function observeRoute(sample:AudioRouteSample,devices:{outputCount:number|null;outputLabelsVisible:boolean;carPlayLabel:boolean},clockRatio:number|null,log=true){
+ const value:Sample={...sample,...devices,deviceChanged:Date.now()-lastDeviceChange<15000,clockRatio};last=value;if(log)add({kind:'sample',sample:value});return value;
 }
 export function noteAutoRoute(reason:string,enabled:boolean){add({kind:'auto-route',reason,answer:enabled,...(last?{sample:last}:{})})}
 export function markStutter(){add({kind:'audible-stutter',...(last?{sample:last}:{})})}

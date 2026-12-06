@@ -277,7 +277,7 @@ test('silent CarPlay routing requires sustained evidence and never treats hidden
  const d=createAutoRouteDetector();
  assert.equal(d.sample(s,0),null);
  assert.equal(d.sample({...s,carPlayLabel:true,outputLabelsVisible:true},2000),null);
- assert.equal(d.sample({...s,carPlayLabel:true,outputLabelsVisible:true},4000),'carplay-output-name');
+ assert.equal(d.sample({...s,carPlayLabel:true,outputLabelsVisible:true},2250),'carplay-output-name');
  const native={...s,native:true,contextState:'closed',outputMs:null};
  for(let t=6000;t<=12000;t+=2000)assert.equal(d.sample(native,t),null);
  const absent={...native,outputLabelsVisible:true};
@@ -285,16 +285,16 @@ test('silent CarPlay routing requires sustained evidence and never treats hidden
  assert.equal(d.sample(absent,18000),'carplay-output-name-lost');
  const high={...s,outputMs:1614};d.reset();
  assert.equal(d.sample(high,20000),null);assert.equal(d.sample(high,20100),null);
- assert.equal(d.sample(high,22000),null);assert.equal(d.sample(high,24000),'high-output-latency');
+ assert.equal(d.sample(high,20250),'high-output-latency');
  for(let t=26000;t<=32000;t+=2000)assert.equal(d.sample(native,t),null);
  assert.equal(d.sample({...high,mode:'standard'},34000),null);
 });
 
 test('auto uses native for sustained voice-rate playback or slow clock even without device labels',()=>{
  const d=createAutoRouteDetector(),s={mode:'auto',native:false,contextState:'running',playing:true,session:'playback',sampleRate:24000,outputMs:152,carPlayLabel:false,outputLabelsVisible:false,clockRatio:1};
- assert.equal(d.sample(s,0),null);assert.equal(d.sample(s,2000),null);assert.equal(d.sample(s,4000),'degraded-playback-rate');
+ assert.equal(d.sample(s,0),null);assert.equal(d.sample(s,250),null);assert.equal(d.sample(s,500),'degraded-playback-rate');
  d.reset();const slow={...s,sampleRate:48000,outputMs:15,clockRatio:.5};
- assert.equal(d.sample(slow,0),null);assert.equal(d.sample(slow,2000),null);assert.equal(d.sample(slow,4000),'slow-playback-clock');
+ assert.equal(d.sample(slow,0),null);assert.equal(d.sample(slow,250),null);assert.equal(d.sample(slow,500),'slow-playback-clock');
  d.reset();const normal={...slow,clockRatio:1};for(let i=0;i<8;i++)assert.equal(d.sample(normal,i*2000),null);
 });
 
@@ -755,3 +755,27 @@ test('legacy AbortSignal timeout aborts with TimeoutError',async()=>{const legac
 test('legacy AbortSignal any preserves first abort and handles already aborted signals',()=>{const legacy={};installAbortSignalCompat(legacy);const a=new AbortController(),b=new AbortController();const combined=legacy.any([a.signal,b.signal,a.signal]);assert.equal(combined.aborted,false);b.abort(new DOMException('cancelled','AbortError'));assert.equal(combined.reason,b.signal.reason);a.abort();assert.equal(combined.reason,b.signal.reason);assert.equal(legacy.any([b.signal,a.signal]).reason,b.signal.reason);assert.equal(legacy.any([]).aborted,false)});
 test('native AbortSignal methods are kept unchanged and installation is idempotent',()=>{const timeout=()=>{},any=()=>{};const modern={timeout,any};installAbortSignalCompat(modern);assert.equal(modern.timeout,timeout);assert.equal(modern.any,any);const legacy={};installAbortSignalCompat(legacy);const first=legacy.timeout;installAbortSignalCompat(legacy);assert.equal(legacy.timeout,first)});
 test('legacy combined signal retains timeout and user cancellation',async()=>{const legacy={};installAbortSignalCompat(legacy);const controller=new AbortController();const signal=legacy.any([controller.signal,legacy.timeout(5)]);await new Promise(resolve=>signal.addEventListener('abort',resolve,{once:true}));assert.equal(signal.reason.name,'TimeoutError');const cancel=new AbortController();const other=legacy.any([cancel.signal,legacy.timeout(5)]);cancel.abort();assert.equal(other.reason.name,'AbortError')});
+
+test('live route changes recover quickly without treating generic interruption or cached labels as new evidence',()=>{
+ const d=createAutoRouteDetector(),normal={mode:'auto',native:false,contextState:'running',playing:true,outputMs:15,carPlayLabel:false,outputLabelsVisible:false,clockRatio:1};
+ for(let t=0;t<2000;t+=250)assert.equal(d.sample(normal,t),null);
+ const high={...normal,outputMs:1614};
+ assert.equal(d.sample(high,2000),null);assert.equal(d.sample(normal,2250),null);
+ assert.equal(d.sample(high,2500),null);assert.equal(d.sample(high,2750),'high-output-latency');
+ d.reset();const interrupted={...high,interrupted:true,contextState:'interrupted'};
+ for(let t=0;t<=1000;t+=250)assert.equal(d.sample(interrupted,t),null);
+ assert.equal(d.sample({...interrupted,recentDeviceChange:true},1250),null);
+ assert.equal(d.sample({...interrupted,recentDeviceChange:true},1500),'high-output-latency');
+ d.reset();const named={...normal,carPlayLabel:true,outputLabelsVisible:true,deviceRevision:1};
+ assert.equal(d.sample(named,0),null);assert.equal(d.sample(named,250),'carplay-output-name');
+ const absent={...normal,native:true,contextState:'closed',outputLabelsVisible:true,deviceRevision:2};
+ for(let t=500;t<=2000;t+=250)assert.equal(d.sample(absent,t),null);
+ assert.equal(d.sample({...absent,deviceRevision:3},2250),null);assert.equal(d.sample({...absent,deviceRevision:4},2500),'carplay-output-name-lost');
+ d.reset();assert.equal(d.sample(high,0),null);d.suspend();assert.equal(d.sample(high,250),null);
+ assert.equal(d.sample({...high,mode:'standard'},500),null);
+});
+test('automatic Web Audio watchdog detects a sustained stall in 480 ms without changing native tolerance',()=>{
+ const w=createOutputWatchdog();for(let n=0;n<=1600;n+=80)assert.equal(w.sample(n/1000,n,true,400),false);
+ for(let n=1680;n<2080;n+=80)assert.equal(w.sample(1.6,n,true,400),false);
+ assert.equal(w.sample(1.6,2080,true,400),true);
+});
