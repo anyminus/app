@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Close informational release and karaoke-ready notices by swiping up, and confirmed feedback/edit receipts by swiping down. Shared grip retains keyboard and assistive activation; explicit actions and form controls stay intact.
+
 - Apply the Transitions.dev Number pop-in digit transition to existing karaoke player countdowns and live/recorded canvas intro digits, preserving lyric timing, paused/seek states and reduced-motion support.
 
 - Align player onboarding and karaoke quality feedback vertically at the upper right of the lyrics, with matching transparent accent icons and accessible touch targets. Explain the quality-report triangle in the guided tour in all five languages.

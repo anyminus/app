@@ -38,7 +38,8 @@ test('ordinary synced song can report karaoke to the support bot with explicit c
  await expect(report.getByRole('status')).toHaveText('Спасибо за обратную связь! Служба поддержки обязательно проверит информацию.');
  await expect(report).not.toContainText('#42');
  await expect(report.locator('.ds-dialog-heading button')).toHaveCount(0);
- const close=report.locator('.karaoke-feedback-footer').getByRole('button',{name:'Закрыть',exact:true});
+ await expect(report.locator('.karaoke-feedback-footer')).toHaveCount(0);
+ const close=report.getByRole('button',{name:'Закрыть',exact:true});await expect(close).toHaveClass('ds-dismiss-handle');
  await expect(close).toBeInViewport();
  await expect(close).toBeFocused();
  await page.keyboard.press('Tab');await expect(close).toBeFocused();
@@ -156,6 +157,9 @@ for(const reducedMotion of ['no-preference','reduce'] as const)test('karaoke rea
  await report.getByRole('button',{name:'Отправить в поддержку',exact:true}).click();
  await expect(report.getByRole('status')).toHaveText('Спасибо за обратную связь! Служба поддержки обязательно проверит информацию.');
  expect(posts).toBe(1);
- await report.getByRole('button',{name:'Закрыть',exact:true}).click();await entry.click();
+ const handle=report.getByRole('button',{name:'Закрыть',exact:true});await expect(handle).toHaveClass('ds-dismiss-handle');
+ const b=(await handle.boundingBox())!,x=b.x+b.width/2,y=b.y+b.height/2;
+ await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x,y-24,{steps:4});await page.mouse.up();await expect(report).toBeVisible();
+ await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x,y+100,{steps:8});await page.mouse.up();await expect(report).toHaveCount(0);await expect(entry).toBeFocused();await entry.click();
  await expect(wrap).toBeHidden();await expect(fieldset).toHaveAttribute('disabled','');await expect(fieldset.locator('input[type=checkbox]').first()).toBeDisabled();
 });
