@@ -16,6 +16,12 @@
 .karaoke-feedback-scroll legend{font-size:var(--am-font-body);font-weight:650;margin-bottom:var(--am-space-1)}
 .karaoke-feedback-rating{text-align:center;padding-bottom:var(--am-space-2)!important;border-bottom:1px solid var(--border)!important}
 .karaoke-feedback-rating legend{text-align:start}
+.karaoke-feedback-rating-group{display:grid;min-width:0}
+.karaoke-feedback-reasons-wrap{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;pointer-events:none;transition:grid-template-rows 220ms ease,opacity 180ms ease,visibility 0s linear 220ms}
+.karaoke-feedback-reasons-wrap.is-visible{grid-template-rows:1fr;opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s}
+.karaoke-feedback-reasons-inner{min-height:0;min-width:0;overflow:hidden}
+.karaoke-feedback-reasons-inner>.karaoke-feedback-reasons{margin-top:var(--am-space-3)}
+@media(prefers-reduced-motion:reduce){.karaoke-feedback-reasons-wrap{transition:none}}
 .karaoke-feedback-stars{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));max-width:300px;margin:auto}
 .karaoke-feedback-stars label,.karaoke-feedback-chips label{position:relative;cursor:pointer;min-height:var(--am-touch);display:flex;align-items:center;justify-content:center;touch-action:manipulation}
 .karaoke-feedback-stars input,.karaoke-feedback-chips input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}

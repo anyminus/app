@@ -119,3 +119,43 @@ test('player tour explains the quality report at the triangle without submitting
  await expect(coach).toBeVisible();await entry.click();
  await expect(page.getByRole('dialog',{name:'Сообщить о проблеме караоке',exact:true})).toBeVisible();
 });
+
+for(const reducedMotion of ['no-preference','reduce'] as const)test('karaoke reasons follow the rating and never leak into five-star feedback ('+reducedMotion+')',async({page})=>{
+ await page.emulateMedia({reducedMotion});
+ await mockApi(page,'accepted');let posts=0;
+ await page.route(/\/demo\/karaoke\/feedback$/,async route=>{
+  const req=route.request();
+  const headers={'Access-Control-Allow-Origin':req.headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'authorization, content-type','Access-Control-Allow-Methods':'POST, OPTIONS'};
+  if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
+  posts++;expect(req.postDataJSON()).toMatchObject({trackId:'101',pairId:pair,rating:5,reasons:[],comment:'Excellent',positionMs:null});
+  return route.fulfill({headers,json:{accepted:true,number:42}});
+ });
+ await page.setViewportSize({width:320,height:844});await page.goto('/#/track/101');
+ const entry=page.locator('.karaoke-screen').getByRole('button',{name:'Сообщить о проблеме караоке',exact:true});
+ await entry.click();
+ const report=page.getByRole('dialog',{name:'Сообщить о проблеме караоке',exact:true});
+ const wrap=report.locator('.karaoke-feedback-reasons-wrap'),fieldset=wrap.locator('fieldset');
+ const reason=report.getByRole('checkbox',{name:'Текст отстаёт от музыки',exact:true});
+ const selectRating=(n:number)=>report.getByRole('radio',{name:n+' ★',exact:true}).check();
+ await expect(wrap).toBeHidden();await expect(wrap).toHaveAttribute('aria-hidden','true');
+ await expect(fieldset).toBeDisabled();await expect(reason).toHaveCount(0);
+ await expect.poll(()=>wrap.evaluate(el=>el.getBoundingClientRect().height)).toBe(0);
+ await expect(report.getByRole('button',{name:'Отправить в поддержку',exact:true})).toBeDisabled();
+ await selectRating(5);await expect(wrap).toBeHidden();
+ await expect(report.getByRole('button',{name:'Отправить в поддержку',exact:true})).toBeEnabled();
+ for(const n of [1,2,3,4]){await selectRating(n);await expect(wrap).toBeVisible();await expect(wrap).toHaveAttribute('aria-hidden','false');await expect(reason).toBeEnabled()}
+ await expect.poll(()=>wrap.evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThan(0);
+ const duration=await wrap.evaluate(el=>getComputedStyle(el).transitionDuration);
+ expect(reducedMotion==='reduce'?duration.split(',').every(x=>parseFloat(x)===0):duration.split(',').some(x=>parseFloat(x)>0)).toBe(true);
+ await reason.check();await selectRating(5);await expect(wrap).toHaveAttribute('aria-hidden','true');await expect(fieldset).toBeDisabled();await expect(wrap).toBeHidden();
+ await expect.poll(()=>wrap.evaluate(el=>el.getBoundingClientRect().height)).toBe(0);
+ await selectRating(2);await expect(reason).not.toBeChecked();
+ await reason.check();await selectRating(5);await expect(wrap).toBeHidden();
+ await report.getByRole('button',{name:'Добавить комментарий'}).click();
+ await report.getByRole('textbox',{name:'Комментарий'}).fill('Excellent');
+ await report.getByRole('button',{name:'Отправить в поддержку',exact:true}).click();
+ await expect(report.getByRole('status')).toHaveText('Спасибо за обратную связь! Служба поддержки обязательно проверит информацию.');
+ expect(posts).toBe(1);
+ await report.getByRole('button',{name:'Закрыть',exact:true}).click();await entry.click();
+ await expect(wrap).toBeHidden();await expect(fieldset).toBeDisabled();
+});
