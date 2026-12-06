@@ -1,7 +1,6 @@
 import {HomeCatalogEnd} from './HomeCatalogEnd';
 import {keepTitleWords} from './titleTypography.mjs';
 import {appShareUrl,miniAppShareUrl,openSupportChat} from './miniAppLinks.mjs';
-import {songShareLink} from './shareReferral.mjs';
 import {ShareLinkField} from './ShareLinkField';
 import {parseShareNavigation,encodeSharePlaylist} from './share-navigation.mjs';
 import {AppShareSheet,ShareInviteActions,SongSpotlightPreview,type SharePlacement} from './AppShareSheet';
@@ -313,7 +312,7 @@ function AppContent({telegram,query,setQuery,restoreNavigation}:{restoreNavigati
  function shareTrack(t:Track,settings?:PlaybackSettings,time?:number){setIncludePlayback(false);setIncludeTime(false);const playback=validateSharedPlayback(settings??readSongPlayback(t.id,rememberSongPlayback,null,storage));setShare({type:'track',id:t.id,title:t.title,subtitle:t.artist,color:t.color,artworkUrl:t.artworkUrl,playback:playback??undefined,time:validateSharedTime(time)??undefined})}
  function shareArtist(artist:string){setIncludePlayback(false);setIncludeTime(false);setShare({type:'artist',id:artist,authorId:route.author_id??artistPopular.artistId??undefined,title:artist,subtitle:trUi('Артист'),color:'#7961bd'})}
  function directLinkFor(e:Entity){const path=e.type==='artist'?artistPath(e.id,e.authorId):sharedTrackPath(e.id,includePlayback?e.playback:null,includeTime?e.time:null);const allowed=appShareUrl(path,telegram.mode,location.href);return e.type==='track'&&allowed?miniAppShareUrl(path):allowed}
- function linkFor(e:Entity){const direct=directLinkFor(e);return e.type==='track'?songShareLink(direct):direct}
+ function linkFor(e:Entity){return directLinkFor(e)}
  const shareUrl=share?linkFor(share):null;
  const directShareUrl=share?directLinkFor(share):null;
  const shareNavigation=directShareUrl&&telegram.mode==='mini'?new URL(directShareUrl).searchParams.get('startapp'):null;

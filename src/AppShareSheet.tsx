@@ -4,7 +4,7 @@ import {AppBrandIcon,BottomSheet,Button,IconButton} from './design-system';
 import {Artwork} from './components';
 import {ShareLinkField} from './ShareLinkField';
 import {api} from './catalog';
-import {nativeShareClient,normalizePreparedShare,plainShareUrl,songShareLink,supportsPreparedShare,supportsStoryShare,requestStoryEditor,canShareVideoLink} from './shareReferral.mjs';
+import {nativeShareClient,normalizePreparedShare,plainShareUrl,supportsPreparedShare,supportsStoryShare,requestStoryEditor,canShareVideoLink} from './shareReferral.mjs';
 import {t as trUi} from './i18n.mjs';
 
 export type SharePlacement='home'|'profile'|'track'|'song_end'|'video_result'|'artist'|'track_settings'|'playlist';
@@ -51,8 +51,7 @@ export function ShareInviteActions({placement,locale,token,mode,trackId=null,nav
   controller.signal.addEventListener('abort',expired,{once:true});
   return()=>{clearTimeout(timeout);controller.signal.removeEventListener('abort',expired);controller.abort()};
  },[token,placement,locale,trackId,navigation,prepare,retry]);
- const directUrl=prepared?.url??plainShareUrl(trackId,navigation);
- const url=songShareLink(directUrl)??directUrl;
+ const url=prepared?.url??plainShareUrl(trackId,navigation);
  const videoLink=!!file&&canShareVideoLink(navigator,file,url);
  const storyMediaUrl=mode==='mini'?prepared?.storyMediaUrl:null;
  const storyAvailable=!!storyMediaUrl&&supportsStoryShare(nativeShareClient(),storyMediaUrl);
@@ -105,7 +104,7 @@ export function ShareInviteActions({placement,locale,token,mode,trackId=null,nav
  }
  function story(){
   if(!storyMediaUrl||busy||inSend.current)return;
-  if(requestStoryEditor(nativeShareClient(),storyMediaUrl,directUrl)){notify(trUi('Запрошено открытие редактора истории. Публикация не подтверждена.'));onDone()}
+  if(requestStoryEditor(nativeShareClient(),storyMediaUrl,url)){notify(trUi('Запрошено открытие редактора истории. Публикация не подтверждена.'));onDone()}
   else notify(trUi('Редактор истории недоступен.'));
  }
  return <>

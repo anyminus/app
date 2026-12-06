@@ -424,7 +424,7 @@ test('avatar encoding strips Safari EXIF, Photoshop and comment markers before u
 
 test('explicit admin access uses existing profile without changing ordinary deep links',()=>{assert.deepEqual(parseRoute('#/admin-access'),{page:'profile',id:''});assert.deepEqual(parseRoute('#/profile'),{page:'profile',id:''});assert.equal(parseRoute('#/admin-access/other').page,'home')});
 
-import {parseTrackedShareStart,trackedShareUrl,normalizePreparedShare,plainShareUrl,songShareLink} from '../src/shareReferral.mjs';
+import {parseTrackedShareStart,trackedShareUrl,normalizePreparedShare,plainShareUrl} from '../src/shareReferral.mjs';
 test('tracked sharing preserves public navigation and rejects noncanonical server links',()=>{
  const code='0123456789abcdef0123456789abcdef';
  const url=trackedShareUrl(code,'520');
@@ -684,17 +684,19 @@ test('accepted, legacy reserved and confirmed executing karaoke have distinct UI
  assert.equal(orderProcessingPhase(normalizeJob({state:'ready',processingStarted:true})),null);
 });
 
-test('Spotlight wraps only validated song links, keeping non-song Telegram links unchanged',()=>{
+test('song share links stay direct Telegram Mini App links with or without attribution and options',()=>{
  const code='0123456789abcdef0123456789abcdef';
- const plain=plainShareUrl('101');
- const tracked=trackedShareUrl(code,'101');
- for(const url of [plain,tracked]){
-  const preview=new URL(songShareLink(url));
-  assert.equal(preview.origin,'https://anyminus-demo-search-dev.demo-search.workers.dev');
-  assert.equal(preview.pathname,'/share/song');
-  assert.equal(preview.searchParams.get('start'),new URL(url).searchParams.get('startapp'));
+ const preset={music:85,vocals:23,musicMuted:false,vocalsMuted:true,pitch:-2,speed:1.2};
+ for(const path of [sharedTrackPath('101'),sharedTrackPath('101',null,157),sharedTrackPath('101',preset,157)]){
+  const direct=miniAppShareUrl(path),start=new URL(direct).searchParams.get('startapp');
+  const navigation=start.startsWith('am1_')?start:null;
+  const issued=trackedShareUrl(code,'101',navigation);
+  for(const url of [direct,plainShareUrl('101',navigation),normalizePreparedShare({code,url:issued},'101',1000,navigation).url]){
+   const link=new URL(url);
+   assert.equal(link.origin,'https://t.me');assert.equal(link.pathname,'/anyminusbot');assert.equal(link.searchParams.size,1);
+   assert.equal(miniAppStartPath(link.searchParams.get('startapp')),path);
+  }
  }
- for(const url of [plainShareUrl(),trackedShareUrl(code),'https://other.invalid/?startapp=track_101',plain+'&mode=fullscreen'])assert.equal(songShareLink(url),url);
 });
 test('release socket snapshots validate version and ignore unrelated frames',async()=>{
  const {releaseSocketManifest}=await import('../src/release-version.mjs');
