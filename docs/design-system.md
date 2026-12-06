@@ -418,3 +418,6 @@ Pages run #707 blocked publication: the successful report receipt was visible bu
 
 ## Karaoke feedback progressive disclosure — 2026-12-06
 Show rating first; reveal repair reasons only for 1–4 stars. Animate local grid row expansion/collapse (220ms) and opacity (180ms), avoid blank spacing in collapsed state, and disable/remove hidden controls from the accessible tree immediately. Five stars clear stale reasons and submit an empty reasons array. Reduced motion switches instantly. Preserve existing tokenized spacing, controls, both themes, optional comment/position, confirmation and focus management. Existing legacy survey unchanged. New E2E covers rating transitions, hidden geometry, payload and reduced motion; CI and device acceptance pending under Storybook pause.
+
+### Primary karaoke playback icon centering — 2026-12-06
+Normalize native button appearance and padding on the existing circular karaoke play/pause control. Center its SVG in both axes independently of browser defaults, keeping its existing sizes, colors, focus, labels, actions, and transport geometry. Exclude the video record/stop control. Geometry regression covers play and pause at 320/390px; real iOS acceptance remains pending. Shared CSS follows ordinary Full CI; no release or production publication without explicit authorization.

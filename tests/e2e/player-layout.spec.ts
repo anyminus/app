@@ -348,3 +348,32 @@ test('compact karaoke lays out long lyric wraps without overlap and preserves no
  await page.setViewportSize({width:430,height:850});
  await expect.poll(size).toBeCloseTo(32,0);
 });
+
+for(const width of [320,390]){
+ test(`play and pause glyphs are centered in the circular transport at ${width}px`,async({page})=>{
+  await page.setViewportSize({width,height:width===320?568:664});
+  await mockApi(page);
+  await page.goto('/');
+  await page.getByRole('button',{name:'Test song one',exact:true}).click();
+  const pause=page.getByRole('button',{name:'Пауза',exact:true});
+  const play=page.getByRole('button',{name:'Воспроизвести',exact:true});
+  async function centered(button:typeof pause,checkPauseInk=false){
+   await expect(button).toBeVisible();
+   await expect(button).toHaveCSS('padding','0px');
+   await expect(button).toHaveCSS('appearance','none');
+   const geometry=await button.evaluate((el,checkInk)=>{
+    const icon=el.querySelector('svg')!;
+    const a=el.getBoundingClientRect(),b=icon.getBoundingClientRect();
+    const ink=icon.getBBox();
+    const view=icon.viewBox.baseVal;
+    return {dx:b.x+b.width/2-a.x-a.width/2,dy:b.y+b.height/2-a.y-a.height/2,
+     square:a.width-a.height,inkDx:checkInk?ink.x+ink.width/2-view.x-view.width/2:0,
+     inkDy:checkInk?ink.y+ink.height/2-view.y-view.height/2:0};
+   },checkPauseInk);
+   for(const delta of Object.values(geometry))expect(Math.abs(delta)).toBeLessThanOrEqual(0.5);
+  }
+  await centered(pause,true);
+  await pause.click();
+  await centered(play);
+ });
+}

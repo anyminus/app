@@ -1,5 +1,5 @@
 import {miniAppStartPath} from './miniAppLinks.mjs';
-import {parseTrackedShareStart} from './shareReferral.mjs';
+import {isTrackedShareLaunch} from './shareReferral.mjs';
 import {t as trUi} from './i18n.mjs';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {api} from './catalog';
@@ -83,7 +83,7 @@ function loadSdk(){
  return sdk;
 }
 const PENDING='anyminus:telegram-oidc-pending';
-const CALLBACK='https://anyminus.github.io/app/';
+const CALLBACK=location.origin==='https://anyminus.pages.dev'?'https://anyminus.pages.dev/':'https://anyminus.github.io/app/';
 const POPUP_MARKER='anyminus:telegram-oidc-popup-v1';
 const POPUP_MESSAGE='anyminus:telegram-oidc-callback-v1';
 type PopupResult={code:string|null;state:string;error:string|null};
@@ -421,7 +421,7 @@ export function useTelegramAuth(){
  useEffect(()=>{
   if(mode!=='mini'||!session)return;
   const data=miniInitData(),params=new URLSearchParams(data),signature=launchSignature(data);
-  if(!signature||reportedLaunch.current===signature||!parseTrackedShareStart(params.get('start_param')))return;
+  if(!signature||reportedLaunch.current===signature||!isTrackedShareLaunch(params.get('start_param')))return;
   const token=getToken();if(!token)return;
   const controller=new AbortController();let timer=0,attempt=0;
   const report=()=>{

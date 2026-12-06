@@ -138,7 +138,7 @@ for(const reducedMotion of ['no-preference','reduce'] as const)test('karaoke rea
  const reason=report.getByRole('checkbox',{name:'Текст отстаёт от музыки',exact:true});
  const selectRating=(n:number)=>report.getByRole('radio',{name:n+' ★',exact:true}).check();
  await expect(wrap).toBeHidden();await expect(wrap).toHaveAttribute('aria-hidden','true');
- await expect(fieldset).toBeDisabled();await expect(reason).toHaveCount(0);
+ await expect(fieldset).toHaveAttribute('disabled','');await expect(fieldset.locator('input[type=checkbox]').first()).toBeDisabled();await expect(reason).toHaveCount(0);
  await expect.poll(()=>wrap.evaluate(el=>el.getBoundingClientRect().height)).toBe(0);
  await expect(report.getByRole('button',{name:'Отправить в поддержку',exact:true})).toBeDisabled();
  await selectRating(5);await expect(wrap).toBeHidden();
@@ -147,7 +147,7 @@ for(const reducedMotion of ['no-preference','reduce'] as const)test('karaoke rea
  await expect.poll(()=>wrap.evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThan(0);
  const duration=await wrap.evaluate(el=>getComputedStyle(el).transitionDuration);
  expect(reducedMotion==='reduce'?duration.split(',').every(x=>parseFloat(x)===0):duration.split(',').some(x=>parseFloat(x)>0)).toBe(true);
- await reason.check();await selectRating(5);await expect(wrap).toHaveAttribute('aria-hidden','true');await expect(fieldset).toBeDisabled();await expect(wrap).toBeHidden();
+ await reason.check();await selectRating(5);await expect(wrap).toHaveAttribute('aria-hidden','true');await expect(fieldset).toHaveAttribute('disabled','');await expect(fieldset.locator('input[type=checkbox]').first()).toBeDisabled();await expect(wrap).toBeHidden();
  await expect.poll(()=>wrap.evaluate(el=>el.getBoundingClientRect().height)).toBe(0);
  await selectRating(2);await expect(reason).not.toBeChecked();
  await reason.check();await selectRating(5);await expect(wrap).toBeHidden();
@@ -157,5 +157,5 @@ for(const reducedMotion of ['no-preference','reduce'] as const)test('karaoke rea
  await expect(report.getByRole('status')).toHaveText('Спасибо за обратную связь! Служба поддержки обязательно проверит информацию.');
  expect(posts).toBe(1);
  await report.getByRole('button',{name:'Закрыть',exact:true}).click();await entry.click();
- await expect(wrap).toBeHidden();await expect(fieldset).toBeDisabled();
+ await expect(wrap).toBeHidden();await expect(fieldset).toHaveAttribute('disabled','');await expect(fieldset.locator('input[type=checkbox]').first()).toBeDisabled();
 });
