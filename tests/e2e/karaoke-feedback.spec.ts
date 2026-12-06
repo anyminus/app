@@ -109,7 +109,7 @@ test('player tour explains the quality report at the triangle without submitting
  await expect(tip).toHaveAttribute('data-step','quality');
  await expect(entry).toHaveAttribute('data-player-coach-target','true');
  await expect(tip.getByText('Сообщить о проблеме караоке',{exact:true})).toBeVisible();
- await expect(tip.getByRole('status')).toContainText(/Нажмите на треугольник/);
+ await expect(tip.getByRole('status')).toContainText(/Нажмите\s+на\s+треугольник/);
  await expect(tip.locator('.help-bubble-tail')).toBeVisible();
  await expect(page.getByRole('dialog',{name:'Сообщить о проблеме караоке',exact:true})).toHaveCount(0);
  await tip.getByRole('button',{name:'Далее',exact:true}).click();
