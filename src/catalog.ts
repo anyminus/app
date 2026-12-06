@@ -133,26 +133,11 @@ async function boundedRead<T>(read:(signal:AbortSignal)=>Promise<T>,parent:Abort
  try{return await read(child.signal)}catch(e){if(parent.aborted)throw parent.reason;if(child.signal.aborted)throw child.signal.reason;throw e}
  finally{clearTimeout(timer);parent.removeEventListener('abort',abort)}
 }
-// Bounded public catalog lookup: never request every page without a limit.
-async function findCatalogTrack(id:string,parent:AbortSignal,maxPages=8):Promise<LiveTrack|undefined>{
- // Prefer ready receipts, but don't let pagination on slow mobile networks
- // block direct provider metadata. Keep cancellation local to this scan.
- const c=new AbortController(),signal=c.signal;
- const abort=()=>c.abort(parent.reason);
- parent.addEventListener('abort',abort,{once:true});if(parent.aborted)abort();
- const timeout=window.setTimeout(()=>c.abort(new Error('Catalog lookup deadline')),4000);
- try{
- let cursor:string|null=null;const seen=new Set<string>();
- for(let i=0;i<maxPages;i++){
-  if(signal.aborted)throw signal.reason;
-  const page=await api.catalog(cursor,signal);
-  const match=(normalizeTracks(page,true) as LiveTrack[]).find(t=>t.providerTrackId===id&&t.pairOperationId);
-  if(match)return match;
-  const next=page.nextCursor;
-  if(typeof next!=='string'||!/^\d{1,20}$/.test(next)||seen.has(next))break;
-  seen.add(next);cursor=next;
- }
- }finally{clearTimeout(timeout);parent.removeEventListener('abort',abort)}
+// Cold direct links use one exact ready-catalog lookup; no page traversal.
+async function findCatalogTrack(id:string,signal:AbortSignal):Promise<LiveTrack|undefined>{
+ const payload=await boundedRead(local=>retryRead(()=>api.catalogTrack(id,local),local),signal,4000,'/demo/catalog');
+ // Accept only the requested, verified track, even during an older server rollout.
+ return (normalizeTracks(payload,true) as LiveTrack[]).find(t=>t.providerTrackId===id&&t.pairOperationId&&t.title.trim()&&t.artist.trim());
 }
 async function providerMetadata(id:string,signal:AbortSignal):Promise<LiveTrack>{
  const auth=await api.auth(signal);

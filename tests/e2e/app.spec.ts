@@ -4,11 +4,11 @@ const spotlightPath=async(link:Locator)=>miniAppStartPath(new URL(await link.inp
 test('catalog, artist, sharing and favorite persistence with real IDs',async({page})=>{await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();await page.getByRole('button',{name:'В любимое',exact:true}).click();await page.getByRole('button',{name:'Поделиться песней',exact:true}).click();await expect(page.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue('https://anyminus-demo-search-dev.demo-search.workers.dev/share/song?start=track_101');await page.getByRole('button',{name:'Закрыть',exact:true}).click();await page.getByRole('button',{name:'Test artist',exact:true}).click();await expect(page.getByRole('heading',{name:'Test artist',exact:true})).toBeVisible();await page.getByRole('button',{name:'Готовые караоке',exact:true}).click();await page.getByRole('button',{name:'Test song one',exact:true}).waitFor();await page.getByRole('navigation').getByRole('button',{name:'Любимое'}).click();await page.reload();await expect(page.getByRole('button',{name:'Test song one',exact:true})).toBeVisible()});
 test('shared track link loads both stems from API without local cache',async({page})=>{const api=await mockApi(page);await page.goto('/#/track/101');await expect(page.getByRole('heading',{name:'Test song one'})).toBeVisible();await expect.poll(()=>api.media).toBe(2);await expect(page.getByRole('region',{name:'Плеер караоке'})).toBeVisible();await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:10000});await expect(page.getByRole('button',{name:'Открыть караоке'})).toHaveCount(0);await expect(page.getByRole('button',{name:'Проверить статус'})).toHaveCount(0)});
 
-test('shared ready link survives persistent upstream metadata HTTP 502',async({page})=>{
+test('shared ready link retries a transient exact catalog failure without calling provider metadata',async({page})=>{
  const api=await mockApi(page);let attempts=0;let firstCatalog=true;
  await page.route(/^https:\/\/[^/]+\/demo\/catalog(?:\?|$)/,async route=>{if(firstCatalog){firstCatalog=false;await route.fulfill({status:503,json:{},headers:{'Access-Control-Allow-Origin':'*'}})}else await route.fallback()});
  await page.route(/^https:\/\/[^/]+\/demo\/track-metadata\/101$/,async route=>{attempts++;await route.fulfill({status:502,json:{error:{code:'provider_unavailable'}},headers:{'Access-Control-Allow-Origin':'*'}})});
- await page.goto('/#/track/101');await expect(page.getByRole('heading',{name:'Test song one'})).toBeVisible({timeout:15000});await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:15000});expect(attempts).toBe(2);expect(api.media).toBe(2);expect(api.enqueued).toBe(0);
+ await page.goto('/#/track/101');await expect(page.getByRole('heading',{name:'Test song one'})).toBeVisible({timeout:15000});await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:15000});expect(attempts).toBe(0);expect(api.media).toBe(2);expect(api.enqueued).toBe(0);
 });
 test('transient 502 on a shared link recovers with one retry',async({page})=>{
  const api=await mockApi(page);let attempts=0;
@@ -27,11 +27,15 @@ test('rate limited cold link does not issue repeated auth requests before cooldo
  await page.goto('/#/track/24442527');await expect(page.getByRole('alert')).toContainText('HTTP 429');await page.getByRole('button',{name:'Повторить',exact:true}).click();await expect(page.getByRole('alert')).toContainText('HTTP 429');expect(auth).toBe(1);
 });
 
-test('shared track beyond first catalog page uses real title and artist without auth or metadata',async({page})=>{
- const api=await mockApi(page);let pages=0,auth=0;
- await page.route(/^https:\/\/[^/]+\/demo\/catalog(?:\?|$)/,async route=>{pages++;const cursor=new URL(route.request().url()).searchParams.get('cursor');await route.fulfill({json:cursor?{items:[{providerTrackId:'330786',title:'Real title from second page',artist:'Real artist',durationSeconds:8,pairOperationId:'00000000-0000-4000-8000-000000000001'}],nextCursor:null}:{items:[],nextCursor:'101'},headers:{'Access-Control-Allow-Origin':'*'}})});
+test('cold link resolves a deep catalog track by exact ID in one request without auth or SDK',async({page})=>{
+ const api=await mockApi(page);const queries:string[]=[];let auth=0,metadata=0;
+ await page.route(/^https:\/\/[^/]+\/demo\/catalog(?:\?|$)/,async route=>{
+  const url=new URL(route.request().url());queries.push(url.search);
+  await route.fulfill({json:{items:url.searchParams.get('providerTrackId')==='330786'?[{providerTrackId:'330786',title:'Real title from exact lookup',artist:'Real artist',durationSeconds:8,pairOperationId:'00000000-0000-4000-8000-000000000001',lyricsFormat:'LRC'}]:[],nextCursor:null},headers:{'Access-Control-Allow-Origin':'*'}});
+ });
  await page.route(/^https:\/\/[^/]+\/demo\/auth$/,async route=>{auth++;await route.fulfill({status:502,json:{},headers:{'Access-Control-Allow-Origin':'*'}})});
- await page.goto('/#/track/330786');await expect(page.getByRole('heading',{name:'Real title from second page'})).toBeVisible();await expect(page.getByRole('button',{name:'Real artist',exact:true})).toBeVisible();await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:15000});expect(pages).toBe(2);expect(auth).toBe(0);expect(api.media).toBe(2);expect(api.enqueued).toBe(0);
+ await page.route(/^https:\/\/[^/]+\/demo\/track-metadata\/330786$/,async route=>{metadata++;await route.fulfill({status:502,json:{},headers:{'Access-Control-Allow-Origin':'*'}})});
+ await page.goto('/#/track/330786');await expect(page.getByRole('heading',{name:'Real title from exact lookup'})).toBeVisible();await expect(page.getByRole('button',{name:'Real artist',exact:true})).toBeVisible();await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:15000});expect(queries).toEqual(['?providerTrackId=330786']);expect(auth).toBe(0);expect(metadata).toBe(0);expect(api.media).toBe(2);expect(api.enqueued).toBe(0);
 });
 test('shared link recovers from a transient auth gateway error',async({page})=>{
  const api=await mockApi(page);let attempts=0;
@@ -112,12 +116,12 @@ test('share time is separately optional and opens both stems at the captured sou
  await page.evaluate(()=>{location.hash='#/track/101?t=900'});await expect(page.getByRole('heading',{name:'Выбрать другую песню исполнителя'})).toBeVisible();await expect(page.getByRole('button',{name:'Воспроизвести',exact:true})).toBeVisible();
 });
 
-test('cold shared link immediately shows a song card and falls back from stalled catalog',async({page})=>{
+test('cold shared link shows only loading feedback and falls back from stalled exact catalog',async({page})=>{
  const api=await mockApi(page);let release!:()=>void;const wait=new Promise<void>(resolve=>{release=resolve});
  await page.route(/^https:\/\/[^/]+\/demo\/catalog(?:\?|$)/,async route=>{await wait;await route.fulfill({json:{items:[],nextCursor:null},headers:{'Access-Control-Allow-Origin':'*'}}).catch(()=>{})});
  await page.goto('/#/track/101');
  try{
- const card=page.getByRole('region',{name:'Информация о песне'});await expect(card).toBeVisible();await expect(card.getByText('ID: 101')).toBeVisible();await expect(card.locator('.artwork')).toBeVisible();await expect(card.getByRole('status')).toContainText('Загрузка песни');await expect(page.getByRole('button',{name:'Создать караоке'})).toHaveCount(0);
+ const card=page.getByRole('region',{name:'Информация о песне'});await expect(card).toBeVisible();await expect(card.getByText('ID: 101')).toHaveCount(0);await expect(card.locator('.artwork')).toHaveCount(0);await expect(card.getByRole('status')).toContainText('Загрузка песни');await expect(page.getByRole('button',{name:'Создать караоке'})).toHaveCount(0);
  await expect(page.getByRole('heading',{name:'Test song one',exact:true})).toBeVisible({timeout:15000});await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:15000});expect(api.enqueued).toBe(0);
  }finally{release()}
 });
