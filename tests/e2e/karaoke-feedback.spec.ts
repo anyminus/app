@@ -13,7 +13,7 @@ test('ordinary synced song can report karaoke to the support bot with explicit c
   return route.fulfill({headers,json:{accepted:true,number:42}});
  });
  await page.setViewportSize({width:320,height:844});await page.goto('/#/track/101');
- const entry=page.locator('.karaoke-header').getByRole('button',{name:'Сообщить о проблеме караоке',exact:true});
+ const entry=page.locator('.karaoke-screen').getByRole('button',{name:'Сообщить о проблеме караоке',exact:true});
  await expect(entry).toBeVisible();const box=(await entry.boundingBox())!;expect(box.width).toBeGreaterThanOrEqual(44);expect(box.x+box.width).toBeLessThanOrEqual(320);
  await entry.click();
  const report=page.getByRole('dialog',{name:'Сообщить о проблеме караоке',exact:true});
@@ -60,7 +60,7 @@ test('unconfirmed karaoke report never shows the success message',async({page})=
   return route.fulfill({headers,json:{accepted:true}});
  });
  await page.goto('/#/track/101');
- await page.locator('.karaoke-header').getByRole('button',{name:'Сообщить о проблеме караоке',exact:true}).click();
+ await page.locator('.karaoke-screen').getByRole('button',{name:'Сообщить о проблеме караоке',exact:true}).click();
  const report=page.getByRole('dialog',{name:'Сообщить о проблеме караоке',exact:true});
  await report.getByRole('radio',{name:'2 ★',exact:true}).check();
  await report.getByRole('button',{name:'Отправить в поддержку',exact:true}).click();
@@ -73,12 +73,25 @@ test('unconfirmed karaoke report never shows the success message',async({page})=
 test('player onboarding stays below the karaoke quality modal and returns after closing',async({page})=>{
  await mockApi(page,'accepted');await page.setViewportSize({width:390,height:844});await page.goto('/#/track/101');
  const coach=page.locator('.player-coach-help');
- const entry=page.locator('.karaoke-header').getByRole('button',{name:'Сообщить о проблеме караоке',exact:true});
+ const entry=page.locator('.karaoke-screen').getByRole('button',{name:'Сообщить о проблеме караоке',exact:true});
  await expect(coach).toBeVisible();await expect(entry).toBeVisible();
  // Keep the stacking-order fallback for older WebKit without :has().
  expect(await page.locator('.player-coach-layer').evaluate(el=>Number(getComputedStyle(el).zIndex))).toBeLessThan(await page.locator('.karaoke-header').evaluate(el=>Number(getComputedStyle(el).zIndex)));
  for(const width of [390,320]){
-  await page.setViewportSize({width,height:844});await entry.click();
+  await page.setViewportSize({width,height:844});
+  await expect(page.locator('.karaoke-header .karaoke-report-action')).toHaveCount(0);
+  const lyrics=page.locator('.karaoke-lyrics');
+  // Wait for the existing coach ResizeObserver to settle after each resize.
+  await expect.poll(async()=>{const h=await coach.boundingBox(),r=await entry.boundingBox();return !!h&&!!r&&Math.abs(h.x-r.x)<1&&Math.abs(r.y-h.y-h.height-4)<1}).toBe(true);
+  const h=(await coach.boundingBox())!,r=(await entry.boundingBox())!,l=(await lyrics.boundingBox())!;
+  expect(h.width).toBeGreaterThanOrEqual(44);expect(h.height).toBeGreaterThanOrEqual(44);
+  expect(r.width).toBeGreaterThanOrEqual(44);expect(r.height).toBeGreaterThanOrEqual(44);
+  expect(h.y).toBeGreaterThanOrEqual(l.y);expect(r.y+r.height).toBeLessThanOrEqual(l.y+l.height);
+  expect(r.x+r.width).toBeLessThanOrEqual(l.x+l.width);
+  const style=(el:Element)=>{const s=getComputedStyle(el);return {color:s.color,background:s.backgroundColor,shadow:s.boxShadow}};
+  const helpStyle=await coach.evaluate(style),reportStyle=await entry.evaluate(style);
+  expect(reportStyle).toEqual(helpStyle);expect(helpStyle.background).toBe('rgba(0, 0, 0, 0)');expect(helpStyle.shadow).toBe('none');
+  await entry.click();
   const report=page.getByRole('dialog',{name:'Сообщить о проблеме караоке',exact:true});
   await expect(report).toBeVisible();await expect(coach).toBeHidden();
   await report.getByRole('button',{name:'Закрыть',exact:true}).click();

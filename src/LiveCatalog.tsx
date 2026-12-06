@@ -277,7 +277,6 @@ export function LiveCatalog({creationEnabled=true,creationUnavailable=false,onCr
  {!videoMode&&!nativeBack&&<IconButton label={trUi("Назад")} onClick={onBack}><ArrowLeft/></IconButton>}
  <button type="button" className="karaoke-cover" aria-label={trUi("Фон из обложки")} title={trUi("Фон из обложки")} aria-pressed={brightBackground} onClick={()=>{onToggleBrightBackground?.()}}><Artwork title={selected.title} color="#7961bd" src={coverFor(selected.providerTrackId,selected.coverUrl)} trackId={selected.providerTrackId} onImageLoaded={setCoverSource}/></button>
  <div className="karaoke-heading"><h1 title={selected.title}>{keepTitleWords(selected.title)}</h1>{selected.metadataUnavailable?<span className="metadata">{trUi("Уточняем название и исполнителя…")}</span>:<ArtistLinks artist={selected.artist} credits={selected.artistCredits} onArtist={onArtist}/>}</div>
- {lyricPair&&playerReady&&!loadingAudio&&!videoMode&&!comparisonModeEnabled&&<KaraokeFeedback key={lyricPair+':'+(recordingAccountToken??'guest')} trackId={selected.providerTrackId} pairId={lyricPair} title={selected.title} artist={selected.artist} getPosition={()=>Math.max(0,Math.min(Math.round(length*1000),Math.round((audio.current?.position??position)*1000)))} getToken={getTelegramToken} onLogin={onTelegramLogin} send={(body,key,signal)=>api.karaokeFeedback(body,key,signal)}/>}
  {!comparisonModeEnabled&&playerReady&&(!songEnded||videoMode)&&<div className="karaoke-video-trigger-host" ref={setVideoTriggerHost}/>}
  {playerReady&&<div className="karaoke-video-close-host" ref={setVideoCloseHost}/>}
  </header>
@@ -300,6 +299,7 @@ export function LiveCatalog({creationEnabled=true,creationUnavailable=false,onCr
  <PlayerRouteDiagnostics audio={audio} playing={playing} ready={playerReady&&!loadingAudio} blocked={videoMode||pitchBusy} isSeeking={()=>seekPending.current>0} onAutoRoute={compatibility=>void applyAutoRoute(compatibility)}/>
  {error&&<ErrorState inline className="karaoke-error">{trUi(error)}</ErrorState>}
  </div>
+ {lyricPair&&playerReady&&!loadingAudio&&!videoMode&&!comparisonModeEnabled&&<KaraokeFeedback key={lyricPair+':'+(recordingAccountToken??'guest')} trackId={selected.providerTrackId} pairId={lyricPair} title={selected.title} artist={selected.artist} getPosition={()=>Math.max(0,Math.min(Math.round(length*1000),Math.round((audio.current?.position??position)*1000)))} getToken={getTelegramToken} onLogin={onTelegramLogin} send={(body,key,signal)=>api.karaokeFeedback(body,key,signal)}/>}
  {playerReady&&!loadingAudio&&!videoMode&&!songEnded&&<PlayerCoach hasCover={!!coverSource} timed={lyrics.length>0} pitchAvailable={pitchAvailable} mixerExpanded={!focus||coachMixer} onMixer={setCoachMixer}/>}
  </section>;
  return <section className="ds-song-detail">

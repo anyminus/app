@@ -43,7 +43,7 @@ export function KaraokeFeedback({trackId,pairId,title,artist,getPosition,getToke
   }finally{if(flight.current===c){flight.current=null;if(!c.signal.aborted)setBusy(false)}}
  }
  return <>
-  <IconButton className="karaoke-report-action" label={label} onClick={show}><TriangleAlert size={20} aria-hidden="true"/></IconButton>
+  <IconButton className="karaoke-report-action" label={label} onClick={show}><TriangleAlert size={21} aria-hidden="true"/></IconButton>
   {open&&<BottomSheet label={label} onClose={close} onSubmit={e=>{e.preventDefault();void submit()}}>
    <div className="karaoke-feedback-sheet">
     <div className="ds-dialog-heading"><strong>{keepUiWords(t('Качество караоке'))}</strong></div>
