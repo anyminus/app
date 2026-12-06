@@ -2,8 +2,6 @@
 
 ## Unreleased
 
-- Close informational release and karaoke-ready notices by swiping up, and confirmed feedback/edit receipts by swiping down. Shared grip retains keyboard and assistive activation; explicit actions and form controls stay intact.
-
 - Apply the Transitions.dev Number pop-in digit transition to existing karaoke player countdowns and live/recorded canvas intro digits, preserving lyric timing, paused/seek states and reduced-motion support.
 
 - Align player onboarding and karaoke quality feedback vertically at the upper right of the lyrics, with matching transparent accent icons and accessible touch targets. Explain the quality-report triangle in the guided tour in all five languages.
@@ -83,6 +81,11 @@
 - Bound song-detail lyrics readiness checks and request deadlines; show a static paused/failed status instead of an indefinite spinner, hide the misleading reload action during automatic checks, and offer a read-only readiness check after stopping. Existing lyrics requests and playback remain unchanged. Storybook and E2E updated; PR CI and Storybook checks passed; integrated Pages build pending.
 
 - Rework the rejected sliding tab animation using the owner's two recordings: a transient glass lens with two-axis shape recovery, translucent rim and clipped magnified glyphs, followed by the unchanged selected capsule. Preserve reduced motion and navigation; CI/device comparison pending.
+
+## 0.9.1 — a cleaner karaoke session
+
+- Close informational release and karaoke-ready notices by swiping up, and confirmed feedback/edit receipts by swiping down. Shared grip retains keyboard and assistive activation; explicit actions and form controls stay intact.
+- Keep a single lyric layer above the camera and a compact safe-area header during active video capture.
 
 ## 0.9.0 — sing it, record it, share it
 
