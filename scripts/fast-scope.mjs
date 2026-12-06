@@ -51,7 +51,7 @@ const color=/^(?:transparent|currentColor|#[0-9a-fA-F]{3,8}|var\(--(?:accent|mut
 function safeDeclaration(d,group){
  const m=/^\s*([a-z-]+)\s*:\s*([^:;]+?)\s*$/.exec(d);if(!m)return false;
  const [,p,v]=m;
- if(['margin','padding','padding-inline','padding-block','margin-inline','margin-block','gap','row-gap','column-gap','border-radius'].includes(p))return v.split(/ +/).length<=4&&v.split(/ +/).every(x=>px.test(x)||x==='999px');
+ if(['margin','padding','padding-inline','padding-block','margin-inline','margin-block','gap','row-gap','column-gap','border-radius'].includes(p))return v.split(/ +/).length<=4&&v.split(/ +/).every(x=>px.test(x)||(p==='border-radius'&&x==='999px'));
  if(['width','height','min-width','min-height','max-width','max-height','font-size'].includes(p))return px.test(v);
  if(['color','background','background-color','border-color'].includes(p))return color.test(v);
  if(p==='line-height')return /^(?:1(?:\.\d{1,2})?|2)$/.test(v);
