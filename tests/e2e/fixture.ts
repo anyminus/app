@@ -2,6 +2,15 @@ import type {Page,WebSocketRoute} from '@playwright/test';
 export const pair='00000000-0000-4000-8000-000000000001';
 export const songs=[{providerTrackId:'101',title:'Test song one',artist:'Test artist',durationSeconds:8,pairOperationId:pair,lyricsFormat:'LRC'},{providerTrackId:'102',title:'Test song two',artist:'Test artist',durationSeconds:8,pairOperationId:pair,lyricsFormat:'LRC'},{providerTrackId:'103',title:'Test song three',artist:'Other artist',durationSeconds:8,pairOperationId:pair,lyricsFormat:'LRC'}];
 export function createMockProfileState(){return {identity:{username:null as string|null,avatar:null as string|null},exists:false,revision:0,values:{} as Record<string,string>}}
+// Explicit server permission for scenarios that exercise admin-only profile controls.
+export async function mockFullAdminAccess(page:Page){
+ await page.route(/^https:\/\/[^/]+\/v1\/recording-story\/access$/,async route=>{
+  const req=route.request();const headers={'Access-Control-Allow-Origin':req.headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'content-type, authorization','Access-Control-Allow-Methods':'GET, OPTIONS'};
+  if(req.method()==='OPTIONS'){await route.fulfill({status:204,headers});return}
+  const admin=req.headers().authorization==='Bearer test-telegram-only';
+  await route.fulfill({status:admin?200:401,json:{admin},headers});
+ });
+}
 export async function mockApi(page:Page,telegram:'guest'|'accepted'|'rejected'='guest',distinctPairs=false,gestureVersion?:'supported'|'legacy'|'throws',nativeBack?:'supported'|'legacy'|'throws'|'delayed',sharedProfile=createMockProfileState()){
  let generation={enabled:true,revision:0};const sockets=new Set<WebSocketRoute>();
  await page.routeWebSocket(/^wss:\/\/[^/]+\/demo\/generation\/ws$/,ws=>{sockets.add(ws);ws.send(JSON.stringify({type:'generation.state',...generation}));ws.onMessage(m=>{if(m==='ping')ws.send('pong')});ws.onClose(()=>{sockets.delete(ws)})});

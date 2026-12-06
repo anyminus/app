@@ -38,7 +38,7 @@ for(const {code:lang} of languages)test('application matrix '+lang,async({page})
     await expect(page.locator('.app')).toHaveAttribute('data-theme',theme);
     await expect(page.getByRole('heading',{name:t('Профиль',lang),exact:true})).toBeVisible();
     await expect(page.getByRole('combobox',{name:t('Язык приложения',lang)})).toHaveCount(0);await page.getByRole('button',{name:t('Настройки',lang),exact:true}).click();await expect(page.getByRole('combobox',{name:t('Язык приложения',lang)})).toHaveValue(lang);await geometry(page,width);await page.goto('/#/profile');
-    await expect(page.getByRole('link',{name:t('Архитектура проекта',lang)})).toHaveAttribute('href','https://anyminus.github.io/app/architecture/');
+    await expect(page.getByRole('link',{name:t('Архитектура проекта',lang)})).toHaveCount(0);await expect(page.locator('.ds-profile a[href="https://anyminus.github.io/app/architecture/"]')).toHaveCount(0);
     await geometry(page,width);await contrast(page);
     for(const b of await page.locator('.ds-profile .ds-settings-link').all()){const r=await b.boundingBox();expect(r!.height).toBeGreaterThanOrEqual(44)}
     if(width===320)await semantics(page);

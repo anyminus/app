@@ -1,4 +1,4 @@
-import {test,expect,type Locator} from '@playwright/test';import {mockApi} from './fixture';
+import {test,expect,type Locator} from '@playwright/test';import {mockApi,mockFullAdminAccess} from './fixture';
 import {miniAppStartPath} from '../../src/miniAppLinks.mjs';
 const sharedLinkPath=async(link:Locator)=>miniAppStartPath(new URL(await link.inputValue()).searchParams.get('startapp'));
 test('catalog, artist, sharing and favorite persistence with real IDs',async({page})=>{await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();await page.getByRole('button',{name:'В любимое',exact:true}).click();await page.getByRole('button',{name:'Поделиться песней',exact:true}).click();await expect(page.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue('https://t.me/anyminusbot?startapp=track_101');await page.getByRole('button',{name:'Закрыть',exact:true}).click();await page.getByRole('button',{name:'Test artist',exact:true}).click();await expect(page.getByRole('heading',{name:'Test artist',exact:true})).toBeVisible();await page.getByRole('button',{name:'Готовые караоке',exact:true}).click();await page.getByRole('button',{name:'Test song one',exact:true}).waitFor();await page.getByRole('navigation').getByRole('button',{name:'Любимое'}).click();await page.reload();await expect(page.getByRole('button',{name:'Test song one',exact:true})).toBeVisible()});
@@ -229,8 +229,8 @@ test('verified account can open the public support bot link',async({page})=>{
 });
 
 
-test('Mini App external architecture link opens natively without closing the app',async({page})=>{
- await mockApi(page,'accepted');await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён')).toHaveClass('ds-visually-hidden');
+test('verified admin Mini App architecture link opens natively without closing the app',async({page})=>{
+ await mockApi(page,'accepted');await mockFullAdminAccess(page);await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён')).toHaveClass('ds-visually-hidden');
  await page.evaluate(()=>{const app=(window as unknown as {Telegram:{WebApp:{openLink?:(url:string)=>void;close?:()=>void}}}).Telegram.WebApp;const calls:string[]=[];Reflect.set(window,'__externalCalls',calls);app.openLink=url=>calls.push(url);app.close=()=>calls.push('close')});
  const link=page.getByRole('link',{name:'Архитектура проекта',exact:true});await link.click();
  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__externalCalls'))).toEqual(['https://anyminus.github.io/app/architecture/']);

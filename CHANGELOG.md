@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Refresh the investor-facing architecture experience, with distinct 3D AI timing, native video sharing and audience-growth scenes. Limit its profile entry to server-confirmed administrators.
+- Refresh the investor-facing architecture experience, with distinct 3D AI timing, native video sharing and audience-growth scenes. Limit its profile entry to server-confirmed administrators. Keep all twelve progress segments in a single non-overlapping navigation row and verify admin/guest profile behavior across affected test suites.
 
 - Always return from the karaoke player to empty Search via Back or the application edge swipe, regardless of launch origin; retain ordinary song detail and modal/recording safeguards.
 

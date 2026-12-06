@@ -22,6 +22,8 @@ test('all twelve public journey chapters are navigable with reduced motion',asyn
  await page.emulateMedia({reducedMotion:'reduce'});
  await page.goto('/architecture/');
  await expect(page.locator('#progress button')).toHaveCount(12);
+ const segments=await page.locator('#progress button').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,height:r.height}}));
+ expect(segments.every((r,i)=>r.y===segments[0].y&&r.height>=24&&(i===0||r.x>=segments[i-1].right))).toBe(true);
  for(let i=0;i<12;i++){
   await page.locator('#progress button').nth(i).click();
   await expect(page.locator('#sceneCode')).toContainText(String(i+1).padStart(2,'0'));
