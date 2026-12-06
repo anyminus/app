@@ -779,3 +779,17 @@ test('automatic Web Audio watchdog detects a sustained stall in 480 ms without c
  for(let n=1680;n<2080;n+=80)assert.equal(w.sample(1.6,n,true,400),false);
  assert.equal(w.sample(1.6,2080,true,400),true);
 });
+
+
+test('Cloudflare ignores canonical GitHub release replay and clears its notice after loading the new revision',async()=>{
+ const {cloudflareRelease,releaseSocketManifest}=await import('../src/release-version.mjs');
+ const old='a'.repeat(40),next='b'.repeat(40);
+ const sameVersion={schemaVersion:1,channel:'production',version:'0.8.8',originBuild:next,highlights:['new']};
+ const replay=releaseSocketManifest({v:1,type:'app.updated',version:'0.8.8+711.1'});
+ assert.equal(cloudflareRelease(old,replay),undefined);
+ assert.equal(cloudflareRelease(old,{...sameVersion,originBuild:old}),null);
+ assert.deepEqual(cloudflareRelease(old,sameVersion),{key:next,version:'0.8.8',highlights:['new']});
+ assert.equal(cloudflareRelease(next,sameVersion),null);
+ assert.equal(cloudflareRelease(old,{...sameVersion,channel:'experimental'}),undefined);
+ assert.equal(cloudflareRelease(null,sameVersion),undefined);
+});
