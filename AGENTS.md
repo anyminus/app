@@ -1,3 +1,6 @@
+## Admin-only practice preview — owner decision 2026-12-06
+«Мой прогресс» is visible only to an account with a server-verified full admin grant for its current Telegram token. Show «Пока раздел видят только администраторы.» in all locales. No guest fallback or playback collection while eligibility is unknown, denied or from another session. Keep it opt-in and device-local. Reuse existing admin access check only on the profile or when an authenticated player has already opted in; no new API, poll or analytics. Existing local records stay local and are not retroactively deleted. Standard full Pages CI, no semantic release.
+
 ## Karaoke player Back — owner decision 2026-12-06
 Every application Back action leaving the karaoke player (native Telegram BackButton, browser in-page arrow, app edge swipe, including initial track loading and direct links) opens the Search root with an empty query regardless of origin or restored route history. Ordinary song details without the player and all non-player routes retain their previous Back behavior. Keep existing modal and recording protection; do not reopen exited playback through tab selection or show a stale previous-screen preview. Preserve recent searches. No change to layout, translations, audio or semantic version. Full CI for routing; production requires explicit owner authorization.
 
