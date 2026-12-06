@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Restore song loading and karaoke creation on older iOS WebKit with feature-detected AbortSignal timeout and combined-signal fallbacks, preserving request cancellation and modern native methods. Physical-device acceptance pending.
+
 - Refresh the investor-facing architecture experience, with distinct 3D AI timing, native video sharing and audience-growth scenes. Limit its profile entry to server-confirmed administrators.
 
 - Always return from the karaoke player to empty Search via Back or the application edge swipe, regardless of launch origin; retain ordinary song detail and modal/recording safeguards.
