@@ -36,3 +36,21 @@ test('ordinary synced song can report karaoke to the support bot with explicit c
  await expect(report.getByRole('status')).toHaveText('Обращение отправлено в поддержку: #42');
  expect(posts).toBe(1);
 });
+
+test('player onboarding stays below the karaoke quality modal and returns after closing',async({page})=>{
+ await mockApi(page,'accepted');await page.setViewportSize({width:390,height:844});await page.goto('/#/track/101');
+ const coach=page.locator('.player-coach-help');
+ const entry=page.locator('.karaoke-header').getByRole('button',{name:'Сообщить о проблеме караоке',exact:true});
+ await expect(coach).toBeVisible();await expect(entry).toBeVisible();
+ // Keep the stacking-order fallback for older WebKit without :has().
+ expect(await page.locator('.player-coach-layer').evaluate(el=>Number(getComputedStyle(el).zIndex))).toBeLessThan(await page.locator('.karaoke-header').evaluate(el=>Number(getComputedStyle(el).zIndex)));
+ for(const width of [390,320]){
+  await page.setViewportSize({width,height:844});await entry.click();
+  const report=page.getByRole('dialog',{name:'Сообщить о проблеме караоке',exact:true});
+  await expect(report).toBeVisible();await expect(coach).toBeHidden();
+  await report.getByRole('button',{name:'Закрыть',exact:true}).click();
+  await expect(report).toHaveCount(0);await expect(coach).toBeVisible();
+ }
+ await coach.click();await expect(page.locator('.player-coach-panel')).toBeVisible();
+ await page.getByRole('button',{name:'Закрыть подсказки',exact:true}).click();await expect(coach).toBeVisible();
+});

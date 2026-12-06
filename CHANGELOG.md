@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep karaoke player onboarding below modal dialogs, including the quality report, and restore help after dismissal. Preserve older WebKit stacking fallback.
+
 - Fit karaoke lyrics to compact portrait screens such as iPhone SE with safe wrapping and spacing. Keep standard typography on larger screens and preserve playback and tap-to-seek.
 
 - Restore song loading and karaoke creation on older iOS WebKit with feature-detected AbortSignal timeout and combined-signal fallbacks, preserving request cancellation and modern native methods. Physical-device acceptance pending.
