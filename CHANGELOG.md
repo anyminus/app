@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Align player onboarding and karaoke quality feedback vertically at the upper right of the lyrics, with matching transparent accent icons and accessible touch targets.
+- Align player onboarding and karaoke quality feedback vertically at the upper right of the lyrics, with matching transparent accent icons and accessible touch targets. Explain the quality-report triangle in the guided tour in all five languages.
 
 - Keep karaoke player onboarding below modal dialogs, including the quality report, and restore help after dismissal. Preserve older WebKit stacking fallback.
 

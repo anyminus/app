@@ -100,3 +100,22 @@ test('player onboarding stays below the karaoke quality modal and returns after 
  await coach.click();await expect(page.locator('.player-coach-panel')).toBeVisible();
  await page.getByRole('button',{name:'Закрыть подсказки',exact:true}).click();await expect(coach).toBeVisible();
 });
+
+test('player tour explains the quality report at the triangle without submitting feedback',async({page})=>{
+ await mockApi(page,'accepted');await page.setViewportSize({width:390,height:844});await page.goto('/#/track/101');
+ const entry=page.locator('.karaoke-report-action'),coach=page.locator('.player-coach-help'),tip=page.locator('.player-coach-panel');
+ await expect(entry).toBeVisible();await coach.click();await expect(tip).toBeVisible();
+ for(let i=0;i<8&&await tip.getAttribute('data-step')!=='quality';i++)await tip.getByRole('button',{name:'Далее',exact:true}).click();
+ await expect(tip).toHaveAttribute('data-step','quality');
+ await expect(entry).toHaveAttribute('data-player-coach-target','true');
+ await expect(tip.getByText('Сообщить о проблеме караоке',{exact:true})).toBeVisible();
+ await expect(tip.getByRole('status')).toContainText(/Нажмите на треугольник/);
+ await expect(tip.locator('.help-bubble-tail')).toBeVisible();
+ await expect(page.getByRole('dialog',{name:'Сообщить о проблеме караоке',exact:true})).toHaveCount(0);
+ await tip.getByRole('button',{name:'Далее',exact:true}).click();
+ await expect(tip).toHaveAttribute('data-step','transport');
+ await expect(entry).not.toHaveAttribute('data-player-coach-target','true');
+ await tip.getByRole('button',{name:'Закрыть подсказки',exact:true}).click();
+ await expect(coach).toBeVisible();await entry.click();
+ await expect(page.getByRole('dialog',{name:'Сообщить о проблеме караоке',exact:true})).toBeVisible();
+});
