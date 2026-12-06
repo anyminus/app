@@ -8,7 +8,7 @@
 
 <p align="center"><b>The music stays. Your voice takes the lead.</b></p>
 
-<p align="center">Your favorite songs, karaoke with the original music, and your own music videos — right in Telegram.</p>
+<p align="center">Your favorite songs with the original music, vertical karaoke videos, and Stories — right in Telegram.</p>
 
 <p align="center"><a href="https://t.me/anyminusbot?startapp"><b>▶ Open AnyMinus in Telegram</b></a></p>
 
@@ -32,7 +32,7 @@ Turn your phone into a personal karaoke studio. Open the full-screen camera, fol
 
 Adjust your vocal volume and add echo and reverb. Smart audio processing helps maintain a steady vocal level and gently balance your voice with the music, while headphone monitoring lets you hear yourself as you record.
 
-Save your finished video, backing track and recorded vocals separately. Share your performances with friends or post them on your favorite social networks.
+Save your finished video, backing track and recorded vocals separately. Send performances as videos on compatible Telegram versions or post to personal Stories with Telegram Premium.
 
 ## ❤️ Your music collection
 
@@ -57,5 +57,5 @@ Save favorite songs, create playlists and revisit the tracks you've sung. Sign i
 <p align="center">
   <a href="https://t.me/anyminusbot?startapp"><b>Start singing</b></a> ·
   <a href="https://t.me/anyminusbot?start=support">Support</a> ·
-  <a href="docs/releases/v0.8.8.en.md">What's new in 0.8.8</a>
+  <a href="docs/releases/v0.9.0.en.md">What's new in 0.9.0</a>
 </p>
