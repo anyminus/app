@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refresh the investor-facing architecture experience, with distinct 3D AI timing, native video sharing and audience-growth scenes. Limit its profile entry to server-confirmed administrators.
+
 - Always return from the karaoke player to empty Search via Back or the application edge swipe, regardless of launch origin; retain ordinary song detail and modal/recording safeguards.
 
 - Shorten the Stories Premium hint and link Telegram Premium to the official subscription screen.
