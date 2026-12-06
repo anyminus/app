@@ -85,3 +85,5 @@ The result screen shows friendly localized copy every four seconds, with a short
 
 ## Registration and channel measurement — 2026-12-06
 Privacy notice in all five locales explicitly covers new canonical account record observation even without a referral URL, distinguishes owner-only personal links from marketing aggregates, and retains existing retention/erasure disclosures. New personal Stories link preparation uses video_story, native chat video uses video_chat on the coordinated Worker; old video_result remains unknown subtype. No change to video, auth, delivery, recording or semantic version. Backend must accept new source before app publication. Registration collection activation separately gated by verified live notice and server checks.
+
+The five-locales disclosure scopes owner-only personal details to the admin panel and separately says the closed support forum may receive Telegram ID and verified original invite link for an observed first new-account registration. Campaign links never identify a human inviter; nothing is published publicly.
