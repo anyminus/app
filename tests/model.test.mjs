@@ -424,7 +424,7 @@ test('avatar encoding strips Safari EXIF, Photoshop and comment markers before u
 
 test('explicit admin access uses existing profile without changing ordinary deep links',()=>{assert.deepEqual(parseRoute('#/admin-access'),{page:'profile',id:''});assert.deepEqual(parseRoute('#/profile'),{page:'profile',id:''});assert.equal(parseRoute('#/admin-access/other').page,'home')});
 
-import {parseTrackedShareStart,trackedShareUrl,normalizePreparedShare,plainShareUrl} from '../src/shareReferral.mjs';
+import {isTrackedShareLaunch,parseTrackedShareStart,trackedShareUrl,normalizePreparedShare,plainShareUrl} from '../src/shareReferral.mjs';
 test('tracked sharing preserves public navigation and rejects noncanonical server links',()=>{
  const code='0123456789abcdef0123456789abcdef';
  const url=trackedShareUrl(code,'520');
@@ -786,4 +786,26 @@ test('countdown pop-in preserves unchanged digits and settles within one second'
  assert.deepEqual(countdownPopDigits(11,12).map(d=>[d.digit,d.old,d.changed]),[['1',null,false],['1','2',true]]);assert.deepEqual(countdownPopDigits(9,10).map(d=>[d.digit,d.old]),[['9','0']]);assert.equal(countdownPopDigits(5,null)[0].changed,false);
  assert.deepEqual(countdownPopFrame(0),{offset:.52,scale:.7,alpha:0,blur:1});assert.deepEqual(countdownPopFrame(COUNTDOWN_POP_DURATION),{offset:0,scale:1,alpha:1,blur:0});assert.equal(countdownPopFrame(240).scale>1,true);assert.equal(countdownPopFrame(0,true).alpha,1);assert.equal(countdownPopFrame(COUNTDOWN_POP_EXIT,true).alpha,0);
  for(let t=0;t<=COUNTDOWN_POP_DURATION;t+=7){const f=countdownPopFrame(t);assert.ok(f.alpha>=0&&f.alpha<=1&&Number.isFinite(f.scale));}
+});
+
+
+test('the single owner alias is accepted only for launch reporting',()=>{
+ assert.equal(isTrackedShareLaunch('1'),true);
+ for(const value of ['0','2','01','1_t_520','promo_v1',null])assert.equal(isTrackedShareLaunch(value),false);
+ assert.equal(parseTrackedShareStart('1'),null);
+ assert.equal(trackedShareUrl('1'),null);
+ assert.equal(isTrackedShareLaunch('sh1_0123456789abcdef0123456789abcdef'),true);
+});
+
+test('Cloudflare ignores canonical GitHub release replay and clears its notice after loading the new revision',async()=>{
+ const {cloudflareRelease,releaseSocketManifest}=await import('../src/release-version.mjs');
+ const old='a'.repeat(40),next='b'.repeat(40);
+ const sameVersion={schemaVersion:1,channel:'production',version:'0.8.8',originBuild:next,highlights:['new']};
+ const replay=releaseSocketManifest({v:1,type:'app.updated',version:'0.8.8+711.1'});
+ assert.equal(cloudflareRelease(old,replay),undefined);
+ assert.equal(cloudflareRelease(old,{...sameVersion,originBuild:old}),null);
+ assert.deepEqual(cloudflareRelease(old,sameVersion),{key:next,version:'0.8.8',highlights:['new']});
+ assert.equal(cloudflareRelease(next,sameVersion),null);
+ assert.equal(cloudflareRelease(old,{...sameVersion,channel:'experimental'}),undefined);
+ assert.equal(cloudflareRelease(null,sameVersion),undefined);
 });

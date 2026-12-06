@@ -9,6 +9,8 @@ export function parseTrackedShareStart(value){
  const route=n?parseShareNavigation(n[2]):null;
  return n&&route?{code:n[1],trackId:route.trackId,navigation:n[2]}:null;
 }
+/** @param {unknown} value */
+export function isTrackedShareLaunch(value){return value==='1'||parseTrackedShareStart(value)!==null;}
 /** @param {string} code @param {string|null} [trackId] @param {string|null} [navigation] */
 export function trackedShareUrl(code,trackId=null,navigation=null){
  if(!/^[0-9a-f]{32}$/.test(code)||!(trackId===null||typeof trackId==='string'&&/^\d{1,20}$/.test(trackId)))return null;

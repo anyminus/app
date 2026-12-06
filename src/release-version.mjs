@@ -25,3 +25,13 @@ export function releaseSocketManifest(message){
  if(!event||event.v!==1||event.type!=='app.updated'||typeof event.version!=='string'||!parse(event.version))return null;
  return {schemaVersion:1,version:event.version,highlights:releaseHighlights(event)};
 }
+
+/** Same-origin Cloudflare Pages manifests use a source revision, not the GitHub run number.
+ * @param {unknown} currentBuild @param {unknown} manifest
+ */
+export function cloudflareRelease(currentBuild,manifest){
+ const valid=id=>typeof id==='string'&&/^[a-f0-9]{40}$/.test(id);
+ const data=/** @type {{schemaVersion?:unknown, channel?:unknown, originBuild?:unknown, version?:unknown}|null} */(manifest);
+ if(!valid(currentBuild)||!data||data.schemaVersion!==1||data.channel!=='production'||typeof data.originBuild!=='string'||!valid(data.originBuild)||typeof data.version!=='string'||!parse(data.version))return undefined;
+ return data.originBuild===currentBuild?null:{key:data.originBuild,version:data.version,highlights:releaseHighlights(manifest)};
+}
