@@ -739,3 +739,12 @@ test('only verified admin bypasses the Premium gate and uses native Story withou
 
 
 test('personal recording Story uses approved localized promotional copy without a URL and fits the native caption limit',()=>{const expected={"ru":"🎤 Твой голос. Твоя сцена!\n\nЛюбимые песни в караоке прямо в Telegram. Меняй тональность и темп, пой под синхронный текст, записывай видео и делись выступлениями.\n\nПопробуй и спой по-своему! 🎶","en":"🎤 Your voice. Your stage!\n\nSing your favorite songs right in Telegram. Adjust pitch and tempo, sing along with synced lyrics, record videos and share your performances.\n\nSing your way! 🎶","de":"🎤 Deine Stimme. Deine Bühne!\n\nSing deine Lieblingssongs in Telegram. Ändere Tonart und Tempo, sing mit synchronen Texten, nimm Videos auf und teile deine Auftritte.\n\nSing auf deine Art! 🎶","es":"🎤 Tu voz. ¡Tu escenario!\n\nCanta tus canciones favoritas en Telegram. Cambia el tono y el tempo, sigue la letra sincronizada, graba vídeos y comparte tus actuaciones.\n\n¡Canta a tu manera! 🎶","el":"🎤 Η φωνή σου. Η σκηνή σου!\n\nΤραγούδα τα αγαπημένα σου τραγούδια στο Telegram. Άλλαξε τόνο και ρυθμό, τραγούδα με συγχρονισμένους στίχους, γράψε βίντεο και μοιράσου τα.\n\nΤραγούδα όπως θες! 🎶"};for(const [language,caption] of Object.entries(expected)){assert.equal(recordingStoryCaption(language),caption);assert.ok(caption.length<=200);assert.doesNotMatch(caption,/https?:\/\/|t\.me\//i)}});
+
+ test('player exit always resets Search and preserves unrelated non-playback tab routes',()=>{
+  for(const origin of ['#/home','#/search','#/favorites','#/history','#/artist/Test?author_id=42','#/collection/example','#/shared-playlist/example','#/playlists']){
+   const nav=createTabHistory(origin);nav.push('#/track/101');assert.equal(nav.backToSearch(),'#/search');assert.equal(nav.active,'search');assert.deepEqual(nav.snapshot(),{current:'#/search',active:'search',stack:['#/search']});
+   for(const tab of ['home','search','favorites','profile','playlists'])assert.notEqual(nav.select(tab),'#/track/101');
+  }
+  for(const path of ['#/track/101','#/player/101','#/prepare/101']){const nav=createTabHistory(path);assert.equal(nav.backToSearch(),'#/search')}
+  const nav=createTabHistory('#/profile');nav.push('#/history');nav.push('#/track/101');const restored=createTabHistory('#/track/101',nav.snapshot());assert.equal(restored.backToSearch(),'#/search');assert.equal(restored.select('profile'),'#/history');assert.equal(restored.back(),'#/profile');
+ });

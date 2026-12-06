@@ -52,6 +52,9 @@ export function createTabHistory(initialHash,restored=null){
    else{leave();active=tab}
    current=stacks[active].at(-1)??rootHash(active);return current;
   },
+  backToSearch(){
+   leave();active='search';stacks.search=['#/search'];current='#/search';return current;
+  },
   back(){
    const s=stacks[active];
    if(s.length>1){s.pop();current=s.at(-1)??rootHash(active)}

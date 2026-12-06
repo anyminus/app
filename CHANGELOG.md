@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Always return from the karaoke player to empty Search via Back or the application edge swipe, regardless of launch origin; retain ordinary song detail and modal/recording safeguards.
+
 - Shorten the Stories Premium hint and link Telegram Premium to the official subscription screen.
 
 - Use native prepared video messages with an approved promotional caption and a tracked karaoke button for compatible Telegram Mini App recording shares; retain original saving and older-client fallback.
