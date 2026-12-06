@@ -779,3 +779,15 @@ test('automatic Web Audio watchdog detects a sustained stall in 480 ms without c
  for(let n=1680;n<2080;n+=80)assert.equal(w.sample(1.6,n,true,400),false);
  assert.equal(w.sample(1.6,2080,true,400),true);
 });
+
+import {countdownDigits,isCountdownStep,sampleCountdownDigit} from '../src/countdownMotion.mjs';
+test('Number pop-in keeps shared digits still and uses the original bounded spring curve',()=>{
+ assert.deepEqual(countdownDigits(11,12,true),[{digit:'1',old:null,changed:false,delay:40},{digit:'1',old:'2',changed:true,delay:80}]);
+ assert.deepEqual(countdownDigits(9,10,true),[{digit:'9',old:'0',changed:true,delay:0}]);
+ assert.equal(countdownDigits(5,4,false)[0].changed,false);
+ assert.equal(isCountdownStep(null,5),true);assert.equal(isCountdownStep(5,4),true);assert.equal(isCountdownStep(5,2),false);assert.equal(isCountdownStep(1,null),false);
+ assert.deepEqual(sampleCountdownDigit('enter',0),{offset:.52,scale:.7,opacity:0,blur:1});
+ assert.deepEqual(sampleCountdownDigit('exit',0),{offset:0,scale:1,opacity:1,blur:0});
+ assert.ok(sampleCountdownDigit('enter',290).scale>1);assert.ok(sampleCountdownDigit('exit',100).offset<0);
+ assert.deepEqual(sampleCountdownDigit('enter',650),{offset:0,scale:1,opacity:1,blur:0});assert.equal(sampleCountdownDigit('exit',155).opacity,0);
+});

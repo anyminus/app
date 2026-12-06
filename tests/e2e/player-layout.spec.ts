@@ -174,6 +174,12 @@ test('instrumental countdown appears only for gaps over ten seconds and uses act
  await slider.fill('20');await expect(timer).toHaveCount(0);
  await third.click();await expect(third).toHaveAttribute('aria-current','true');await slider.fill('32');await expect(timer).toHaveCount(0);
  await slider.fill('5');await expect(timer).toHaveText('10');await expect(timer).toBeInViewport();
+ await expect(timer.locator('.countdown-digit-new').first()).toHaveCSS('animation-name','none');
+ await page.emulateMedia({reducedMotion:'no-preference'});await slider.fill('3');await expect(timer).toHaveText('12');
+ await page.getByRole('button',{name:'Воспроизвести',exact:true}).click();await expect(timer).toHaveText('11');
+ await expect(timer.locator('.countdown-digit').first()).not.toHaveClass(/countdown-digit-changed/);
+ await expect(timer.locator('.countdown-digit-changed .countdown-digit-old')).toHaveAttribute('data-old','2');
+ await expect(timer.locator('.countdown-digit-changed .countdown-digit-new')).toHaveCSS('animation-name','countdown-digit-in');
 });
 
 

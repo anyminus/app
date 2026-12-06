@@ -1,5 +1,8 @@
 # Changelog
 
+### Unreleased — countdown motion (2026-12-06)
+- Number pop-in for existing karaoke countdowns in the player, live camera canvas and recorded canvas; existing timing and reduced-motion behavior preserved. CI/device acceptance pending.
+
 ## Unreleased
 
 - Keep karaoke player onboarding below modal dialogs, including the quality report, and restore help after dismissal. Preserve older WebKit stacking fallback.

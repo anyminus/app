@@ -1,3 +1,6 @@
+## Countdown digit motion — 2026-12-06
+Goal: make the entry cue easier to notice without moving lyric layout or changing the start time. Reject a new timer, GIF or whole-row bounce; reuse the existing localized timer and shared active lyric typography with changed-digit-only Number pop-in. DOM and both canvas paths share the original sampled motion; no new controls, network, color, layout or recording pipeline. Reduced motion/paused/seek values remain static; Canvas blur is optional on older WebKit. Regression: existing timing, exact timer text, unchanged tens, active font, capture track, first lyric layout, and animated transforms on both canvases. Storybook pause active. CI and physical-device/video acceptance pending.
+
 ## Player onboarding modal collision — 2026-12-06
 The secondary help icon obscures the primary dialog close button in the reported iPhone screenshot. Moving the icon or raising one feedback dialog would leave the stacking-context defect and other dialogs exposed. Choose a lower player-local coaching layer plus modal-state visibility suppression, with a stacking fallback for older WebKit. No new UI or labels, no changes to playback or submission. Test modal close without interception, hidden coaching and return after dismissal at 390/320px. Storybook remains paused; browser CI and physical-device acceptance pending.
 
