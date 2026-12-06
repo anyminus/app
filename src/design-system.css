@@ -397,3 +397,13 @@ html,body{overscroll-behavior-y:none}
 .ds-bottom-sheet:has(.song-spotlight) .primary{border-radius:var(--am-radius-full)}
 @media(max-width:320px){.song-spotlight-brand small{display:none}.song-spotlight{padding:10px;gap:8px}}
 @media(max-height:650px){.song-spotlight-cover .artwork{width:clamp(100px,32vw,138px)}}
+
+.ds-practice{display:grid;gap:var(--am-space-3);min-width:0;padding:var(--am-space-4);border-radius:var(--am-radius-xl);background:var(--card);overflow-wrap:anywhere}
+.ds-practice h2{font-size:var(--am-font-section);margin:0}
+.ds-practice p,.ds-practice ul{margin:0}
+.ds-practice-stat{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--am-space-2)}
+.ds-practice-stat strong{font-variant-numeric:tabular-nums}
+.ds-practice progress{width:100%;accent-color:var(--accent)}
+.ds-practice select{min-height:var(--am-touch);color:var(--text);background:var(--card);border-color:var(--border);border-radius:var(--am-radius-lg);padding-inline:var(--am-space-2)}
+.ds-practice-awards{font-weight:650}
+.ds-practice-actions{display:flex;flex-wrap:wrap;gap:var(--am-space-2)}
