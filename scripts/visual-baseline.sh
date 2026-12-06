@@ -50,10 +50,17 @@ elif [[ -n "$reference" ]]; then
     fi
     read -r -a stories <<< "$requested"
     pattern=''
+    interaction_pattern=''
     allowed=()
     for story in "${stories[@]}"; do
       if [[ "${VISUAL_SCOPE:-full}" == profile && ! "$story" =~ ^Profile[A-Za-z0-9]+$ ]]; then
         echo "Non-profile baseline update requires full verification: $story" >&2; exit 1
+      fi
+      # Named, explicitly bounded interaction snapshots are not story exports.
+      if [[ "$story" == RecordingHeadphoneSurveyOpen ]]; then
+        allowed+=("visual-baselines/storybook.spec.ts/headphone-survey-open.png")
+        interaction_pattern='recording survey open state$'
+        continue
       fi
       if ! grep -Eq "^export const ${story}[[:space:]]*:" stories/DesignSystem.stories.tsx stories/TelegramSharing.stories.tsx; then
         echo "Unknown Storybook export: $story" >&2
@@ -80,7 +87,11 @@ elif [[ -n "$reference" ]]; then
     protected_hashes > "$manifest"
     test -s "$manifest"
     echo "Development reference update ($version): $requested" >> "$GITHUB_STEP_SUMMARY"
-    npm run test:visual -- --grep "Storybook (${pattern})\$" --update-snapshots
+    capture_pattern=''
+    if [[ -n "$pattern" ]]; then capture_pattern="Storybook (${pattern})\$"; fi
+    if [[ -n "$interaction_pattern" ]]; then capture_pattern="${capture_pattern}${capture_pattern:+|}${interaction_pattern}"; fi
+    test -n "$capture_pattern"
+    npm run test:visual -- --grep "$capture_pattern" --update-snapshots
     protected_hashes > "$protected_after"
     diff -u "$manifest" "$protected_after"
     for snapshot in "${allowed[@]}"; do test -s "$snapshot"; done

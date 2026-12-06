@@ -91,3 +91,16 @@ test('E2E retry is bounded and the owner-approved history exception is limited t
  assert.match(workflow,/e2e-diagnostics-shard-/);
  assert.doesNotMatch(workflow,/continue-on-error:.*SKIP_LEGACY_HISTORY_ONCE/);
 });
+
+
+test('headphone survey reference is a named full-scope interaction only',()=>{
+ const script=readFileSync(new URL('../scripts/visual-baseline.sh',import.meta.url),'utf8');
+ const inventory=readFileSync(new URL('../scripts/check-visual-inventory.mjs',import.meta.url),'utf8');
+ assert.match(script,/\[\[ "\$story" == RecordingHeadphoneSurveyOpen \]\]/);
+ assert.match(script,/interaction_pattern='recording survey open state\$'/);
+ assert.match(script,/allowed\+=\("visual-baselines\/storybook\.spec\.ts\/headphone-survey-open\.png"\)/);
+ assert.match(inventory,/name==='RecordingHeadphoneSurveyOpen'.*VISUAL_SCOPE==='profile'.*allowed\.add\('headphone-survey-open\.png'\)/);
+ assert.match(script,/diff -u "\$manifest" "\$protected_after"/);
+ assert.match(script,/npm run test:visual\n/);
+ assert.equal(classify(['scripts/visual-baseline.sh','tests/visual/storybook.spec.ts']),'full');
+});

@@ -11,7 +11,10 @@ const allowed=new Set();
 const explicit=env.VISUAL_APPROVED==='true'||(!reference&&env.VISUAL_BOOTSTRAP==='true');
 if(!reference&&!explicit)throw Error('No trusted visual reference');
 if(requested&&env.GITHUB_EVENT_NAME==='push'&&env.GITHUB_REF==='refs/heads/main'&&/^0\.\d+\.\d+([+-][0-9A-Za-z.+-]+)?$/.test(version)){
- for(const name of requested.trim().split(/\s+/)){if(!/^[A-Z][A-Za-z0-9]*$/.test(name)||!names.includes(name))throw Error('Unknown Visual-Update story: '+name);allowed.add(slug(name)+'.png')}
+ for(const name of requested.trim().split(/\s+/)){
+  if(name==='RecordingHeadphoneSurveyOpen'){if(env.VISUAL_SCOPE==='profile')throw Error('Interaction update requires full verification');allowed.add('headphone-survey-open.png');continue}
+  if(!/^[A-Z][A-Za-z0-9]*$/.test(name)||!names.includes(name))throw Error('Unknown Visual-Update story: '+name);allowed.add(slug(name)+'.png');
+ }
 }
 const spec=readFileSync('tests/visual/storybook.spec.ts','utf8');
 const extra=[...spec.matchAll(/\.toHaveScreenshot\(['"]([^'"]+\.png)['"]/g)].map(m=>m[1]);
