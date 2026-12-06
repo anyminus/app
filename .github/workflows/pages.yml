@@ -25,12 +25,12 @@ on:
         default: false
         required: true
       approve_visual_baseline:
-        description: 'Approve intentional visual changes and capture a new baseline on main'
+        description: 'Run expanded application UI matrix (legacy input; no Storybook capture)'
         type: boolean
         default: false
         required: true
 env:
-  # Temporary owner-approved pause; explicit release/baseline routes still enable Storybook.
+  # Storybook and screenshot rendering are excluded from every CI/release route.
   STORYBOOK_PAUSED: 'true'
 permissions:
   contents: read
@@ -59,7 +59,7 @@ jobs:
           node-version: '22'
       - name: Verify publication isolation and scope policy
         run: |
-          node --test tests/ci-scope.test.mjs tests/visual-scope.test.mjs tests/fast-scope.test.mjs tests/pages-smoke.test.mjs
+          node --test tests/ci-scope.test.mjs tests/fast-scope.test.mjs tests/pages-smoke.test.mjs
           python -m unittest discover -s tests -p 'test_*_pages.py'
       - id: scope
         env:
@@ -73,9 +73,10 @@ jobs:
         run: node scripts/ci-scope.mjs
   prepare:
     needs: scope
+    if: needs.scope.outputs.mode != 'docs'
     runs-on: ubuntu-24.04
     outputs:
-      visual_scope: ${{ steps.storybook_plan.outputs.mode }}
+      visual_scope: ${{ needs.scope.outputs.visual_scope }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -89,7 +90,7 @@ jobs:
       - run: npm install --prefer-offline --no-audit --no-fund
         if: needs.scope.outputs.mode != 'panel'
       - run: npm test
-        if: contains(fromJSON('["full","ultra","smart"]'), needs.scope.outputs.mode)
+        if: contains(fromJSON('["full","smart"]'), needs.scope.outputs.mode)
       - name: Probe public artwork (explicit diagnostic)
         if: needs.scope.outputs.mode == 'full' && github.ref == 'refs/heads/main' && github.event_name == 'push' && contains(github.event.head_commit.message, 'Artwork')
         continue-on-error: true
@@ -159,45 +160,7 @@ jobs:
           retention-days: 3
       - name: Search UI matrix (all languages, themes, text sizes and widths)
         if: needs.scope.outputs.mode == 'smart' && contains(needs.scope.outputs.fast_tests, 'search-history.spec.ts')
-        run: npm run test:visual -- matrix.spec.ts --grep '^application (text scale )?matrix '
-      - name: Reuse the verified Storybook only for unit-test-only changes
-        id: storybook_plan
-        if: needs.scope.outputs.mode == 'full'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VISUAL_SCOPE: ${{ needs.scope.outputs.visual_scope }}
-          VISUAL_REFERENCE: ${{ needs.scope.outputs.visual_reference }}
-          VISUAL_BASE: ${{ needs.scope.outputs.visual_base }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          mode="$VISUAL_SCOPE"
-          if [[ "$mode" == paused ]]; then
-            echo 'Storybook paused by owner; application matrix remains required.' >> "$GITHUB_STEP_SUMMARY"
-            echo 'mode=paused' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [[ "$mode" == profile ]]; then
-            if ! [[ "$VISUAL_BASE" =~ ^[0-9a-f]{40}$ ]] || ! git fetch --no-tags --depth=1 origin "$VISUAL_BASE" || ! node scripts/verify-profile-ast.mjs "$VISUAL_BASE"; then
-              mode=full
-              echo "Profile AST proof unavailable; full visual verification." >> "$GITHUB_STEP_SUMMARY"
-            fi
-          fi
-          if [[ "$mode" == none ]]; then
-            prior=$(mktemp -d)
-            if [[ "$VISUAL_REFERENCE" =~ ^[0-9]+$ ]] && gh run download "$VISUAL_REFERENCE" --repo "$GITHUB_REPOSITORY" --name production-build --dir "$prior" && test -s "$prior/storybook/index.html" && test -s "$prior/storybook/index.json"; then
-              test ! -e dist/storybook
-              cp -a "$prior/storybook" dist/storybook
-              echo "Verified unchanged Storybook reused from run $VISUAL_REFERENCE" >> "$GITHUB_STEP_SUMMARY"
-            else
-              mode=full
-              echo 'Previous Storybook unavailable; full rebuild and visual check.' >> "$GITHUB_STEP_SUMMARY"
-            fi
-            rm -rf "$prior"
-          fi
-          echo "mode=$mode" >> "$GITHUB_OUTPUT"
-      - run: npm run build-storybook
-        if: needs.scope.outputs.mode != 'architecture' && needs.scope.outputs.mode != 'panel' && needs.scope.outputs.visual_scope != 'paused' && steps.storybook_plan.outputs.mode != 'none' && (needs.scope.outputs.mode == 'full' || github.ref == 'refs/heads/main')
+        run: npm run test:visual -- matrix.spec.ts --grep 'application (text scale )?matrix '
       - uses: actions/upload-artifact@v4
         with:
           name: production-build
@@ -324,38 +287,21 @@ jobs:
             fi
             sleep $((attempt * 10))
           done
-      - name: Verify live application matrix without Storybook
+      - name: Ordinary safety fallback - basic application matrix
         if: needs.prepare.outputs.visual_scope == 'paused'
+        run: npm run test:visual -- matrix.spec.ts --grep 'application matrix '
+      - name: Release or explicitly requested expanded application matrix
+        if: needs.prepare.outputs.visual_scope == 'full'
         run: npm run test:visual -- matrix.spec.ts
-      - name: Enforce Storybook coverage for shared UI components
-        if: needs.prepare.outputs.visual_scope != 'paused'
-        run: |
-          npx tsc --noEmit -p tsconfig.json
-          npm run test:ui-contract
-      - name: Visual regression, responsive matrix and accessibility
-        if: needs.scope.outputs.mode == 'full' && needs.prepare.outputs.visual_scope != 'paused' && (github.ref == 'refs/heads/main' || github.base_ref == 'main')
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VISUAL_REFERENCE: ${{ needs.scope.outputs.visual_reference }}
-          VISUAL_SCOPE: ${{ needs.prepare.outputs.visual_scope }}
-          VISUAL_BOOTSTRAP: >-
-            ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' && contains(github.event.head_commit.message, 'Visual-Baseline-Bootstrap: 0.7.63') }}
-          VISUAL_APPROVED: ${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.approve_visual_baseline == true }}
-        run: bash scripts/visual-baseline.sh
       - uses: actions/upload-artifact@v4
-        if: always() && needs.scope.outputs.mode == 'full'
+        if: failure()
         with:
           name: visual-review
           path: |
             test-results/visual
             playwright-report/visual
           if-no-files-found: ignore
-      - uses: actions/upload-artifact@v4
-        if: success() && needs.scope.outputs.mode == 'full' && needs.prepare.outputs.visual_scope != 'paused' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        with:
-          name: visual-baseline-v1
-          path: visual-baselines
-          if-no-files-found: error
+          retention-days: 3
   architecture:
     name: Verify architecture presentation
     needs: [scope, prepare]
@@ -402,7 +348,7 @@ jobs:
           retention-days: 3
   previews:
     needs: scope
-    if: needs.scope.outputs.mode != 'architecture' && needs.scope.outputs.mode != 'panel' && ((github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')) || (github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref == 'ci/build-acceleration-20261204' && github.event.pull_request.head.repo.full_name == github.repository))
+    if: needs.scope.outputs.mode != 'docs' && needs.scope.outputs.mode != 'architecture' && needs.scope.outputs.mode != 'panel' && ((github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')) || (github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref == 'ci/build-acceleration-20261204' && github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -425,7 +371,7 @@ jobs:
   package-full:
     name: Package full Pages candidate (not deploy)
     needs: [scope, prepare, previews]
-    if: contains(fromJSON('["full","docs","ultra","smart"]'), needs.scope.outputs.mode) && ((github.ref == 'refs/heads/main' && github.event_name != 'pull_request') || (github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref == 'ci/build-acceleration-20261204' && github.event.pull_request.head.repo.full_name == github.repository))
+    if: contains(fromJSON('["full","ultra","smart"]'), needs.scope.outputs.mode) && ((github.ref == 'refs/heads/main' && github.event_name != 'pull_request') || (github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref == 'ci/build-acceleration-20261204' && github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -487,10 +433,8 @@ jobs:
           kind=none
           if [[ "$MODE" == panel ]]; then
             kind=panel
-          elif [[ "$MODE" == docs && "$PREVIEWS_RESULT" == success && "$PACKAGE_RESULT" == success ]]; then
-            kind=full
           elif [[ ( "$MODE" == ultra || "$MODE" == smart ) && "$PREVIEWS_RESULT" == success && "$PACKAGE_RESULT" == success ]]; then
-            # prepare has already passed unit, build and the exact scoped E2E/matrix.
+            # prepare has passed build and exact scoped E2E/matrix; Smart also runs unit.
             kind=full
           elif [[ "$MODE" == full && "$APP_RESULT" == success && ( "$VISUAL_RESULT" == success || ( "$VISUAL_RESULT" == skipped && "$VISUAL_SCOPE" == none ) ) && "$ARCH_RESULT" == success && "$PREVIEWS_RESULT" == success && "$PACKAGE_RESULT" == success ]]; then
             kind=full

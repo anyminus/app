@@ -138,3 +138,16 @@ export const HomeShortcutOfferLight:StoryObj<typeof meta>={...HomeShortcutOfferD
 
 export const HomeShortcutExitDark:StoryObj<typeof meta>={args:{title:'Home shortcut with full-width instructional animation',children:<HomeShortcutOffer mode="mini" sdk={shortcutDemoSdk} presentation="sheet" persist={false}/>}};
 export const HomeShortcutExitLight:StoryObj<typeof meta>={...HomeShortcutExitDark,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};
+
+function SwipeDismissExamples(){
+ const [release,setRelease]=useState(true),[ready,setReady]=useState(true),[receipt,setReceipt]=useState(false);
+ return <div style={{display:'grid',gap:12}}>
+  {release&&<Notice kind="release" icon={<Share2 aria-hidden="true"/>} label="Update" dismiss={{label:'Later',onDismiss:()=>setRelease(false)}}><div><p role="status">New version available</p><button className="release-reload">Update</button></div></Notice>}
+  {ready&&<div className="global-notices" style={{position:'relative',top:'auto',left:'auto',width:'100%',transform:'none'}}><Notice kind="karaoke-ready" icon={<Bell aria-hidden="true"/>} label="New karaoke" dismiss={{label:'Dismiss karaoke notification',onDismiss:()=>setReady(false)}}><div className="karaoke-notice-copy"><strong>New karaoke</strong><p className="metadata">New songs are available</p></div></Notice></div>}
+  <Button variant="secondary" onClick={()=>setReceipt(true)}>Show feedback receipt</Button>
+  <Button variant="secondary" onClick={()=>{setRelease(true);setReady(true)}}>Reset notices</Button>
+  {receipt&&<BottomSheet label="Feedback" onClose={()=>setReceipt(false)} dismissLabel="Close"><div className="karaoke-feedback-receipt"><span className="karaoke-feedback-receipt-icon" aria-hidden="true">✓</span><p className="karaoke-feedback-success" role="status"><strong>Thank you for your feedback!</strong><span>Our support team will review the information.</span></p></div></BottomSheet>}
+ </div>
+}
+export const SwipeDismiss:StoryObj<typeof meta>={args:{title:'Swipe to dismiss',children:<SwipeDismissExamples/>}};
+export const SwipeDismissLight:StoryObj<typeof meta>={...SwipeDismiss,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};

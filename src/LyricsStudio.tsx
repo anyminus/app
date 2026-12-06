@@ -40,8 +40,8 @@ export function LyricsStudio({revisionId,pairId,trackId,accountId,title,artist,g
  const valid=validStudioLines(lines,duration),changed=JSON.stringify(lines)!==JSON.stringify(base),current=lines[selected];
  function close(){if(busy)return;if(changed&&!sent&&!stored&&!window.confirm(t('Отбросить несохранённые изменения?')))return;audio.current?.pause();onClose()}
  const label=t('Исправить текст и таймкоды');
- return <BottomSheet label={label} onClose={close}><DialogHeading title={label} closeLabel={t('Закрыть')} onClose={close}/><p className="metadata">{title} · {artist}</p>
- {loading?<LoadingState inline>{t('Загрузка текста…')}</LoadingState>:sent?<><p role="status">{t('Правки отправлены на проверку.')}</p><Button variant="secondary" onClick={close}>{t('Закончить редактирование')}</Button></>:current?<div className="lyrics-studio">
+ return <BottomSheet label={label} onClose={close} dismissLabel={sent&&!busy?t('Закончить редактирование'):undefined}>{!sent&&<DialogHeading title={label} closeLabel={t('Закрыть')} onClose={close}/>} <p className="metadata">{title} · {artist}</p>
+ {loading?<LoadingState inline>{t('Загрузка текста…')}</LoadingState>:sent?<p role="status">{t('Правки отправлены на проверку.')}</p>:current?<div className="lyrics-studio">
  <p className="metadata">{t('Черновик')} · {stored?t('Сохраняется на устройстве'):t('Черновик доступен только в этой сессии')}</p>
  <div className="lyrics-studio-row"><Button variant="secondary" disabled={mediaBusy||busy} onClick={()=>void preview('vocals')}>{t('Вокал')}</Button><Button variant="secondary" disabled={mediaBusy||busy} onClick={()=>void preview('instrumental')}>{t('Музыка')}</Button></div>
  {mediaBusy&&<LoadingState inline>{t('Загрузка дорожек')}</LoadingState>}{mediaError&&<ErrorState inline>{mediaError}</ErrorState>}

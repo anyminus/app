@@ -396,20 +396,20 @@ body:has(.modal-backdrop,dialog[open],[aria-modal="true"]) .player-coach-layer{v
 
 /* Compact recording controls, with 20% larger proportional camera. */
 @media (orientation:portrait){
- .karaoke-top:has(.video-capture-panel){position:relative;--capture-preview-width:clamp(98.4px,31.2vw,168px);--capture-preview-height:172.8px}
- .karaoke-top:has(.video-capture-panel) .karaoke-header{padding-right:calc(var(--capture-preview-width) + 8px);min-height:44px}
- .karaoke-top:has(.video-capture-panel) .video-capture-panel{display:block;padding-right:calc(min(var(--capture-preview-width),var(--capture-preview-height) * var(--camera-ratio,1.7778)) + 8px);min-height:max(0px,calc(min(var(--capture-preview-height),var(--capture-preview-width) / var(--camera-ratio,1.7778)) - 44px))}
- .karaoke-top:has(.video-capture-panel) .video-capture-panel .video-karaoke-preview{position:absolute;top:0;right:0;width:min(var(--capture-preview-width),calc(var(--capture-preview-height) * var(--camera-ratio,1.7778)));height:auto;max-height:var(--capture-preview-height);z-index:3}
- .karaoke-top:has(.video-capture-panel) .video-capture-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 4px}
- .karaoke-top:has(.video-capture-panel) .video-capture-actions>button{justify-content:center;text-align:center;min-height:32px;padding:4px 3px;font-size:10px;gap:3px}
- .karaoke-top:has(.video-capture-panel) .video-capture-actions>button>svg{width:13px;height:13px}
- .karaoke-top:has(.video-capture-panel) .video-capture-options{gap:0}
- .karaoke-top:has(.video-capture-panel) .video-capture-options .video-overlay-option{font-size:10px;min-height:19px;gap:3px}
- .karaoke-top:has(.video-capture-panel) .video-capture-options input{width:13px;height:13px}
- .karaoke-top:has(.video-capture-panel) .video-capture-actions>.video-capture-hint{font-size:10px;line-height:1.15}
- .karaoke-top:has(.video-capture-panel) .video-capture-recording>button[aria-controls]{grid-column:2;grid-row:1}
- .karaoke-top:has(.video-capture-panel) .video-sync-settings{width:100%;min-width:0}
- .karaoke-top:has(.video-capture-panel) .video-karaoke-error[data-mask-state]{font-size:10px;margin:2px 0 0;line-height:1.15}
+ .karaoke-capture-active .karaoke-top{position:relative;--capture-preview-width:clamp(98.4px,31.2vw,168px);--capture-preview-height:172.8px}
+ .karaoke-capture-active .karaoke-top .karaoke-header{padding-right:calc(var(--capture-preview-width) + 8px);min-height:44px}
+ .karaoke-capture-active .karaoke-top .video-capture-panel{display:block;padding-right:calc(min(var(--capture-preview-width),var(--capture-preview-height) * var(--camera-ratio,1.7778)) + 8px);min-height:max(0px,calc(min(var(--capture-preview-height),var(--capture-preview-width) / var(--camera-ratio,1.7778)) - 44px))}
+ .karaoke-capture-active .karaoke-top .video-capture-panel .video-karaoke-preview{position:absolute;top:0;right:0;width:min(var(--capture-preview-width),calc(var(--capture-preview-height) * var(--camera-ratio,1.7778)));height:auto;max-height:var(--capture-preview-height);z-index:3}
+ .karaoke-capture-active .karaoke-top .video-capture-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 4px}
+ .karaoke-capture-active .karaoke-top .video-capture-actions>button{justify-content:center;text-align:center;min-height:32px;padding:4px 3px;font-size:10px;gap:3px}
+ .karaoke-capture-active .karaoke-top .video-capture-actions>button>svg{width:13px;height:13px}
+ .karaoke-capture-active .karaoke-top .video-capture-options{gap:0}
+ .karaoke-capture-active .karaoke-top .video-capture-options .video-overlay-option{font-size:10px;min-height:19px;gap:3px}
+ .karaoke-capture-active .karaoke-top .video-capture-options input{width:13px;height:13px}
+ .karaoke-capture-active .karaoke-top .video-capture-actions>.video-capture-hint{font-size:10px;line-height:1.15}
+ .karaoke-capture-active .karaoke-top .video-capture-recording>button[aria-controls]{grid-column:2;grid-row:1}
+ .karaoke-capture-active .karaoke-top .video-sync-settings{width:100%;min-width:0}
+ .karaoke-capture-active .karaoke-top .video-karaoke-error[data-mask-state]{font-size:10px;margin:2px 0 0;line-height:1.15}
 }
 @media (orientation:landscape){
  .video-capture-panel{flex-direction:row-reverse;align-items:flex-start}
@@ -462,7 +462,7 @@ html[data-telegram-fullscreen] .video-settings-dialog{top:calc(var(--am-content-
 .player-coach-invite{position:absolute;width:min(245px,70vw);padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--raised);color:var(--text);font-size:13px;box-shadow:0 8px 24px #0005;pointer-events:auto}.player-coach-invite p{margin:0 0 5px}.player-coach-invite button{color:var(--accent);min-height:30px;font-weight:650}.coach-settings-demo[open]{display:block;z-index:20;position:absolute;inset:0;margin:auto;max-height:72dvh;pointer-events:none}.coach-settings-demo #video-sync-settings{overflow:hidden}.coach-camera{display:grid;place-items:center;gap:4px;min-width:90px;min-height:88px;background:var(--raised);border-radius:8px;color:var(--muted)}.coach-video-preview,.coach-video-result{pointer-events:none}.coach-video-preview .video-capture-options label{display:flex;align-items:center;gap:4px}.coach-video-result .video-result-actions{width:100%}
 
 /* Contextual help: native top layer also works over recording settings. */
-.context-help-button{display:inline-grid!important;place-items:center;flex:0 0 auto;vertical-align:middle;width:22px;height:22px;min-width:22px!important;min-height:22px!important;padding:0!important;margin:0 2px;border:0!important;border-radius:50%!important;background:transparent!important;color:var(--accent)!important;opacity:.8;cursor:pointer;touch-action:manipulation}.context-help-button:hover,.context-help-button:focus-visible{opacity:1;background:var(--raised)!important}.context-help-button svg{width:16px;height:16px;flex:none}.context-help-dialog{position:fixed;inset:0;box-sizing:border-box;margin:auto;width:min(calc(100vw - 32px),380px);max-width:none;max-height:calc(100dvh - 48px);padding:0;border:1px solid var(--border);border-radius:16px;background:var(--card);color:var(--text);overflow:auto;box-shadow:0 12px 60px #0008}.context-help-dialog::backdrop{background:#0006}.context-help-content{padding:16px;display:grid;gap:12px}.context-help-content header{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:17px}.context-help-content header button{display:grid;place-items:center;min-width:36px;min-height:36px;color:var(--accent)}.context-help-content p{margin:0;font-size:14px;line-height:1.5;overflow-wrap:anywhere}.context-help-ok{background:var(--raised);color:var(--accent);border-radius:10px;min-height:40px;font-weight:650}.context-check{display:flex;align-items:center;gap:3px;min-width:0}.context-check>label{flex:1;min-width:0}.video-sync-settings legend .context-help-button{margin-inline-start:4px}.video-sync-settings .video-recording-level>span{align-items:center;flex-wrap:wrap}.video-sync-settings .video-recording-level>span strong{margin-inline-start:auto}.karaoke-mix-tools .mixer-title{display:flex!important;align-items:center;justify-content:center;gap:2px;line-height:1.1}.karaoke-mix-tools .context-help-button{width:18px;height:18px;min-width:18px!important;min-height:18px!important;margin:0}.karaoke-mix-tools .context-help-button svg{width:14px;height:14px}.gain-help-label{display:inline-flex;align-items:center;gap:2px;min-width:0;flex-wrap:wrap}.karaoke-mix-tools .gain-label{flex-wrap:nowrap}.player-local-help{position:absolute;right:max(16px,env(safe-area-inset-right,0px));top:calc(max(env(safe-area-inset-top,0px),var(--am-player-safe-top,0px)) + var(--am-player-control-top,0px) + 58px);display:flex;gap:3px;z-index:3}.karaoke-screen:has(.video-capture-panel) .player-local-help,.karaoke-screen:has(.video-result-panel) .player-local-help{display:none}html[data-telegram-fullscreen] .context-help-dialog{top:calc(var(--am-content-top));bottom:max(8px,var(--am-safe-bottom));max-height:calc(100dvh - max(env(safe-area-inset-top,0px),var(--am-tg-safe-top,0px)) - var(--am-tg-content-top,44px) - 16px)}
+.context-help-button{display:inline-grid!important;place-items:center;flex:0 0 auto;vertical-align:middle;width:22px;height:22px;min-width:22px!important;min-height:22px!important;padding:0!important;margin:0 2px;border:0!important;border-radius:50%!important;background:transparent!important;color:var(--accent)!important;opacity:.8;cursor:pointer;touch-action:manipulation}.context-help-button:hover,.context-help-button:focus-visible{opacity:1;background:var(--raised)!important}.context-help-button svg{width:16px;height:16px;flex:none}.context-help-dialog{position:fixed;inset:0;box-sizing:border-box;margin:auto;width:min(calc(100vw - 32px),380px);max-width:none;max-height:calc(100dvh - 48px);padding:0;border:1px solid var(--border);border-radius:16px;background:var(--card);color:var(--text);overflow:auto;box-shadow:0 12px 60px #0008}.context-help-dialog::backdrop{background:#0006}.context-help-content{padding:16px;display:grid;gap:12px}.context-help-content header{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:17px}.context-help-content header button{display:grid;place-items:center;min-width:36px;min-height:36px;color:var(--accent)}.context-help-content p{margin:0;font-size:14px;line-height:1.5;overflow-wrap:anywhere}.context-help-ok{background:var(--raised);color:var(--accent);border-radius:10px;min-height:40px;font-weight:650}.context-check{display:flex;align-items:center;gap:3px;min-width:0}.context-check>label{flex:1;min-width:0}.video-sync-settings legend .context-help-button{margin-inline-start:4px}.video-sync-settings .video-recording-level>span{align-items:center;flex-wrap:wrap}.video-sync-settings .video-recording-level>span strong{margin-inline-start:auto}.karaoke-mix-tools .mixer-title{display:flex!important;align-items:center;justify-content:center;gap:2px;line-height:1.1}.karaoke-mix-tools .context-help-button{width:18px;height:18px;min-width:18px!important;min-height:18px!important;margin:0}.karaoke-mix-tools .context-help-button svg{width:14px;height:14px}.gain-help-label{display:inline-flex;align-items:center;gap:2px;min-width:0;flex-wrap:wrap}.karaoke-mix-tools .gain-label{flex-wrap:nowrap}.player-local-help{position:absolute;right:max(16px,env(safe-area-inset-right,0px));top:calc(max(env(safe-area-inset-top,0px),var(--am-player-safe-top,0px)) + var(--am-player-control-top,0px) + 58px);display:flex;gap:3px;z-index:3}.karaoke-screen.karaoke-capture-active .player-local-help,.karaoke-screen:has(.video-result-panel) .player-local-help{display:none}html[data-telegram-fullscreen] .context-help-dialog{top:calc(var(--am-content-top));bottom:max(8px,var(--am-safe-bottom));max-height:calc(100dvh - max(env(safe-area-inset-top,0px),var(--am-tg-safe-top,0px)) - var(--am-tg-content-top,44px) - 16px)}
 
 .cover-help-anchor{position:relative;flex:none;display:flex;align-items:center;margin-right:4px}.cover-help-anchor .karaoke-cover{margin-right:0}.cover-help-anchor>.context-help-button{position:absolute;right:-6px;bottom:-6px;background:var(--card)!important;opacity:1;width:19px;height:19px;min-width:19px!important;min-height:19px!important}.karaoke-video-trigger-host>.context-help-button{margin-inline:2px}.karaoke-video-trigger-host{position:relative}html[data-telegram-fullscreen] .karaoke-header .karaoke-video-trigger-host>.context-help-button{position:static;flex:none}.video-sync-diagnostics summary .context-help-button{margin-left:4px}
 
@@ -485,20 +485,20 @@ html[data-telegram-fullscreen] .video-settings-dialog{top:calc(var(--am-content-
 
 /* The preview is space-constrained beside the portrait camera. Let both
    switches use the full control width rather than wrap inside a half-column. */
-.karaoke-top:has(.video-capture-panel) .video-capture-preview>.video-capture-options{grid-column:1/-1;grid-row:2;gap:1px}
-.karaoke-top:has(.video-capture-panel) .video-capture-preview>.video-capture-options .video-overlay-option:has(.settings-switch){min-height:23px;gap:5px;font-size:11px;line-height:1.15}
-.karaoke-top:has(.video-capture-panel) .video-capture-preview>.video-capture-options .context-check{gap:4px}
-.karaoke-top:has(.video-capture-panel) .video-capture-preview>button:nth-of-type(3){grid-column:2;grid-row:3}
-.karaoke-top:has(.video-capture-panel) .video-capture-preview>.video-capture-hint{grid-column:1;grid-row:3;align-self:center}
+.karaoke-capture-active .karaoke-top .video-capture-preview>.video-capture-options{grid-column:1/-1;grid-row:2;gap:1px}
+.karaoke-capture-active .karaoke-top .video-capture-preview>.video-capture-options .video-overlay-option:has(.settings-switch){min-height:23px;gap:5px;font-size:11px;line-height:1.15}
+.karaoke-capture-active .karaoke-top .video-capture-preview>.video-capture-options .context-check{gap:4px}
+.karaoke-capture-active .karaoke-top .video-capture-preview>button:nth-of-type(3){grid-column:2;grid-row:3}
+.karaoke-capture-active .karaoke-top .video-capture-preview>.video-capture-hint{grid-column:1;grid-row:3;align-self:center}
 
 /* Keep the recording preview below the existing 140px budget. */
-.karaoke-top:has(.video-capture-panel) .video-capture-preview{row-gap:2px}
-.karaoke-top:has(.video-capture-panel) .video-capture-preview>.video-capture-options{gap:0}
-.karaoke-top:has(.video-capture-panel) .video-capture-preview>.video-capture-options .video-overlay-option:has(.settings-switch){min-height:20px}
-.karaoke-top:has(.video-capture-panel) .video-capture-preview>.video-capture-options input.settings-switch[type=checkbox]{height:19px;min-height:19px;width:32px;min-width:32px}
-.karaoke-top:has(.video-capture-panel) .video-capture-preview>.video-capture-options input.settings-switch[type=checkbox]::before{width:13px;height:13px}
-.karaoke-top:has(.video-capture-panel) .video-capture-preview>.video-capture-options input.settings-switch[type=checkbox]:checked::before{transform:translateX(13px)}
-.karaoke-top:has(.video-capture-panel) .video-capture-preview>button:nth-of-type(3){min-height:30px;padding-block:3px}
+.karaoke-capture-active .karaoke-top .video-capture-preview{row-gap:2px}
+.karaoke-capture-active .karaoke-top .video-capture-preview>.video-capture-options{gap:0}
+.karaoke-capture-active .karaoke-top .video-capture-preview>.video-capture-options .video-overlay-option:has(.settings-switch){min-height:20px}
+.karaoke-capture-active .karaoke-top .video-capture-preview>.video-capture-options input.settings-switch[type=checkbox]{height:19px;min-height:19px;width:32px;min-width:32px}
+.karaoke-capture-active .karaoke-top .video-capture-preview>.video-capture-options input.settings-switch[type=checkbox]::before{width:13px;height:13px}
+.karaoke-capture-active .karaoke-top .video-capture-preview>.video-capture-options input.settings-switch[type=checkbox]:checked::before{transform:translateX(13px)}
+.karaoke-capture-active .karaoke-top .video-capture-preview>button:nth-of-type(3){min-height:30px;padding-block:3px}
 
 /* One anchored bubble visual for contextual help and the manually launched tour. */
 .help-bubble{--bubble-surface:var(--card);--bubble-line:var(--border);box-sizing:border-box;overflow:visible;border:1px solid var(--bubble-line);border-radius:18px;background:var(--bubble-surface);color:var(--text);box-shadow:0 8px 28px #0005;padding:0;isolation:isolate}
@@ -640,26 +640,26 @@ html:has(.app[data-channel="experimental"])::after{content:"";position:fixed;top
 .app.light .experimental-label{color:#85520f;border-color:#ad7026}
 
 /* Fullscreen video recording: display canvas is separate from captured pixels. */
-.karaoke-screen:has(.video-capture-panel){background:#101019;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;color:#fff}
-.karaoke-screen:has(.video-capture-panel) .karaoke-cover-background,.karaoke-screen:has(.video-capture-panel) .lyric-seek-hint-wrap,.karaoke-screen:has(.video-capture-panel) .karaoke-lyrics{display:none}
-.karaoke-screen:has(.video-capture-panel) .karaoke-top{position:static;grid-row:1;grid-column:1}
-.karaoke-screen:has(.video-capture-panel) .karaoke-header{position:relative;z-index:2;padding-right:0;border-color:#ffffff24;color:#fff;background:linear-gradient(#101019a0,transparent)}
-.karaoke-screen:has(.video-capture-panel) .karaoke-heading .artist-link{color:#eee}
-.karaoke-screen:has(.video-capture-panel) .video-capture-panel{display:block;padding:0;min-height:0}
-.karaoke-screen:has(.video-capture-panel) .video-capture-panel .video-karaoke-preview{position:absolute;inset:0;width:100%;height:100%;max-height:none;aspect-ratio:auto;border-radius:0;z-index:-1;pointer-events:none}
-.karaoke-screen:has(.video-capture-panel) .video-karaoke-preview video{object-fit:cover}
-.karaoke-screen:has(.video-capture-panel) .video-karaoke-preview .video-overlay{opacity:0;pointer-events:none}
+.karaoke-screen.karaoke-capture-active{background:#101019;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;color:#fff}
+.karaoke-screen.karaoke-capture-active .karaoke-cover-background,.karaoke-screen.karaoke-capture-active .lyric-seek-hint-wrap,.karaoke-screen.karaoke-capture-active .karaoke-lyrics{display:none}
+.karaoke-screen.karaoke-capture-active .karaoke-top{position:static;grid-row:1;grid-column:1}
+.karaoke-screen.karaoke-capture-active .karaoke-header{position:relative;z-index:2;padding-right:0;border-color:#ffffff24;color:#fff;background:linear-gradient(#101019a0,transparent)}
+.karaoke-screen.karaoke-capture-active .karaoke-heading .artist-link{color:#eee}
+.karaoke-screen.karaoke-capture-active .video-capture-panel{display:block;padding:0;min-height:0}
+.karaoke-screen.karaoke-capture-active .video-capture-panel .video-karaoke-preview{position:absolute;inset:0;width:100%;height:100%;max-height:none;aspect-ratio:auto;border-radius:0;z-index:-1;pointer-events:none}
+.karaoke-screen.karaoke-capture-active .video-karaoke-preview video{object-fit:cover}
+.karaoke-screen.karaoke-capture-active .video-karaoke-preview .video-overlay{opacity:0;visibility:hidden;pointer-events:none}
 .fullscreen-video-display{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.karaoke-screen:has(.video-capture-panel) .video-karaoke-preview .video-karaoke-rec{top:50%;left:12px;transform:translateY(-50%);z-index:1}
-.karaoke-screen:has(.video-capture-panel) .video-capture-actions{position:relative;z-index:2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:6px 8px;background:#101019c4;border-radius:14px;gap:4px 6px;color:#fff}
-.karaoke-screen:has(.video-capture-panel) .video-capture-actions>button{min-height:36px;font-size:12px}
-.karaoke-screen:has(.video-capture-panel) .video-capture-actions span,.karaoke-screen:has(.video-capture-panel) .video-overlay-option,.karaoke-screen:has(.video-capture-panel) .video-karaoke-error{color:#eee}
-.karaoke-screen:has(.video-capture-panel) .video-karaoke-error{position:relative;z-index:2;background:#101019b8;border-radius:6px;padding:2px 5px}
-.karaoke-screen:has(.video-capture-panel) .karaoke-dock{position:relative;z-index:2;grid-column:1;grid-row:3;border:0;padding:8px;background:#101019d9;border-radius:18px;color:#fff;max-height:48dvh;overflow-y:auto}
-.karaoke-screen:has(.video-capture-panel) .karaoke-dock .time-label{color:#eee}
-.karaoke-screen:has(.video-capture-panel) .karaoke-dock .icon-button{color:#fff}
-.karaoke-screen:has(.video-capture-panel) .karaoke-dock .mixer,.karaoke-screen:has(.video-capture-panel) .karaoke-pitch{background:var(--card)}
-@media(max-height:600px){.karaoke-screen:has(.video-capture-panel) .video-capture-actions{padding:3px 6px;gap:2px 4px}.karaoke-screen:has(.video-capture-panel) .video-capture-actions>button{min-height:32px;font-size:11px}}
+.karaoke-screen.karaoke-capture-active .video-karaoke-preview .video-karaoke-rec{top:50%;left:12px;transform:translateY(-50%);z-index:1}
+.karaoke-screen.karaoke-capture-active .video-capture-actions{position:relative;z-index:2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:6px 8px;background:#101019c4;border-radius:14px;gap:4px 6px;color:#fff}
+.karaoke-screen.karaoke-capture-active .video-capture-actions>button{min-height:36px;font-size:12px}
+.karaoke-screen.karaoke-capture-active .video-capture-actions span,.karaoke-screen.karaoke-capture-active .video-overlay-option,.karaoke-screen.karaoke-capture-active .video-karaoke-error{color:#eee}
+.karaoke-screen.karaoke-capture-active .video-karaoke-error{position:relative;z-index:2;background:#101019b8;border-radius:6px;padding:2px 5px}
+.karaoke-screen.karaoke-capture-active .karaoke-dock{position:relative;z-index:2;grid-column:1;grid-row:3;border:0;padding:8px;background:#101019d9;border-radius:18px;color:#fff;max-height:48vh;max-height:48dvh;overflow-y:auto}
+.karaoke-screen.karaoke-capture-active .karaoke-dock .time-label{color:#eee}
+.karaoke-screen.karaoke-capture-active .karaoke-dock .icon-button{color:#fff}
+.karaoke-screen.karaoke-capture-active .karaoke-dock .mixer,.karaoke-screen.karaoke-capture-active .karaoke-pitch{background:var(--card)}
+@media(max-height:600px){.karaoke-screen.karaoke-capture-active .video-capture-actions{padding:3px 6px;gap:2px 4px}.karaoke-screen.karaoke-capture-active .video-capture-actions>button{min-height:32px;font-size:11px}}
 
 /* No second camera rasterization: native video supplies the live background. */
 .fullscreen-video-display{background:transparent}
@@ -670,18 +670,18 @@ html:has(.app[data-channel="experimental"])::after{content:"";position:fixed;top
 
 
 /* Full-viewport recording stage: safe-area padding belongs to controls only. */
-.karaoke-screen:has(.video-capture-panel){width:100vw;max-width:none;height:100vh;height:100dvh;margin:0;inset:0}
-.karaoke-screen:has(.video-capture-panel) .video-capture-panel .video-karaoke-preview{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;overflow:hidden;border:0;border-radius:0;aspect-ratio:auto}
-.karaoke-screen:has(.video-capture-panel) .fullscreen-video-display,.karaoke-screen:has(.video-capture-panel) .video-karaoke-preview video{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;max-height:none;margin:0;border-radius:0}
-.karaoke-screen:has(.video-capture-panel) .karaoke-header{background:transparent;border-bottom:0}
+.karaoke-screen.karaoke-capture-active{width:100vw;max-width:none;height:100vh;height:100dvh;margin:0;inset:0}
+.karaoke-screen.karaoke-capture-active .video-capture-panel .video-karaoke-preview{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;overflow:hidden;border:0;border-radius:0;aspect-ratio:auto}
+.karaoke-screen.karaoke-capture-active .fullscreen-video-display,.karaoke-screen.karaoke-capture-active .video-karaoke-preview video{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;max-height:none;margin:0;border-radius:0}
+.karaoke-screen.karaoke-capture-active .karaoke-header{background:transparent;border-bottom:0}
 .karaoke-header .video-mode-close{min-width:44px;min-height:44px;width:44px;height:44px;color:#fff;background:#10101980;border-radius:50%;display:grid;place-items:center;flex:none}
-.karaoke-screen:has(.video-capture-panel) .karaoke-transport .video-record-main{background:#d42538;color:#fff;box-shadow:none;touch-action:manipulation}
-.karaoke-screen:has(.video-capture-panel) .video-capture-actions{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;padding:6px 8px;gap:3px 8px}
-.karaoke-top:has(.video-capture-panel) .video-capture-preview>.video-capture-options{grid-column:1;grid-row:1;min-width:0}
-.karaoke-top:has(.video-capture-panel) .video-capture-preview>button{grid-column:2;grid-row:1;justify-self:stretch;white-space:normal;min-height:40px}
-.karaoke-top:has(.video-capture-panel) .video-capture-preview>.video-capture-hint{grid-column:1/-1;grid-row:2;font-size:11px;line-height:1.2}
-.karaoke-screen:has(.video-capture-panel) .video-capture-actions:not(.video-capture-preview)>span{grid-column:1/-1}
-@media(max-width:350px){.karaoke-top:has(.video-capture-panel) .video-capture-preview{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:3px 4px}.karaoke-top:has(.video-capture-panel) .video-capture-preview>button{font-size:11px;padding-inline:4px}}
+.karaoke-screen.karaoke-capture-active .karaoke-transport .video-record-main{background:#d42538;color:#fff;box-shadow:none;touch-action:manipulation}
+.karaoke-screen.karaoke-capture-active .video-capture-actions{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;padding:6px 8px;gap:3px 8px}
+.karaoke-capture-active .karaoke-top .video-capture-preview>.video-capture-options{grid-column:1;grid-row:1;min-width:0}
+.karaoke-capture-active .karaoke-top .video-capture-preview>button{grid-column:2;grid-row:1;justify-self:stretch;white-space:normal;min-height:40px}
+.karaoke-capture-active .karaoke-top .video-capture-preview>.video-capture-hint{grid-column:1/-1;grid-row:2;font-size:11px;line-height:1.2}
+.karaoke-screen.karaoke-capture-active .video-capture-actions:not(.video-capture-preview)>span{grid-column:1/-1}
+@media(max-width:350px){.karaoke-capture-active .karaoke-top .video-capture-preview{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:3px 4px}.karaoke-capture-active .karaoke-top .video-capture-preview>button{font-size:11px;padding-inline:4px}}
 
 /* Camera-first recording interface. Keep Telegram system controls separate from app controls. */
 .karaoke-video-mode .karaoke-header{gap:8px;padding:4px 0 5px;min-height:48px;align-items:center}
@@ -689,11 +689,11 @@ html:has(.app[data-channel="experimental"])::after{content:"";position:fixed;top
 .karaoke-video-mode .karaoke-heading{flex:1;min-width:0;text-shadow:0 1px 5px #000a}
 .karaoke-video-mode .karaoke-header .karaoke-video-trigger-host:not(:empty),html[data-telegram-fullscreen] .karaoke-video-mode .karaoke-header .karaoke-video-trigger-host:not(:empty){position:static;inset:auto;left:auto;top:auto;transform:none;max-width:none;width:auto;height:auto;display:flex;gap:6px;margin-left:auto;flex:none}
 .karaoke-video-mode .karaoke-header .video-mode-settings,.karaoke-video-mode .karaoke-header .video-mode-close{width:44px;height:44px;min-width:44px;min-height:44px;padding:0;display:grid;place-items:center;color:#fff;background:#10101980;border-radius:50%;flex:none;touch-action:manipulation}
-.karaoke-screen:has(.video-capture-panel) .video-capture-actions{display:flex;flex-direction:row;justify-content:flex-start;align-items:center;padding:0;gap:6px;background:transparent;border-radius:0;min-height:0}
-.karaoke-screen:has(.video-capture-panel) .video-capture-preview:empty{display:none}
-.karaoke-screen:has(.video-capture-panel) .video-capture-recording .video-karaoke-rec{position:static;transform:none;font-size:11px;padding:4px 8px;border-radius:20px;align-self:center;background:#c92036;color:white}
-.karaoke-screen:has(.video-capture-panel) .video-capture-starting,.karaoke-screen:has(.video-capture-panel) .video-capture-finishing{background:#10101999;padding:5px 8px;border-radius:10px;flex-wrap:wrap}
-.karaoke-screen:has(.video-capture-panel) .video-mask-status:not(.video-mask-warning){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0;margin:0;white-space:nowrap}
+.karaoke-screen.karaoke-capture-active .video-capture-actions{display:flex;flex-direction:row;justify-content:flex-start;align-items:center;padding:0;gap:6px;background:transparent;border-radius:0;min-height:0}
+.karaoke-screen.karaoke-capture-active .video-capture-preview:empty{display:none}
+.karaoke-screen.karaoke-capture-active .video-capture-recording .video-karaoke-rec{position:static;transform:none;font-size:11px;padding:4px 8px;border-radius:20px;align-self:center;background:#c92036;color:white}
+.karaoke-screen.karaoke-capture-active .video-capture-starting,.karaoke-screen.karaoke-capture-active .video-capture-finishing{background:#10101999;padding:5px 8px;border-radius:10px;flex-wrap:wrap}
+.karaoke-screen.karaoke-capture-active .video-mask-status:not(.video-mask-warning){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0;margin:0;white-space:nowrap}
 #video-sync-settings .video-capture-options{display:grid;gap:6px;padding:9px 12px;background:var(--raised);border-radius:12px;margin:0 0 10px}
 #video-sync-settings .video-capture-options .video-overlay-option{display:flex;gap:8px;min-height:36px;font-size:13px}
 #video-sync-settings .video-capture-options .video-overlay-option label{flex:1;min-width:0}
@@ -708,7 +708,7 @@ html:has(.app[data-channel="experimental"])::after{content:"";position:fixed;top
 
 
 /* Camera tools follow the camera-first layout; PiP is a real second live view, not OS window PiP. */
-.karaoke-screen:has(.video-capture-panel) .video-karaoke-preview video[data-camera-facing="environment"],.video-pip-window video[data-camera-facing="environment"]{transform:none}
+.karaoke-screen.karaoke-capture-active .video-karaoke-preview video[data-camera-facing="environment"],.video-pip-window video[data-camera-facing="environment"]{transform:none}
 .video-camera-tools{position:relative;z-index:2;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0;margin:3px 0}
 .video-camera-toolbar{display:flex;gap:6px;margin-left:auto;flex:none}
 .video-camera-toolbar .video-camera-tool{display:grid;place-items:center;min-width:44px;min-height:44px;width:44px;height:44px;border-radius:50%;background:#10101980;color:#fff;padding:0;touch-action:manipulation}
@@ -725,14 +725,14 @@ html:has(.app[data-channel="experimental"])::after{content:"";position:fixed;top
 .karaoke-video-mode .video-camera-toolbar .video-camera-tool{width:calc(var(--am-touch)*1.2);height:calc(var(--am-touch)*1.2);min-width:calc(var(--am-touch)*1.2);min-height:calc(var(--am-touch)*1.2)}
 .karaoke-video-mode .video-mode-settings svg,.karaoke-video-mode .video-camera-tool svg{width:26.4px;height:26.4px;flex:none}
 .karaoke-video-mode .video-camera-toolbar{flex-direction:column;align-items:flex-end}
-.karaoke-screen .karaoke-header:has(.video-mode-close),.karaoke-video-mode .karaoke-header:has(.video-mode-close){padding-block:0;border-bottom:0;min-height:calc(var(--am-touch)*1.2)}
+.karaoke-screen.karaoke-video-mode .karaoke-header{padding-block:0;border-bottom:0;min-height:calc(var(--am-touch)*1.2)}
 .karaoke-header .karaoke-video-close-host:not(:empty) .video-mode-close{display:grid;place-items:center;align-self:stretch;touch-action:manipulation;color:#fff;border-radius:50%;background:#10101980;flex:0 0 calc(var(--am-touch)*1.2);min-width:calc(var(--am-touch)*1.2);width:calc(var(--am-touch)*1.2);min-height:calc(var(--am-touch)*1.2);height:auto;padding:0}
 .karaoke-header .video-mode-close svg{width:32px;height:32px;flex:none}
 /* Match the catalog action order, 44px targets and 8px gap. In portrait the
    16px player inset plus 4px transport inset matches the 20px catalog inset. */
 @media(orientation:portrait){
  .karaoke-transport{padding-inline:4px}
- .karaoke-screen:has(.video-capture-panel) .karaoke-transport{margin-inline:-4px;padding-inline:0;max-width:none}
+ .karaoke-screen.karaoke-capture-active .karaoke-transport{margin-inline:-4px;padding-inline:0;max-width:none}
 }
 .karaoke-transport .transport-right .icon-button{flex:0 1 var(--am-touch);max-width:var(--am-touch)}
 @media(orientation:landscape) and (max-height:650px){.karaoke-transport .transport-right .icon-button{max-width:38px}}
@@ -751,10 +751,13 @@ html:has(.app[data-channel="experimental"])::after{content:"";position:fixed;top
 .ds-notification-list.ready-song-list{gap:0}.ready-song-list .ready-list-number{flex:none;width:2.4ch;text-align:right;font-size:12px;line-height:1.4;color:var(--muted);font-variant-numeric:tabular-nums}.ready-song-list .history-performed-at{max-width:100%;overflow-wrap:anywhere}.ready-song-list .track-row:last-child{border-bottom:0}
 
 
+/* Recording uses the reported Telegram insets, not the ordinary player's 108px minimum. Keep a compact fallback while the SDK reports zero. */
+html[data-telegram-fullscreen] .karaoke-screen.karaoke-video-mode{padding-top:calc(max(60px,calc(var(--am-player-safe-top) + var(--am-player-control-top))) + 4px)}
+
 /* One 9:16 camera composition on every screen. Keep the existing controls
    accessible even on narrow phones; desktop controls stay around the portrait frame. */
-.karaoke-screen:has(.video-capture-panel) .video-capture-panel .video-karaoke-preview{inset:50% auto auto 50%;width:min(100vw,56.25dvh);height:min(100dvh,177.7777778vw);aspect-ratio:9/16;transform:translate(-50%,-50%);background:#101019}
-@media(orientation:landscape){.karaoke-screen:has(.video-capture-panel){width:min(100vw,max(360px,56.25dvh));left:0;right:0;margin-inline:auto;column-gap:0}}
+.karaoke-screen.karaoke-capture-active .video-capture-panel .video-karaoke-preview{inset:50% auto auto 50%;width:min(100vw,56.25vh);height:min(100vh,177.7777778vw);width:min(100vw,56.25dvh);height:min(100dvh,177.7777778vw);aspect-ratio:9/16;transform:translate(-50%,-50%);background:#101019}
+@media(orientation:landscape){.karaoke-screen.karaoke-capture-active{width:min(100vw,max(360px,56.25vh));width:min(100vw,max(360px,56.25dvh));left:0;right:0;margin-inline:auto;column-gap:0}}
 
 /* Recording result is a full player overlay. Old technical panel is staff-only. */
 .recording-result-screen{position:absolute;inset:0;z-index:12;display:flex;flex-direction:column;align-items:center;gap:12px;padding:calc(max(12px,var(--am-content-top,0px)) + 8px) max(16px,env(safe-area-inset-right,0px)) max(16px,var(--am-safe-bottom,0px)) max(16px,env(safe-area-inset-left,0px));background:var(--base);color:var(--text);overflow:auto;overscroll-behavior:contain;font-size:var(--am-font-body,14px);box-sizing:border-box}

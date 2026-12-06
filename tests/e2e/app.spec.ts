@@ -59,7 +59,12 @@ test('published release notice is global, does not reload automatically, and sup
  await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
  published='999.1.0';await page.waitForTimeout(3100);await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
  await expect(notice).toContainText('v999.1.0');await expect(notice).toContainText('Новый темп');await expect(notice).toContainText('Переход к артисту');await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();await expect(page).toHaveURL(/#\/track\/101$/);
- await notice.getByRole('button',{name:'Позже'}).click();await expect(notice).toHaveCount(0);
+ const handle=notice.getByRole('button',{name:'Позже'});await expect(handle).toHaveClass('ds-dismiss-handle');
+ const box=(await handle.boundingBox())!;const x=box.x+box.width/2,y=box.y+box.height/2;
+ await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x,y-18,{steps:4});await page.mouse.up();await expect(notice).toBeVisible();
+ await expect(notice).not.toHaveClass(/is-swipe-settling/);
+ await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+60,y,{steps:5});await page.mouse.up();await expect(notice).toBeVisible();
+ await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x,y-100,{steps:8});await page.mouse.up();await expect(notice).toHaveCount(0);
  published='999.2.0';await page.waitForTimeout(3100);await page.evaluate(()=>window.dispatchEvent(new Event('online')));await expect(notice).toContainText('v999.2.0');
  published=appVersion;await Promise.all([page.waitForEvent('load'),notice.getByRole('button',{name:'Обновить страницу'}).click()]);await expect(page).toHaveURL(/#\/track\/101$/);await expect(notice).toHaveCount(0);
 });

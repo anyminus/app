@@ -10,7 +10,12 @@ test('ready notification header opens the complete list and dismisses grouped po
  const push=page.locator('.karaoke-ready-notification');
  await expect(push).toBeVisible();
  await expect(push.getByRole('button',{name:'Все новые караоке'})).toContainText('ещё 1');
- await push.getByRole('button',{name:'Закрыть уведомление о караоке'}).click();
+ const handle=push.getByRole('button',{name:'Закрыть уведомление о караоке'});await expect(handle).toHaveClass('ds-dismiss-handle');
+ const b=(await handle.boundingBox())!,x=Math.round(b.x+b.width/2),y=Math.round(b.y+b.height/2);
+ const cdp=await page.context().newCDPSession(page);
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+ for(let d=10;d<=90;d+=10)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y-d}]});
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await cdp.detach();
  await expect(push.getByRole('button',{name:'Все новые караоке'})).not.toContainText('ещё');
  await push.getByRole('button',{name:'Все новые караоке'}).click();
  await expect(page).toHaveURL(/#\/karaoke-ready$/);

@@ -3,6 +3,7 @@ import appIconUrl from './brand/app-icon-v1.3.svg';
 import {tryOpenExternalInMiniApp} from './miniAppLinks.mjs';
 import {Children,isValidElement,useLayoutEffect,useRef} from 'react';
 import {useNavigationGlass} from './navigationGlass';
+import {useSwipeDismiss} from './swipeDismiss';
 import type {ComponentPropsWithoutRef,CSSProperties,FormEventHandler,KeyboardEvent,ReactNode,Ref} from 'react';
 import {Search,X,LoaderCircle,Check,UserRound,ChevronRight,ExternalLink,Instagram,Music2,Pencil} from 'lucide-react';
 export function SettingsGroup({title,children}:{title:string;children:ReactNode}){
@@ -54,7 +55,8 @@ export function Slider({className='',onInput,value,...props}:NativeInputProps){
 export function SettingsRow({children,className='',...props}:ComponentPropsWithoutRef<'label'>){
  return <label {...props} className={'setting-row'+(className?' '+className:'')}>{children}</label>
 }
-export function BottomSheet({label,onClose,children,role='dialog',onSubmit}:{label:string;onClose:()=>void;children:ReactNode;role?:'dialog'|'alertdialog';onSubmit?:FormEventHandler<HTMLFormElement>}){
+export function BottomSheet({label,onClose,children,role='dialog',onSubmit,dismissLabel}:{label:string;onClose:()=>void;children:ReactNode;role?:'dialog'|'alertdialog';onSubmit?:FormEventHandler<HTMLFormElement>;dismissLabel?:string}){
+ const swipe=useSwipeDismiss('down',dismissLabel?onClose:undefined);
  const root=useRef<HTMLDivElement>(null);
  const opener=useRef(typeof document!=='undefined'?document.activeElement:null);
  useLayoutEffect(()=>{
@@ -62,6 +64,7 @@ export function BottomSheet({label,onClose,children,role='dialog',onSubmit}:{lab
   if(panel&&!panel.contains(document.activeElement))panel.focus({preventScroll:true});
   return()=>{const previous=opener.current;if(previous instanceof HTMLElement&&previous.isConnected&&!panel?.contains(previous))previous.focus({preventScroll:true})};
  },[]);
+ useLayoutEffect(()=>{if(dismissLabel)root.current?.querySelector<HTMLButtonElement>('.ds-dismiss-handle')?.focus({preventScroll:true})},[dismissLabel]);
  function keyboard(e:KeyboardEvent){
   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();onClose();return}
   if(e.key!=='Tab')return;
@@ -72,8 +75,8 @@ export function BottomSheet({label,onClose,children,role='dialog',onSubmit}:{lab
   if(e.shiftKey&&(current===first||current===panel)){e.preventDefault();last.focus()}
   else if(!e.shiftKey&&current===last){e.preventDefault();first.focus()}
  }
- const common={className:'share-sheet ds-bottom-sheet',role,'aria-modal':true as const,'aria-label':label,tabIndex:-1,onKeyDown:keyboard};
- const content=<><div className="sheet-handle" aria-hidden="true"/>{children}</>;
+ const common={className:'share-sheet ds-bottom-sheet'+(dismissLabel?' ds-swipe-dismiss':''),role,'aria-modal':true as const,'aria-label':label,tabIndex:-1,onKeyDown:keyboard,...swipe};
+ const content=<>{dismissLabel?<DismissHandle label={dismissLabel} onDismiss={onClose}/>:<div className="sheet-handle" aria-hidden="true"/>}{children}</>;
  return <div ref={root} className="modal-backdrop" onClick={e=>{if(e.target===e.currentTarget)onClose()}}>{onSubmit?<form {...common} onSubmit={onSubmit}>{content}</form>:<section {...common}>{content}</section>}</div>
 }
 
@@ -107,8 +110,12 @@ export function EmptyState({icon,title,children,action,compact=false}:{icon?:Rea
  if(compact)return <p className="metadata ds-empty-inline">{typeof children==='string'?keepUiWords(children):children}</p>;
  return <div className="empty ds-empty">{icon}{title&&<h2>{keepUiWords(title)}</h2>}{children&&<p>{typeof children==='string'?keepUiWords(children):children}</p>}{action}</div>
 }
-export function Notice({kind,label,icon,children}:{kind:'release'|'karaoke-ready'|'lyrics';label?:string;icon:ReactNode;children:ReactNode}){
- return <aside className={kind+'-notification ds-notice'} aria-label={label} role={kind==='lyrics'?'status':undefined}>{icon}{children}</aside>
+function DismissHandle({label,onDismiss}:{label:string;onDismiss:()=>void}){
+ return <button type="button" className="ds-dismiss-handle" aria-label={label} onClick={onDismiss}/>;
+}
+export function Notice({kind,label,icon,children,dismiss}:{kind:'release'|'karaoke-ready'|'lyrics';label?:string;icon:ReactNode;children:ReactNode;dismiss?:{label:string;onDismiss:()=>void}}){
+ const swipe=useSwipeDismiss('up',dismiss?.onDismiss);
+ return <aside className={kind+'-notification ds-notice'+(dismiss?' ds-swipe-dismiss':'')} aria-label={label} role={kind==='lyrics'?'status':undefined} data-no-edge-back={dismiss?true:undefined} {...swipe}>{icon}{children}{dismiss&&<DismissHandle {...dismiss}/>}</aside>
 }
 export function Toast({children}:{children:ReactNode}){
  return <div className="toast ds-toast" role="status"><Check size={18} aria-hidden="true"/><span>{typeof children==='string'?keepUiWords(children):children}</span></div>

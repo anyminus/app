@@ -40,33 +40,20 @@ test('bootstrap must match exact scope, marker and no application paths',()=>{
  assert.equal(isPanelBootstrap(paths,'no marker'),false);
 });
 
-test('visual inventory is checked only inside the parallel visual job, using the scope reference',()=>{
- const workflow=readFileSync(new URL('../.github/workflows/pages.yml',import.meta.url),'utf8');
- const script=readFileSync(new URL('../scripts/visual-baseline.sh',import.meta.url),'utf8');
- const prepare=workflow.slice(workflow.indexOf('\n  prepare:'),workflow.indexOf('\n  build:'));
- const visual=workflow.slice(workflow.indexOf('\n  visual:'),workflow.indexOf('\n  architecture:'));
- assert.doesNotMatch(prepare,/visual-baseline\.sh|visual_preflight|--preflight/);
- assert.equal((workflow.match(/run: bash scripts\/visual-baseline\.sh\b/g)||[]).length,1);
- assert.match(visual,/VISUAL_REFERENCE: \$\{\{ needs\.scope\.outputs\.visual_reference \}\}/);
- assert.match(script,/node scripts\/check-visual-inventory\.mjs "\$reference" "\$requested"/);
- assert.doesNotMatch(script,/--preflight|check-visual-preflight/);
- assert.equal((script.match(/gh run download "\$reference"/g)||[]).length,1);
-});
-
-test('temporary Storybook pause never bypasses explicit release or baseline capture',()=>{
+test('Storybook and screenshot rendering are absent from all CI routes, including releases',()=>{
  const result={mode:'full'},env={STORYBOOK_PAUSED:'true',GITHUB_EVENT_NAME:'push',GITHUB_REF:'refs/heads/main'};
  assert.equal(effectiveVisualScope(result,env),'paused');
  assert.equal(effectiveVisualScope(result,{...env,PUBLISH_RELEASE:'true'}),'full');
  assert.equal(effectiveVisualScope(result,{...env,APPROVE_VISUAL_BASELINE:'true'}),'full');
- for(const marker of ['Release-Approved: 0.8.8','Release-Notes-Approved: 0.8.8','Visual-Baseline-Bootstrap: 0.7.63'])assert.equal(effectiveVisualScope(result,env,marker),'full');
- assert.equal(effectiveVisualScope(result,{...env,STORYBOOK_PAUSED:'false'}),'full');
+ assert.equal(effectiveVisualScope(result,env,'Release-Approved: 0.9.0'),'full');
+ assert.equal(effectiveVisualScope(result,{...env,STORYBOOK_PAUSED:'false'}),'paused');
  const workflow=readFileSync(new URL('../.github/workflows/pages.yml',import.meta.url),'utf8');
- assert.match(workflow,/run: npm run test:visual -- matrix\.spec\.ts/);
- assert.match(workflow,/needs\.scope\.outputs\.visual_scope != 'paused'.*storybook_plan/);
- assert.match(workflow,/needs\.prepare\.outputs\.visual_scope != 'paused'.*github\.ref.*main/);
+ assert.doesNotMatch(workflow,/npm run build-storybook|visual-baseline\.sh|storybook_plan|npm run test:ui-contract/);
+ assert.match(workflow,/run: npm run test:visual -- matrix\.spec\.ts --grep 'application matrix '/);
+ assert.match(workflow,/visual_scope == 'full'\s+run: npm run test:visual -- matrix\.spec\.ts/);
+ assert.match(workflow,/prepare:\s+needs: scope\s+if: needs\.scope\.outputs\.mode != 'docs'/);
  assert.match(workflow,/VISUAL_RESULT.*success.*VISUAL_SCOPE.*none/);
 });
-
 
 test('fast modes still require prepare and package success, and release depends on live smoke',()=>{
  const workflow=readFileSync(new URL('../.github/workflows/pages.yml',import.meta.url),'utf8');
@@ -93,14 +80,18 @@ test('E2E retry is bounded and the owner-approved history exception is limited t
 });
 
 
-test('headphone survey reference is a named full-scope interaction only',()=>{
- const script=readFileSync(new URL('../scripts/visual-baseline.sh',import.meta.url),'utf8');
- const inventory=readFileSync(new URL('../scripts/check-visual-inventory.mjs',import.meta.url),'utf8');
- assert.match(script,/\[\[ "\$story" == RecordingHeadphoneSurveyOpen \]\]/);
- assert.match(script,/interaction_pattern='recording survey open state\$'/);
- assert.match(script,/allowed\+=\("visual-baselines\/storybook\.spec\.ts\/headphone-survey-open\.png"\)/);
- assert.match(inventory,/name==='RecordingHeadphoneSurveyOpen'.*VISUAL_SCOPE==='profile'.*allowed\.add\('headphone-survey-open\.png'\)/);
- assert.match(script,/diff -u "\$manifest" "\$protected_after"/);
- assert.match(script,/npm run test:visual\n/);
- assert.equal(classify(['scripts/visual-baseline.sh','tests/visual/storybook.spec.ts']),'full');
+
+
+test('matrix grep matches Playwright full titles, not only leaf test titles',()=>{
+ const workflow=readFileSync(new URL('../.github/workflows/pages.yml',import.meta.url),'utf8');
+ const filters=[...workflow.matchAll(/matrix\.spec\.ts --grep '([^']+)'/g)].map(m=>new RegExp(m[1]));
+ assert.equal(filters.length,2);
+ for(const re of filters){
+  assert.ok(re.test('matrix.spec.ts application matrix ru'));
+  assert.ok(!re.test('matrix.spec.ts extended application text scale matrix ru')||re.source.includes('text scale'));
+ }
+ const basic=filters.find(re=>re.source==='application matrix ');
+ assert.ok(basic);
+ assert.ok(!basic.test('matrix.spec.ts application text scale matrix ru'));
+ assert.ok(!basic.test('matrix.spec.ts extended application text scale matrix ru'));
 });

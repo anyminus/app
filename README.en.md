@@ -38,6 +38,10 @@ Save your finished video, backing track and recorded vocals separately. Send per
 
 Save favorite songs, create playlists and revisit the tracks you've sung. Sign in with Telegram to use your personal profile and save your preferences. Choose a light or dark theme and your preferred interface language.
 
+## ✨ New in 0.9.1
+
+Swipe notices away and record without duplicate lyrics over the camera.
+
 ## Get started
 
 1. [Open AnyMinus in Telegram](https://t.me/anyminusbot?startapp).
@@ -57,5 +61,5 @@ Save favorite songs, create playlists and revisit the tracks you've sung. Sign i
 <p align="center">
   <a href="https://t.me/anyminusbot?startapp"><b>Start singing</b></a> ·
   <a href="https://t.me/anyminusbot?start=support">Support</a> ·
-  <a href="docs/releases/v0.9.0.en.md">What's new in 0.9.0</a>
+  <a href="docs/releases/v0.9.1.en.md">What's new in 0.9.1</a>
 </p>

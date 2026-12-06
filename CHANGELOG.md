@@ -82,6 +82,11 @@
 
 - Rework the rejected sliding tab animation using the owner's two recordings: a transient glass lens with two-axis shape recovery, translucent rim and clipped magnified glyphs, followed by the unchanged selected capsule. Preserve reduced motion and navigation; CI/device comparison pending.
 
+## 0.9.1 — a cleaner karaoke session
+
+- Close informational release and karaoke-ready notices by swiping up, and confirmed feedback/edit receipts by swiping down. Shared grip retains keyboard and assistive activation; explicit actions and form controls stay intact.
+- Keep a single lyric layer above the camera and a compact safe-area header during active video capture.
+
 ## 0.9.0 — sing it, record it, share it
 
 - Record vertical karaoke performances and choose starting sound settings for singing with or without headphones.
