@@ -7,8 +7,7 @@
 .karaoke-feedback-sheet{display:flex;flex-direction:column;gap:var(--am-space-2);min-height:0;min-width:0}
 .karaoke-feedback-sheet .ds-dialog-heading{gap:var(--am-space-2);flex:none}
 .karaoke-feedback-sheet .ds-dialog-heading strong{font-size:var(--am-font-section);font-weight:700}
-.karaoke-feedback-sheet .ds-dialog-heading button{display:grid;place-items:center;background:var(--raised);border-radius:50%;color:var(--text);width:var(--am-touch);height:var(--am-touch)}
-.karaoke-feedback-sheet .ds-dialog-heading button svg{width:20px;height:20px}
+.karaoke-feedback-success{margin:var(--am-space-2) 0;line-height:1.5;overflow-wrap:anywhere}
 .karaoke-feedback-song{display:flex;gap:var(--am-space-3);align-items:center;min-width:0;padding-bottom:var(--am-space-2);border-bottom:1px solid var(--border);flex:none}
 .karaoke-feedback-song .artwork{width:40px;height:40px;flex:0 0 40px;border-radius:var(--am-radius-sm)}
 .karaoke-feedback-song p{min-width:0;overflow-wrap:anywhere;margin:0}
@@ -37,6 +36,6 @@
 .karaoke-feedback-option .is-expanded{transform:rotate(90deg)}
 .karaoke-feedback-options textarea{width:100%;resize:vertical;font:inherit;color:var(--text);background:var(--raised);border:1px solid var(--border);border-radius:var(--am-radius-md);padding:var(--am-space-2)}
 .karaoke-feedback-footer{display:grid;gap:var(--am-space-1);flex:none;background:var(--card);padding-top:var(--am-space-1)}
-.karaoke-feedback-footer .primary{width:100%;min-height:var(--am-touch-comfort)}
+.karaoke-feedback-footer .primary,.karaoke-feedback-footer .secondary{width:100%;min-height:var(--am-touch-comfort)}
 .karaoke-feedback-footer .metadata{text-align:center;font-size:var(--am-font-caption);line-height:1.35;margin:0}
 @media(max-height:460px){.ds-bottom-sheet:has(.karaoke-feedback-sheet){overflow-y:auto}.karaoke-feedback-scroll{overflow:visible}.karaoke-feedback-sheet{min-height:auto}}

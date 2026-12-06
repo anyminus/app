@@ -1,7 +1,8 @@
 import {useEffect,useRef,useState} from 'react';
 import {TriangleAlert,Star,Check,Plus,ChevronRight,Timer} from 'lucide-react';
-import {BottomSheet,Button,DialogHeading,ErrorState,IconButton,Switch} from './design-system';
+import {BottomSheet,Button,ErrorState,IconButton,Switch} from './design-system';
 import {t} from './i18n.mjs';
+import {keepUiWords} from './titleTypography.mjs';
 import {Artwork} from './components';
 import './lyrics-quality-feedback.css';
 
@@ -10,15 +11,15 @@ type Props={trackId:string;pairId:string;title:string;artist:string;getPosition:
 const ratings=['Непригодно для караоке','Петь неудобно','Заметные ошибки','Незначительные ошибки','Идеально'];
 const reasonsList:readonly (readonly [string,string,string?])[]=[['wrong_words','Неверные слова'],['missing_lines','Пропущенные строки','Пропущены строки'],['extra_lines','Лишние строки'],['text_ahead','Текст опережает музыку','Текст опережает'],['text_behind','Текст отстаёт от музыки','Текст отстаёт'],['bad_audio','Проблема со звуком'],['other','Другая ошибка']];
 export function KaraokeFeedback({trackId,pairId,title,artist,getPosition,getToken,onLogin,send}:Props){
- const [open,setOpen]=useState(false),[rating,setRating]=useState(0),[reasons,setReasons]=useState<string[]>([]),[comment,setComment]=useState(''),[commentOpen,setCommentOpen]=useState(false),[position,setPosition]=useState<number|null>(null),[includePosition,setIncludePosition]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[number,setNumber]=useState<number|null>(null);
+ const [open,setOpen]=useState(false),[rating,setRating]=useState(0),[reasons,setReasons]=useState<string[]>([]),[comment,setComment]=useState(''),[commentOpen,setCommentOpen]=useState(false),[position,setPosition]=useState<number|null>(null),[includePosition,setIncludePosition]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[sent,setSent]=useState(false);
  const flight=useRef<AbortController|null>(null),pending=useRef<KaraokeFeedbackBody|null>(null);
  useEffect(()=>()=>flight.current?.abort(),[]);
  const label=t('Сообщить о проблеме караоке');
  function show(){if(!getToken()){onLogin();return}const at=getPosition();if(!pending.current)setPosition(Number.isFinite(at)?Math.max(0,Math.round(at)):null);setOpen(true)}
  function edited(){pending.current=null;setError('')}
- function close(){if(busy)return;setOpen(false);if(number!==null){setNumber(null);setRating(0);setReasons([]);setComment('');setCommentOpen(false);setIncludePosition(false)}}
+ function close(){if(busy)return;setOpen(false);if(sent){setSent(false);setRating(0);setReasons([]);setComment('');setCommentOpen(false);setIncludePosition(false)}}
  async function submit(){
-  if(flight.current||rating<1||number!==null)return;
+  if(flight.current||rating<1||sent)return;
   const token=getToken();if(!token){onLogin();return}
   const body=pending.current??{trackId,pairId,idempotencyKey:crypto.randomUUID(),rating,reasons:[...reasons],comment:comment.trim(),positionMs:includePosition?position:null};
   pending.current=body;
@@ -27,7 +28,7 @@ export function KaraokeFeedback({trackId,pairId,title,artist,getPosition,getToke
    const result=await send(body,token,AbortSignal.any([c.signal,AbortSignal.timeout(15000)])) as {accepted?:unknown;number?:unknown}|null;
    if(c.signal.aborted)return;
    if(result?.accepted!==true||typeof result.number!=='number'||!Number.isSafeInteger(result.number)||result.number<1)throw Error('unconfirmed');
-   pending.current=null;setNumber(result.number);
+   pending.current=null;setSent(true);
   }catch(cause){
    if(!c.signal.aborted){
     const status=(cause as {status?:number})?.status;
@@ -39,9 +40,12 @@ export function KaraokeFeedback({trackId,pairId,title,artist,getPosition,getToke
   <IconButton className="karaoke-report-action" label={label} onClick={show}><TriangleAlert size={20} aria-hidden="true"/></IconButton>
   {open&&<BottomSheet label={label} onClose={close} onSubmit={e=>{e.preventDefault();void submit()}}>
    <div className="karaoke-feedback-sheet">
-    <DialogHeading title={t('Качество караоке')} closeLabel={t('Закрыть')} onClose={close}/>
+    <div className="ds-dialog-heading"><strong>{keepUiWords(t('Качество караоке'))}</strong></div>
     <div className="karaoke-feedback-song"><Artwork title={title} color="#7961bd" trackId={trackId}/><p className="metadata">{title} · {artist}</p></div>
-    {number!==null?<p role="status">{t('Обращение отправлено в поддержку')}: #{number}</p>:<>
+    {sent?<>
+     <p className="karaoke-feedback-success" role="status">{keepUiWords(t('Спасибо за обратную связь! Служба поддержки обязательно проверит информацию.'))}</p>
+     <div className="karaoke-feedback-footer"><Button onClick={close} autoFocus>{t('Закрыть')}</Button></div>
+    </>:<>
      <div className="karaoke-feedback-scroll">
       <fieldset className="karaoke-feedback-rating" disabled={busy}><legend>{t('Оцените качество караоке')}</legend>
        <div className="karaoke-feedback-stars">{[1,2,3,4,5].map(n=><label key={n} className={rating>=n?'is-filled':''}><input type="radio" name="karaoke-support-rating" aria-label={n+' ★'} checked={rating===n} onChange={()=>{edited();setRating(n)}}/><Star size={30} strokeWidth={1.7} fill={rating>=n?'currentColor':'none'} aria-hidden="true"/></label>)}</div>
@@ -57,7 +61,7 @@ export function KaraokeFeedback({trackId,pairId,title,artist,getPosition,getToke
       </div>
       {error&&<ErrorState inline>{error}</ErrorState>}
      </div>
-     <div className="karaoke-feedback-footer"><Button type="submit" disabled={!rating||busy} busy={busy}>{t('Отправить в поддержку')}</Button><p className="metadata">{t('Обращение увидят сотрудники поддержки AnyMinus в Telegram.')}</p></div>
+     <div className="karaoke-feedback-footer"><Button type="submit" disabled={!rating||busy} busy={busy}>{t('Отправить в поддержку')}</Button><p className="metadata">{keepUiWords(t('Обращение увидят сотрудники поддержки AnyMinus в Telegram.'))}</p><Button variant="secondary" disabled={busy} onClick={close}>{t('Закрыть')}</Button></div>
     </>}
    </div>
   </BottomSheet>}
