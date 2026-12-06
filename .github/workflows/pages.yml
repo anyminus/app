@@ -160,7 +160,7 @@ jobs:
           retention-days: 3
       - name: Search UI matrix (all languages, themes, text sizes and widths)
         if: needs.scope.outputs.mode == 'smart' && contains(needs.scope.outputs.fast_tests, 'search-history.spec.ts')
-        run: npm run test:visual -- matrix.spec.ts --grep '^application (text scale )?matrix '
+        run: npm run test:visual -- matrix.spec.ts --grep 'application (text scale )?matrix '
       - uses: actions/upload-artifact@v4
         with:
           name: production-build
@@ -289,7 +289,7 @@ jobs:
           done
       - name: Ordinary safety fallback - basic application matrix
         if: needs.prepare.outputs.visual_scope == 'paused'
-        run: npm run test:visual -- matrix.spec.ts --grep '^application matrix '
+        run: npm run test:visual -- matrix.spec.ts --grep 'application matrix '
       - name: Release or explicitly requested expanded application matrix
         if: needs.prepare.outputs.visual_scope == 'full'
         run: npm run test:visual -- matrix.spec.ts

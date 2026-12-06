@@ -49,7 +49,7 @@ test('Storybook and screenshot rendering are absent from all CI routes, includin
  assert.equal(effectiveVisualScope(result,{...env,STORYBOOK_PAUSED:'false'}),'paused');
  const workflow=readFileSync(new URL('../.github/workflows/pages.yml',import.meta.url),'utf8');
  assert.doesNotMatch(workflow,/npm run build-storybook|visual-baseline\.sh|storybook_plan|npm run test:ui-contract/);
- assert.match(workflow,/run: npm run test:visual -- matrix\.spec\.ts --grep '\^application matrix '/);
+ assert.match(workflow,/run: npm run test:visual -- matrix\.spec\.ts --grep 'application matrix '/);
  assert.match(workflow,/visual_scope == 'full'\s+run: npm run test:visual -- matrix\.spec\.ts/);
  assert.match(workflow,/prepare:\s+needs: scope\s+if: needs\.scope\.outputs\.mode != 'docs'/);
  assert.match(workflow,/VISUAL_RESULT.*success.*VISUAL_SCOPE.*none/);
@@ -80,3 +80,18 @@ test('E2E retry is bounded and the owner-approved history exception is limited t
 });
 
 
+
+
+test('matrix grep matches Playwright full titles, not only leaf test titles',()=>{
+ const workflow=readFileSync(new URL('../.github/workflows/pages.yml',import.meta.url),'utf8');
+ const filters=[...workflow.matchAll(/matrix\.spec\.ts --grep '([^']+)'/g)].map(m=>new RegExp(m[1]));
+ assert.equal(filters.length,2);
+ for(const re of filters){
+  assert.ok(re.test('matrix.spec.ts application matrix ru'));
+  assert.ok(!re.test('matrix.spec.ts extended application text scale matrix ru')||re.source.includes('text scale'));
+ }
+ const basic=filters.find(re=>re.source==='application matrix ');
+ assert.ok(basic);
+ assert.ok(!basic.test('matrix.spec.ts application text scale matrix ru'));
+ assert.ok(!basic.test('matrix.spec.ts extended application text scale matrix ru'));
+});
