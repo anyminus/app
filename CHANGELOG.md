@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Shorten the Stories Premium hint and link Telegram Premium to the official subscription screen.
+
 - Use native prepared video messages with an approved promotional caption and a tracked karaoke button for compatible Telegram Mini App recording shares; retain original saving and older-client fallback.
 
 - Replace personal recording Stories' visible raw URL with localized promotional copy; keep the tracked link exclusively in the native Premium link widget.

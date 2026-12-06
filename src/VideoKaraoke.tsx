@@ -416,7 +416,7 @@ export function VideoKaraoke(props:Props){
  async function publishRecordingStory(){
   if(!result||storyAbort.current||shareBusy.current)return;
   const token=props.accountToken,native=nativeShareClient(),file=result.file;
-  if(props.telegramMode==='mini'&&!recordingStoryAllowed(native,resultAdmin)){setStoryHint(trUi('Функция доступна только с подпиской Telegram Premium.'));return}
+  if(props.telegramMode==='mini'&&!recordingStoryAllowed(native,resultAdmin)){setStoryHint(trUi('Функция доступна подписчикам Telegram Premium'));return}
   if(props.telegramMode!=='mini'||!nativeRecordingStorySupported(native)){setStoryHint(trUi('Откройте AnyMinus в актуальном Telegram или сохраните видео для Stories.'));return}
   if(!token){setStoryHint(trUi('Для Stories войдите в аккаунт Telegram. Видео можно сохранить.'));return}
   const controller=new AbortController();storyAbort.current=controller;setStoryBusy(true);setStoryHint('');setStoryProgress(null);setStoryStage(trUi('Готовим видео для Stories…'));
@@ -440,7 +440,7 @@ export function VideoKaraoke(props:Props){
    // Do not launch another native sheet while the user is saving/sharing or the app is hidden.
    if(shareBusy.current||document.hidden){setStoryHint(trUi('Видео готово для Stories. Нажмите кнопку ещё раз.'));return}
    const currentNative=nativeShareClient();
-   if(!recordingStoryAllowed(currentNative,storyAccount.current.admin)){setStoryHint(trUi('Функция доступна только с подпиской Telegram Premium.'));return}
+   if(!recordingStoryAllowed(currentNative,storyAccount.current.admin)){setStoryHint(trUi('Функция доступна подписчикам Telegram Premium'));return}
    resultThumb.current?.pause();previewResult.current?.pause();pauseStems();
    if(!requestRecordingStory(currentNative,media,origin,link,Date.now(),storyAccount.current.admin))throw Error('Story editor unavailable');
    cache.link=undefined;setStoryHint(trUi('Запрошено открытие редактора истории. Публикация не подтверждена.'));
