@@ -83,7 +83,7 @@ function loadSdk(){
  return sdk;
 }
 const PENDING='anyminus:telegram-oidc-pending';
-const CALLBACK='https://anyminus.github.io/app/';
+const CALLBACK=location.origin==='https://anyminus.pages.dev'?'https://anyminus.pages.dev/':'https://anyminus.github.io/app/';
 const POPUP_MARKER='anyminus:telegram-oidc-popup-v1';
 const POPUP_MESSAGE='anyminus:telegram-oidc-callback-v1';
 type PopupResult={code:string|null;state:string;error:string|null};
