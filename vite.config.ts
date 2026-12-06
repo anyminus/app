@@ -7,14 +7,16 @@ import {createRequire} from 'node:module';
 import {version,anyminusChannel} from './package.json';
 import {buildVersion} from './src/build-version.mjs';
 const deployedVersion=buildVersion(version,process.env.GITHUB_RUN_NUMBER,process.env.GITHUB_RUN_ATTEMPT);
+const pagesRevision=process.env.CF_PAGES_COMMIT_SHA;
+const cloudflareBuild=typeof pagesRevision==='string'&&/^[a-f0-9]{40}$/.test(pagesRevision)?pagesRevision:null;
 import notes from './release-notes.json';
 import {releaseHighlights} from './src/release-version.mjs';
 const require=createRequire(import.meta.url);
 // Both files are part of the exact same Pages deployment artifact as index.html.
-const manifest=()=>JSON.stringify({schemaVersion:1,version:deployedVersion,channel:anyminusChannel,highlights:notes.version===version?releaseHighlights(notes):[]})+'\n';
+const manifest=()=>JSON.stringify({schemaVersion:1,version:deployedVersion,channel:anyminusChannel,...(cloudflareBuild?{originBuild:cloudflareBuild}:{}),highlights:notes.version===version?releaseHighlights(notes):[]})+'\n';
 const worklet=()=>readFileSync(require.resolve('signalsmith-stretch'));
 let catalogOrigin:string|undefined;
-export default defineConfig({base:'./',define:{__ANYMINUS_VERSION__:JSON.stringify(deployedVersion)},plugins:[react(),{
+export default defineConfig({base:'./',define:{__ANYMINUS_VERSION__:JSON.stringify(deployedVersion),__ANYMINUS_PAGES_REVISION__:JSON.stringify(cloudflareBuild)},plugins:[react(),{
  name:'anyminus-release-artifacts',
  configResolved(config){
   const value=config.env.VITE_DEMO_API_ORIGIN||'https://anyminus-demo-search-dev.demo-search.workers.dev';
