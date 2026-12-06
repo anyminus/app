@@ -269,19 +269,19 @@
     "model",
     [
       "MDX-Net",
-      "Pinned source separation model. Estimates instrumental audio and vocals; it does not perfectly reconstruct studio stems."
+      "The neural network separates music into instrumental and vocal stems."
     ],
     [
       "MDX-Net",
-      "Festgelegtes Modell zur Quellentrennung. Schätzt Instrumentalspur und Gesang; keine perfekte Rekonstruktion von Studiospuren."
+      "Das neuronale Netz trennt Musik in Instrumental- und Gesangsspuren."
     ],
     [
       "MDX-Net",
-      "Modelo de separación fijado. Estima instrumental y voz; no reconstruye perfectamente las pistas de estudio."
+      "La red neuronal separa música en pistas instrumentales y vocales."
     ],
     [
       "MDX-Net",
-      "Σταθερή έκδοση μοντέλου διαχωρισμού πηγών. Εκτιμά μουσική και φωνητικά· δεν ανακατασκευάζει τέλεια τις ηχογραφήσεις στούντιο."
+      "Το νευρωνικό δίκτυο διαχωρίζει τη μουσική σε οργανική και φωνητική διαδρομή."
     ]
   ],
   [
@@ -345,19 +345,19 @@
     "cat",
     [
       "Prepared catalog",
-      "A pair enters the catalog only after successful verification. The next listener can open it without new separation."
+      "Prepared stems and synchronized lyrics are available to future listeners without regenerating them."
     ],
     [
       "Fertiger Katalog",
-      "Ein Paar erscheint erst nach erfolgreicher Prüfung im Katalog. Der nächste Hörer kann es ohne neue Trennung öffnen."
+      "Fertige Spuren und synchronisierter Text stehen weiteren Hörern ohne erneute Generierung zur Verfügung."
     ],
     [
       "Catálogo preparado",
-      "El par aparece en el catálogo solo tras una verificación correcta. El siguiente oyente puede abrirlo sin nueva separación."
+      "Las pistas y letras sincronizadas se reutilizan sin nueva generación."
     ],
     [
       "Έτοιμος κατάλογος",
-      "Το ζεύγος μπαίνει στον κατάλογο μόνο μετά από επιτυχή έλεγχο. Ο επόμενος ακροατής το ανοίγει χωρίς νέο διαχωρισμό."
+      "Τα έτοιμα κομμάτια και οι συγχρονισμένοι στίχοι επαναχρησιμοποιούνται χωρίς νέα δημιουργία."
     ]
   ],
   [
@@ -592,19 +592,19 @@
     "support",
     [
       "User support",
-      "Authenticated users contact the bot privately. Requests go to a closed team group, with each conversation in its own topic. Replies return via the bot. Client button and end-to-end delivery need verification."
+      "Users can contact the team and report karaoke quality through Telegram."
     ],
     [
       "Nutzersupport",
-      "Authentifizierte Nutzer schreiben dem Bot privat. Anfragen gehen in eine geschlossene Teamgruppe mit eigenem Thema je Gespräch. Antworten kommen über den Bot. Client-Schaltfläche und durchgängige Zustellung sind zu prüfen."
+      "Nutzer können das Team kontaktieren und Karaoke-Qualität über Telegram melden."
     ],
     [
       "Soporte al usuario",
-      "Los usuarios autenticados escriben al bot en privado. Las solicitudes llegan a un grupo cerrado del equipo, con un tema por conversación. Las respuestas vuelven por el bot. El botón y la entrega integral requieren verificación."
+      "Los usuarios pueden contactar al equipo y comunicar la calidad del karaoke a través de Telegram."
     ],
     [
       "Υποστήριξη χρηστών",
-      "Οι ταυτοποιημένοι χρήστες γράφουν ιδιωτικά στο bot. Τα αιτήματα φτάνουν σε κλειστή ομάδα με ξεχωριστό θέμα ανά συνομιλία. Οι απαντήσεις επιστρέφουν μέσω του bot. Το κουμπί και η πλήρης παράδοση χρειάζονται έλεγχο."
+      "Οι χρήστες μπορούν να επικοινωνούν με την ομάδα και να αναφέρουν την ποιότητα καραόκε μέσω Telegram."
     ]
   ],
   [

@@ -11,7 +11,7 @@
    const url=new URL(lang==="ru"?"./index.html":"./index-"+lang+".html",location.href);
    url.hash=location.hash;
    const chapter=keepChapter?Number((document.getElementById("sceneCode")?.textContent||"").slice(0,2))-1:Number(new URLSearchParams(location.search).get("chapter"));
-   if(Number.isInteger(chapter)&&chapter>0&&chapter<document.querySelectorAll('#progress button').length)url.searchParams.set("chapter",String(chapter));
+   if(Number.isInteger(chapter)&&chapter>0&&chapter<Number(document.getElementById('chapterCount')?.textContent||0))url.searchParams.set("chapter",String(chapter));
    return url;
  };
  const store=value=>{try{localStorage.setItem(key,value)}catch{}};

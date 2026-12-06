@@ -91,11 +91,11 @@
     "Αν δεν υπάρχει έτοιμη έκδοση, το Supabase συντονίζει την ουρά και δεσμεύει την εκτέλεση. Ο προγραμματιστής στέλνει εργασίες σε GPU cloud και το Cloudflare υποστηρίζει τα σήματα."
   ],
   [
-    "Повторное сообщение не должно породить лишнюю сепарацию: база хранит состояние и право завершить задачу.",
-    "A repeated message must not trigger redundant separation: the database tracks state and the right to complete the job.",
-    "Eine wiederholte Nachricht darf keine doppelte Trennung auslösen: Die Datenbank speichert Zustand und Abschlussberechtigung.",
-    "Un mensaje repetido no debe provocar una separación innecesaria: la base registra el estado y el derecho a completar la tarea.",
-    "Ένα επαναλαμβανόμενο μήνυμα δεν πρέπει να προκαλεί περιττό διαχωρισμό: η βάση διατηρεί την κατάσταση και το δικαίωμα ολοκλήρωσης της εργασίας."
+    "Единое состояние задания позволяет экономить GPU-ресурсы и избегать повторной генерации.",
+    "A single job state saves GPU resources and avoids repeated generation.",
+    "Ein einheitlicher Auftragszustand spart GPU-Ressourcen und vermeidet erneute Generierung.",
+    "Un estado de tarea único ahorra recursos GPU y evita repetir la generación.",
+    "Η ενιαία κατάσταση εργασίας εξοικονομεί πόρους GPU και αποφεύγει επανάληψη δημιουργίας."
   ],
   [
     "Сигнал → резервирование → запуск",
@@ -168,11 +168,11 @@
     "Τα κομμάτια ήχου δεν αρκούν αν οι γνωστοί στίχοι περιμένουν χρονισμό: η αναπαραγωγή ανοίγει μετά από έγκυρο LRC."
   ],
   [
-    "Два файла → проверка → каталог",
-    "Two files → verification → catalog",
-    "Zwei Dateien → Prüfung → Katalog",
-    "Dos archivos → verificación → catálogo",
-    "Δύο αρχεία → έλεγχος → κατάλογος"
+    "Два стема + LRC → библиотека",
+    "Two stems + LRC → library",
+    "Zwei Spuren + LRC → Bibliothek",
+    "Dos pistas + LRC → biblioteca",
+    "Δύο κομμάτια + LRC → βιβλιοθήκη"
   ],
   [
     "Доставка",
@@ -266,11 +266,11 @@
     "Η κάμερα και το μικρόφωνο καταγράφουν την εμφάνιση. Το στούντιο συνδυάζει μουσική, φωνή, συγχρονισμένους στίχους, αντήχηση, ηχώ και επεξεργασία στάθμης."
   ],
   [
-    "Обработка записи происходит на устройстве. Фактические возможности кодирования и качество зависят от браузера и телефона.",
-    "Recording is processed on the device. Actual encoding capabilities and quality depend on the browser and phone.",
-    "Die Aufnahme wird auf dem Gerät verarbeitet. Kodiermöglichkeiten und Qualität hängen vom Browser und Telefon ab.",
-    "La grabación se procesa en el dispositivo. Las capacidades de codificación y la calidad dependen del navegador y del teléfono.",
-    "Η επεξεργασία της εγγραφής γίνεται στη συσκευή. Οι δυνατότητες κωδικοποίησης και η ποιότητα εξαρτώνται από τον browser και το κινητό."
+    "Обработка на устройстве превращает телефон в персональную караоке-студию. Запись можно сохранить и поделиться ею.",
+    "On-device processing turns a phone into a personal karaoke studio. Save and share the recording.",
+    "Lokale Verarbeitung macht das Smartphone zum persönlichen Karaoke-Studio. Die Aufnahme lässt sich speichern und teilen.",
+    "El procesamiento local convierte el móvil en un estudio de karaoke personal. Guarda y comparte la grabación.",
+    "Η τοπική επεξεργασία μετατρέπει το κινητό σε προσωπικό στούντιο καραόκε. Αποθηκεύστε και κοινοποιήστε την εγγραφή."
   ],
   [
     "Камера + микрофон + караоке → видео",
@@ -364,11 +364,11 @@
     "Η σκηνή σας, απευθείας στο Telegram."
   ],
   [
-    "Вертикальное видео с выступлением можно сохранить или передать в редактор Telegram Stories. Для подписчиков Telegram Premium доступен виджет «Спеть караоке», ведущий прямо к песне в Mini App.",
-    "Save a vertical performance video or open it in the Telegram Stories editor. Telegram Premium subscribers can add a Sing karaoke link widget that opens the song in the Mini App.",
-    "Vertikale Auftrittsvideos lassen sich speichern oder im Telegram-Stories-Editor öffnen. Telegram-Premium-Abonnenten können ein Link-Widget zum Song in der Mini App hinzufügen.",
-    "Guarda el vídeo vertical de tu actuación o ábrelo en el editor de Telegram Stories. Los suscriptores de Telegram Premium pueden añadir un enlace a la canción en la Mini App.",
-    "Αποθηκεύστε το κάθετο βίντεο ή ανοίξτε το στον επεξεργαστή Telegram Stories. Οι συνδρομητές Telegram Premium μπορούν να προσθέσουν σύνδεσμο προς το τραγούδι στο Mini App."
+    "Сохраните вертикальное видео выступления. Подписчики Telegram Premium могут открыть редактор Telegram Stories с виджетом «Спеть караоке», ведущим прямо к песне в Mini App.",
+    "Save a vertical performance video. Telegram Premium subscribers can open the Stories editor with a Sing karaoke link widget that opens the song in the Mini App.",
+    "Speichern Sie Ihr vertikales Auftrittsvideo. Telegram-Premium-Abonnenten können den Stories-Editor mit einem Link-Widget zum Song in der Mini App öffnen.",
+    "Guarda el vídeo vertical de tu actuación. Los suscriptores de Telegram Premium pueden abrir el editor de Stories con un enlace a la canción en la Mini App.",
+    "Αποθηκεύστε το κάθετο βίντεο της εμφάνισής σας. Οι συνδρομητές Telegram Premium μπορούν να ανοίξουν τον επεξεργαστή Stories με σύνδεσμο προς το τραγούδι στο Mini App."
   ],
   [
     "Отдельный сценарий обмена видео в чатах использует нативное меню Telegram на совместимых клиентах. Пользователь сам выбирает аудиторию и подтверждает публикацию.",
@@ -453,5 +453,12 @@
     "Daten → Rechenleistung → Wachstum",
     "Datos → cálculo → escala",
     "Δεδομένα → υπολογισμός → κλίμακα"
+  ],
+  [
+    "Библиотека",
+    "Library",
+    "Bibliothek",
+    "Biblioteca",
+    "Βιβλιοθήκη"
   ]
 ]
