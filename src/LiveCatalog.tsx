@@ -1,3 +1,4 @@
+import {collectPractice,parsePractice,practiceKey,readPractice} from './localPractice.mjs';
 import {LyricsRecheckControl,type RecheckLine} from './LyricsRecheckControl';
 import {KaraokeFeedback} from './KaraokeFeedback';
 import {keepTitleWords} from './titleTypography.mjs';
@@ -48,7 +49,18 @@ export function LiveCatalog({creationEnabled=true,creationUnavailable=false,onCr
  const studioAccount=profileStorage instanceof AccountProfileStore?profileStorage.accountId:null;
  const historyRecorded=useRef(false);
  const [shortcutEligible,setShortcutEligible]=useState(false);
- const analytics=useRef(createPlaybackOccurrence('karaoke',selected.providerTrackId,enqueuePlaybackEvent));
+ const practice=useRef<{key:string;id:string}|null>(null);
+ const activePracticeScope=useRef<string|null>(null);
+ activePracticeScope.current=practiceKey(studioAccount??(telegramBusy||telegramMode==='checking'?null:'guest'));
+ const analytics=useRef(createPlaybackOccurrence('karaoke',selected.providerTrackId,(event:Parameters<typeof enqueuePlaybackEvent>[0])=>{
+  enqueuePlaybackEvent(event);
+  const key=activePracticeScope.current;
+  if(event.kind==='start'){
+   practice.current=key&&parsePractice(readPractice(key)).enabled?{key,id:event.playbackId}:null;
+  }else if(practice.current?.key===key&&practice.current?.id===event.playbackId){
+   collectPractice(key,event);
+  }
+ }));
  function recordPlayback(){const a=audio.current;if(a?.playing)analytics.current.resume(a.position);if(!historyRecorded.current){historyRecorded.current=true;onPlayed()}}
  const [startingPlayback]=useState(()=>readSongPlayback(selected.providerTrackId,rememberSongPlayback,initialPlayback,profileStorage));
  const [songSettings,setSongSettings]=useState(startingPlayback);
