@@ -812,3 +812,6 @@ test('Cloudflare ignores canonical GitHub release replay and clears its notice a
  assert.equal(cloudflareRelease(old,{...sameVersion,channel:'experimental'}),undefined);
  assert.equal(cloudflareRelease(null,sameVersion),undefined);
 });
+
+// Independent experimental laboratory tests; production probe remains unchanged.
+import './latency-lab.test.mjs';
