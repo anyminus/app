@@ -44,10 +44,11 @@ export function useTelegramBack(mode:'checking'|'mini'|'browser',nested:boolean,
   }
   function activated(){resync()}
   function resume(){if(document.visibilityState!=='hidden')resync()}
+  function bridgeChanged(){if(document.visibilityState!=='hidden'&&app!==(window as Window & {Telegram?:{WebApp?:NativeApp}}).Telegram?.WebApp)resync()}
   synchronize.current=()=>{attempts=0;window.clearTimeout(timer);timer=undefined;attach()};
   resync();
-  window.addEventListener('focus',resume);window.addEventListener('pageshow',resume);document.addEventListener('visibilitychange',resume);
-  return()=>{alive=false;synchronize.current=null;window.clearTimeout(timer);window.clearTimeout(settleTimer);window.removeEventListener('focus',resume);window.removeEventListener('pageshow',resume);document.removeEventListener('visibilitychange',resume);detachApp();detach()};
+  window.addEventListener('focus',resume);window.addEventListener('pageshow',resume);window.addEventListener('anyminus:telegram-resume',bridgeChanged);document.addEventListener('visibilitychange',resume);
+  return()=>{alive=false;synchronize.current=null;window.clearTimeout(timer);window.clearTimeout(settleTimer);window.removeEventListener('focus',resume);window.removeEventListener('pageshow',resume);window.removeEventListener('anyminus:telegram-resume',bridgeChanged);document.removeEventListener('visibilitychange',resume);detachApp();detach()};
  },[mode]);
  useLayoutEffect(()=>{synchronize.current?.()},[mode,nested,routeKey]);
  // Suppress in-page arrows during launch detection and for every Mini App,

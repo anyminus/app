@@ -11,7 +11,7 @@ test('Mini App retains native back after reload without launch data or auth sess
  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__testNativeBack').visible)).toBe(true);
  // Simulate reload after the SPA consumed Telegram's initial launch fragment
  // and the independent verified session is absent. Only the UI marker survives.
- await page.evaluate(()=>{sessionStorage.removeItem('anyminus:telegram-mini-session-v1');});
+ await page.evaluate(()=>{sessionStorage.removeItem('anyminus:telegram-mini-session-v1');sessionStorage.removeItem('anyminus:telegram-mini-context-v1');});
  await page.reload();
  await expect(page).toHaveURL(/#\/settings$/);
  await expect(page.getByRole('heading',{name:'Настройки',exact:true})).toHaveCount(1);
@@ -40,7 +40,7 @@ test('native activation restores a stale visible SDK button and its lost listene
  await page.waitForTimeout(350);
  await page.evaluate(()=>{const back=Reflect.get(window,'__testNativeBack');back.loseListener();window.dispatchEvent(new Event('pageshow'))});
  await page.evaluate(()=>Reflect.get(window,'__testNativeBack').press());await expect(page).toHaveURL(/#\/profile$/);
- await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__testNativeBack').activationListeners)).toBe(1);
+ await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__testNativeBack').activationListeners)).toBe(2);
  await expect(page.getByRole('button',{name:'Назад',exact:true})).toHaveCount(0);
 });
 
@@ -58,7 +58,24 @@ test('native player Back opens Search after reload and activation despite restor
  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__testNativeBack').visible)).toBe(true);
  await expect(page.getByRole('region',{name:'Плеер караоке'})).toBeVisible();
  await page.evaluate(()=>{const back=Reflect.get(window,'__testNativeBack');back.loseBridge();back.activate();back.press()});
- await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__testNativeBack').activationListeners)).toBe(1);
+ await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__testNativeBack').activationListeners)).toBe(2);
  await expect(page).toHaveURL(/#\/search$/);await expect(page.getByRole('textbox',{name:'Поиск песни'})).toHaveValue('');
  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__testNativeBack').visible)).toBe(false);
 });
+
+ test('native activation reapplies fullscreen safe areas and preserves the verified profile during a bridge gap',async({page})=>{
+ await mockApi(page,'accepted',false,undefined,'supported');
+ await page.setViewportSize({width:390,height:844});await page.goto('/#/profile');
+ await expect(page.getByText('Telegram · вход подтверждён')).toHaveClass('ds-visually-hidden');
+ await page.evaluate(()=>{const app=Reflect.get(window,'Telegram').WebApp;app.isFullscreen=true;app.safeAreaInset={top:54,bottom:22};app.contentSafeAreaInset={top:48,bottom:0};Reflect.get(window,'__testNativeBack').activate()});
+ await expect(page.locator('html')).toHaveAttribute('data-telegram-fullscreen','');
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.style.getPropertyValue('--am-tg-safe-top'))).toBe('54px');
+ await page.evaluate(()=>{const app=Reflect.get(window,'Telegram').WebApp;app.initData='';app.platform='unknown';delete app.isFullscreen;delete app.safeAreaInset;delete app.contentSafeAreaInset;sessionStorage.removeItem('anyminus:telegram-mini-context-v1');Reflect.get(window,'__testNativeBack').activate()});
+ await expect(page.locator('html')).toHaveAttribute('data-telegram-fullscreen','');
+ await expect(page.getByText('Telegram · вход подтверждён')).toHaveClass('ds-visually-hidden');
+ await page.evaluate(()=>{const app=Reflect.get(window,'Telegram').WebApp;app.isFullscreen=true;app.safeAreaInset={top:62,bottom:20};app.contentSafeAreaInset={top:46,bottom:0};Reflect.get(window,'__testNativeBack').activate()});
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.style.getPropertyValue('--am-tg-safe-top'))).toBe('62px');
+ await page.getByRole('button',{name:'Настройки',exact:true}).click();
+ await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__testNativeBack').visible)).toBe(true);
+ await page.evaluate(()=>Reflect.get(window,'__testNativeBack').press());await expect(page).toHaveURL(/#\/profile$/);
+ });

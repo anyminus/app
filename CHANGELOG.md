@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Recover Telegram Mini App context, native navigation and safe areas after foreground activation or a WebView reload; retry verified session recovery, preserve automatic language and restore the current karaoke checkpoint paused. Record privacy-safe lifecycle events in existing opt-in diagnostics.
+
 - Remove the redundant optional text-error link above karaoke lyrics; keep the report triangle, required synchronization survey and authorized editor.
 
 - Apply the Transitions.dev Number pop-in digit transition to existing karaoke player countdowns and live/recorded canvas intro digits, preserving lyric timing, paused/seek states and reduced-motion support.

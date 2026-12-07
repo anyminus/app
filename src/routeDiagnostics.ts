@@ -16,4 +16,5 @@ export function observeRoute(sample:AudioRouteSample,devices:{outputCount:number
  const value:Sample={...sample,...devices,deviceChanged:Date.now()-lastDeviceChange<15000,clockRatio};last=value;if(log)add({kind:'sample',sample:value});return value;
 }
 export function noteAutoRoute(reason:string,enabled:boolean){add({kind:'auto-route',reason,answer:enabled,...(last?{sample:last}:{})})}
+export function noteMiniLifecycle(reason:'mini-detected'|'activated'|'session-restored'|'session-unavailable'|'position-restored'|'output-position-restored'){add({kind:'mini-lifecycle',reason})}
 export function markStutter(){add({kind:'audible-stutter',...(last?{sample:last}:{})})}

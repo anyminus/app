@@ -81,3 +81,13 @@ test('explicit Mini App re-entry renews by device proof without stale launch or 
  await logout();await page.reload();await expect(page.getByRole('button',{name:'Повторить',exact:true})).toBeVisible();await expect(page.getByText('@Repeat_singer',{exact:true})).toHaveCount(0);expect(renewals).toBe(1);expect(exchanges).toBe(1);
  await page.getByRole('button',{name:'Повторить',exact:true}).click();await expect(page.getByRole('button',{name:'Открыть мини-приложение заново'})).toBeVisible();expect(exchanges).toBe(2);expect(renewals).toBe(1);
 });
+
+ test('Mini App recovers a late signed launch on foreground without browser OAuth or page reload',async({page})=>{
+ await mockApi(page,'accepted',false,undefined,'late-launch');
+ await page.goto('/#/profile');
+ await expect(page.getByRole('button',{name:'Войти через Telegram'})).toBeVisible();
+ await page.evaluate(()=>{Reflect.set(document.documentElement,'__resumeDocument',true);const app=Reflect.get(window,'Telegram').WebApp;app.initData=Reflect.get(window,'__lateLaunchData');app.platform='ios';Reflect.get(window,'__testNativeBack').activate()});
+ await expect(page.getByText('Telegram · вход подтверждён')).toHaveClass('ds-visually-hidden');
+ await expect(page.getByRole('button',{name:'Войти через Telegram'})).toHaveCount(0);
+ expect(await page.evaluate(()=>Reflect.get(document.documentElement,'__resumeDocument'))).toBe(true);
+ });

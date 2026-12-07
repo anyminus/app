@@ -177,3 +177,16 @@ test('native autoplay rejection retains the prepared mix for a single explicit P
  await play.click();await expect.poll(()=>native.evaluate(el=>{const a=el as HTMLAudioElement;return !a.paused&&a.currentTime>.5}),{timeout:5000}).toBe(true);
  await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeEnabled();expect(await native.evaluate(el=>(el as HTMLAudioElement).src)).toBe(url);expect(await page.evaluate(()=>Reflect.get(window,'__nativeStarts'))).toBe(2);expect(api.media).toBe(2);
 });
+
+ test('Mini App restores the current karaoke position after a document reload without autoplay',async({page})=>{
+ await mockApi(page,'accepted',false,undefined,'supported');await page.goto('/');
+ await page.getByRole('button',{name:'Test song one',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
+ const slider=page.getByRole('slider',{name:'Позиция песни'});
+ await expect.poll(async()=>Number(await slider.inputValue())).toBeGreaterThan(.5);
+ await page.getByRole('button',{name:'Пауза',exact:true}).click();
+ const position=Number(await slider.inputValue());
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Воспроизвести',exact:true})).toBeEnabled();
+ await expect.poll(async()=>Math.abs(Number(await slider.inputValue())-position)).toBeLessThan(.35);
+ });

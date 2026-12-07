@@ -51,10 +51,11 @@ import {type LyricsSubscriptions} from './lyricsSubscriptions';
 import {useKaraokeWatch,useKaraokeDeliveryAck,type KaraokeNotice,type KaraokeNotices} from './karaokeNotifications';
 import {markReadyNoticesRead} from './karaokeNoticeRead.mjs';
 import {readyAtIso,sortReadyInbox} from './readyInbox.mjs';
-import {useTelegramAuth} from './telegramAuth';
+import {useTelegramAuth,miniPresentationState} from './telegramAuth';
 import {ProfileIdentityEditor,useProfileIdentity} from './ProfileIdentityEditor';
 import {useTelegramChrome} from './telegramChrome';
 import {useTelegramBack} from './useTelegramBack';
+import './miniPlaybackRecovery';
 import {usePortraitOnly,PortraitNotice} from './portraitOnly';
 import {normalizePerformanceHistory,appendPerformance,formatPerformanceTime,type PerformanceEntry} from './performanceHistory.mjs';
 import {setAnalyticsTokenProvider} from './analytics';
@@ -198,7 +199,7 @@ function AppContent({telegram,query,setQuery,restoreNavigation}:{restoreNavigati
  // A native WebView reload keeps its current history entry, not React refs.
  // Save only route hashes (no query text, credentials, audio or profile data).
  // An account epoch reset deliberately starts a fresh route chain.
- useLayoutEffect(()=>{if(telegram.mode!=='mini'||tabHistory.current.current!==location.hash)return;try{window.history.replaceState({...window.history.state,anyminusNavigation:tabHistory.current.snapshot()},'')}catch{}},[route,telegram.mode]);
+ useLayoutEffect(()=>{if(telegram.mode!=='mini'||tabHistory.current.current!==location.hash)return;try{window.history.replaceState({...window.history.state,...miniPresentationState(),anyminusNavigation:tabHistory.current.snapshot()},'')}catch{}},[route,telegram.mode]);
  useEffect(()=>{backPreviews.current.clear()},[telegram.session?.token,theme,language]);
  const pendingLaunch=useRef<{id:string;audio:RemoteAudio|null}|null>(null);
  const takeLaunch=useCallback((id:string)=>{const request=pendingLaunch.current;if(!request||request.id!==id)return null;pendingLaunch.current=null;return request},[]);
