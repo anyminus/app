@@ -815,3 +815,5 @@ test('Cloudflare ignores canonical GitHub release replay and clears its notice a
 
 // Independent experimental laboratory tests; production probe remains unchanged.
 import './latency-lab.test.mjs';
+
+import './latency-lab-stage2.test.mjs';
