@@ -1,0 +1,23 @@
+name: Cloudflare Pages update notification
+on:
+  push:
+    branches: [cloudflare-pages]
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: cloudflare-pages-update-notify
+  cancel-in-progress: true
+jobs:
+  notify:
+    if: github.repository == 'anyminus/app' && github.ref == 'refs/heads/cloudflare-pages'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node scripts/cloudflare-pages-notify.mjs

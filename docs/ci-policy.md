@@ -135,3 +135,6 @@ The separate generation safety socket and order status safety checks are not cha
 ## Formal application release: two production deployments
 
 Each authorized formal App release must be deployed to both frontend hosts. First verify GitHub Actions, the GitHub Pages production version and smoke checks, and the published release tag. Then promote that exact reviewed source tree to the `cloudflare-pages` production branch, preserving branch history and concurrent changes; never mirror every `main` push automatically. Verify Cloudflare Pages production `version.json` (version and `originBuild`) and entry assets. Release delivery is not complete until both hosts are verified. This procedure does not change the Telegram URL or failover settings. Keep hosting and infrastructure details out of public product announcements.
+
+### Уведомление о новой сборке Cloudflare Pages
+После push в `cloudflare-pages` отдельная задача проверяет, что `anyminus.pages.dev/version.json` уже отдаёт точный SHA сборки, а её JS и CSS загружаются. Затем задача через существующую авторизацию GitHub OIDC объявляет сборку серверу и проверяет WebSocket, включая повторное подключение. Worker повторно сверяет публичный хост и SHA. У GitHub Pages отдельные уведомления. Проверка не деплоит Cloudflare повторно и не требует новых секретов.

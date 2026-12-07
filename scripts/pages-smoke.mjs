@@ -42,8 +42,8 @@ export async function pagesPublisherToken(env=process.env,fetcher=fetch){
  return value;
 }
 const notifications=new URL('https://anyminus-demo-search-dev.demo-search.workers.dev/demo/notifications/');
-export async function observePublishedBuild(version,{fetcher=fetch,Socket=WebSocket}={}){
- const origin='https://anyminus.github.io';
+export async function observePublishedBuild(version,{fetcher=fetch,Socket=WebSocket,originBuild}={}){
+ const origin=originBuild?'https://anyminus.pages.dev':'https://anyminus.github.io';
  const r=await fetcher(new URL('ticket',notifications),{method:'POST',headers:{origin,'content-type':'application/json'},
   body:JSON.stringify({trackIds:[],appUpdates:true}),redirect:'error',signal:AbortSignal.timeout(5000)});
  if(!r.ok)throw Error('Release observer ticket HTTP '+r.status);
@@ -58,7 +58,7 @@ export async function observePublishedBuild(version,{fetcher=fetch,Socket=WebSoc
    const value=JSON.parse(data);
    if(value?.v!==1)return;
    if(value.type==='subscribed')subscribed=true;
-   if(subscribed&&value.type==='app.updated'&&value.version===version)updated=true;
+   if(subscribed&&value.type==='app.updated'&&value.version===version&&value.originBuild===originBuild)updated=true;
   }catch{/* Ignore unrelated frames */}
  });
  socket.addEventListener('error',()=>{closed=true});
@@ -73,11 +73,11 @@ export async function observePublishedBuild(version,{fetcher=fetch,Socket=WebSoc
   return {wait:()=>until(()=>updated,'build '+version),close:()=>socket.close()};
  }catch(error){socket.close();throw error}
 }
-export async function announcePublishedBuild(version,token,fetcher=fetch){
+export async function announcePublishedBuild(version,token,fetcher=fetch,originBuild){
  if(typeof token!=='string'||token.length<32||token.length>11993)throw Error('Release socket publisher credential missing or invalid');
  const target=new URL('app-update',notifications).href;
  const response=await fetcher(target,{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),
-  headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({version})});
+  headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({version,...(originBuild?{originBuild}:{})})});
  if(!response.ok){
   // Expose only stable, public categories; never print response bodies or credentials.
   const known=new Set(['authentication_required','origin_not_allowed','pages_oidc_keys_unavailable','pages_oidc_signature_invalid',
@@ -88,7 +88,7 @@ export async function announcePublishedBuild(version,token,fetcher=fetch){
   throw Error('Release socket publication HTTP '+response.status+category);
  }
  const result=await response.json();
- if(result?.published!==true||result.version!==version)throw Error('Release socket did not acknowledge verified build');
+ if(result?.published!==true||result.version!==version||result.originBuild!==originBuild)throw Error('Release socket did not acknowledge verified build');
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const dir=resolve(process.argv[2]||'smoke-candidate');
