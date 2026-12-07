@@ -312,3 +312,7 @@ Independent cancellable upload and referral requests run concurrently; XHR repor
 
 ## Adaptive local stem cache (2026-12-06)
 Device/browser origin quota, not RAM, determines the best-effort compressed-stem cache cap: at most 1 GB and 10% of the reported origin quota, leaving 5% headroom bounded to 50–250 MB. If quota cannot be estimated within 150 ms, retain the 300 MB fallback. Cap each stem at 50 MB; keep oldest-first metadata eviction, no new network requests or telemetry, and the playback entitlement check before any cached bytes are used. Settings shows the effective limit in the existing local-storage section. No schema migration, paid storage, or release-version change.
+
+
+## Karaoke pipeline performance panel
+The standalone read-only `/panel/performance/` uses the existing owner/full-admin panel session and protected `/admin/v1/pipeline` API. No public data, token persistence changes, polling or new providers. Keep the four performance assets together in the panel overlay; preserve unrelated Pages bytes. Show missing measurements as unavailable, never zero. Core migrations and feature activation must be verified before reporting production readiness.
