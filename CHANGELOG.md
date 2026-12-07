@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Shorten the mandatory recording headphone question and add a localized iPhone-only reassurance about live music monitoring; retain the existing capture presets and two-button flow.
+
 - Center and double the paused karaoke Play action, dim the player by 15%, and animate its enlargement and fade on explicit resume.
 
 - Apply the Transitions.dev Number pop-in digit transition to existing karaoke player countdowns and live/recorded canvas intro digits, preserving lyric timing, paused/seek states and reduced-motion support.

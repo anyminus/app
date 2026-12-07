@@ -27,7 +27,7 @@ test('Face mask respects the global availability gate even with an existing enab
   }});
  },src);
  await mockApi(page);await page.goto('/#/track/101');await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled();
- await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('dialog',{name:'Вы записываетесь в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await page.getByRole('button',{name:'Настройки звука',exact:true}).click();const mask=page.getByRole('checkbox',{name:/Маска: ноты/});
+ await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('dialog',{name:'Вы в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await page.getByRole('button',{name:'Настройки звука',exact:true}).click();const mask=page.getByRole('checkbox',{name:/Маска: ноты/});
  if(VIDEO_MASK_ENABLED){await expect(mask).toBeChecked();
  await expect(page.locator('[data-mask-state]')).toHaveAttribute('data-mask-state',/eyes|face/,{timeout:25000});
  await expect.poll(()=>page.evaluate(()=>Number(Reflect.get(window,'__maskPreviewNotes')))).toBeGreaterThan(1);

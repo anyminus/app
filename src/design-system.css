@@ -281,6 +281,8 @@ body:not(.karaoke-open) .app.has-original-player:not(.is-player) .lyrics-notific
 .ds-notification-list .lyric-notice-row .metadata{overflow-wrap:anywhere}
 
 /* Equal emphasis for both self-reported headphone choices. */
+.ds-headphone-survey-heading{justify-content:center;text-align:center}
+.ds-headphone-survey-copy{margin:0;color:var(--muted);font-size:var(--am-font-body);line-height:1.45;text-align:center;overflow-wrap:anywhere}
 .ds-headphone-survey-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--am-space-3);min-width:0}
 
 .ds-settings-external-link{min-height:var(--am-touch-comfort);padding:var(--am-space-3) var(--am-space-4);border-radius:var(--am-radius-lg);color:var(--text);text-decoration:none;box-sizing:border-box}
