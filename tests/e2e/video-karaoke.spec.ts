@@ -731,9 +731,16 @@ test('camera layer is mirrored in preview and recording while text stays readabl
 });
 
 
-for(const [platform,showNotice] of [['iPhone',true],['iPad',false],['Android',false]] as const){
- test('headphone survey recording quality notice on '+platform,async({page})=>{
-  await page.addInitScript(device=>{Object.defineProperty(navigator,'platform',{configurable:true,value:device})},platform);
+// Default Playwright context emulates iPhone 13, including its user agent.
+// Override BOTH signals to represent each real device consistently.
+for(const [device,platform,userAgent,showNotice] of [
+ ['iPhone','iPhone','Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1',true],
+ ['iPad','iPad','Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1',false],
+ ['Android','Linux armv8l','Mozilla/5.0 (Linux; Android 14) Chrome/134.0.0.0 Mobile Safari/537.36',false],
+ ['desktop','Linux x86_64','Mozilla/5.0 (X11; Linux x86_64) Chrome/134.0.0.0 Safari/537.36',false],
+] as const){
+ test('headphone survey recording quality notice on '+device,async({page})=>{
+  await page.addInitScript(({platform,userAgent})=>{Object.defineProperty(navigator,'platform',{configurable:true,value:platform});Object.defineProperty(navigator,'userAgent',{configurable:true,value:userAgent})},{platform,userAgent});
   await mockApi(page);await page.setViewportSize({width:320,height:664});await page.goto('/');
   await page.getByRole('button',{name:'Test song one',exact:true}).click();
   await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
@@ -759,7 +766,8 @@ test('mandatory headphone survey applies both recording presets before camera pe
  const trigger=page.getByRole('button',{name:/Записать видео/}),survey=page.getByRole('dialog',{name:'Вы в наушниках?'}),camera=page.getByLabel('Предпросмотр камеры');
  const calls=()=>page.evaluate(()=>Number(Reflect.get(window,'__headphoneSurveyCameraCalls')));
  await trigger.click();await expect(survey).toBeVisible();expect(await calls()).toBe(0);await expect(camera).toHaveCount(0);
- await expect(survey.locator('.ds-headphone-survey-copy')).toHaveCount(0);
+ // The default iPhone 13 context must show the notice before either answer.
+ await expect(survey.locator('.ds-headphone-survey-copy')).toBeVisible();
  for(const label of ['Да','Нет']){const b=await survey.getByRole('button',{name:label,exact:true}).boundingBox();expect(b!.height).toBeGreaterThanOrEqual(44);expect(b!.width).toBeGreaterThanOrEqual(44)}
  await expect(survey.getByRole('button')).toHaveCount(2);await page.keyboard.press('Escape');await expect(survey).toBeVisible();expect(await calls()).toBe(0);
  await page.locator('.modal-backdrop').click({position:{x:1,y:1}});await expect(survey).toBeVisible();expect(await calls()).toBe(0);
