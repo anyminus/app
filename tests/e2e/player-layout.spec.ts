@@ -306,7 +306,8 @@ test('compact karaoke lays out long lyric wraps without overlap and preserves no
  for(const viewport of [{width:320,height:568},{width:375,height:667},{width:390,height:550}]){
   await page.setViewportSize(viewport);
   for(const text of words.slice(1,3)){
-   await stage.getByRole('button',{name:text,exact:true}).click();
+   // The centered Play intentionally covers part of a paused lyric. Tap the exposed edge, as a user can, without forcing the click.
+   await stage.getByRole('button',{name:text,exact:true}).click({position:{x:12,y:12}});
    await expect(current).toHaveText(text);
    const measure=()=>stage.evaluate(el=>{
     const stageBox=el.getBoundingClientRect();
