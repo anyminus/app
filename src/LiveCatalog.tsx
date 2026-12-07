@@ -60,10 +60,12 @@ function KaraokeResumeOverlay({visible,blocked,onResume}:{visible:boolean;blocke
   void onResume().finally(()=>{attempt.current=false;if(mounted.current)setPending(false)});
  }
  if(!visible&&!animating)return null;
- return <div className={'karaoke-resume-layer'+(animating?' is-activating':'')} aria-hidden={!visible}>
-  <div className="karaoke-resume-scrim" aria-hidden="true"/>
-  <button type="button" className="karaoke-resume-overlay" aria-label={trUi("Продолжить воспроизведение")} disabled={blocked||pending||animating||!visible} onClick={activate}><Play fill="currentColor" size={56} aria-hidden="true"/></button>
- </div>;
+ return <>
+  <div className={'karaoke-resume-scrim'+(animating?' is-activating':'')} aria-hidden="true"/>
+  <div className={'karaoke-resume-layer'+(animating?' is-activating':'')} aria-hidden={!visible}>
+   <button type="button" className="karaoke-resume-overlay" aria-label={trUi("Продолжить воспроизведение")} disabled={blocked||pending||animating||!visible} onClick={activate}><Play fill="currentColor" size={56} aria-hidden="true"/></button>
+  </div>
+ </>;
 }
 export function LiveCatalog({creationEnabled=true,creationUnavailable=false,onCreationUnavailable,onCreationPaused,onOriginal,originalPlaying,originalActive,onKaraokeStart,recordingAccountToken,practiceScope,telegramAuthorized,telegramBusy,telegramMode='browser',telegramError,getTelegramToken,onTelegramLogin,lyricsSubscribed,onToggleLyricsSubscription,onOpenLyricsRequests,onLyricsAvailable,onProviderLyricsResolved,onBack,nativeBack=false,track:selected,takeLaunch,onReady,onNotReady,onReadinessObserved,onKaraokeRequested,liked,onLike,onShare,onShareAfterSong,onShareAfterVideo,onArtist,onSearch,onPlayed,font,autoScroll,brightBackground=true,onToggleBrightBackground,initialPlayback,initialTime,rememberSongPlayback=true}:Props){
  const profileStorage=useProfileStorage();
