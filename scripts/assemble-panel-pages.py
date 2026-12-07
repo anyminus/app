@@ -22,9 +22,9 @@ def validate(candidate):
         if path.is_symlink():
             raise RuntimeError("Panel symlink rejected")
         if path.is_dir():
-            if rel!="assets": raise RuntimeError("Unexpected panel directory")
+            if rel not in ("assets","performance"): raise RuntimeError("Unexpected panel directory")
             continue
-        if rel!="index.html" and not re.fullmatch(r"assets/[A-Za-z0-9_.-]+\.(js|css)",rel):
+        if rel not in ("index.html","performance/index.html","performance/performance.css","performance/performance.js","performance/metrics.js") and not re.fullmatch(r"assets/[A-Za-z0-9_.-]+\.(js|css)",rel):
             raise RuntimeError("Unexpected panel file: "+rel)
         data=path.read_bytes()
         if not data or len(data)>1_000_000: raise RuntimeError("Invalid asset size")
@@ -32,11 +32,17 @@ def validate(candidate):
         if re.search(r"DEMO-JOB-|DEMO-TICKET-|CONTROL_CENTER_SYNTHETIC_FIXTURE_V1|PANEL_TELEGRAM_CLIENT_SECRET|PANEL_CF_READ_TOKEN|PANEL_GITHUB_READ_TOKEN|PANEL_ALERT_BOT_TOKEN|sourceMappingURL=",text):
             raise RuntimeError("Private marker or source map")
         files[rel]=text
-    if len(files)!=3 or "index.html" not in files or sum(n.endswith(".js") for n in files)!=1 or sum(n.endswith(".css") for n in files)!=1:
+    perf={"performance/index.html","performance/performance.css","performance/performance.js","performance/metrics.js"}
+    present=set(files)&perf
+    if present and present!=perf: raise RuntimeError("Incomplete performance page")
+    compiled={n for n in files if n.startswith("assets/")}
+    if "index.html" not in files or len(compiled)!=2 or sum(n.endswith(".js") for n in compiled)!=1 or sum(n.endswith(".css") for n in compiled)!=1:
         raise RuntimeError("Expected index.html and one compiled JS/CSS pair")
     html=files["index.html"]
     refs=re.findall(r'(?:src|href)="([^"]+)"',html)
-    if set(refs)!={"/app/panel/"+n for n in files if n!="index.html"}:
+    expected={"/app/panel/"+n for n in compiled}
+    if present: expected.add("/app/panel/performance/")
+    if set(refs)!=expected:
         raise RuntimeError("Panel asset references do not match compiled files")
     return len(files)
 

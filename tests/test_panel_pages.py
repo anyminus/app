@@ -46,6 +46,15 @@ class PanelPagesTests(unittest.TestCase):
             candidate(src)
             (src/"assets/index-X.js").write_text("DEMO-JOB-")
             with self.assertRaisesRegex(RuntimeError,"Private marker"): module.validate(src)
+    def test_performance_page_requires_complete_asset_set(self):
+        with tempfile.TemporaryDirectory() as t:
+            src=Path(t)
+            candidate(src)
+            write(src,{"performance/index.html":"page"})
+            with self.assertRaisesRegex(RuntimeError,"Incomplete performance"): module.validate(src)
+            write(src,{"performance/performance.css":"body{}","performance/performance.js":"export {}","performance/metrics.js":"export {}"})
+            with (src/"index.html").open("a") as f: f.write('<a href="/app/panel/performance/">Metrics</a>')
+            self.assertEqual(module.validate(src),7)
     def test_missing_previous_site_fails_closed(self):
         with tempfile.TemporaryDirectory() as t:
             root=Path(t)
