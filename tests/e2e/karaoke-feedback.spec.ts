@@ -163,3 +163,23 @@ for(const reducedMotion of ['no-preference','reduce'] as const)test('karaoke rea
  await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x,y+100,{steps:8});await page.mouse.up();await expect(report).toHaveCount(0);await expect(entry).toBeFocused();await entry.click();
  await expect(wrap).toBeHidden();await expect(fieldset).toHaveAttribute('disabled','');await expect(fieldset.locator('input[type=checkbox]').first()).toBeDisabled();
 });
+
+for(const feedbackRequired of [false,true]){
+ test('generated lyrics show only the required synchronization survey (required='+feedbackRequired+')',async({page})=>{
+  await mockApi(page,'accepted');
+  await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/lyrics(?:\?|$)/,async route=>{
+   const req=route.request(),headers={'Access-Control-Allow-Origin':req.headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true','Access-Control-Allow-Headers':'authorization, content-type, x-anyminus-media-ticket','Access-Control-Allow-Methods':'GET, OPTIONS'};
+   if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
+   return route.fulfill({headers,json:{state:'available',format:'LRC',source:'external',timing:'line',timingOrigin:'aligned',reviewRequired:true,modelRevision:'a'.repeat(40),sourceBaseHash:'b'.repeat(64),generatedResultId:pair,sdkLyricsFormatAtGeneration:'NONE',generatedWithoutSdkText:true,reviewState:feedbackRequired?'unreviewed':'works',feedbackRequired,text:'Verified test line',lines:[{text:'Verified test line',startMs:100,endMs:null,startOrigin:'aligned'}]}});
+  });
+  await page.goto('/#/track/101');
+  await expect(page.locator('.karaoke-lyrics').getByText('Verified test line',{exact:true})).toBeVisible();
+  const top=page.locator('.karaoke-top'),triangle=page.locator('.karaoke-report-action');
+  await expect(triangle).toBeVisible();
+  await expect(top.getByRole('button',{name:'Исправить текст и таймкоды',exact:true})).toBeVisible();
+  await expect(top.getByRole('button',{name:'Сообщить об ошибке текста',exact:true})).toHaveCount(0);
+  await expect(top.getByRole('button',{name:'Оценить синхронизацию',exact:true})).toHaveCount(feedbackRequired?1:0);
+  await triangle.click();
+  await expect(page.getByRole('dialog',{name:'Сообщить о проблеме караоке',exact:true})).toBeVisible();
+ });
+}
