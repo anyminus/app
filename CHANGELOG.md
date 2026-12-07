@@ -2,15 +2,7 @@
 
 ## Unreleased
 
-- Preserve the confirmed Telegram fullscreen safe area while the native bridge reports transient false/zero values after minimize; verify player header geometry and explicit fullscreen exit.
-
-- Hide the lower karaoke controls while stems and initial lyrics load; fade in when ready, with an accessible reduced-motion and recovery fallback.
-
-- Show a centered Play action over karaoke lyrics when playback is paused or interrupted; keep the bottom transport and hide the duplicate after playback resumes.
-
-- Recover Telegram Mini App context, native navigation and safe areas after foreground activation or a WebView reload; retry verified session recovery, preserve automatic language and restore the current karaoke checkpoint paused. Record privacy-safe lifecycle events in existing opt-in diagnostics.
-
-- Remove the redundant optional text-error link above karaoke lyrics; keep the report triangle, required synchronization survey and authorized editor.
+- Center and double the paused karaoke Play action, dim the player by 15%, and animate its enlargement and fade on explicit resume.
 
 - Apply the Transitions.dev Number pop-in digit transition to existing karaoke player countdowns and live/recorded canvas intro digits, preserving lyric timing, paused/seek states and reduced-motion support.
 
@@ -91,6 +83,14 @@
 - Bound song-detail lyrics readiness checks and request deadlines; show a static paused/failed status instead of an indefinite spinner, hide the misleading reload action during automatic checks, and offer a read-only readiness check after stopping. Existing lyrics requests and playback remain unchanged. Storybook and E2E updated; PR CI and Storybook checks passed; integrated Pages build pending.
 
 - Rework the rejected sliding tab animation using the owner's two recordings: a transient glass lens with two-axis shape recovery, translucent rim and clipped magnified glyphs, followed by the unchanged selected capsule. Preserve reduced motion and navigation; CI/device comparison pending.
+
+## 0.9.2 — pick up where you left off
+
+- Preserve the confirmed Telegram fullscreen safe area while the native bridge reports transient false/zero values after minimize; verify player header geometry and explicit fullscreen exit.
+- Hide the lower karaoke controls while stems and initial lyrics load; fade in when ready, with an accessible reduced-motion and recovery fallback.
+- Show a centered Play action over karaoke lyrics when playback is paused or interrupted; keep the bottom transport and hide the duplicate after playback resumes.
+- Recover Telegram Mini App context, native navigation and safe areas after foreground activation or a WebView reload; retry verified session recovery, preserve automatic language and restore the current karaoke checkpoint paused. Record privacy-safe lifecycle events in existing opt-in diagnostics.
+- Remove the redundant optional text-error link above karaoke lyrics; keep the report triangle, required synchronization survey and authorized editor.
 
 ## 0.9.1 — a cleaner karaoke session
 

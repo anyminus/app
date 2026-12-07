@@ -35,12 +35,18 @@ body.karaoke-open .tab-bar{display:none}
 .karaoke-lyrics{min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:12px 0}
 .karaoke-lyrics::-webkit-scrollbar{display:none}
 /* Center the resume action in a dedicated strip above the lyrics, never intercept seek or retry. */
-.karaoke-screen.karaoke-resume-visible{--am-resume-size:56px;--am-resume-strip:64px}
-.karaoke-screen.karaoke-resume-visible>.karaoke-lyrics{margin-top:var(--am-resume-strip)}
-.karaoke-screen>.karaoke-resume-overlay{position:absolute;grid-area:2/1/3/2;top:4px;left:50%;transform:translateX(-50%);z-index:1;width:var(--am-resume-size);height:var(--am-resume-size);max-width:100%;max-height:100%;padding:0;display:flex;align-items:center;justify-content:center;-webkit-appearance:none;appearance:none;border-radius:50%;background:var(--accent);color:var(--on);box-shadow:0 4px 20px #0005;touch-action:manipulation}
-.karaoke-resume-overlay>svg{display:block;flex:none;margin:0}
-body:has(.modal-backdrop,dialog[open],[aria-modal="true"]) .karaoke-resume-overlay{visibility:hidden}
-@media(max-height:600px){.karaoke-screen.karaoke-resume-visible{--am-resume-size:48px;--am-resume-strip:56px}}
+/* A non-modal overlay centered in the player, never in the lyric scroll flow. */
+.karaoke-screen>.karaoke-resume-layer{position:absolute;inset:0;z-index:1;display:grid;place-items:center;pointer-events:none}
+.karaoke-resume-scrim{position:absolute;inset:0;background:rgba(0,0,0,.15);pointer-events:none}
+.karaoke-resume-layer>.karaoke-resume-overlay{position:relative;width:112px;height:112px;max-width:100%;max-height:100%;padding:0;display:flex;align-items:center;justify-content:center;-webkit-appearance:none;appearance:none;border-radius:50%;background:var(--accent);color:var(--on);box-shadow:0 10px 32px #0005;touch-action:manipulation;pointer-events:auto}
+.karaoke-resume-overlay>svg{display:block;flex:none;margin:0;width:50%;height:50%}
+.karaoke-resume-layer.is-activating>.karaoke-resume-overlay{pointer-events:none;animation:karaoke-resume-pop 240ms ease-out both}
+.karaoke-resume-layer.is-activating>.karaoke-resume-scrim{animation:karaoke-resume-fade 240ms ease-out both}
+@keyframes karaoke-resume-pop{from{transform:scale(1);opacity:1}to{transform:scale(1.2);opacity:0}}
+@keyframes karaoke-resume-fade{from{opacity:1}to{opacity:0}}
+body:has(.modal-backdrop,dialog[open],[aria-modal="true"]) .karaoke-resume-layer{visibility:hidden}
+@media(max-height:600px){.karaoke-resume-layer>.karaoke-resume-overlay{width:96px;height:96px}}
+@media(prefers-reduced-motion:reduce){.karaoke-resume-layer.is-activating>.karaoke-resume-overlay,.karaoke-resume-layer.is-activating>.karaoke-resume-scrim{animation:none;opacity:0}}
 .karaoke-lyrics.timed:before,.karaoke-lyrics.timed:after{content:"";display:block;height:42%;pointer-events:none}
 .karaoke-lyrics .lyric{font-size:clamp(22px,var(--lyric-size,32px),40px);overflow-wrap:anywhere;line-height:1.25;padding:10px 0;letter-spacing:-.65px}
 .karaoke-lyrics-empty{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
