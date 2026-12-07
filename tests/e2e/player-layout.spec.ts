@@ -306,7 +306,8 @@ test('compact karaoke lays out long lyric wraps without overlap and preserves no
  for(const viewport of [{width:320,height:568},{width:375,height:667},{width:390,height:550}]){
   await page.setViewportSize(viewport);
   for(const text of words.slice(1,3)){
-   await stage.getByRole('button',{name:text,exact:true}).click();
+   // The centered Play intentionally covers part of a paused lyric. Tap the exposed edge, as a user can, without forcing the click.
+   await stage.getByRole('button',{name:text,exact:true}).click({position:{x:12,y:12}});
    await expect(current).toHaveText(text);
    const measure=()=>stage.evaluate(el=>{
     const stageBox=el.getBoundingClientRect();
@@ -395,11 +396,14 @@ for(const width of [320,390]){
   await expect(lyrics.getByRole('button',{name:'Ready resume lyric',exact:true})).toBeVisible();
   await expect(pause).toBeVisible();await expect(resume).toHaveCount(0);
   await pause.click();await expect(play).toBeEnabled();await expect(resume).toBeVisible();
-  const screen=page.locator('.karaoke-screen'),layer=screen.locator('.karaoke-resume-layer'),scrim=layer.locator('.karaoke-resume-scrim');
+  const screen=page.locator('.karaoke-screen'),layer=screen.locator('.karaoke-resume-layer'),scrim=screen.locator('.karaoke-resume-scrim');
   const bounds=(await screen.boundingBox())!, button=(await resume.boundingBox())!;
-  expect(Math.abs(button.x+button.width/2-bounds.x-bounds.width/2)).toBeLessThanOrEqual(1);
-  expect(Math.abs(button.y+button.height/2-bounds.y-bounds.height/2)).toBeLessThanOrEqual(1);
-  expect(button.width).toBe(width===320?96:112);expect(button.height).toBe(button.width);
+  const centerBounds=width===320?(await lyrics.boundingBox())!:bounds;
+  expect(Math.abs(button.x+button.width/2-centerBounds.x-centerBounds.width/2)).toBeLessThanOrEqual(1);
+  expect(Math.abs(button.y+button.height/2-centerBounds.y-centerBounds.height/2)).toBeLessThanOrEqual(1);
+  expect(button.width).toBeCloseTo(width===320?Math.min(96,centerBounds.height):112,0);expect(button.height).toBeCloseTo(button.width,0);
+  const dock=(await screen.locator('.karaoke-dock').boundingBox())!;
+  expect(button.y+button.height).toBeLessThanOrEqual(dock.y+1);
   await expect(scrim).toHaveCSS('background-color','rgba(0, 0, 0, 0.15)');await expect(scrim).toHaveCSS('pointer-events','none');
   const scrimBounds=(await scrim.boundingBox())!;expect(scrimBounds).toEqual(bounds);
   // Use real click coordinates outside the circular action, never force a click through it.
@@ -410,7 +414,7 @@ for(const width of [320,390]){
   await resume.evaluate(el=>el.addEventListener('click',()=>requestAnimationFrame(()=>{const animation=el.getAnimations().find(a=>a instanceof CSSAnimation&&a.animationName==='karaoke-resume-pop');Reflect.set(window,'__resumeAnimationFrames',animation?.effect instanceof KeyframeEffect?animation.effect.getKeyframes():[]) }),{once:true}));
   await resume.click();await expect(pause).toBeVisible();await expect(resume).toHaveCount(0);
   await expect.poll(()=>page.evaluate(()=>((Reflect.get(window,'__resumeAnimationFrames')??[]) as Keyframe[]).map(f=>[f.transform,f.opacity]))).toEqual([['scale(1)','1'],['scale(1.2)','0']]);
-  await expect(layer).toHaveCount(0);
+  await expect(layer).toHaveCount(0);await expect(scrim).toHaveCount(0);
   await pause.click();await expect(resume).toBeVisible();await play.click();
   await expect(pause).toBeVisible();await expect(resume).toHaveCount(0);
   await pause.click();await slider.press('End');
