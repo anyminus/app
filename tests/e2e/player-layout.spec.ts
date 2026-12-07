@@ -383,6 +383,8 @@ for(const width of [320,390]){
  test(`center resume overlay follows karaoke pause and hides on playback or song end at ${width}px`,async({page})=>{
   await page.setViewportSize({width,height:width===320?568:844});
   const api=await mockApi(page);
+  // This scenario tests a ready timed song; mockApi intentionally returns a 503 for its first lyrics request.
+  await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/lyrics(?:\?|$)/,r=>r.fulfill({json:{state:'available',format:'LRC',timing:'line',lines:[{text:'Ready resume lyric',startMs:100,endMs:900,startOrigin:'source'}]},headers:{'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true'}}));
   await page.goto('/');
   await page.getByRole('button',{name:'Test song one',exact:true}).click();
   const pause=page.getByRole('button',{name:'Пауза',exact:true});
@@ -390,6 +392,7 @@ for(const width of [320,390]){
   const resume=page.getByRole('button',{name:'Продолжить воспроизведение',exact:true});
   const lyrics=page.getByLabel('Текст песни',{exact:true});
   const slider=page.getByRole('slider',{name:'Позиция песни'});
+  await expect(lyrics.getByRole('button',{name:'Ready resume lyric',exact:true})).toBeVisible();
   await expect(pause).toBeVisible();await expect(resume).toHaveCount(0);
   await pause.click();await expect(play).toBeEnabled();await expect(resume).toBeVisible();
   const bounds=(await lyrics.boundingBox())!, button=(await resume.boundingBox())!;
