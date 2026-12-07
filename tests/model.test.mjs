@@ -159,7 +159,7 @@ test('silence and brief noise do not trigger microphone boost; long silence rele
  const a=measureSignal(new Float32Array([.5,-.5,.5,-.5])),b=measureSignal(new Float32Array([-.5,.5,-.5,.5]));assert(Math.abs(combineStereo(a,b).rmsDb+6.0206)<.001);
 });
 
-import {probePlan,estimateLatency} from '../src/latencyProbe.mjs';
+import {probePlan,estimateLatency,analyzeLatency} from '../src/latencyProbe.mjs';
 test('smart latency uses three compact distinguishable probes and rejects missing or inconsistent returns',()=>{
  for(const rate of [4000,4410,4800]){
   const {references,offsets,count,maxLag}=probePlan(rate);
@@ -181,6 +181,9 @@ test('smart latency uses three compact distinguishable probes and rejects missin
   assert.equal(estimateLatency(capture([400,600,400]),references,offsets,rate),null);
   for(let missing=0;missing<3;missing++)assert.equal(estimateLatency(capture([420,420,420],missing),references,offsets,rate),null);
   assert.equal(estimateLatency(new Float32Array(count),references,offsets,rate),null);
+  const measured=analyzeLatency(capture([410,420,430]),references,offsets,rate);assert.equal(measured.reading?.ms,420);assert.equal(measured.details.status,'measured');assert.equal(measured.details.hits.length,3);assert(measured.details.spreadMs>=19&&measured.details.spreadMs<=21);
+  const missing=analyzeLatency(capture([420,420,420],1),references,offsets,rate);assert.equal(missing.reading,null);assert.equal(missing.details.reason,'missing-or-ambiguous-signal');assert.equal(missing.details.hits[1],null);
+  const inconsistent=analyzeLatency(capture([400,600,400]),references,offsets,rate);assert.equal(inconsistent.reading,null);assert.equal(inconsistent.details.reason,'inconsistent-signal-delays');
  }
 });
 
