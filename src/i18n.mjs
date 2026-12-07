@@ -684,7 +684,6 @@ const dictionary={
  "Вперёд 10 секунд": ["Forward 10 seconds","10 Sekunden vor","Avanzar 10 segundos","Μπροστά 10 δευτερόλεπτα"],
  "Пауза": ["Pause","Pause","Pausa","Παύση"],
  "Воспроизвести": ["Play","Abspielen","Reproducir","Αναπαραγωγή"],
- "Продолжить воспроизведение": ["Resume playback","Wiedergabe fortsetzen","Reanudar reproducción","Συνέχιση αναπαραγωγής"],
  "Загрузка дорожек": ["Loading tracks","Spuren werden geladen","Cargando pistas","Φόρτωση ηχητικών κομματιών"],
  "Не удалось загрузить дорожки": ["Could not load tracks","Spuren konnten nicht geladen werden","No se pudieron cargar las pistas","Αποτυχία φόρτωσης ηχητικών κομματιών"],
  "Загрузка приостановлена": ["Download paused","Download angehalten","Descarga pausada","Η φόρτωση τέθηκε σε παύση"],

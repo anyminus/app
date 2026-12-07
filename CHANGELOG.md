@@ -1,10 +1,14 @@
+## Unreleased — recording indicator and Telegram Back (2026-12-07)
+- Centered REC badge with independent elapsed recording time and reduced-motion-aware dot pulse.
+- Restore native Back without intentionally hiding it during Mini App resume.
+
 # Changelog
 
 ## Unreleased
 
 - Shorten the mandatory recording headphone question and add a localized iPhone-only reassurance about live music monitoring; retain the existing capture presets and two-button flow.
 
-- Center and double the paused karaoke Play action, dim the player by 15%, and animate its enlargement and fade on explicit resume.
+- Remove the experimental centered Play, dimming and resume animation; restore unobstructed lyrics and the existing lower playback control.
 
 - Apply the Transitions.dev Number pop-in digit transition to existing karaoke player countdowns and live/recorded canvas intro digits, preserving lyric timing, paused/seek states and reduced-motion support.
 

@@ -31,7 +31,10 @@ test('native activation restores a stale visible SDK button and its lost listene
  // Allow the initial bounded synchronization to settle before simulating a
  // Telegram-only minimize/reopen with no focus or visibilitychange.
  await page.waitForTimeout(350);
+ const hides=await page.evaluate(()=>Reflect.get(window,'__testNativeBack').hideCalls);
  await page.evaluate(()=>{const back=Reflect.get(window,'__testNativeBack');back.loseBridge();back.activate()});
+ await page.waitForTimeout(350);
+ expect(await page.evaluate(()=>Reflect.get(window,'__testNativeBack').hideCalls)).toBe(hides);
  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__testNativeBack').visible)).toBe(true);
  await page.evaluate(()=>Reflect.get(window,'__testNativeBack').press());
  await expect(page).toHaveURL(/#\/profile$/);
