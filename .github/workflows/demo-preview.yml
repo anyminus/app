@@ -1,0 +1,22 @@
+name: Demo preview verification
+on:
+  push:
+    branches: [prototype/demo]
+    paths:
+      - 'demo/**'
+      - '.github/workflows/demo-preview.yml'
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Confirm standalone preview entry
+        run: |
+          test -f demo/index.html
+          test ! -L demo/index.html
+          test -s demo/index.html

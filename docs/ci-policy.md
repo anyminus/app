@@ -1,3 +1,7 @@
+## Standalone marketing demo — owner decision 2026-12-07
+
+The public, unlisted, noindex preview is https://anyminus.github.io/app/demo/ and its only allowed source is `prototype/demo:demo/`. Keep it static; use no production authentication, account storage, backend mutations, microphone/camera, credentials, service workers or paid resources. Same-origin paths are not a browser security boundary: only trusted project contributors may change preview code. The read-only branch workflow signals the existing serialized main Pages workflow; branch code is never executed in the publishing job. Subsequent demo-only publication overlays the exact latest successful Pages artifact, replaces only demo/, verifies file hashes outside it and confirms the live revision and entry hash. All regular full builds include demo/ so the path is retained. Manual retry: main workflow_dispatch demo_only=true (other isolated/release/baseline inputs false). No semantic version/release or update announcement for demo-only runs. Initial CI wiring uses the normal full scope; subsequent static preview updates use the isolated scope.
+
 # Действующий регламент CI/CD — решение владельца 06.12.2026 (ускорение)
 Этот раздел заменяет прежние правила о неизбежном Full для локального CSS, обязательной полной UI-матрице при каждой публикации, Storybook и визуальных baseline, включая релизы. Исторические записи не являются действующими требованиями.
 
