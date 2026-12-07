@@ -1,3 +1,7 @@
+## Unreleased — recording indicator and Telegram Back (2026-12-07)
+- Centered REC badge with independent elapsed recording time and reduced-motion-aware dot pulse.
+- Restore native Back without intentionally hiding it during Mini App resume.
+
 # Changelog
 
 ## Unreleased

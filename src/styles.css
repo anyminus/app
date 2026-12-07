@@ -706,7 +706,12 @@ html:has(.app[data-channel="experimental"])::after{content:"";position:fixed;top
 .karaoke-video-mode .karaoke-header .video-mode-settings,.karaoke-video-mode .karaoke-header .video-mode-close{width:44px;height:44px;min-width:44px;min-height:44px;padding:0;display:grid;place-items:center;color:#fff;background:#10101980;border-radius:50%;flex:none;touch-action:manipulation}
 .karaoke-screen.karaoke-capture-active .video-capture-actions{display:flex;flex-direction:row;justify-content:flex-start;align-items:center;padding:0;gap:6px;background:transparent;border-radius:0;min-height:0}
 .karaoke-screen.karaoke-capture-active .video-capture-preview:empty{display:none}
-.karaoke-screen.karaoke-capture-active .video-capture-recording .video-karaoke-rec{position:static;transform:none;font-size:11px;padding:4px 8px;border-radius:20px;align-self:center;background:#c92036;color:white}
+.karaoke-screen.karaoke-capture-active .video-capture-recording .video-karaoke-rec{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 18px);transform:translate(-50%,-50%);z-index:4;font-size:13px;line-height:1.2;padding:6px 10px;border-radius:20px;background:#c92036;color:white;max-width:none;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;pointer-events:none;font-variant-numeric:tabular-nums;font-weight:700}
+html[data-telegram-fullscreen] .karaoke-screen.karaoke-capture-active .video-capture-recording .video-karaoke-rec{top:calc(var(--am-player-safe-top) + var(--am-player-control-top) / 2)}
+html:not([data-telegram-fullscreen]) .karaoke-screen.karaoke-recording-active{padding-top:calc(env(safe-area-inset-top,0px) + 40px)}
+.ds-recording-badge::before{content:"";display:inline-block;width:8px;height:8px;flex:none;border-radius:50%;background:currentColor;box-shadow:0 0 5px #fff8;animation:recording-dot-pulse 1.8s ease-in-out infinite}
+@keyframes recording-dot-pulse{0%,100%{opacity:1}50%{opacity:.3}}
+@media(prefers-reduced-motion:reduce){.ds-recording-badge::before{animation:none}}
 .karaoke-screen.karaoke-capture-active .video-capture-starting,.karaoke-screen.karaoke-capture-active .video-capture-finishing{background:#10101999;padding:5px 8px;border-radius:10px;flex-wrap:wrap}
 .karaoke-screen.karaoke-capture-active .video-mask-status:not(.video-mask-warning){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0;margin:0;white-space:nowrap}
 #video-sync-settings .video-capture-options{display:grid;gap:6px;padding:9px 12px;background:var(--raised);border-radius:12px;margin:0 0 10px}

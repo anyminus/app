@@ -312,7 +312,7 @@ export function LiveCatalog({creationEnabled=true,creationUnavailable=false,onCr
  // A returned lyrics status/error must still allow the user to pause or recover.
  const controlsReady=playerReady&&!loadingAudio&&(lyrics.length>0||songEnded||videoMode||!!lyricState||!!error);
  const showResume=controlsReady&&!playing&&!songEnded&&!videoMode&&!studio&&(lyrics.length>0||!!error);
- if(playerVisible)return <section className={'karaoke-screen'+(!mixerExpanded?' karaoke-focus':'')+(videoMode?' karaoke-video-mode':'')+(videoMode&&['preview','starting','recording','finishing'].includes(videoControl.phase)?' karaoke-capture-active':'')+(backgroundVisible&&!videoMode?' karaoke-cover-background-on':'')} aria-label={trUi("Плеер караоке")}>
+ if(playerVisible)return <section className={'karaoke-screen'+(!mixerExpanded?' karaoke-focus':'')+(videoMode?' karaoke-video-mode':'')+(videoMode&&['preview','starting','recording','finishing'].includes(videoControl.phase)?' karaoke-capture-active':'')+(videoMode&&videoControl.phase==='recording'?' karaoke-recording-active':'')+(backgroundVisible&&!videoMode?' karaoke-cover-background-on':'')} aria-label={trUi("Плеер караоке")}>
  {studioPanel}
  <div className="karaoke-cover-background" aria-hidden="true">{backgroundSource&&<img key={backgroundSource} src={backgroundSource} alt="" draggable={false} decoding="async" referrerPolicy="no-referrer" onLoad={()=>setLoadedBackground(backgroundSource)} onError={()=>{setLoadedBackground(null);if(backgroundSource!==coverSource)setOriginalFailed(true)}}/>}</div>
  <div className="karaoke-top"><header className="karaoke-header">
