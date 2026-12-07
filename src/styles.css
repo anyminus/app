@@ -781,3 +781,9 @@ html[data-telegram-fullscreen] .karaoke-screen.karaoke-video-mode{padding-top:ca
 
 /* Nonbreaking word groups; emergency wrapping protects narrow/large-text layouts. */
 .help-bubble-body p,.help-bubble-body strong,.help-bubble-body dd,.help-bubble-body dt,.recording-story-premium-bubble .help-bubble-body>span{min-width:0;overflow-wrap:anywhere;word-break:normal}
+
+/* Keep the lyric viewport stable while the transport is not yet available. */
+.karaoke-dock.karaoke-dock-loading{visibility:hidden;opacity:0;pointer-events:none}
+.karaoke-dock.karaoke-dock-ready{animation:karaoke-dock-reveal 240ms ease-out both}
+@keyframes karaoke-dock-reveal{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.karaoke-dock.karaoke-dock-ready{animation:none}}

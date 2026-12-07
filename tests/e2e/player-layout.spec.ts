@@ -405,3 +405,26 @@ for(const width of [320,390]){
   expect(api.media).toBe(2);
  });
 }
+
+test('karaoke dock stays hidden while stems and initial lyrics load, then fades in without reflow',async({page})=>{
+ await mockApi(page);await page.setViewportSize({width:390,height:844});
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ let releaseStems!:()=>void,releaseLyrics!:()=>void;
+ const stemsGate=new Promise<void>(resolve=>{releaseStems=resolve}),lyricsGate=new Promise<void>(resolve=>{releaseLyrics=resolve});
+ await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/(instrumental|vocals)(?:\?|$)/,async r=>{await stemsGate;await r.fallback()});
+ await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/lyrics(?:\?|$)/,async r=>{await lyricsGate;await r.fulfill({json:{state:'available',format:'LRC',timing:'line',lines:[{text:'Ready lyric',startMs:100,endMs:900,startOrigin:'source'}]},headers:{'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true'}})});
+ try{
+  await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();
+  const dock=page.locator('.karaoke-dock'),timeline=page.locator('.karaoke-timeline'),resume=page.getByRole('button',{name:'Продолжить воспроизведение',exact:true});
+  await expect(page.locator('.stem-loading')).toBeVisible();await expect(dock).toBeHidden();await expect(dock).toHaveAttribute('inert','');await expect(timeline).toBeHidden();await expect(resume).toHaveCount(0);
+  await expect(page.getByRole('region',{name:'Микшер'})).toHaveCount(0);await expect(page.getByRole('button',{name:'В любимое',exact:true})).toHaveCount(0);
+  releaseStems();await expect(page.getByText('Загрузка текста…',{exact:true})).toBeVisible();
+  await expect(dock).toBeHidden();await expect(dock).toHaveAttribute('aria-hidden','true');await expect(page.getByRole('slider',{name:'Позиция песни'})).toHaveCount(0);
+  const before=await dock.boundingBox();
+  releaseLyrics();await expect(page.getByRole('button',{name:'Ready lyric',exact:true})).toBeVisible();await expect(dock).toBeVisible();
+  await expect(dock).not.toHaveAttribute('inert','');await expect(dock).toHaveAttribute('aria-hidden','false');await expect(dock).toHaveCSS('animation-name','karaoke-dock-reveal');await expect(dock).toHaveCSS('opacity','1');
+  await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled();await expect(page.getByRole('region',{name:'Микшер'})).toBeVisible();
+  const after=await dock.boundingBox();expect(after!.y).toBeCloseTo(before!.y,0);expect(after!.height).toBeCloseTo(before!.height,0);
+  await page.emulateMedia({reducedMotion:'reduce'});await expect(dock).toHaveCSS('animation-name','none');await expect(dock).toHaveCSS('opacity','1');
+ }finally{releaseStems();releaseLyrics()}
+});
