@@ -34,6 +34,13 @@ body.karaoke-open .tab-bar{display:none}
 
 .karaoke-lyrics{min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:12px 0}
 .karaoke-lyrics::-webkit-scrollbar{display:none}
+/* Center the resume action in a dedicated strip above the lyrics, never intercept seek or retry. */
+.karaoke-screen.karaoke-resume-visible{--am-resume-size:56px;--am-resume-strip:64px}
+.karaoke-screen.karaoke-resume-visible>.karaoke-lyrics{margin-top:var(--am-resume-strip)}
+.karaoke-screen>.karaoke-resume-overlay{position:absolute;grid-area:2/1/3/2;top:4px;left:50%;transform:translateX(-50%);z-index:1;width:var(--am-resume-size);height:var(--am-resume-size);max-width:100%;max-height:100%;padding:0;display:flex;align-items:center;justify-content:center;-webkit-appearance:none;appearance:none;border-radius:50%;background:var(--accent);color:var(--on);box-shadow:0 4px 20px #0005;touch-action:manipulation}
+.karaoke-resume-overlay>svg{display:block;flex:none;margin:0}
+body:has(.modal-backdrop,dialog[open],[aria-modal="true"]) .karaoke-resume-overlay{visibility:hidden}
+@media(max-height:600px){.karaoke-screen.karaoke-resume-visible{--am-resume-size:48px;--am-resume-strip:56px}}
 .karaoke-lyrics.timed:before,.karaoke-lyrics.timed:after{content:"";display:block;height:42%;pointer-events:none}
 .karaoke-lyrics .lyric{font-size:clamp(22px,var(--lyric-size,32px),40px);overflow-wrap:anywhere;line-height:1.25;padding:10px 0;letter-spacing:-.65px}
 .karaoke-lyrics-empty{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
@@ -776,3 +783,9 @@ html[data-telegram-fullscreen] .karaoke-screen.karaoke-video-mode{padding-top:ca
 
 /* Nonbreaking word groups; emergency wrapping protects narrow/large-text layouts. */
 .help-bubble-body p,.help-bubble-body strong,.help-bubble-body dd,.help-bubble-body dt,.recording-story-premium-bubble .help-bubble-body>span{min-width:0;overflow-wrap:anywhere;word-break:normal}
+
+/* Keep the lyric viewport stable while the transport is not yet available. */
+.karaoke-dock.karaoke-dock-loading{visibility:hidden;opacity:0;pointer-events:none}
+.karaoke-dock.karaoke-dock-ready{animation:karaoke-dock-reveal 240ms ease-out both}
+@keyframes karaoke-dock-reveal{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.karaoke-dock.karaoke-dock-ready{animation:none}}

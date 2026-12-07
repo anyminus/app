@@ -49,7 +49,12 @@ function trustedFastBase(env){
  return null;
 }
 const changedPaths=base=>execFileSync('git',['diff','--no-renames','--name-only','-z',base,'HEAD'],{encoding:'utf8',maxBuffer:32*1024*1024}).split('\0').filter(Boolean);
+function validateDemoInputs(env) {
+  if(env.DEMO_ONLY==='true'&&(env.ARCHITECTURE_ONLY==='true'||env.PANEL_ONLY==='true'||env.PUBLISH_RELEASE==='true'||env.APPROVE_VISUAL_BASELINE==='true'))throw Error('Conflicting demo publication inputs');
+}
 export function select(env=process.env) {
+  validateDemoInputs(env);
+  if(env.GITHUB_REF==='refs/heads/main'&&((env.GITHUB_EVENT_NAME==='workflow_dispatch'&&env.DEMO_ONLY==='true')||(env.GITHUB_EVENT_NAME==='workflow_run'&&env.DEMO_TRIGGER==='true')))return {mode:'demo',reason:'isolated demo-only publication; preserve deployed site'};
   if(env.ARCHITECTURE_ONLY==='true'&&env.PANEL_ONLY==='true')throw Error('Conflicting isolated publication inputs');
   if(env.GITHUB_EVENT_NAME==='workflow_dispatch' && env.GITHUB_REF==='refs/heads/main' && (env.ARCHITECTURE_ONLY==='true'||env.PANEL_ONLY==='true')) {
     if(env.PUBLISH_RELEASE==='true'||env.APPROVE_VISUAL_BASELINE==='true')throw Error('Isolated publication cannot approve a release or baseline');
@@ -104,6 +109,7 @@ export function effectiveVisualScope(result,env=process.env,message=''){
   return 'paused';
 }
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
+  validateDemoInputs(process.env);
   if((process.env.ARCHITECTURE_ONLY==='true'&&process.env.PANEL_ONLY==='true')||((process.env.ARCHITECTURE_ONLY==='true'||process.env.PANEL_ONLY==='true')&&(process.env.PUBLISH_RELEASE==='true'||process.env.APPROVE_VISUAL_BASELINE==='true')))throw Error('Conflicting publication inputs');
   let result;
   try { result=select(); } catch(error) { result={mode:'full',reason:'scope evidence unavailable; fail closed'}; console.warn(String(error)); }

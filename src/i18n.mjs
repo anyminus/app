@@ -682,6 +682,7 @@ const dictionary={
  "Вперёд 10 секунд": ["Forward 10 seconds","10 Sekunden vor","Avanzar 10 segundos","Μπροστά 10 δευτερόλεπτα"],
  "Пауза": ["Pause","Pause","Pausa","Παύση"],
  "Воспроизвести": ["Play","Abspielen","Reproducir","Αναπαραγωγή"],
+ "Продолжить воспроизведение": ["Resume playback","Wiedergabe fortsetzen","Reanudar reproducción","Συνέχιση αναπαραγωγής"],
  "Загрузка дорожек": ["Loading tracks","Spuren werden geladen","Cargando pistas","Φόρτωση ηχητικών κομματιών"],
  "Не удалось загрузить дорожки": ["Could not load tracks","Spuren konnten nicht geladen werden","No se pudieron cargar las pistas","Αποτυχία φόρτωσης ηχητικών κομματιών"],
  "Загрузка приостановлена": ["Download paused","Download angehalten","Descarga pausada","Η φόρτωση τέθηκε σε παύση"],
@@ -1029,12 +1030,20 @@ export function detectLanguage(values){for(const value of values??[]){const code
 /** @param {Pick<Storage,'getItem'>} [storage] */
 export function readLanguagePreference(storage=localStorage){try{const value=storage.getItem(languageKey);return typeof value==='string'&&supportedLanguage(value)?value:'auto';}catch{return 'auto';}}
 export function effectiveLanguage(preference,values){return supportedLanguage(preference)?preference:detectLanguage(values);}
+let lastTelegramLanguage='';
+export function telegramAutoLanguage(){return lastTelegramLanguage;}
 function automaticLanguageValues(){
  if(typeof window==='undefined')return [];
  const app=window.Telegram?.WebApp;
  let telegramLanguage=app?.initDataUnsafe?.user?.language_code;
  try{const raw=app?.initData||new URLSearchParams(location.hash.slice(1)).get('tgWebAppData')||new URLSearchParams(location.search).get('tgWebAppData');if(!telegramLanguage&&raw)telegramLanguage=JSON.parse(new URLSearchParams(raw).get('user')||'{}').language_code}catch{}
- return [telegramLanguage,...(navigator.languages?.length?navigator.languages:[navigator.language])].filter(v=>typeof v==='string'&&v.length>0);
+ const code=typeof telegramLanguage==='string'?telegramLanguage.toLowerCase().split(/[-_]/)[0]:'';
+ let knownMini=!!app?.initData||!!code||Boolean(app?.platform&&app.platform!=='unknown');
+ try{knownMini=knownMini||sessionStorage.getItem('anyminus:telegram-mini-context-v1')==='1'||history.state?.anyminusNavigation!=null}catch{}
+ if(code&&supportedLanguage(code)){lastTelegramLanguage=code;try{sessionStorage.setItem('anyminus:telegram-language-v1',code)}catch{}}
+ if(knownMini&&!lastTelegramLanguage)try{const saved=sessionStorage.getItem('anyminus:telegram-language-v1')||history.state?.anyminusTelegramLanguage;if(supportedLanguage(saved))lastTelegramLanguage=saved}catch{}
+ if(knownMini&&lastTelegramLanguage)try{history.replaceState({...history.state,anyminusTelegramLanguage:lastTelegramLanguage},'')}catch{}
+ return [code||(knownMini?lastTelegramLanguage:''),...(navigator.languages?.length?navigator.languages:[navigator.language])].filter(v=>typeof v==='string'&&v.length>0);
 }
 let current=typeof window==='undefined'?'ru':effectiveLanguage(readLanguagePreference(),automaticLanguageValues());
 /** @param {string} preference @param {Pick<Storage,'setItem'|'removeItem'>} [storage] */

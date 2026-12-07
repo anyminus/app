@@ -69,7 +69,8 @@ test('stalled Web Audio clock after creating a song recovers on explicit play wi
  const search=page.getByRole('textbox',{name:'Поиск песни'});await search.fill('Test song two');await expect(search).toHaveValue('Test song two');await page.getByRole('button',{name:'Test song two',exact:true}).click();await page.getByRole('button',{name:'Создать караоке'}).click();
  await expect(page.getByText('Аудиовыход не запустился. Нажмите воспроизведение ещё раз.',{exact:true})).toBeVisible({timeout:15000});
  const play=page.getByRole('button',{name:'Воспроизвести',exact:true});await expect(play).toBeEnabled();expect(api.media).toBe(2);expect(api.enqueued).toBe(1);
- const before=await page.evaluate(()=>Number(Reflect.get(window,'__testAudioContexts')));await page.evaluate(()=>Reflect.set(window,'__freezeTestAudioClock',false));await play.click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();await expect.poll(async()=>Number(await page.getByRole('slider',{name:'Позиция песни'}).inputValue())).toBeGreaterThan(.2);expect(await page.evaluate(()=>Number(Reflect.get(window,'__testAudioContexts')))).toBe(before+1);
+ const resume=page.getByRole('button',{name:'Продолжить воспроизведение',exact:true});await expect(resume).toBeEnabled();
+ const before=await page.evaluate(()=>Number(Reflect.get(window,'__testAudioContexts')));await page.evaluate(()=>Reflect.set(window,'__freezeTestAudioClock',false));await resume.click();await expect(resume).toHaveCount(0);await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();await expect.poll(async()=>Number(await page.getByRole('slider',{name:'Позиция песни'}).inputValue())).toBeGreaterThan(.2);expect(await page.evaluate(()=>Number(Reflect.get(window,'__testAudioContexts')))).toBe(before+1);
  expect(api.media).toBe(2);expect(api.enqueued).toBe(1);
 });
 
@@ -261,7 +262,7 @@ test('legacy TEXT waits for alignment, then uses the identical timed player',asy
  await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();
  await expect(page.getByText('Синхронизируем текст…',{exact:true})).toBeVisible();
  await expect(page.locator('.karaoke-lyrics .lyric-text')).toHaveCount(0);await expect(page.getByRole('button',{name:'Запросить текст'})).toHaveCount(0);
- await page.getByRole('button',{name:'Пауза',exact:true}).click();ready=true;await page.getByRole('button',{name:'Повторить загрузку текста'}).click();
+ await page.getByRole('button',{name:'Пауза',exact:true}).click();await expect(page.getByRole('button',{name:'Продолжить воспроизведение',exact:true})).toHaveCount(0);ready=true;await page.getByRole('button',{name:'Повторить загрузку текста'}).click();
  const lyrics=page.locator('.karaoke-lyrics.timed'),slider=page.getByRole('slider',{name:'Позиция песни'});
  await expect(lyrics.getByRole('button')).toHaveCount(2);await expect(page.getByText('Синхронизируем текст…',{exact:true})).toHaveCount(0);
  await lyrics.getByRole('button',{name:'Second generated line'}).click();await expect(slider).toHaveValue('3');
@@ -377,3 +378,56 @@ for(const width of [320,390]){
   await centered(play);
  });
 }
+
+for(const width of [320,390]){
+ test(`center resume overlay follows karaoke pause and hides on playback or song end at ${width}px`,async({page})=>{
+  await page.setViewportSize({width,height:width===320?568:844});
+  const api=await mockApi(page);
+  // This scenario tests a ready timed song; mockApi intentionally returns a 503 for its first lyrics request.
+  await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/lyrics(?:\?|$)/,r=>r.fulfill({json:{state:'available',format:'LRC',timing:'line',lines:[{text:'Ready resume lyric',startMs:100,endMs:900,startOrigin:'source'}]},headers:{'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true'}}));
+  await page.goto('/');
+  await page.getByRole('button',{name:'Test song one',exact:true}).click();
+  const pause=page.getByRole('button',{name:'Пауза',exact:true});
+  const play=page.getByRole('button',{name:'Воспроизвести',exact:true});
+  const resume=page.getByRole('button',{name:'Продолжить воспроизведение',exact:true});
+  const lyrics=page.getByLabel('Текст песни',{exact:true});
+  const slider=page.getByRole('slider',{name:'Позиция песни'});
+  await expect(lyrics.getByRole('button',{name:'Ready resume lyric',exact:true})).toBeVisible();
+  await expect(pause).toBeVisible();await expect(resume).toHaveCount(0);
+  await pause.click();await expect(play).toBeEnabled();await expect(resume).toBeVisible();
+  const bounds=(await lyrics.boundingBox())!, button=(await resume.boundingBox())!;
+  expect(Math.abs(button.x+button.width/2-bounds.x-bounds.width/2)).toBeLessThanOrEqual(1);
+  expect(button.y+button.height).toBeLessThanOrEqual(bounds.y);
+  expect(button.width).toBeGreaterThanOrEqual(44);expect(button.height).toBeGreaterThanOrEqual(44);
+  expect(await lyrics.locator('.karaoke-resume-overlay').count()).toBe(0);
+  await resume.click();await expect(pause).toBeVisible();await expect(resume).toHaveCount(0);
+  await pause.click();await expect(resume).toBeVisible();await play.click();
+  await expect(pause).toBeVisible();await expect(resume).toHaveCount(0);
+  await pause.click();await slider.press('End');
+  await expect(page.locator('.karaoke-end-panel')).toBeVisible();await expect(resume).toHaveCount(0);
+  expect(api.media).toBe(2);
+ });
+}
+
+test('karaoke dock stays hidden while stems and initial lyrics load, then fades in without reflow',async({page})=>{
+ await mockApi(page);await page.setViewportSize({width:390,height:844});
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ let releaseStems!:()=>void,releaseLyrics!:()=>void;
+ const stemsGate=new Promise<void>(resolve=>{releaseStems=resolve}),lyricsGate=new Promise<void>(resolve=>{releaseLyrics=resolve});
+ await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/(instrumental|vocals)(?:\?|$)/,async r=>{await stemsGate;await r.fallback()});
+ await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/lyrics(?:\?|$)/,async r=>{await lyricsGate;await r.fulfill({json:{state:'available',format:'LRC',timing:'line',lines:[{text:'Ready lyric',startMs:100,endMs:900,startOrigin:'source'}]},headers:{'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true'}})});
+ try{
+  await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();
+  const dock=page.locator('.karaoke-dock'),timeline=page.locator('.karaoke-timeline'),resume=page.getByRole('button',{name:'Продолжить воспроизведение',exact:true});
+  await expect(page.locator('.stem-loading')).toBeVisible();await expect(dock).toBeHidden();await expect(dock).toHaveAttribute('inert','');await expect(timeline).toBeHidden();await expect(resume).toHaveCount(0);
+  await expect(page.getByRole('region',{name:'Микшер'})).toHaveCount(0);await expect(page.getByRole('button',{name:'В любимое',exact:true})).toHaveCount(0);
+  releaseStems();await expect(page.getByText('Загрузка текста…',{exact:true})).toBeVisible();
+  await expect(dock).toBeHidden();await expect(dock).toHaveAttribute('aria-hidden','true');await expect(page.getByRole('slider',{name:'Позиция песни'})).toHaveCount(0);
+  const geometry=()=>dock.evaluate(el=>{const {y,height}=el.getBoundingClientRect();return {y,height}});const before=await geometry();
+  releaseLyrics();await expect(page.getByRole('button',{name:'Ready lyric',exact:true})).toBeVisible();await expect(dock).toBeVisible();
+  await expect(dock).not.toHaveAttribute('inert','');await expect(dock).toHaveAttribute('aria-hidden','false');await expect(dock).toHaveCSS('animation-name','karaoke-dock-reveal');await expect(dock).toHaveCSS('opacity','1');
+  await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled();await expect(page.getByRole('region',{name:'Микшер'})).toBeVisible();
+  const after=await geometry();expect(after.y).toBeCloseTo(before.y,0);expect(after.height).toBeCloseTo(before.height,0);
+  await page.emulateMedia({reducedMotion:'reduce'});await expect(dock).toHaveCSS('animation-name','none');await expect(dock).toHaveCSS('opacity','1');
+ }finally{releaseStems();releaseLyrics()}
+});

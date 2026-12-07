@@ -136,3 +136,8 @@ On iOS 15.5 Telegram WebKit, missing `AbortSignal.timeout()` throws before song 
 
 ### Scoped short launch link (2026-12-06)
 The exact Telegram-signed `start_param=1` is also eligible for the existing `/v1/share/launch` report. The server validates the signature and owns its single exceptional mapping. This is not a new ordinary link format, registration mechanism or navigation route. No user identifier is embedded in the client. Backend deployment and acceptance precede the client rollout.
+
+
+## Mini App lifecycle recovery — owner-approved production fix 2026-12-07
+Keep Mini App presentation sticky within its tab/history entry; a restored UI marker never authorizes account actions. On native activated and foreground/page restoration, re-read launch and bridge, rebind safe-area/native chrome/Back, use bounded 250/1000ms follow-ups, preserve last geometry when SDK fields are unavailable, and retry existing verified device/session recovery without accepting unsigned identity or bypassing logout. Keep language choice and the last supported Telegram auto-language during bridge loss. Preserve the current player during same-subject token renewal; save only current track/pair/time in the current history entry and recover a matching checkpoint paused after reload. During a native clock reset after minimize, restore the captured position without auto-starting playback; recording and explicit seeks/pauses remain protected. Existing opt-in local route diagnostics receive bounded lifecycle reason codes only; no raw payloads, secrets, user IDs, telemetry requests, new dependencies or semantic release. Full safety fallback, real iPhone/CarPlay acceptance separately required.
+

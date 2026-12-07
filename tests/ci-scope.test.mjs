@@ -95,3 +95,12 @@ test('matrix grep matches Playwright full titles, not only leaf test titles',()=
  assert.ok(!basic.test('matrix.spec.ts application text scale matrix ru'));
  assert.ok(!basic.test('matrix.spec.ts extended application text scale matrix ru'));
 });
+
+
+test('demo-only publication is isolated and conflicting inputs fail',()=>{
+ const env={GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_REF:'refs/heads/main',DEMO_ONLY:'true'};
+ assert.equal(select(env).mode,'demo');
+ assert.throws(()=>select({...env,PANEL_ONLY:'true'}),/Conflicting/);
+ assert.throws(()=>select({...env,PUBLISH_RELEASE:'true'}),/Conflicting/);
+ assert.equal(select({GITHUB_EVENT_NAME:'workflow_run',GITHUB_REF:'refs/heads/main',DEMO_TRIGGER:'true'}).mode,'demo');
+});
