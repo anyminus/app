@@ -787,3 +787,6 @@ html[data-telegram-fullscreen] .karaoke-screen.karaoke-video-mode{padding-top:ca
 .karaoke-dock.karaoke-dock-ready{animation:karaoke-dock-reveal 240ms ease-out both}
 @keyframes karaoke-dock-reveal{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.karaoke-dock.karaoke-dock-ready{animation:none}}
+
+/* Staff-only, per-take diagnostic report; existing result panel and semantic colors. */
+.video-take-report{grid-column:1/-1;min-width:0;width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:12px;padding:8px;display:grid;gap:8px}.video-take-report summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--text);font-weight:650}.video-take-report[open]>*+*{margin-top:8px}.video-take-report textarea{display:block;width:100%;box-sizing:border-box;resize:vertical;min-width:0;color:var(--text);background:var(--raised);border:1px solid var(--border);border-radius:8px;padding:8px;font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}.video-take-report button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;width:100%;background:var(--raised);color:var(--accent);border-radius:8px;font:inherit}

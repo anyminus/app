@@ -5,11 +5,11 @@ import type {AudioRouteSample} from './routeDiagnostics';
 import {readAudioOutputMode,isNativeMode} from './audioOutputMode';
 import {nextAudioProfile} from './adaptiveAudio.mjs';
 import {createStreamMonitor,currentAudioSession,type HiFiMode} from './hiFiCapture';
-import {measureAcousticLatency} from './smartLatency';
+import {measureAcousticLatency,type LatencyProbeDetails} from './smartLatency';
 import {attachSmartVocal,defaultSmartVocal,type SmartVocalSettings,type SmartVocalReading} from './smartVocal';
 import type {StretchNode} from 'signalsmith-stretch';
 import {StemDownload,type DownloadProgress} from './stemDownload';
-import {defaultSync,readAudioDiagnostics,resolveDelay,recordingGains,defaultRecordingLevels,monitorBoostGain,defaultVoiceEffects,boundedVoiceEffects,type VoiceEffects,type RecordingLevels,type SyncSettings} from './recordingSync';
+import {defaultSync,readAudioDiagnostics,resolveRecordingDelay,carPlayResidualCorrectionMs,recordingGains,defaultRecordingLevels,monitorBoostGain,defaultVoiceEffects,boundedVoiceEffects,type VoiceEffects,type RecordingLevels,type SyncSettings} from './recordingSync';
 type MediaSessionNavigator=Navigator&{audioSession?:{type:string}};
 export function playbackSession(type='playback'){try{const session=(navigator as MediaSessionNavigator).audioSession;if(session&&session.type!==type)session.type=type}catch{/* Optional Safari API; ordinary playback still works. */}}
 class OutputClockError extends Error {}
@@ -43,6 +43,7 @@ export class RemoteAudio {
  private nativeParams(){return {music:this.levels[0],vocals:this.levels[1],pitch:this.semitones,speed:this.rate}}
  private nativeEngine(){return this.native??(this.native=new NativeMix(this.buffers,this.duration,this.offset))}
  routeSample():AudioRouteSample{const c=this.context,d=this.recordingDiagnostics();const raw=(c as (AudioContext&{sinkId?:unknown})|null)?.sinkId;const sinkKind=typeof raw==='string'?(raw===''||raw==='default'?'default':raw==='communications'?'communications':'non-default'):null;const session=currentAudioSession();return {mode:this.outputMode,profile:this.autoRouteCompatibility?'native':this.profile,session:session&&['auto','playback','play-and-record','ambient','transient','transient-solo'].includes(session)?session:null,contextState:c?.state??(this.nativeActive&&this.buffers.length===2?'closed':null),sampleRate:d.sampleRate??(this.nativeActive?this.buffers[0]?.sampleRate??null:null),baseMs:d.baseMs,outputMs:d.outputMs,sinkKind,playing:!!this.playing,native:this.nativeActive,pitch:this.semitones,requestedSpeed:this.rate,nativeRate:this.nativeActive?this.native?.playbackRate??null:null,nativePitchFactor:this.nativeActive?this.native?.pitchFactor??null:null};}
+ recordingPlaybackSnapshot(){return {...this.routeSample(),carPlayCompatibility:this.usesNativeRoute,playerStemLevels:{music:this.levels[0],vocals:this.levels[1]},pitchProcessingActive:!!this.pitchNode,pitchLatencyMs:this.pitchLatency*1000,songPositionSeconds:this.position,songDurationSeconds:this.length,sourceBuffers:this.buffers.map(b=>({sampleRate:b.sampleRate,channels:b.numberOfChannels,durationSeconds:b.duration}))};}
  get nativeUpdating(){return this.nativeActive&&!!this.native?.updating}
  prepareRecordingOutput(){if(this.usesNativeRoute&&!this.nativeCapture){this.pause();this.native?.dispose();this.native=null;this.nativeCapture=true;}}
 
@@ -247,7 +248,8 @@ export class RemoteAudio {
  const micCentered=ctx.createGain();micCentered.channelCount=2;micCentered.channelCountMode='explicit';micCentered.channelInterpretation='speakers';
  mic.connect(micMono);micMono.connect(micCentered);
  // Measure before MediaRecorder starts and before any recording mix is connected.
- const calibration=smartLatency?await measureAcousticLatency(ctx,mic,microphone,monitorTarget):null;
+ let probeDetails:LatencyProbeDetails={status:smartLatency?'unavailable':'disabled',reason:null,hits:[],spreadMs:null};
+ const calibration=smartLatency?await measureAcousticLatency(ctx,mic,microphone,monitorTarget,detail=>{probeDetails=detail}):null;
  if(this.context!==ctx||ctx.state!=='running'||!microphone.getAudioTracks().some(t=>t.readyState==='live')){streamMonitor?.close();mic.disconnect();micMono.disconnect();micCentered.disconnect();throw Error(trUi('Аудиовыход недоступен. Повторите запись.'))}
  let suppression:Awaited<ReturnType<typeof attachMusicBleed>>|null=null;
  if(bleed==='anyminus'){
@@ -283,8 +285,8 @@ export class RemoteAudio {
   }
  };
  if(hifi==='music'&&currentAudioSession()!==session)activeHiFi='standard';
- const diagnostics=this.recordingDiagnostics(microphone.getAudioTracks()[0]),delayMs=calibration?Math.min(2000,calibration.ms+(levels.voice>0?6:0)+(boostListening?6:0)):resolveDelay(settings,diagnostics);
- const delay=delayMs>0?ctx.createDelay(2):null;
+ const diagnostics=this.recordingDiagnostics(microphone.getAudioTracks()[0]),delayBreakdown=resolveRecordingDelay(settings,diagnostics,calibration,levels.voice>0,boostListening),delayMs=delayBreakdown.delayMs;
+ const delay=delayMs>0?ctx.createDelay(2+carPlayResidualCorrectionMs/1000):null;
  if(delay){delay.delayTime.value=delayMs/1000;output.connect(delay);delay.connect(musicLimiter);}else output.connect(musicLimiter);musicLimiter.connect(music);music.connect(mixTarget);// Keep the direct mic path intact and add bounded parallel wet paths only to
  // the voice limiter. Monitoring, if explicitly enabled, taps this processed vocal bus.
  const preamp=ctx.createGain();let currentLevels=levels,currentEffects=effects,smartCurrent=smart;const smartVocal=attachSmartVocal(ctx,micCentered,music,preamp,voice,{...smart,enabled:smart.enabled&&levels.voice>0},()=>({voiceTrim:recordingGains(currentLevels).voice,manualBoostDb:currentEffects.boostDb}),onSmartReading);preamp.connect(voiceLimiter);voiceLimiter.connect(voice);voice.connect(mixTarget);
@@ -339,7 +341,7 @@ export class RemoteAudio {
  this.capturing=true;
  let closed=false;const close=()=>{if(closed)return;closed=true;this.capturing=false;stopVocalMonitor();navigator.mediaDevices?.removeEventListener?.('devicechange',unsafeMonitor);document.removeEventListener('visibilitychange',onVisibility);ctx.removeEventListener('statechange',onContextState);track?.removeEventListener('ended',unsafeMonitor);track?.removeEventListener('mute',unsafeMonitor);smartVocal.close();setMonitorBoost(false);streamMonitor?.close();this.captureSession='play-and-record';try{output.disconnect(delay??musicLimiter)}catch{}delay?.disconnect();musicLimiter.disconnect();music.disconnect();suppression?.close();mic.disconnect();micMono.disconnect();micCentered.disconnect();preamp.disconnect();for(const node of effectNodes)node.disconnect();voiceLimiter.disconnect();voice.disconnect();mixHeadroom?.disconnect();masterLimiter.disconnect();for(const sink of [destination,musicExport,voiceExport]){sink.stream.getTracks().forEach(t=>t.stop());sink.disconnect();}};
  try{setVoiceEffects(effects,true);setMonitorBoost(boostListening)}catch(e){close();throw e}
- return {stream:destination.stream,musicStream:musicExport.stream,voiceStream:voiceExport.stream,delayMs,diagnostics,calibration,hifi:activeHiFi,sessionType:currentAudioSession(),setVocalMonitor:(enabled:boolean,volume:number,onUnsafe?:()=>void)=>!closed&&setVocalMonitor(enabled,volume,onUnsafe),setLevels:(value:RecordingLevels)=>{if(!closed){currentLevels=value;setLevels(value);smartVocal.set({...smartCurrent,enabled:smartCurrent.enabled&&value.voice>0})}},setSmartVocal:(value:SmartVocalSettings)=>{if(!closed){smartCurrent=value;smartVocal.set({...value,enabled:value.enabled&&currentLevels.voice>0})}},setVoiceEffects:(value:VoiceEffects)=>{if(!closed){currentEffects=value;setVoiceEffects(value)}},setMonitorBoost:(enabled:boolean)=>{if(!closed)setMonitorBoost(enabled)},close};
+ return {stream:destination.stream,musicStream:musicExport.stream,voiceStream:voiceExport.stream,delayMs,delayBreakdown,diagnostics,calibration,probeDetails,hifi:activeHiFi,sessionType:currentAudioSession(),monitorPath:streamMonitor?'media-stream':'web-audio-destination',dsp:{mixHeadroomGain:mixHeadroom.gain.value,musicLimiter:{thresholdDb:musicLimiter.threshold.value,ratio:musicLimiter.ratio.value,attackSeconds:musicLimiter.attack.value,releaseSeconds:musicLimiter.release.value},voiceLimiter:{thresholdDb:voiceLimiter.threshold.value,ratio:voiceLimiter.ratio.value,attackSeconds:voiceLimiter.attack.value,releaseSeconds:voiceLimiter.release.value},masterLimiter:{thresholdDb:masterLimiter.threshold.value,ratio:masterLimiter.ratio.value,attackSeconds:masterLimiter.attack.value,releaseSeconds:masterLimiter.release.value},monitorBoostGain},setVocalMonitor:(enabled:boolean,volume:number,onUnsafe?:()=>void)=>!closed&&setVocalMonitor(enabled,volume,onUnsafe),setLevels:(value:RecordingLevels)=>{if(!closed){currentLevels=value;setLevels(value);smartVocal.set({...smartCurrent,enabled:smartCurrent.enabled&&value.voice>0})}},setSmartVocal:(value:SmartVocalSettings)=>{if(!closed){smartCurrent=value;smartVocal.set({...value,enabled:value.enabled&&currentLevels.voice>0})}},setVoiceEffects:(value:VoiceEffects)=>{if(!closed){currentEffects=value;setVoiceEffects(value)}},setMonitorBoost:(enabled:boolean)=>{if(!closed)setMonitorBoost(enabled)},close};
  }
  dispose(){this.cancelAutoRoute();this.pause();this.native?.dispose();this.native=null;const ctx=this.context;this.clearPitch();this.output?.disconnect();this.output=null;this.context=null;this.buffers=[];this.gains=[];this.semitones=0;this.rate=1;this.needsRecovery=false;if(ctx&&ctx.state!=='closed')void ctx.close().catch(()=>{});}
 }

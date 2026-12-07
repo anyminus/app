@@ -6,6 +6,8 @@
 
 ## Unreleased
 
+- Add a local per-take diagnostic JSON report to the administrator recording result, including audio route, acoustic probe evidence and recording timing. Add provisional 60 ms residual compensation in automatic CarPlay compatibility only; ordinary playback remains unchanged. Physical-device validation pending.
+
 - Shorten the mandatory recording headphone question and add a localized iPhone-only reassurance about live music monitoring; retain the existing capture presets and two-button flow.
 
 - Remove the experimental centered Play, dimming and resume animation; restore unobstructed lyrics and the existing lower playback control.

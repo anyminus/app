@@ -27,11 +27,13 @@ export function detectProbe(samples,reference,offset,maxLag){
  for(let j=0;j<scores.length;j++)if(Math.abs(j-bestLag)>reference.length/4)second=Math.max(second,scores[j]);
  return best>=.38&&best>=second*1.18?{lag:bestLag,confidence:best}:null;
 }
-export function estimateLatency(samples,references,offsets,rate){
- if(references.length!==3||offsets.length!==3)return null;
+export function analyzeLatency(samples,references,offsets,rate){
+ if(references.length!==3||offsets.length!==3)return {reading:null,details:{status:'rejected',reason:'invalid-plan',hits:[],spreadMs:null}};
  const maxLag=Math.floor(rate*2),hits=offsets.map((offset,i)=>detectProbe(samples,references[i],offset,maxLag));
- if(hits.some(h=>!h))return null;
- const lags=hits.map(h=>h.lag);
- if((Math.max(...lags)-Math.min(...lags))*1000/rate>25)return null;
- return {ms:Math.round(lags.reduce((sum,lag)=>sum+lag,0)*1000/(3*rate)),confidence:Math.min(...hits.map(h=>h.confidence))};
+ const reportHits=hits.map(h=>h?{lagMs:h.lag*1000/rate,confidence:h.confidence}:null);
+ if(hits.some(h=>!h))return {reading:null,details:{status:'rejected',reason:'missing-or-ambiguous-signal',hits:reportHits,spreadMs:null}};
+ const lags=hits.map(h=>h.lag),spreadMs=(Math.max(...lags)-Math.min(...lags))*1000/rate;
+ if(spreadMs>25)return {reading:null,details:{status:'rejected',reason:'inconsistent-signal-delays',hits:reportHits,spreadMs}};
+ return {reading:{ms:Math.round(lags.reduce((sum,lag)=>sum+lag,0)*1000/(3*rate)),confidence:Math.min(...hits.map(h=>h.confidence))},details:{status:'measured',reason:null,hits:reportHits,spreadMs}};
 }
+export function estimateLatency(samples,references,offsets,rate){return analyzeLatency(samples,references,offsets,rate).reading;}

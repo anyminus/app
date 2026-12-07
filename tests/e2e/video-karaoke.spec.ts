@@ -3,7 +3,7 @@ import {test,expect,type Locator} from '@playwright/test';
 async function seekTimeline(slider:Locator,seconds:number){await expect(slider).toBeEnabled();const max=Number(await slider.getAttribute('max'));const box=await slider.boundingBox();if(!box||!Number.isFinite(max)||max<=0)throw Error('Timeline not ready');const inset=8;await slider.click({position:{x:inset+(box.width-2*inset)*Math.max(0,Math.min(1,seconds/max)),y:box.height/2}});}
 
 import {mockApi} from './fixture';
-import {delayedClock,resolveDelay,usesCarPlayEstimate,type ClockSample,type AudioDiagnostics} from '../../src/recordingSync';
+import {delayedClock,resolveDelay,resolveRecordingDelay,usesCarPlayEstimate,type ClockSample,type AudioDiagnostics} from '../../src/recordingSync';
 test.use({launchOptions:{args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']},permissions:['camera','microphone']});
 test('fullscreen video capture keeps controls above camera and exports a file',async({page})=>{
  await page.setViewportSize({width:390,height:844});
@@ -34,7 +34,7 @@ test('fullscreen video capture keeps controls above camera and exports a file',a
  const href=await save.getAttribute('href');expect(href).toMatch(/^blob:/);
  expect(await page.evaluate(async u=>(await (await fetch(u!)).blob()).size,href)).toBeGreaterThan(1000);
  await expect(page.getByRole('heading',{name:'Видео готово!'})).toBeVisible();
- await expect(page.getByRole('button',{name:'Технические параметры записи'})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Технические параметры записи'})).toHaveCount(0);await expect(page.locator('.video-take-report')).toHaveCount(0);
  await expect(page.getByRole('link',{name:'Скачать музыку'})).toHaveCount(0);
  await page.getByRole('button',{name:'Опубликовать в Stories'}).click();
  await expect(page.getByText('Откройте AnyMinus в актуальном Telegram или сохраните видео для Stories.')).toBeVisible();
@@ -519,6 +519,17 @@ test('CarPlay auto uses the stored estimate only when output latency is missing 
  expect(resolveDelay({...settings,mode:'manual',manualMs:150},info)).toBe(150);
  expect(resolveDelay(settings,{...info,outputMode:'standard'})).toBe(0);
 });
+test('experimental CarPlay residual correction applies only in auto and keeps base evidence separate',()=>{
+ const info:AudioDiagnostics={micLabel:'Test mic',inputMs:0,baseMs:3,outputMs:0,sampleRate:48000,micRate:48000,channels:1,sinkId:null,outputMode:'carplay-native-close'};
+ const settings={mode:'auto' as const,manualMs:400};
+ expect(resolveRecordingDelay(settings,info,null,true,false)).toMatchObject({source:'carplay-estimate',baseDelayMs:400,correctionMs:60,delayMs:460,voiceRelativeOffsetMs:-60});
+ expect(resolveRecordingDelay(settings,info,{ms:500,confidence:.9},true,false)).toMatchObject({source:'acoustic',baseDelayMs:506,processingAllowanceMs:6,correctionMs:60,delayMs:566});
+ expect(resolveRecordingDelay(settings,info,{ms:2000,confidence:.9},true,true)).toMatchObject({baseDelayMs:2000,correctionMs:60,delayMs:2060});
+ expect(resolveRecordingDelay({...settings,mode:'manual'},info,null,true,false)).toMatchObject({source:'manual',baseDelayMs:400,correctionMs:0,delayMs:400});
+ expect(resolveRecordingDelay({...settings,mode:'off'},info,null,true,false)).toMatchObject({source:'off',baseDelayMs:0,correctionMs:0,delayMs:0});
+ expect(resolveRecordingDelay(settings,{...info,outputMode:'standard'},null,true,false)).toMatchObject({correctionMs:0,delayMs:0});
+ expect(resolveRecordingDelay(settings,{...info,outputMode:'standard'},{ms:500,confidence:.9},true,false)).toMatchObject({correctionMs:0,delayMs:506});
+});
 test('CarPlay zero reported latency applies separate auto estimate to recording only',async({page})=>{
  await page.addInitScript(()=>{
  localStorage.setItem('anyminus:audio-output-mode','carplay');
@@ -533,9 +544,9 @@ test('CarPlay zero reported latency applies separate auto estimate to recording 
  await panel.getByRole('button',{name:'Вручную',exact:true}).click();await panel.getByRole('button',{name:'400',exact:true}).click();await panel.getByRole('button',{name:'Авто',exact:true}).click();await expect(panel.locator('output')).toHaveText('400 мс');
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus.video.sync.v1')!))).toEqual({mode:'manual',manualMs:100});
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus.video.sync.carplay.v1')!))).toEqual({mode:'auto',manualMs:400});
- await panel.getByRole('button',{name:'Закрыть настройки звука'}).click();await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByRole('timer').filter({hasText:/^REC \d+:\d{2}$/})).toBeVisible();await page.getByRole('button',{name:'Настройки звука',exact:true}).click();await expect(page.getByText('Компенсация: 400 мс')).toBeVisible();await page.getByRole('button',{name:'Закрыть настройки звука'}).click();
+ await panel.getByRole('button',{name:'Закрыть настройки звука'}).click();await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByRole('timer').filter({hasText:/^REC \d+:\d{2}$/})).toBeVisible();await page.getByRole('button',{name:'Настройки звука',exact:true}).click();await expect(page.getByText('Компенсация: 460 мс')).toBeVisible();await page.getByRole('button',{name:'Закрыть настройки звука'}).click();
  const graph=await page.evaluate(()=>{const edges=Reflect.get(window,'__carplayDelayEdges') as [AudioNode,AudioNode][];const link=edges.find(([,to])=>to instanceof DelayNode);if(!link)return null;const [bus,delay]=link;return {delay:(delay as DelayNode).delayTime.value,live:edges.some(([from,to])=>from===bus&&to===bus.context.destination),direct:edges.some(([from,to])=>from===delay&&to===delay.context.destination)}});
- expect(graph).not.toBeNull();expect(graph!.delay).toBeCloseTo(.4,3);expect(graph).toMatchObject({live:true,direct:false});
+ expect(graph).not.toBeNull();expect(graph!.delay).toBeCloseTo(.46,3);expect(graph).toMatchObject({live:true,direct:false});
  await page.waitForTimeout(1000);await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
 });
 
@@ -918,18 +929,26 @@ test('verified Mini App admin saves video and both audio stems as original local
   const sdk=Reflect.get(window,'Telegram').WebApp;Object.assign(sdk,{platform:'ios',isFullscreen:true,safeAreaInset:{top:48},contentSafeAreaInset:{top:44},expand(){}});
   Reflect.set(window,'__savedRecordingFiles',[]);
   Object.defineProperty(navigator,'canShare',{configurable:true,value:(data:ShareData)=>data.files?.length===1&&data.files[0] instanceof File});
-  Object.defineProperty(navigator,'share',{configurable:true,value:async(data:ShareData)=>{const file=data.files?.[0];(Reflect.get(window,'__savedRecordingFiles') as unknown[]).push({name:file?.name,type:file?.type,size:file?.size,keys:Object.keys(data)});if(Reflect.get(window,'__cancelSave'))throw new DOMException('Cancelled','AbortError');}});
+  Object.defineProperty(navigator,'share',{configurable:true,value:async(data:ShareData)=>{const file=data.files?.[0];(Reflect.get(window,'__savedRecordingFiles') as unknown[]).push({name:file?.name,type:file?.type,size:file?.size,keys:Object.keys(data),report:file?.type==='application/json'?await file.text():undefined});if(Reflect.get(window,'__cancelSave'))throw new DOMException('Cancelled','AbortError');}});
  });
  await page.goto('/');await expect(page.locator('html')).toHaveAttribute('data-telegram-fullscreen','');await page.getByRole('button',{name:'Test song one',exact:true}).click();
  await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('dialog',{name:'Вы в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();
  await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByRole('timer').filter({hasText:/^REC \d+:\d{2}$/})).toBeVisible();await page.waitForTimeout(1200);await page.getByRole('button',{name:'Остановить',exact:true}).click();
- await expect(page.getByRole('button',{name:'Технические параметры записи'})).toBeVisible();await expect(page.getByRole('button',{name:'Опубликовать в Stories'})).toBeEnabled();await expect(page.getByRole('button',{name:'Скачать музыку'})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Технические параметры записи'})).toBeVisible();await expect(page.getByRole('button',{name:'Опубликовать в Stories'})).toBeEnabled();await expect(page.getByRole('button',{name:'Скачать музыку'})).toHaveCount(0);await expect(page.locator('.video-take-report')).toHaveCount(0);
  await page.getByRole('button',{name:'Технические параметры записи'}).click();
  const before=page.url(),save=page.getByRole('button',{name:'Сохранить видео',exact:true}),music=page.getByRole('button',{name:'Скачать музыку',exact:true}),voice=page.getByRole('button',{name:'Скачать вокал',exact:true});
  await expect(save).toBeEnabled();await expect(music).toBeEnabled();await expect(voice).toBeEnabled();
  for(const button of [save,music,voice]){await button.click();await expect(button).toBeEnabled();expect(page.url()).toBe(before);}
  const files=await page.evaluate(()=>Reflect.get(window,'__savedRecordingFiles') as {name:string;type:string;size:number;keys:string[]}[]);
  expect(files).toHaveLength(3);expect(files[0].type).toMatch(/^video\//);expect(files[1].name).toMatch(/-music\./);expect(files[2].name).toMatch(/-voice\./);for(const file of files){expect(file.size).toBeGreaterThan(0);expect(file.keys).toEqual(['files']);}
+ await page.locator('.video-take-report > summary').click();
+ const reportBox=page.getByRole('textbox',{name:'Отчёт диагностики'}),reportSave=page.getByRole('button',{name:'Сохранить отчёт',exact:true});await expect(reportBox).toBeVisible();await expect(reportSave).toBeEnabled();
+ const report=JSON.parse(await reportBox.inputValue());expect(report).toMatchObject({schema:1,initialSettings:{headphonesAnswer:false,recordingLevels:{music:100,voice:100}},files:{stemsPending:false}});expect(report.version).toBeTruthy();expect(report.files.stems).toHaveLength(2);
+ expect(report.events.map((e:{kind:string})=>e.kind)).toEqual(expect.arrayContaining(['prepare-start','calibration','recorder-start','stem-recorders','playback-start-confirmed','recorder-stop']));
+ expect(report.events.find((e:{kind:string})=>e.kind==='calibration').value).toMatchObject({delay:{correctionMs:0},probeDetails:{hits:expect.any(Array)},activeHiFi:expect.any(String),monitorPath:expect.any(String)});
+ expect(JSON.stringify(report)).not.toMatch(/test-telegram-only|"deviceId"|"groupId"|"sinkId"|"micLabel"/);
+ await reportSave.click();await expect(reportSave).toBeEnabled();expect(page.url()).toBe(before);
+ const exported=await page.evaluate(()=>Reflect.get(window,'__savedRecordingFiles').at(-1));expect(exported.name).toMatch(/-diagnostics\.json$/);expect(exported.type).toBe('application/json');expect(JSON.parse(exported.report)).toEqual(report);
  await page.evaluate(()=>Reflect.set(window,'__cancelSave',true));await save.click();await expect(save).toBeEnabled();expect(page.url()).toBe(before);
  await page.evaluate(()=>{Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>false});Reflect.deleteProperty(window,'showSaveFilePicker');Object.defineProperty(window,'showSaveFilePicker',{configurable:true,value:undefined})});await music.click();await expect(page.getByText('Сохранение файлов недоступно в этой версии Telegram. Обновите Telegram и повторите.',{exact:true})).toBeVisible();expect(page.url()).toBe(before);
  await page.evaluate(()=>{const sdk=(window as unknown as {Telegram:{WebApp:{openLink?:(url:string)=>void;close?:()=>void}}}).Telegram.WebApp;const calls:string[]=[];Reflect.set(window,'__socialNativeCalls',calls);sdk.openLink=url=>calls.push(url);sdk.close=()=>calls.push('close')});
