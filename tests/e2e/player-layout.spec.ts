@@ -69,7 +69,8 @@ test('stalled Web Audio clock after creating a song recovers on explicit play wi
  const search=page.getByRole('textbox',{name:'Поиск песни'});await search.fill('Test song two');await expect(search).toHaveValue('Test song two');await page.getByRole('button',{name:'Test song two',exact:true}).click();await page.getByRole('button',{name:'Создать караоке'}).click();
  await expect(page.getByText('Аудиовыход не запустился. Нажмите воспроизведение ещё раз.',{exact:true})).toBeVisible({timeout:15000});
  const play=page.getByRole('button',{name:'Воспроизвести',exact:true});await expect(play).toBeEnabled();expect(api.media).toBe(2);expect(api.enqueued).toBe(1);
- const before=await page.evaluate(()=>Number(Reflect.get(window,'__testAudioContexts')));await page.evaluate(()=>Reflect.set(window,'__freezeTestAudioClock',false));await play.click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();await expect.poll(async()=>Number(await page.getByRole('slider',{name:'Позиция песни'}).inputValue())).toBeGreaterThan(.2);expect(await page.evaluate(()=>Number(Reflect.get(window,'__testAudioContexts')))).toBe(before+1);
+ const resume=page.getByRole('button',{name:'Продолжить воспроизведение',exact:true});await expect(resume).toBeEnabled();
+ const before=await page.evaluate(()=>Number(Reflect.get(window,'__testAudioContexts')));await page.evaluate(()=>Reflect.set(window,'__freezeTestAudioClock',false));await resume.click();await expect(resume).toHaveCount(0);await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();await expect.poll(async()=>Number(await page.getByRole('slider',{name:'Позиция песни'}).inputValue())).toBeGreaterThan(.2);expect(await page.evaluate(()=>Number(Reflect.get(window,'__testAudioContexts')))).toBe(before+1);
  expect(api.media).toBe(2);expect(api.enqueued).toBe(1);
 });
 
@@ -375,5 +376,32 @@ for(const width of [320,390]){
   await centered(pause,true);
   await pause.click();
   await centered(play);
+ });
+}
+
+for(const width of [320,390]){
+ test(`center resume overlay follows karaoke pause and hides on playback or song end at ${width}px`,async({page})=>{
+  await page.setViewportSize({width,height:width===320?568:844});
+  const api=await mockApi(page);
+  await page.goto('/');
+  await page.getByRole('button',{name:'Test song one',exact:true}).click();
+  const pause=page.getByRole('button',{name:'Пауза',exact:true});
+  const play=page.getByRole('button',{name:'Воспроизвести',exact:true});
+  const resume=page.getByRole('button',{name:'Продолжить воспроизведение',exact:true});
+  const lyrics=page.getByLabel('Текст песни',{exact:true});
+  const slider=page.getByRole('slider',{name:'Позиция песни'});
+  await expect(pause).toBeVisible();await expect(resume).toHaveCount(0);
+  await pause.click();await expect(play).toBeEnabled();await expect(resume).toBeVisible();
+  const bounds=(await lyrics.boundingBox())!, button=(await resume.boundingBox())!;
+  expect(Math.abs(button.x+button.width/2-bounds.x-bounds.width/2)).toBeLessThanOrEqual(1);
+  expect(Math.abs(button.y+button.height/2-bounds.y-bounds.height/2)).toBeLessThanOrEqual(1);
+  expect(button.width).toBeGreaterThanOrEqual(44);expect(button.height).toBeGreaterThanOrEqual(44);
+  expect(await lyrics.locator('.karaoke-resume-overlay').count()).toBe(0);
+  await resume.click();await expect(pause).toBeVisible();await expect(resume).toHaveCount(0);
+  await pause.click();await expect(resume).toBeVisible();await play.click();
+  await expect(pause).toBeVisible();await expect(resume).toHaveCount(0);
+  await pause.click();await slider.press('End');
+  await expect(page.locator('.karaoke-end-panel')).toBeVisible();await expect(resume).toHaveCount(0);
+  expect(api.media).toBe(2);
  });
 }

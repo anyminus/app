@@ -1,3 +1,6 @@
+## Centered karaoke resume action — owner decision 2026-12-07
+Show a centered, circular accent Play overlay above the lyrics only while an ordinary ready karaoke player is paused (including output failure or restored paused position). The existing bottom Play remains available; both invoke the existing transport, and the overlay disappears on confirmed playback. It must not enter lyric scroll flow, shift layout, appear during loading, at song end, in video mode or in the lyrics editor, or cover modal dialogs. Respect existing pitch/route busy guards and keyboard focus; use a distinct accessible Resume playback name in all five languages, shared semantic colors and a compact touch target. No engine, API, new dependencies, or semantic version changes. Test paused/recovered/playing/end states and 320/390px geometry; Storybook remains paused, CI and device acceptance pending.
+
 ## Single optional player report action — 2026-12-07
 The existing accent triangle is the sole ordinary karaoke-quality reporting entry; omit the redundant optional text-error action above the lyrics without leaving a spacer. Keep a distinct server-required synchronization survey and the authorized lyrics/timing editor. Existing modal, touch targets, tour and localization remain unchanged.
 

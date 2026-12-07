@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show a centered Play action over karaoke lyrics when playback is paused or interrupted; keep the bottom transport and hide the duplicate after playback resumes.
+
 - Recover Telegram Mini App context, native navigation and safe areas after foreground activation or a WebView reload; retry verified session recovery, preserve automatic language and restore the current karaoke checkpoint paused. Record privacy-safe lifecycle events in existing opt-in diagnostics.
 
 - Remove the redundant optional text-error link above karaoke lyrics; keep the report triangle, required synchronization survey and authorized editor.
