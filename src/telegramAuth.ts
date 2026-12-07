@@ -5,7 +5,7 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {api} from './catalog';
 import {noteMiniLifecycle} from './routeDiagnostics';
 import {base64url,telegramSubject,readDevice,saveDevice,deleteDevice,deviceProof,type DeviceMode,type DeviceSession} from './telegramDevice';
-type WebApp={initData?:string;platform?:string;isActive?:boolean;ready?:()=>void;expand?:()=>void;disableVerticalSwipes?:()=>void;requestFullscreen?:()=>void;isVersionAtLeast?:(version:string)=>boolean;isFullscreen?:boolean;safeAreaInset?:{top?:number;bottom?:number};contentSafeAreaInset?:{top?:number;bottom?:number};onEvent?:(name:string,callback:()=>void)=>void;offEvent?:(name:string,callback:()=>void)=>void;openTelegramLink?:(url:string)=>void};
+type WebApp={initData?:string;platform?:string;isActive?:boolean;ready?:()=>void;expand?:()=>void;disableVerticalSwipes?:()=>void;requestFullscreen?:()=>void;isVersionAtLeast?:(version:string)=>boolean;isFullscreen?:boolean;safeAreaInset?:{top?:number;bottom?:number};contentSafeAreaInset?:{top?:number;bottom?:number};onEvent?:(name:string,callback:(payload?:{error?:string})=>void)=>void;offEvent?:(name:string,callback:(payload?:{error?:string})=>void)=>void;openTelegramLink?:(url:string)=>void};
 type TelegramWindow=Window & {Telegram?:{WebApp?:WebApp}};
 type Session={token:string;expires:number;name:string;photoUrl?:string};
 function safeProfilePhoto(value:unknown):string|undefined{if(typeof value!=='string'||value.length>2048)return;try{const u=new URL(value);if(u.protocol==='https:'&&!u.username&&!u.password&&!u.hash)return u.href}catch{}}
@@ -337,19 +337,21 @@ export function useTelegramAuth(){
    return;
   }
   if(callbackHandled.current)return;
-  let cancelled=false,resolved:Mode='checking',bound:WebApp|undefined,settle=0,followup=0,lastWake=0,lastAttempt=0,lastData='',miniTask=false;
+  let cancelled=false,resolved:Mode='checking',bound:WebApp|undefined,settle=0,followup=0,lastWake=0,lastAttempt=0,lastData='',miniTask=false,restoringUntil=0;
   const root=document.documentElement;
-  const events=['fullscreenChanged','fullscreenFailed','safeAreaChanged','contentSafeAreaChanged','viewportChanged'];
+  const events=['safeAreaChanged','contentSafeAreaChanged','viewportChanged'];
   const inset=(v:unknown,fallback:number)=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=200?v:fallback;
-  const syncViewport=()=>{
+  const syncViewport=(confirmedExit=false)=>{
    const app=webApp();if(resolved!=='mini')return;
    // Keep the last valid geometry during a bridge gap. A real, reported
    // exit from fullscreen still removes the fullscreen layout.
    const prior=viewportSnapshot??readViewportSnapshot();
-   const unavailable=!app||typeof app.isFullscreen!=='boolean'||(!app.initData&&(!app.platform||app.platform==='unknown')&&app.isFullscreen===false&&!app.safeAreaInset&&!app.contentSafeAreaInset);
+   const unavailable=!app||typeof app.isFullscreen!=='boolean'||(!confirmedExit&&app.isFullscreen===false&&(prior?.full===true||(!app.initData&&(!app.platform||app.platform==='unknown')&&!app.safeAreaInset&&!app.contentSafeAreaInset)));
    if(unavailable&&!prior)return;
-   const full=unavailable?prior!.full:app!.isFullscreen===true;
-   const next:ViewportSnapshot={full,top:inset(app?.safeAreaInset?.top,prior?.top??0),contentTop:Math.max(44,inset(app?.contentSafeAreaInset?.top,prior?.contentTop??44)),bottom:inset(app?.safeAreaInset?.bottom,prior?.bottom??0),contentBottom:inset(app?.contentSafeAreaInset?.bottom,prior?.contentBottom??0)};
+   // An SDK false/default snapshot is not an exit notification. Keep the
+   // entire last geometry, including nonzero insets, until native confirms.
+   const next:ViewportSnapshot=unavailable?prior!:{full:app!.isFullscreen===true,top:inset(app?.safeAreaInset?.top,prior?.top??0),contentTop:Math.max(44,inset(app?.contentSafeAreaInset?.top,prior?.contentTop??44)),bottom:inset(app?.safeAreaInset?.bottom,prior?.bottom??0),contentBottom:inset(app?.contentSafeAreaInset?.bottom,prior?.contentBottom??0)};
+   const full=next.full;
    viewportSnapshot=next;
    root.toggleAttribute('data-telegram-fullscreen',full);
    if(full){root.style.setProperty('--am-tg-safe-top',next.top+'px');root.style.setProperty('--am-tg-content-top',next.contentTop+'px');root.style.setProperty('--am-tg-safe-bottom',next.bottom+'px');root.style.setProperty('--am-tg-content-bottom',next.contentBottom+'px')}
@@ -357,6 +359,9 @@ export function useTelegramAuth(){
    try{history.replaceState({...history.state,anyminusTelegramViewport:next},'')}catch{}
 
   };
+  const viewportChanged=()=>syncViewport();
+  const fullscreenChanged=()=>syncViewport(!document.hidden&&webApp()?.isActive!==false&&Date.now()>=restoringUntil);
+  const fullscreenFailed=(payload?:{error?:string})=>syncViewport(payload?.error==='UNSUPPORTED');
   const recoverMini=async(force=false)=>{
    if(cancelled||resolved!=='mini'||miniTask||document.hidden)return;
    const data=miniInitData(),signature=launchSignature(data)??'',now=Date.now();
@@ -391,13 +396,13 @@ export function useTelegramAuth(){
     if(valid())noteMiniLifecycle(ref.current?'session-restored':'session-unavailable');
    }finally{miniTask=false;if(valid()&&!inflight.current)setBusy(false)}
   };
-  function detachBridge(){if(bound){for(const event of events)try{bound.offEvent?.(event,syncViewport)}catch{}try{bound.offEvent?.('activated',activated);bound.offEvent?.('deactivated',deactivated)}catch{}}bound=undefined}
+  function detachBridge(){if(bound){for(const event of events)try{bound.offEvent?.(event,viewportChanged)}catch{}try{bound.offEvent?.('fullscreenChanged',fullscreenChanged);bound.offEvent?.('fullscreenFailed',fullscreenFailed);bound.offEvent?.('activated',activated);bound.offEvent?.('deactivated',deactivated)}catch{}}bound=undefined}
   function bindBridge(){
    const app=webApp();if(bound===app)return;
    detachBridge();bound=app;
    if(!app)return;
-   for(const event of events)try{app.onEvent?.(event,syncViewport)}catch{}
-   try{app.onEvent?.('activated',activated);app.onEvent?.('deactivated',deactivated)}catch{}
+   for(const event of events)try{app.onEvent?.(event,viewportChanged)}catch{}
+   try{app.onEvent?.('fullscreenChanged',fullscreenChanged);app.onEvent?.('fullscreenFailed',fullscreenFailed);app.onEvent?.('activated',activated);app.onEvent?.('deactivated',deactivated)}catch{}
   }
   function enterMini(){
    const changed=resolved!=='mini';
@@ -419,25 +424,26 @@ export function useTelegramAuth(){
    if(saved){activate(saved,'browser');void enroll(saved,'browser')}
    else{setBusy(true);const version=generation.current;void recover('browser').then(ok=>{if(!cancelled&&resolved==='browser'&&version===generation.current&&!ok&&!browserRestoreBlocked.current)signalDevice('request')}).finally(()=>{if(!cancelled&&resolved==='browser'&&version===generation.current)setBusy(false)})}
   }
-  function resync(){
+  function resync(retryFullscreen=false){
    if(cancelled||document.hidden)return;
    bindBridge();
    if(resolved!=='mini'&&miniLaunch()){enterMini();return}
    if(resolved!=='mini')return;
+   if(retryFullscreen&&webApp()?.isActive!==false&&(viewportSnapshot??readViewportSnapshot())?.full&&webApp()?.isFullscreen===false)expandMiniApp();
    syncViewport();window.dispatchEvent(new Event('anyminus:telegram-resume'));window.dispatchEvent(new Event('languagechange'));void recoverMini();
   }
-  function deactivated(){if(resolved==='mini')window.dispatchEvent(new Event('anyminus:telegram-deactivated'))}
+  function deactivated(){if(resolved==='mini'){restoringUntil=Infinity;window.dispatchEvent(new Event('anyminus:telegram-deactivated'))}}
   function activated(){wake(true)}
   function wake(force=false){
    if(cancelled||document.hidden||(!force&&webApp()?.isActive===false))return;
    const now=Date.now();if(!force&&now-lastWake<150)return;lastWake=now;
-   if(!webApp())void loadSdk().then(resync,resync);
-   if(resolved==='mini'){expandMiniApp();noteMiniLifecycle('activated')}
+   if(!webApp())void loadSdk().then(()=>resync(),()=>resync());
+   if(resolved==='mini'){restoringUntil=Date.now()+1500;expandMiniApp();noteMiniLifecycle('activated')}
    resync();
    // A native activation can precede the updated SDK object and safe-area
    // values. Re-read twice, without polling or reloading the application.
    clearTimeout(settle);clearTimeout(followup);
-   settle=window.setTimeout(resync,250);followup=window.setTimeout(resync,1000);
+   settle=window.setTimeout(()=>resync(true),250);followup=window.setTimeout(()=>resync(true),1000);
   }
   const onWake=()=>wake();
   window.addEventListener('focus',onWake);window.addEventListener('online',onWake);window.addEventListener('pageshow',onWake);document.addEventListener('visibilitychange',onWake);
