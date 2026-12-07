@@ -1,7 +1,7 @@
 import {keepTitleWords,keepUiWords} from './titleTypography.mjs';
 import appIconUrl from './brand/app-icon-v1.3.svg';
 import {tryOpenExternalInMiniApp} from './miniAppLinks.mjs';
-import {Children,isValidElement,useLayoutEffect,useRef} from 'react';
+import {Children,isValidElement,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {useNavigationGlass} from './navigationGlass';
 import {useSwipeDismiss} from './swipeDismiss';
 import type {ComponentPropsWithoutRef,CSSProperties,FormEventHandler,KeyboardEvent,ReactNode,Ref} from 'react';
@@ -95,7 +95,18 @@ type CaptureActionProps=ComponentPropsWithoutRef<'button'>&{record?:boolean};
 export function CaptureAction({record=false,type='button',className='',children,...props}:CaptureActionProps){
  return <button {...props} type={type} className={'ds-capture-action'+(record?' video-karaoke-start':'')+(className?' '+className:'')}>{children}</button>
 }
-export function RecordingBadge(){return <span className="video-karaoke-rec ds-recording-badge">● REC</span>}
+export function RecordingBadge({startedAt}:{startedAt?:number}={}){
+ const elapsed=()=>startedAt===undefined?0:Math.max(0,Math.floor((performance.now()-startedAt)/1000));
+ const [seconds,setSeconds]=useState(elapsed);
+ useEffect(()=>{
+  if(startedAt===undefined)return;
+  const update=()=>setSeconds(elapsed());update();
+  const interval=window.setInterval(update,200);
+  document.addEventListener('visibilitychange',update);
+  return()=>{window.clearInterval(interval);document.removeEventListener('visibilitychange',update)};
+ },[startedAt]);
+ return <span className="video-karaoke-rec ds-recording-badge" role="timer" aria-live="off">REC {Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')}</span>
+}
 export function DialogHeading({title,closeLabel,onClose}:{title:string;closeLabel:string;onClose:()=>void}){
  return <div className="video-sync-heading ds-dialog-heading"><strong>{keepUiWords(title)}</strong><button type="button" aria-label={closeLabel} onClick={onClose}><X size={15} aria-hidden="true"/></button></div>
 }
