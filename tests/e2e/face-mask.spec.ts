@@ -35,7 +35,7 @@ test('Face mask respects the global availability gate even with an existing enab
  await page.waitForTimeout(150);const before=await page.evaluate(()=>Number(Reflect.get(window,'__maskPreviewNotes')));await page.waitForTimeout(250);expect(await page.evaluate(()=>Number(Reflect.get(window,'__maskPreviewNotes')))).toBe(before);
  await mask.check();await expect(page.locator('[data-mask-state]')).toHaveAttribute('data-mask-state',/eyes|face/,{timeout:25000});
  }else{await expect(mask).toHaveCount(0);await expect(page.locator('[data-mask-state]')).toHaveCount(0);await page.waitForTimeout(500);expect(await page.evaluate(()=>Number(Reflect.get(window,'__maskPreviewNotes')))).toBe(0);}
- await page.getByRole('button',{name:'Закрыть настройки звука'}).click();await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByText('● REC',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Закрыть настройки звука'}).click();await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByRole('timer').filter({hasText:/^REC \d+:\d{2}$/})).toBeVisible();
  if(VIDEO_MASK_ENABLED)await expect.poll(()=>page.evaluate(()=>Number(Reflect.get(window,'__maskRecordNotes'))),{timeout:5000}).toBeGreaterThan(1);
  await page.waitForTimeout(1100);await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
  if(!VIDEO_MASK_ENABLED){expect(await page.evaluate(()=>Number(Reflect.get(window,'__maskRecordNotes')))).toBe(0);await expect(page.locator('[data-mask-state]')).toHaveCount(0);}
