@@ -1,3 +1,6 @@
+## Fullscreen resume geometry — 2026-12-07
+On a previously confirmed fullscreen Mini App, preserve the entire last valid safe-area snapshot across default false/zero SDK reads and native transition events during the 1.5s activation window. Only accept a confirmed active fullscreen exit outside the transition or UNSUPPORTED failure. Reuse the two existing bounded follow-ups to request fullscreen if still necessary; no permanent polling, CSS offset hacks, new API traffic, audio or authentication changes. Regression must assert actual player header bounds and a legitimate exit. Real iOS long-background acceptance remains pending.
+
 ## Resume action collision correction — 2026-12-07
 CI #742/#744 demonstrated that placing the centered Play on top of the lyric scrollport intercepts actual lyric seeking and retry. Keep Play horizontally centered in a dedicated 56–64 px strip above the scrollport, visible only on eligible pause with lyrics or an audio recovery error; no duplicate during initial loading or text-only recovery. Existing lyric taps, retry, keyboard focus and bottom transport must remain usable. The strip collapses when playback resumes; no audio changes. Preserve compact layout and verify actual lyric clicks and retry, not forced clicks.
 

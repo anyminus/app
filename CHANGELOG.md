@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Preserve the confirmed Telegram fullscreen safe area while the native bridge reports transient false/zero values after minimize; verify player header geometry and explicit fullscreen exit.
+
 - Hide the lower karaoke controls while stems and initial lyrics load; fade in when ready, with an accessible reduced-motion and recovery fallback.
 
 - Show a centered Play action over karaoke lyrics when playback is paused or interrupted; keep the bottom transport and hide the duplicate after playback resumes.

@@ -79,3 +79,25 @@ test('native player Back opens Search after reload and activation despite restor
  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__testNativeBack').visible)).toBe(true);
  await page.evaluate(()=>Reflect.get(window,'__testNativeBack').press());await expect(page).toHaveURL(/#\/profile$/);
  });
+
+
+test('player header stays below native chrome through a false fullscreen resume snapshot',async({page})=>{
+ await mockApi(page,'accepted',false,undefined,'supported');
+ await page.setViewportSize({width:390,height:844});await page.goto('/#/track/101');
+ await expect(page.getByRole('region',{name:'Плеер караоке'})).toBeVisible();
+ const header=page.locator('.karaoke-header');
+ await page.evaluate(()=>{const app=Reflect.get(window,'Telegram').WebApp;app.isFullscreen=true;app.isActive=true;app.safeAreaInset={top:54,bottom:22};app.contentSafeAreaInset={top:48,bottom:0};Reflect.get(window,'__testNativeBack').activate()});
+ await expect(page.locator('html')).toHaveAttribute('data-telegram-fullscreen','');
+ await expect.poll(async()=> (await header.boundingBox())?.y??0).toBeGreaterThanOrEqual(108);
+ await page.evaluate(()=>{const app=Reflect.get(window,'Telegram').WebApp;const back=Reflect.get(window,'__testNativeBack');app.isActive=false;back.emit('deactivated');app.isFullscreen=false;app.safeAreaInset={top:0,bottom:0};app.contentSafeAreaInset={top:0,bottom:0};back.emit('viewportChanged');app.isActive=true;back.activate();back.emit('fullscreenChanged');back.emit('safeAreaChanged')});
+ await expect(page.locator('html')).toHaveAttribute('data-telegram-fullscreen','');
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.style.getPropertyValue('--am-tg-safe-top'))).toBe('54px');
+ // Cover both existing bounded resume follow-ups, not only the first frame.
+ await page.waitForTimeout(1600);
+ await expect.poll(async()=> (await header.boundingBox())?.y??0).toBeGreaterThanOrEqual(108);
+ await expect(page.locator('html')).toHaveAttribute('data-telegram-fullscreen','');
+ await page.evaluate(()=>{const app=Reflect.get(window,'Telegram').WebApp;app.isFullscreen=true;app.safeAreaInset={top:62,bottom:20};app.contentSafeAreaInset={top:46,bottom:0};Reflect.get(window,'__testNativeBack').emit('fullscreenChanged')});
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.style.getPropertyValue('--am-tg-safe-top'))).toBe('62px');
+ await page.evaluate(()=>{const app=Reflect.get(window,'Telegram').WebApp;app.isFullscreen=false;Reflect.get(window,'__testNativeBack').emit('fullscreenChanged')});
+ await expect(page.locator('html')).not.toHaveAttribute('data-telegram-fullscreen');
+});
