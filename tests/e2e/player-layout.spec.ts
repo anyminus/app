@@ -262,7 +262,7 @@ test('legacy TEXT waits for alignment, then uses the identical timed player',asy
  await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();
  await expect(page.getByText('Синхронизируем текст…',{exact:true})).toBeVisible();
  await expect(page.locator('.karaoke-lyrics .lyric-text')).toHaveCount(0);await expect(page.getByRole('button',{name:'Запросить текст'})).toHaveCount(0);
- await page.getByRole('button',{name:'Пауза',exact:true}).click();ready=true;await page.getByRole('button',{name:'Повторить загрузку текста'}).click();
+ await page.getByRole('button',{name:'Пауза',exact:true}).click();await expect(page.getByRole('button',{name:'Продолжить воспроизведение',exact:true})).toHaveCount(0);ready=true;await page.getByRole('button',{name:'Повторить загрузку текста'}).click();
  const lyrics=page.locator('.karaoke-lyrics.timed'),slider=page.getByRole('slider',{name:'Позиция песни'});
  await expect(lyrics.getByRole('button')).toHaveCount(2);await expect(page.getByText('Синхронизируем текст…',{exact:true})).toHaveCount(0);
  await lyrics.getByRole('button',{name:'Second generated line'}).click();await expect(slider).toHaveValue('3');
@@ -394,7 +394,7 @@ for(const width of [320,390]){
   await pause.click();await expect(play).toBeEnabled();await expect(resume).toBeVisible();
   const bounds=(await lyrics.boundingBox())!, button=(await resume.boundingBox())!;
   expect(Math.abs(button.x+button.width/2-bounds.x-bounds.width/2)).toBeLessThanOrEqual(1);
-  expect(Math.abs(button.y+button.height/2-bounds.y-bounds.height/2)).toBeLessThanOrEqual(1);
+  expect(button.y+button.height).toBeLessThanOrEqual(bounds.y);
   expect(button.width).toBeGreaterThanOrEqual(44);expect(button.height).toBeGreaterThanOrEqual(44);
   expect(await lyrics.locator('.karaoke-resume-overlay').count()).toBe(0);
   await resume.click();await expect(pause).toBeVisible();await expect(resume).toHaveCount(0);
