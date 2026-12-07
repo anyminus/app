@@ -160,7 +160,7 @@ test('silence and brief noise do not trigger microphone boost; long silence rele
 });
 
 import {probePlan,estimateLatency,analyzeLatency} from '../src/latencyProbe.mjs';
-test('smart latency uses three compact distinguishable probes and rejects missing or inconsistent returns',()=>{
+test('historical lab triple uses three compact distinguishable probes and rejects missing or inconsistent returns',()=>{
  for(const rate of [4000,4410,4800]){
   const {references,offsets,count,maxLag}=probePlan(rate);
   assert.equal(references.length,3);assert.equal(offsets.length,3);
@@ -817,3 +817,19 @@ test('Cloudflare ignores canonical GitHub release replay and clears its notice a
 import './latency-lab.test.mjs';
 
 import './latency-lab-stage2.test.mjs';
+
+
+import {verifiedPairPlan,analyzeVerifiedPair,verifiedWarmupMs,verifiedPairToleranceMs,speakerProbeRangeMs,extendedProbeRangeMs} from '../src/latencyProbe.mjs';
+test('production verified pair isolates repeated chirps at ordinary and extended route ranges',()=>{
+ assert.equal(verifiedWarmupMs,2000);assert.equal(verifiedPairToleranceMs,10);
+ for(const rate of [4000,44100/11,4410,4800])for(const range of [speakerProbeRangeMs,extendedProbeRangeMs]){
+  const p=verifiedPairPlan(rate,range);assert.equal(p.references.length,2);assert.equal(p.references[0],p.references[1]);assert.equal(p.maxLag,Math.floor(rate*range/1000));
+  assert(p.offsets[1]>p.offsets[0]+p.maxLag+p.references[0].length);assert(p.spacingMs>=899.5);if(range===2000)assert(p.spacingMs>=2249.5);
+  const capture=(a,b)=>{const s=new Float32Array(p.count);for(const [i,l] of [a,b].entries())if(l!==null)s.set(p.references[i],p.offsets[i]+Math.round(l*rate/1000));return s};
+  for(const lag of [0,70,125,range]){const r=analyzeVerifiedPair(capture(lag,lag),p,rate);assert.equal(r.reading?.ms,lag);assert.equal(r.details.hits.length,2);assert.equal(r.details.spreadMs,0);}
+  const agree=analyzeVerifiedPair(capture(100,109),p,rate);assert(agree.reading);assert(agree.details.spreadMs<=10);
+  const disagree=analyzeVerifiedPair(capture(100,111),p,rate);assert.equal(disagree.reading,null);assert.equal(disagree.details.reason,'inconsistent-signal-delays');
+  for(const missing of [capture(100,null),capture(null,100),capture(null,null)]){const r=analyzeVerifiedPair(missing,p,rate);assert.equal(r.reading,null);assert.equal(r.details.reason,'missing-or-ambiguous-signal');}
+ }
+ assert.throws(()=>verifiedPairPlan(4000,650));assert.throws(()=>verifiedPairPlan(0,600));
+});

@@ -26,14 +26,12 @@ export function resolveDelay(settings:SyncSettings,info:AudioDiagnostics){
  const total=info.outputMs+(info.baseMs??0)+(info.inputMs??0);
  return total<40?0:boundedDelay(total);
 }
-// Experimental residual correction from the owner's CarPlay listening comparison.
-export const carPlayResidualCorrectionMs=60;
-export function resolveRecordingDelay(settings:SyncSettings,info:AudioDiagnostics,calibration:{ms:number;confidence:number}|null,voiceActive:boolean,boostListening:boolean){
- const processingAllowanceMs=calibration?((voiceActive?6:0)+(boostListening?6:0)):0;
- const baseDelayMs=calibration?Math.min(2000,calibration.ms+processingAllowanceMs):resolveDelay(settings,info);
- const correctionMs=settings.mode==='auto'&&isCarPlayMode(info.outputMode??'standard')?carPlayResidualCorrectionMs:0;
+// Owner decision 2026-12-08: apply the measured delay without fixed offsets.
+export function resolveRecordingDelay(settings:SyncSettings,info:AudioDiagnostics,calibration:{ms:number;confidence:number}|null){
+ const baseDelayMs=calibration?Math.max(0,Math.min(2000,calibration.ms)):resolveDelay(settings,info);
  const source=calibration?'acoustic':settings.mode==='off'?'off':settings.mode==='manual'?'manual':usesCarPlayEstimate(info)?'carplay-estimate':info.outputMs===null||info.outputMs===0?'unavailable':'browser-estimate';
- return {source,baseDelayMs,processingAllowanceMs,correctionMs,delayMs:baseDelayMs+correctionMs,voiceRelativeOffsetMs:-correctionMs};
+ // Keep existing diagnostic fields for downstream report compatibility.
+ return {source,baseDelayMs,processingAllowanceMs:0,correctionMs:0,delayMs:baseDelayMs,voiceRelativeOffsetMs:0};
 }
 const syncKey=(mode:AudioOutputMode)=>isCarPlayMode(mode)?'anyminus.video.sync.carplay.v1':'anyminus.video.sync.v1';
 export function loadSync(mode=readAudioOutputMode()):SyncSettings{try{const s=JSON.parse(localStorage.getItem(syncKey(mode))??'null');if(s&&['auto','manual','off'].includes(s.mode)&&typeof s.manualMs==='number'&&Number.isFinite(s.manualMs))return {mode:s.mode,manualMs:boundedDelay(s.manualMs)};}catch{}return {...defaultSync,manualMs:isCarPlayMode(mode)?defaultCarPlayDelay:defaultSync.manualMs};}
