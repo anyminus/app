@@ -145,8 +145,9 @@ export function TrackSkeleton({label,count=4}:{label:string;count?:number}){
  return <div className="ds-track-skeleton" role="status"><span className="ds-skeleton-label">{keepUiWords(label)}</span><div aria-hidden="true">{Array.from({length:Math.min(6,Math.max(1,count))},(_,i)=><div className="ds-skeleton-row" key={i}><span className="ds-skeleton-art"/><span className="ds-skeleton-copy"><i/><i/></span><span className="ds-skeleton-action"/><span className="ds-skeleton-action"/></div>)}</div></div>
 }
 
-export function SettingsDisclosure({title,heading,children,className='',group}:{title:string;heading?:ReactNode;children:ReactNode;className?:string;group?:string}){
- return <details className={'ds-settings-disclosure'+(className?' '+className:'')} data-settings-group={group}><summary aria-label={title}>{heading??<span>{keepUiWords(title)}</span>}</summary>{children}</details>
+export function SettingsDisclosure({title,heading,children,className='',group,initiallyOpen=false}:{title:string;heading?:ReactNode;children:ReactNode;className?:string;group?:string;initiallyOpen?:boolean}){
+ const [open,setOpen]=useState(initiallyOpen);
+ return <details className={'ds-settings-disclosure'+(className?' '+className:'')} data-settings-group={group} open={initiallyOpen?open:undefined} onToggle={initiallyOpen?e=>setOpen(e.currentTarget.open):undefined}><summary aria-label={title}>{heading??<span>{keepUiWords(title)}</span>}</summary>{children}</details>
 }
 
 export function SettingsLink({icon,label,value,count,onClick}:{icon:ReactNode;label:string;value?:string;count?:number;onClick:()=>void}){
