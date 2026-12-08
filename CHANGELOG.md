@@ -6,6 +6,8 @@
 
 ## Unreleased
 
+- Return from consecutive karaoke players to the last non-player page, preserving the original route and tab; cold song links fall back to Home. Supersedes the 2026-12-06 forced Search behavior. CI and device acceptance pending.
+
 - Use a warmed, verified acoustic pair and one bounded retry for every recording route, including CarPlay; remove fixed 60 ms and 6/12 ms additions; retain the existing fallback and per-attempt local diagnostics. Physical-device acceptance pending.
 
 - Add a local per-take diagnostic JSON report to the administrator recording result, including audio route, acoustic probe evidence and recording timing. The historical provisional 60 ms CarPlay correction is superseded by verified-pair calibration; ordinary playback remains unchanged.
@@ -26,7 +28,7 @@
 
 - Refresh the investor-facing architecture experience, with distinct 3D AI timing, native video sharing and audience-growth scenes. Limit its profile entry to server-confirmed administrators. Keep all twelve progress segments in a single non-overlapping navigation row and verify admin/guest profile behavior across affected test suites.
 
-- Always return from the karaoke player to empty Search via Back or the application edge swipe, regardless of launch origin; retain ordinary song detail and modal/recording safeguards.
+- Always return from the karaoke player to empty Search via Back or the application edge swipe, regardless of launch origin; retain ordinary song detail and modal/recording safeguards. (Superseded by the 2026-12-08 player-chain return decision.)
 
 - Shorten the Stories Premium hint and link Telegram Premium to the official subscription screen.
 

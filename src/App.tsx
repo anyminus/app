@@ -197,7 +197,7 @@ function AppContent({telegram,query,setQuery,restoreNavigation}:{restoreNavigati
  const [promotion,setPromotion]=useState<{placement:SharePlacement;trackId?:string;file?:File;navigation?:string}|null>(null);
  const [share,setShare]=useState<Entity|null>(null),[toast,setToast]=useState(''),[lookupError,setLookupError]=useState(''),[lookupRetry,setLookupRetry]=useState(0);const [navigation]=useState(()=>createTabHistory(location.hash,restoreNavigation&&telegram.mode!=='browser'?window.history.state?.anyminusNavigation??null:null));const tabHistory=useRef(navigation),backPreviews=useRef(createBackPreviews()),profileTaps=useRef({count:0,startedAt:0}),toastTimer=useRef(0);
  // A native WebView reload keeps its current history entry, not React refs.
- // Save only route hashes (no query text, credentials, audio or profile data).
+ // Save only route hashes and ordinary-detail indices (no credentials, audio or profile data).
  // An account epoch reset deliberately starts a fresh route chain.
  useLayoutEffect(()=>{if(telegram.mode!=='mini'||tabHistory.current.current!==location.hash)return;try{window.history.replaceState({...window.history.state,...miniPresentationState(),anyminusNavigation:tabHistory.current.snapshot()},'')}catch{}},[route,telegram.mode]);
  useEffect(()=>{backPreviews.current.clear()},[telegram.session?.token,theme,language]);
@@ -239,7 +239,7 @@ function AppContent({telegram,query,setQuery,restoreNavigation}:{restoreNavigati
  useEffect(()=>{if(artistPopular.name!==null&&artistPopular.items.length)remember(artistPopular.items)},[artistPopular.name,artistPopular.items,remember]);
  useEffect(()=>{setFavoritePlaylists(old=>pruneFavoritePlaylists(old,playlists))},[playlists,setFavoritePlaylists]);
  useEffect(()=>{if(route.page!=='favorites')setEditingFavorites(false);if(managerPage&&!playlistMode)location.hash='#/profile'},[route.page,managerPage,playlistMode]);
- useEffect(()=>{const handler=()=>{tabHistory.current.sync(location.hash);const next=parseRoute(location.hash);if(pendingLaunch.current&&(next.page!=='track'||next.id!==pendingLaunch.current.id))clearLaunch();setRoute(next);setShare(null);setPromotion(null)};window.addEventListener('hashchange',handler);return()=>window.removeEventListener('hashchange',handler)},[]);
+ useEffect(()=>{const handler=()=>{if(tabHistory.current.current!==location.hash)tabHistory.current.markCurrentDetail(!!edgeRoot.current?.querySelector('.ds-song-detail'));tabHistory.current.sync(location.hash);const next=parseRoute(location.hash);if(pendingLaunch.current&&(next.page!=='track'||next.id!==pendingLaunch.current.id))clearLaunch();setRoute(next);setShare(null);setPromotion(null)};window.addEventListener('hashchange',handler);return()=>window.removeEventListener('hashchange',handler)},[]);
  const cacheRef=useRef(cache);cacheRef.current=cache;
  const sharedSelection=route.page==='shared-playlist'?parseShareNavigation(route.id):null;
  const sharedTracks=sharedSelection?.kind==='playlist'?sharedSelection.trackIds??[]:[];
@@ -341,13 +341,13 @@ function AppContent({telegram,query,setQuery,restoreNavigation}:{restoreNavigati
  async function recover(){attempt++;try{const track=await recoverTrackMetadata(id,c.signal);if(!c.signal.aborted)remember([track])}catch(e){if(c.signal.aborted||attempt>=3)return;const wait=e instanceof Error&&'retryAfter' in e?Number(e.retryAfter):0;timer=window.setTimeout(()=>void recover(),Math.max(30000,Number.isFinite(wait)?wait:0))}}
  timer=window.setTimeout(()=>void recover(),15000);return()=>{clearTimeout(timer);c.abort()}
  },[selected?.providerTrackId,selected?.metadataUnavailable,remember]);
- function navigate(page:string,id='',authorId?:string){const next=page==='artist'?'#'+artistPath(id,authorId):'#/'+page+(id?'/'+encodeURIComponent(id):'');if(location.hash!==next){saveRouteScroll();backPreviews.current.capture(edgeRoot.current,location.hash||'#/home');clearLaunch();if(page==='track'&&isTrackId(id)&&(!original.active.current||!!cache[id]?.pairOperationId)){let audio:RemoteAudio|null=new RemoteAudio();try{audio.prepare()}catch{audio.dispose();audio=null}pendingLaunch.current={id,audio}}tabHistory.current.push(next);location.hash=next}setShare(null)}
+ function navigate(page:string,id='',authorId?:string){const next=page==='artist'?'#'+artistPath(id,authorId):'#/'+page+(id?'/'+encodeURIComponent(id):'');if(location.hash!==next){saveRouteScroll();backPreviews.current.capture(edgeRoot.current,location.hash||'#/home');clearLaunch();if(page==='track'&&isTrackId(id)&&(!original.active.current||!!cache[id]?.pairOperationId)){let audio:RemoteAudio|null=new RemoteAudio();try{audio.prepare()}catch{audio.dispose();audio=null}pendingLaunch.current={id,audio}}tabHistory.current.markCurrentDetail(!!edgeRoot.current?.querySelector('.ds-song-detail'));tabHistory.current.push(next);location.hash=next}setShare(null)}
  // Mount and focus the real input within the trusted click, before iOS loses user activation.
  function findSong(){flushSync(()=>{navigate('search');setRoute(parseRoute(location.hash))});focusSearch()}
  // The track route hosts both the player and the ordinary song details. A
- // player exit (including its initial loading state) always opens Search.
+ // player exit (including its initial loading state) skips consecutive players.
  function playerExit(){return ['track','player','prepare'].includes(parseRoute(location.hash).page)&&!edgeRoot.current?.querySelector('.ds-song-detail')}
- function back(){saveRouteScroll();clearLaunch();tabHistory.current.sync(location.hash);const next=playerExit()?tabHistory.current.backToSearch():tabHistory.current.back();if(location.hash!==next){selectionHaptic(telegram.mode==='mini');location.hash=next}}
+ function back(){saveRouteScroll();clearLaunch();tabHistory.current.sync(location.hash);const next=playerExit()?tabHistory.current.backFromPlayer():tabHistory.current.back();if(location.hash!==next){selectionHaptic(telegram.mode==='mini');location.hash=next}}
  function selectTab(page:string){const before=location.hash;saveRouteScroll();const next=tabHistory.current.select(page);if(next!==before){backPreviews.current.capture(edgeRoot.current,before||'#/home');clearLaunch();selectionHaptic(telegram.mode==='mini');if(next==='#/search'){flushSync(()=>{location.hash=next;setRoute(parseRoute(next));setShare(null)});focusSearch()}else{location.hash=next;setShare(null)}}else if(page==='search')focusSearch()}
  function profileTap(fromTab=false){if(!playlistMode){const next=registerProfileTap(profileTaps.current,Date.now());profileTaps.current=next;if(next.count===5){setPlaylistMode(true);try{sessionStorage.setItem('anyminus:playlist-mode','1')}catch{}profileTaps.current={count:0,startedAt:0}}}if(fromTab)selectTab('profile');else navigate('profile')}
  function hidePlaylists(){setPlaylistMode(false);profileTaps.current={count:0,startedAt:0};try{sessionStorage.removeItem('anyminus:playlist-mode')}catch{}navigate('profile')}

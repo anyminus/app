@@ -248,7 +248,7 @@ test('ready artist row retains confirmed timed lyrics after a partial catalog re
  await expectCompactReadyRow(row,'Verified song');
  await row.getByRole('button',{name:'Verified song',exact:true}).click();await expect(page.getByRole('button',{name:'Synthetic test line',exact:true})).toBeVisible({timeout:15000});
  const cachedLyrics=()=>page.evaluate(()=>{const t=JSON.parse(localStorage.getItem('anyminus:real-track-cache')||'{}')['101'];return [t?.pairOperationId,t?.lyricsFormat]});await expect.poll(cachedLyrics).toEqual([pair,'LRC']);
- await page.getByRole('button',{name:'Назад',exact:true}).click();await expect(page).toHaveURL(/#\/search$/);await page.evaluate(()=>{location.hash='#/artist/Test?author_id=42'});await expectCompactReadyRow(row,'Verified song');await expect.poll(cachedLyrics).toEqual([pair,'LRC']);await page.reload();await expectCompactReadyRow(row,'Verified song');await expect.poll(cachedLyrics).toEqual([pair,'LRC']);
+ await page.getByRole('button',{name:'Назад',exact:true}).click();await expect(page).toHaveURL(/#\/artist\/Test\?author_id=42$/);await expectCompactReadyRow(row,'Verified song');await expect.poll(cachedLyrics).toEqual([pair,'LRC']);await page.reload();await expectCompactReadyRow(row,'Verified song');await expect.poll(cachedLyrics).toEqual([pair,'LRC']);
 });
 
 test('unknown lyric capability opens the detail and verifies before any enqueue',async({page})=>{

@@ -743,14 +743,36 @@ test('only verified admin bypasses the Premium gate and uses native Story withou
 
 test('personal recording Story uses approved localized promotional copy without a URL and fits the native caption limit',()=>{const expected={"ru":"🎤 Твой голос. Твоя сцена!\n\nЛюбимые песни в караоке прямо в Telegram. Меняй тональность и темп, пой под синхронный текст, записывай видео и делись выступлениями.\n\nПопробуй и спой по-своему! 🎶","en":"🎤 Your voice. Your stage!\n\nSing your favorite songs right in Telegram. Adjust pitch and tempo, sing along with synced lyrics, record videos and share your performances.\n\nSing your way! 🎶","de":"🎤 Deine Stimme. Deine Bühne!\n\nSing deine Lieblingssongs in Telegram. Ändere Tonart und Tempo, sing mit synchronen Texten, nimm Videos auf und teile deine Auftritte.\n\nSing auf deine Art! 🎶","es":"🎤 Tu voz. ¡Tu escenario!\n\nCanta tus canciones favoritas en Telegram. Cambia el tono y el tempo, sigue la letra sincronizada, graba vídeos y comparte tus actuaciones.\n\n¡Canta a tu manera! 🎶","el":"🎤 Η φωνή σου. Η σκηνή σου!\n\nΤραγούδα τα αγαπημένα σου τραγούδια στο Telegram. Άλλαξε τόνο και ρυθμό, τραγούδα με συγχρονισμένους στίχους, γράψε βίντεο και μοιράσου τα.\n\nΤραγούδα όπως θες! 🎶"};for(const [language,caption] of Object.entries(expected)){assert.equal(recordingStoryCaption(language),caption);assert.ok(caption.length<=200);assert.doesNotMatch(caption,/https?:\/\/|t\.me\//i)}});
 
- test('player exit always resets Search and preserves unrelated non-playback tab routes',()=>{
-  for(const origin of ['#/home','#/search','#/favorites','#/history','#/artist/Test?author_id=42','#/collection/example','#/shared-playlist/example','#/playlists']){
-   const nav=createTabHistory(origin);nav.push('#/track/101');assert.equal(nav.backToSearch(),'#/search');assert.equal(nav.active,'search');assert.deepEqual(nav.snapshot(),{current:'#/search',active:'search',stack:['#/search']});
-   for(const tab of ['home','search','favorites','profile','playlists'])assert.notEqual(nav.select(tab),'#/track/101');
-  }
-  for(const path of ['#/track/101','#/player/101','#/prepare/101']){const nav=createTabHistory(path);assert.equal(nav.backToSearch(),'#/search')}
-  const nav=createTabHistory('#/profile');nav.push('#/history');nav.push('#/track/101');const restored=createTabHistory('#/track/101',nav.snapshot());assert.equal(restored.backToSearch(),'#/search');assert.equal(restored.select('profile'),'#/history');assert.equal(restored.back(),'#/profile');
- });
+test('player exit returns to the last non-player page and clears the whole player chain',()=>{
+ for(const origin of ['#/home','#/live','#/search','#/favorites','#/history','#/settings','#/artist/Test?author_id=42','#/collection/example','#/shared-playlist/example','#/karaoke-ready','#/karaoke-notifications','#/lyrics-notifications','#/playlists','#/playlist/example']){
+  const nav=createTabHistory(origin),active=nav.active;
+  for(const path of ['#/track/101','#/player/102','#/prepare/103','#/track/104'])nav.push(path);
+  assert.equal(nav.backFromPlayer(),origin);assert.equal(nav.active,active);
+  assert.equal(nav.snapshot().stack.at(-1),origin);assert.ok(nav.snapshot().stack.every(h=>!['track','player','prepare'].includes(parseRoute(h).page)));
+  if(active!=='home'){nav.select('home');assert.equal(nav.select(active),origin)}
+ }
+ for(const path of ['#/track/101','#/player/101','#/prepare/101'])assert.equal(createTabHistory(path).backFromPlayer(),'#/home');
+});
+test('player chain retains origin across bounded history, hash navigation, and restored snapshots',()=>{
+ const origin='#/artist/Test?author_id=42',nav=createTabHistory('#/search');
+ nav.push(origin);for(let i=101;i<181;i++)nav.sync('#/track/'+i);
+ assert.equal(nav.snapshot().stack.length,24);
+ const restored=createTabHistory('#/track/180',nav.snapshot());
+ assert.equal(restored.backFromPlayer(),origin);assert.equal(restored.back(),'#/search');
+ nav.sync('#/track/179');assert.equal(nav.backFromPlayer(),origin);
+ nav.push('#/track/201');nav.push('#/artist/Other?author_id=43');nav.push('#/track/202');nav.push('#/track/203');
+ assert.equal(nav.backFromPlayer(),'#/artist/Other?author_id=43');
+});
+test('ordinary song details remain independent pages and survive a restored player chain',()=>{
+ const origin='#/track/101',nav=createTabHistory('#/favorites');
+ nav.push(origin);nav.markCurrentDetail(true);
+ nav.push('#/track/102');nav.push('#/track/103');
+ const restored=createTabHistory('#/track/103',nav.snapshot());
+ assert.equal(restored.backFromPlayer(),origin);assert.equal(restored.back(),'#/favorites');
+ assert.equal(nav.back(),'#/track/102'); // ordinary Back remains single-step
+ nav.back();nav.markCurrentDetail(false);nav.push('#/track/104');
+ assert.equal(nav.backFromPlayer(),'#/favorites');
+});
 
 
 import {installAbortSignalCompat} from '../src/abortSignalCompat.mjs';

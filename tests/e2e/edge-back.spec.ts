@@ -15,9 +15,9 @@ test('edge swipe navigates back, short/vertical/interior gestures do not',async(
  await swipe(page,180);await expect(page.locator('html')).toHaveAttribute('data-edge-preview','true');await expect(page.locator('.ds-back-preview')).toHaveCount(0);await expect(page).toHaveURL(/#\/search/);await expect(page.getByRole('textbox',{name:'Поиск песни'})).toHaveValue('');await expect(page.locator('.track-row')).toHaveCount(0);
  await swipe(page,180);await expect(page).toHaveURL(/#\/search/);
 });
-test('edge swipe exits karaoke to Search regardless of origin',async({page})=>{
+test('edge swipe exits karaoke to its Home origin',async({page})=>{
  await mockApi(page);await page.setViewportSize({width:390,height:844});await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
- await swipe(page,180,0,12,'.karaoke-screen');await expect(page).toHaveURL(/#\/search$/);await expect(page.getByRole('textbox',{name:'Поиск песни'})).toHaveValue('');
+ await swipe(page,180,0,12,'.karaoke-screen');await expect(page).toHaveURL(/#\/home$/);await expect(page.getByRole('button',{name:'Найти песню'})).toBeVisible();
 });
 
 async function nativeVisible(page:Page){return page.evaluate(()=>Reflect.get(window,'__testNativeBack').visible as boolean)}
@@ -30,7 +30,7 @@ test('Telegram native back follows the existing tab stack and restores close at 
  await page.getByRole('navigation').getByRole('button',{name:'Главная',exact:true}).click();await page.getByRole('button',{name:'Test song one',exact:true}).click();
  await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();await expect.poll(()=>nativeVisible(page)).toBe(true);await expect(page.getByRole('button',{name:'Назад',exact:true})).toHaveCount(0);
  await page.getByRole('button',{name:'Поделиться песней',exact:true}).click();await expect(page.getByRole('dialog',{name:'Поделиться песней'})).toBeVisible();await pressNativeBack(page);await expect(page.getByRole('dialog')).toHaveCount(0);await expect(page).toHaveURL(/#\/track\/101/);
- await pressNativeBack(page);await expect(page).toHaveURL(/#\/search$/);await expect(page.getByRole('textbox',{name:'Поиск песни'})).toHaveValue('');await expect.poll(()=>nativeVisible(page)).toBe(false);
+ await pressNativeBack(page);await expect(page).toHaveURL(/#\/home$/);await expect(page.getByRole('button',{name:'Найти песню'})).toBeVisible();await expect.poll(()=>nativeVisible(page)).toBe(false);
 });
 for(const sdk of ['legacy','throws'] as const)test('Telegram never shows an in-page back arrow when native SDK is '+sdk,async({page})=>{
  await mockApi(page,'accepted',false,undefined,sdk);await page.goto('/#/lyrics-notifications');
@@ -76,7 +76,23 @@ test('long previous list remains visible during the edge gesture',async({page})=
  await expect(page).toHaveURL(/#\/search$/);await expect(preview).toHaveCount(0);await expect(page.getByRole('textbox',{name:'Поиск песни'})).toHaveValue('');
 });
 
- test('browser player Back on a cold song link always opens empty Search',async({page})=>{
+ test('browser player Back on a cold song link falls back to Home',async({page})=>{
   await mockApi(page);await page.goto('/#/track/101');await expect(page.getByRole('region',{name:'Плеер караоке'})).toBeVisible();
-  await page.getByRole('button',{name:'Назад',exact:true}).click();await expect(page).toHaveURL(/#\/search$/);await expect(page.getByRole('textbox',{name:'Поиск песни'})).toHaveValue('');await expect(page.getByRole('navigation').getByRole('button',{name:'Поиск',exact:true})).toHaveAttribute('aria-current','page');
+  await page.getByRole('button',{name:'Назад',exact:true}).click();await expect(page).toHaveURL(/#\/home$/);await expect(page.getByRole('button',{name:'Найти песню'})).toBeVisible();await expect(page.getByRole('navigation').getByRole('button',{name:'Главная',exact:true})).toHaveAttribute('aria-current','page');
  });
+
+
+for(const method of ['arrow','swipe'] as const)test('player chain returns to its artist origin via '+method,async({page})=>{
+ await mockApi(page,'guest',true);await page.setViewportSize({width:390,height:844});await page.goto('/#/artist/Test%20artist?author_id=42');
+ await expect(page.getByRole('heading',{name:'Test artist',exact:true})).toBeVisible();
+ for(const id of ['101','102','103','101']){
+  await page.evaluate(id=>{location.hash='#/track/'+id},id);
+  await expect(page.getByRole('region',{name:'Плеер караоке'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:id==='101'?'Test song one':id==='102'?'Test song two':'Test song three',exact:true})).toBeVisible();
+ }
+ if(method==='arrow')await page.getByRole('button',{name:'Назад',exact:true}).click();else await swipe(page,180,0,12,'.karaoke-screen');
+ await expect(page).toHaveURL(/#\/artist\/Test%20artist\?author_id=42$/);
+ await expect(page.getByRole('heading',{name:'Test artist',exact:true})).toBeVisible();
+ await expect(page.getByRole('region',{name:'Плеер караоке'})).toHaveCount(0);
+ await page.getByRole('button',{name:'Назад',exact:true}).click();await expect(page).toHaveURL(/#\/home$/);
+});
