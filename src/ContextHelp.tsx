@@ -72,11 +72,11 @@ const help={
   },
   "echo": {
     "title": "Эхо",
-    "body": "Добавляет затухающие повторы голоса. Для звучания в стиле караоке-бара начните с 35% (по умолчанию), уменьшите до 20–30%, если слова теряют чёткость. Это шкала AnyMinus, а не стандарт микшерного пульта."
+    "body": "Добавляет затухающие повторы голоса."
   },
   "reverb": {
     "title": "Реверберация",
-    "body": "Добавляет ощущение помещения. Для звучания в стиле караоке-бара начните с 40% (по умолчанию), для более сухого голоса попробуйте 20–30%. Значения относятся к шкале AnyMinus."
+    "body": "Добавляет ощущение пространства, как при пении в зале."
   },
   "monitor": {
     "title": "Vocal Monitoring",
@@ -96,7 +96,7 @@ const help={
   },
   "latency": {
     "title": "Smart Latency",
-    "body": "Три коротких сигнала перед записью помогают измерить задержку. Не пойте во время измерения. С наушниками используйте обычную компенсацию."
+    "body": "Перед записью аудиотракт прогревается, затем звучат два контрольных сигнала. При необходимости измерение повторится. Не пойте до окончания проверки."
   },
   "smart": {
     "title": "Smart Vocal Mix",
@@ -135,4 +135,12 @@ export function ContextHelp({topic,label,quiet=false}:{topic:HelpTopic;label?:st
  },[open]);
  const host=button.current?.closest('.karaoke-screen')??button.current?.closest('.app')??document.body;
  return <><button ref={button} type="button" className={quiet?"context-help-quiet":label===undefined?"context-help-button":"context-help-label"} aria-label={trUi('Справка: ')+(topic==='video'?trUi('Видеокараоке'):title)} aria-haspopup="dialog" aria-expanded={open} onClick={e=>{e.preventDefault();e.stopPropagation();setOpen(true)}}>{quiet?<CircleHelp aria-hidden="true" size={13}/>:label===undefined?<CircleHelp aria-hidden="true" size={16}/>:label}</button>{open&&createPortal(<NativeDialog dialogRef={dialog} className="context-help-dialog help-bubble" tabIndex={-1} label={title} onDismiss={()=>setOpen(false)}><div className="help-bubble-tail" aria-hidden="true"/><div className="context-help-content help-bubble-body"><header><strong>{keepUiWords(title)}</strong><IconButton className="context-help-close" label={trUi('Закрыть подсказку')} onClick={()=>setOpen(false)}><X size={20} aria-hidden="true"/></IconButton></header><p>{keepUiWords(trUi(item.body))}</p>{topic==='hifi'&&<dl className="help-mode-list">{audioModes.map(([name,description])=><div key={name}><dt>{keepUiWords(trUi(name))}</dt><dd>{keepUiWords(trUi(description))}</dd></div>)}</dl>}<Button variant="secondary" className="context-help-ok" onClick={()=>setOpen(false)}>{trUi('Понятно')}</Button></div></NativeDialog>,host)}</>;
+}
+
+/** Visible, localized copy for recording settings; the existing detailed help remains available. */
+export function SettingDescription({topic,id}:{topic:HelpTopic;id?:string}){
+ return <span id={id} className="audio-setting-description">{keepUiWords(trUi(help[topic].body))}</span>;
+}
+export function InlineSettingHelp({topic,label,descriptionId}:{topic:HelpTopic;label:string;descriptionId?:string}){
+ return <span className="audio-setting-copy"><ContextHelp topic={topic} label={label}/><SettingDescription topic={topic} id={descriptionId}/></span>;
 }

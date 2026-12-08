@@ -61,9 +61,9 @@ test('native Back offers once after the global reset even with old display and c
  expect(Math.abs(picture.x-add.x)).toBeLessThanOrEqual(1);
  expect(Math.abs(picture.width-picture.height)).toBeLessThanOrEqual(1);
  await sheet.getByRole('button',{name:'Позже',exact:true}).click();await expect(sheet).toHaveCount(0);
- await expect(page).toHaveURL(/#\/search$/);await page.getByRole('navigation').getByRole('button',{name:'Главная',exact:true}).click();
+ await expect(page).toHaveURL(/#\/home$/);
  await song.click();await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:15000});
- await page.evaluate(()=>Reflect.get(window,'__testNativeBack').press());await expect(page).toHaveURL(/#\/search$/);await expect(sheet).toHaveCount(0);
+ await page.evaluate(()=>Reflect.get(window,'__testNativeBack').press());await expect(page).toHaveURL(/#\/home$/);await expect(sheet).toHaveCount(0);
  expect(await page.evaluate(()=>localStorage.getItem('anyminus:home-shortcut-offer-v5'))).toBe('1');
 });
 test('confirmed installation suppresses automatic prompts even if later status is unknown',async({page})=>{

@@ -2,7 +2,7 @@ import {HomeCatalogEnd} from '../src/HomeCatalogEnd';
 import {keepTitleWords} from '../src/titleTypography.mjs';
 import {useLayoutEffect,useRef,useState} from 'react';
 import {SongEndPanel} from '../src/SongEndPanel';
-import {ContextHelp} from '../src/ContextHelp';
+import {ContextHelp,InlineSettingHelp} from '../src/ContextHelp';
 import {AvatarCropEditor} from '../src/AvatarCropEditor';
 import {ProfileIdentityEditor} from '../src/ProfileIdentityEditor';
 import {ProfilePrivacyNotice} from '../src/ProfilePrivacyNotice';
@@ -151,3 +151,7 @@ function SwipeDismissExamples(){
 }
 export const SwipeDismiss:StoryObj<typeof meta>={args:{title:'Swipe to dismiss',children:<SwipeDismissExamples/>}};
 export const SwipeDismissLight:StoryObj<typeof meta>={...SwipeDismiss,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};
+
+function RecordingSoundDescriptionsExample(){const [smart,setSmart]=useState(true);return <div id="video-sync-settings" className="audio-settings-v2"><SettingsDisclosure title="Автоматическая обработка" initiallyOpen className="audio-disclosure"><section className="audio-settings-group"><div className="audio-setting-item audio-smart"><div className="audio-toggle-row"><InlineSettingHelp topic="smart" label="Автоматический баланс вокала" descriptionId="story-smart-description"/><Switch aria-label="Автоматический баланс вокала" aria-describedby="story-smart-description" checked={smart} onChange={e=>setSmart(e.target.checked)}/></div></div><div className="audio-setting-item audio-master"><div className="audio-toggle-row"><InlineSettingHelp topic="master" label="Автоматический мастеринг видео" descriptionId="story-master-description"/><Switch aria-label="Автоматический мастеринг видео" aria-describedby="story-master-description" disabled/></div></div></section></SettingsDisclosure></div>}
+export const RecordingSoundDescriptions:StoryObj<typeof meta>={args:{title:'Настройки звука',children:<RecordingSoundDescriptionsExample/>}};
+export const RecordingSoundDescriptionsLight:StoryObj<typeof meta>={...RecordingSoundDescriptions,decorators:[Story=><div className="app light" style={{width:320,minHeight:0,padding:12}}><Story/></div>]};

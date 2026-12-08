@@ -27,11 +27,39 @@ export function detectProbe(samples,reference,offset,maxLag){
  for(let j=0;j<scores.length;j++)if(Math.abs(j-bestLag)>reference.length/4)second=Math.max(second,scores[j]);
  return best>=.38&&best>=second*1.18?{lag:bestLag,confidence:best}:null;
 }
-export function estimateLatency(samples,references,offsets,rate){
- if(references.length!==3||offsets.length!==3)return null;
+export function analyzeLatency(samples,references,offsets,rate){
+ if(references.length!==3||offsets.length!==3)return {reading:null,details:{status:'rejected',reason:'invalid-plan',hits:[],spreadMs:null}};
  const maxLag=Math.floor(rate*2),hits=offsets.map((offset,i)=>detectProbe(samples,references[i],offset,maxLag));
- if(hits.some(h=>!h))return null;
- const lags=hits.map(h=>h.lag);
- if((Math.max(...lags)-Math.min(...lags))*1000/rate>25)return null;
- return {ms:Math.round(lags.reduce((sum,lag)=>sum+lag,0)*1000/(3*rate)),confidence:Math.min(...hits.map(h=>h.confidence))};
+ const reportHits=hits.map(h=>h?{lagMs:h.lag*1000/rate,confidence:h.confidence}:null);
+ if(hits.some(h=>!h))return {reading:null,details:{status:'rejected',reason:'missing-or-ambiguous-signal',hits:reportHits,spreadMs:null}};
+ const lags=hits.map(h=>h.lag),spreadMs=(Math.max(...lags)-Math.min(...lags))*1000/rate;
+ if(spreadMs>25)return {reading:null,details:{status:'rejected',reason:'inconsistent-signal-delays',hits:reportHits,spreadMs}};
+ return {reading:{ms:Math.round(lags.reduce((sum,lag)=>sum+lag,0)*1000/(3*rate)),confidence:Math.min(...hits.map(h=>h.confidence))},details:{status:'measured',reason:null,hits:reportHits,spreadMs}};
+}
+export function estimateLatency(samples,references,offsets,rate){return analyzeLatency(samples,references,offsets,rate).reading;}
+
+// Verified pair (2026-12-08). The original triple remains available for
+// historical laboratory comparisons; production uses this isolated pair.
+// The same chirp is repeated only AFTER the complete preceding search window.
+export const verifiedWarmupMs=2000;
+export const verifiedPairToleranceMs=10;
+export const speakerProbeRangeMs=600;
+export const extendedProbeRangeMs=2000;
+export function verifiedPairPlan(rate,maxLagMs=speakerProbeRangeMs){
+ if(!Number.isFinite(rate)||rate<=0||![speakerProbeRangeMs,extendedProbeRangeMs].includes(maxLagMs))throw Error('invalid verified probe plan');
+ const reference=probeSamples(rate,0),references=[reference,reference];
+ const maxLag=Math.floor(rate*maxLagMs/1000);
+ // Stage 2 used 900 ms onset spacing / 600 ms search. Extend the
+ // onset spacing for long routes, retaining at least 130 ms guard time.
+ const spacing=Math.max(Math.round(rate*.9),maxLag+reference.length+Math.ceil(rate*.13));
+ const offsets=[Math.round(rate*.15),Math.round(rate*.15)+spacing];
+ return {references,offsets,maxLag,count:offsets[1]+maxLag+reference.length+32,spacingMs:spacing*1000/rate,maxLagMs};
+}
+export function analyzeVerifiedPair(samples,plan,rate){
+ const hits=plan.offsets.map((offset,i)=>detectProbe(samples,plan.references[i],offset,plan.maxLag));
+ const reportHits=hits.map(h=>h?{lagMs:h.lag*1000/rate,confidence:h.confidence}:null);
+ if(hits.length!==2||hits.some(h=>!h))return {reading:null,details:{status:'rejected',reason:'missing-or-ambiguous-signal',hits:reportHits,spreadMs:null}};
+ const a=hits[0],b=hits[1],spreadMs=Math.abs(a.lag-b.lag)*1000/rate;
+ if(spreadMs>verifiedPairToleranceMs)return {reading:null,details:{status:'rejected',reason:'inconsistent-signal-delays',hits:reportHits,spreadMs}};
+ return {reading:{ms:Math.round((a.lag+b.lag)*500/rate),confidence:Math.min(a.confidence,b.confidence)},details:{status:'measured',reason:null,hits:reportHits,spreadMs}};
 }
