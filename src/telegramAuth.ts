@@ -5,7 +5,7 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {api} from './catalog';
 import {noteMiniLifecycle} from './routeDiagnostics';
 import {base64url,telegramSubject,readDevice,saveDevice,deleteDevice,deviceProof,type DeviceMode,type DeviceSession} from './telegramDevice';
-type WebApp={initData?:string;platform?:string;isActive?:boolean;ready?:()=>void;expand?:()=>void;disableVerticalSwipes?:()=>void;requestFullscreen?:()=>void;isVersionAtLeast?:(version:string)=>boolean;isFullscreen?:boolean;safeAreaInset?:{top?:number;bottom?:number};contentSafeAreaInset?:{top?:number;bottom?:number};onEvent?:(name:string,callback:(payload?:{error?:string})=>void)=>void;offEvent?:(name:string,callback:(payload?:{error?:string})=>void)=>void;openTelegramLink?:(url:string)=>void};
+type WebApp={initData?:string;platform?:string;isActive?:boolean;ready?:()=>void;expand?:()=>void;disableVerticalSwipes?:()=>void;requestFullscreen?:()=>void;exitFullscreen?:()=>void;isVersionAtLeast?:(version:string)=>boolean;isFullscreen?:boolean;safeAreaInset?:{top?:number;bottom?:number};contentSafeAreaInset?:{top?:number;bottom?:number};onEvent?:(name:string,callback:(payload?:{error?:string})=>void)=>void;offEvent?:(name:string,callback:(payload?:{error?:string})=>void)=>void;openTelegramLink?:(url:string)=>void};
 type TelegramWindow=Window & {Telegram?:{WebApp?:WebApp}};
 type Session={token:string;expires:number;name:string;photoUrl?:string};
 function safeProfilePhoto(value:unknown):string|undefined{if(typeof value!=='string'||value.length>2048)return;try{const u=new URL(value);if(u.protocol==='https:'&&!u.username&&!u.password&&!u.hash)return u.href}catch{}}
@@ -20,14 +20,36 @@ function routeMiniLaunch(data:string){
  const start=new URLSearchParams(data).get('start_param')||launchStartParam;
  const path=miniAppStartPath(start);if(path)location.hash='#'+path;
 }
-// Normalize the bot profile and menu-button launch modes.
-function expandMiniApp(){
- const app=webApp();if(!app)return;
+// Native platform is a presentation hint, not an authorization signal. Keep
+// the last known value through transient SDK gaps and SPA hash navigation.
+const launchPlatform=(new URLSearchParams(location.hash.slice(1)).get('tgWebAppPlatform')??new URLSearchParams(location.search).get('tgWebAppPlatform')??'').toLowerCase();
+let lastWindowPlatform=launchPlatform==='unknown'?'':launchPlatform,windowPolicyPlatform='',desktopWindowInitialized=false;
+function miniWindowPlatform(app=webApp()){
+ const platform=app?.platform?.toLowerCase();
+ if(platform&&platform!=='unknown')lastWindowPlatform=platform;
+ return lastWindowPlatform;
+}
+function isDesktopPlatform(platform:string){return platform==='tdesktop'||platform==='macos'}
+// Normalize the bot profile and menu-button launch modes. A desktop window
+// is normalized once per document; user-initiated fullscreen changes remain
+// native and are not undone by the activation/recovery path.
+function expandMiniApp():boolean{
+ const app=webApp();if(!app)return false;
+ const platform=miniWindowPlatform(app);
+ if(!platform)return false; // do not expand an unclassified native window
+ windowPolicyPlatform=platform;
+ if(isDesktopPlatform(platform)){
+  if(desktopWindowInitialized||typeof app.isFullscreen!=='boolean'||app.isActive===false||document.hidden)return false;
+  desktopWindowInitialized=true;
+  try{if(app.isFullscreen&&app.isVersionAtLeast?.('8.0')!==false)app.exitFullscreen?.()}catch{/* keep native mode if unsupported */}
+  return true;
+ }
  // Reserve content-area vertical gestures for scrolling and player controls.
  // Telegram still owns its native header and explicit minimize/close controls.
  try{if(app.isVersionAtLeast?.('7.7')!==false)app.disableVerticalSwipes?.()}catch{/* older clients retain native gestures */}
  try{app.expand?.()}catch{/* native client may already be expanded */}
  try{if(!app.isFullscreen&&app.requestFullscreen&&app.isVersionAtLeast?.('8.0')!==false)app.requestFullscreen()}catch{/* older clients retain their maximum expanded sheet */}
+ return false;
 }
  type Mode='checking'|'mini'|'browser';
  // The launch context only controls presentation. Permissions always require server verification.
@@ -360,7 +382,7 @@ export function useTelegramAuth(){
 
   };
   const viewportChanged=()=>syncViewport();
-  const fullscreenChanged=()=>syncViewport(!document.hidden&&webApp()?.isActive!==false&&Date.now()>=restoringUntil);
+  const fullscreenChanged=()=>syncViewport(!document.hidden&&webApp()?.isActive!==false&&(isDesktopPlatform(miniWindowPlatform())||Date.now()>=restoringUntil));
   const fullscreenFailed=(payload?:{error?:string})=>syncViewport(payload?.error==='UNSUPPORTED');
   const recoverMini=async(force=false)=>{
    if(cancelled||resolved!=='mini'||miniTask||document.hidden)return;
@@ -412,7 +434,7 @@ export function useTelegramAuth(){
    }
    resolved='mini';setMode('mini');forgetBrowserSession();bindBridge();
    if(changed){routeMiniLaunch(miniInitData());try{webApp()?.ready?.()}catch{}noteMiniLifecycle('mini-detected')}
-   expandMiniApp();syncViewport();window.dispatchEvent(new Event('languagechange'));
+   const desktopStartup=expandMiniApp();syncViewport(desktopStartup);window.dispatchEvent(new Event('languagechange'));
    void recoverMini(changed);
   }
   function resolveMode(){
@@ -429,8 +451,10 @@ export function useTelegramAuth(){
    bindBridge();
    if(resolved!=='mini'&&miniLaunch()){enterMini();return}
    if(resolved!=='mini')return;
-   if(retryFullscreen&&webApp()?.isActive!==false&&(viewportSnapshot??readViewportSnapshot())?.full&&webApp()?.isFullscreen===false)expandMiniApp();
-   syncViewport();window.dispatchEvent(new Event('anyminus:telegram-resume'));window.dispatchEvent(new Event('languagechange'));void recoverMini();
+   const app=webApp(),platform=miniWindowPlatform(app);
+   const applyWindowPolicy=isDesktopPlatform(platform)||(!!platform&&platform!==windowPolicyPlatform)||(retryFullscreen&&app?.isActive!==false&&(viewportSnapshot??readViewportSnapshot())?.full&&app?.isFullscreen===false);
+   const desktopStartup=applyWindowPolicy?expandMiniApp():false;
+   syncViewport(desktopStartup);window.dispatchEvent(new Event('anyminus:telegram-resume'));window.dispatchEvent(new Event('languagechange'));void recoverMini();
   }
   function deactivated(){if(resolved==='mini'){restoringUntil=Infinity;window.dispatchEvent(new Event('anyminus:telegram-deactivated'))}}
   function activated(){wake(true)}
@@ -438,7 +462,7 @@ export function useTelegramAuth(){
    if(cancelled||document.hidden||(!force&&webApp()?.isActive===false))return;
    const now=Date.now();if(!force&&now-lastWake<150)return;lastWake=now;
    if(!webApp())void loadSdk().then(()=>resync(),()=>resync());
-   if(resolved==='mini'){restoringUntil=Date.now()+1500;expandMiniApp();noteMiniLifecycle('activated')}
+   if(resolved==='mini'){restoringUntil=Date.now()+1500;if(!isDesktopPlatform(miniWindowPlatform()))expandMiniApp();noteMiniLifecycle('activated')}
    resync();
    // A native activation can precede the updated SDK object and safe-area
    // values. Re-read twice, without polling or reloading the application.
