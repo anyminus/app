@@ -8,7 +8,7 @@ test('isolated docs and architecture changes select only relevant checks',()=>{
  assert.equal(classify(['scripts/build-architecture.mjs','tests/e2e/architecture.spec.ts']),'architecture');
 });
 test('mixed, shared, release and unknown changes always retain full checks',()=>{
- for(const path of ['src/App.tsx','package.json','package-lock.json','public/icons/logo-v1.2.svg','.github/workflows/pages.yml','scripts/ci-scope.mjs','docs/releases/v0.8.5.md','stories/DesignSystem.stories.tsx','tests/visual/matrix.spec.ts','unknown'])assert.equal(classify(['public/architecture/index.html',path]),'full',path);
+ for(const path of ['src/App.tsx','package.json','package-lock.json','vite.config.ts','public/icons/logo-v1.2.svg','.github/workflows/pages.yml','scripts/ci-scope.mjs','docs/releases/v0.8.5.md','stories/DesignSystem.stories.tsx','tests/visual/matrix.spec.ts','unknown'])assert.equal(classify(['public/architecture/index.html',path]),'full',path);
 });
 
 test('explicit architecture publication cannot publish a release or approve a baseline',()=>{
@@ -103,4 +103,14 @@ test('demo-only publication is isolated and conflicting inputs fail',()=>{
  assert.throws(()=>select({...env,PANEL_ONLY:'true'}),/Conflicting/);
  assert.throws(()=>select({...env,PUBLISH_RELEASE:'true'}),/Conflicting/);
  assert.equal(select({GITHUB_EVENT_NAME:'workflow_run',GITHUB_REF:'refs/heads/main',DEMO_TRIGGER:'true'}).mode,'demo');
+});
+
+test('module workers retain code splitting required by the AAC encoder',()=>{
+ const config=readFileSync(new URL('../vite.config.ts',import.meta.url),'utf8');
+ assert.match(config,/worker\s*:\s*\{\s*format\s*:\s*['"]es['"]/);
+ for(const path of ['storyCompression.ts','smartMastering.ts','faceMask.ts','NativeMix.ts']){
+  const source=readFileSync(new URL('../src/'+path,import.meta.url),'utf8');
+  assert.match(source,/new Worker\(new URL\([^\n]+?,\s*import\.meta\.url\),\s*\{type:\s*['"]module['"]\}\)/,path);
+ }
+ assert.equal(classify(['vite.config.ts']),'full');
 });

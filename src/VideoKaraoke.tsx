@@ -1,11 +1,11 @@
 import {keepUiWords} from './titleTypography.mjs';
-import {IconButton,Switch,Slider,CaptureAction,RecordingBadge,DialogHeading,SettingsDisclosure,SocialPublishActions,NativeDialog,type SocialPlatform} from './design-system';
+import {BottomSheet,Button,IconButton,Switch,Slider,CaptureAction,RecordingBadge,DialogHeading,SettingsDisclosure,SocialPublishActions,NativeDialog,type SocialPlatform} from './design-system';
 import {ContextHelp,InlineSettingHelp,SettingDescription} from './ContextHelp';
 import {RecordingResultScreen} from './RecordingResultScreen';
 import {api,origin} from './catalog';
 import {nativeShareClient,normalizePreparedShare,supportsPreparedShare} from './shareReferral.mjs';
 import {prepareStoryFile} from './storyCompression';
-import {nativeRecordingStorySupported,normalizeRecordingStory,recordingStoryAllowed,requestRecordingStory,storyMaxBytes} from './recordingStory.mjs';
+import {desktopRecordingClient,nativeRecordingDownloadSupported,normalizeRecordingDownload,nativeRecordingStorySupported,normalizeRecordingStory,recordingStoryAllowed,requestRecordingStory,storyMaxBytes} from './recordingStory.mjs';
 import {getLanguage} from './i18n.mjs';
 import {VideoResultInvite} from './AppShareSheet';
 import {RecordingPresetShare} from './RecordingPreset';
@@ -87,9 +87,10 @@ function basicSupport(){
 }
 // Android Chromium generally prefers WebM; Safari can use MP4. A positive
 // isTypeSupported does not guarantee available hardware/resources at start().
-function startRecorder(stream:MediaStream,overlay:boolean,profile:CaptureProfile){
+function desktopRecording(mode:Props['telegramMode']){return mode==='mini'&&!appleMobile()&&desktopRecordingClient(nativeShareClient(),navigator.platform,navigator.userAgent)}
+function startRecorder(stream:MediaStream,overlay:boolean,profile:CaptureProfile,desktop:boolean){
  let last:unknown;
- for(const mimeType of (appleMobile()?mp4:[...(overlay||/Android/i.test(navigator.userAgent)?[...webm,...mp4]:[...mp4,...webm]),''])){
+ for(const mimeType of (appleMobile()?mp4:[...(!desktop&&(overlay||/Android/i.test(navigator.userAgent))?[...webm,...mp4]:[...mp4,...webm]),''])){
   try{
    if(mimeType&&typeof MediaRecorder.isTypeSupported==='function'&&!MediaRecorder.isTypeSupported(mimeType))continue;
    const recorder=new MediaRecorder(stream,{...(mimeType?{mimeType}:{}),videoBitsPerSecond:profile.bitrate,audioBitsPerSecond:256000});
@@ -201,7 +202,7 @@ export function VideoKaraoke(props:Props){
   }catch{if(!valid())return;setDualRejected(true);detachSecondary();if(!primary||primary.readyState!=='live'||primary.muted)await recoverPrimary(stream,value,valid);if(valid()&&!finalizing.current)setError(trUi('Две камеры одновременно недоступны на этом устройстве.'));}
   finally{if(camera.current===stream){changingCamera.current=false;setCameraChanging(false);}}
  }
- const [sharing,setSharing]=useState(false),[shareHint,setShareHint]=useState(''),[socialTarget,setSocialTarget]=useState<SocialPlatform|null>(null);const shareBusy=useRef(false),shareAttempt=useRef(0),videoShareAbort=useRef<AbortController|null>(null);const [videoShareBusy,setVideoShareBusy]=useState(false);
+ const [sharing,setSharing]=useState(false),[shareHint,setShareHint]=useState(''),[socialTarget,setSocialTarget]=useState<SocialPlatform|null>(null);const shareBusy=useRef(false),shareAttempt=useRef(0),videoShareAbort=useRef<AbortController|null>(null);const [videoShareBusy,setVideoShareBusy]=useState(false),[downloadBusy,setDownloadBusy]=useState(false),[downloadConsent,setDownloadConsent]=useState<File|null>(null);
  const [resultAdminToken,setResultAdminToken]=useState<string|null>(null),[adminResultOpen,setAdminResultOpen]=useState(false),[storyBusy,setStoryBusy]=useState(false);const storyAbort=useRef<AbortController|null>(null);const storyCache=useRef<{file:File;token:string;media?:{url:string;expiresAt:number};link?:string;readyFile?:File}|null>(null);const [storyProgress,setStoryProgress]=useState<number|null>(null),[storyStage,setStoryStage]=useState(''),[storyHint,setStoryHint]=useState('');
  const resultAdmin=!!props.accountToken&&resultAdminToken===props.accountToken;
  const storyAccount=useRef({token:props.accountToken,admin:resultAdmin});storyAccount.current={token:props.accountToken,admin:resultAdmin};
@@ -235,7 +236,7 @@ export function VideoKaraoke(props:Props){
  function release(){if(mounted.current)setVocalMonitor(false);clearTimeout(tailTimer.current);tailTimer.current=undefined;clockHistory.current=[];recordDelay.current=0;releaseCanvas();const hadMix=!!mix.current;mix.current?.close();mix.current=null;const stream=camera.current;camera.current=null;videoOnlyPreview.current=null;secondaryCamera.current?.getTracks().forEach(t=>t.stop());secondaryCamera.current=null;attachVideo(pipPreview.current,null);changingCamera.current=false;if(mounted.current){setPipOn(false);setCameraChanging(false);}if(preview.current)preview.current.srcObject=null;stream?.getTracks().forEach(t=>t.stop());const audio=latest.current.audio.current;if(audio)audio.restorePlaybackSession();else playbackSession();if((hadMix||stream)&&appleMobile())audio?.resetMediaOutput();}
  function closeViewer(){previewResult.current?.pause();setViewOpen(false);}
  useEffect(()=>{if(!viewOpen)return;const dialog=viewer.current;if(!dialog)return;dialog.showModal();return()=>{previewResult.current?.pause();if(dialog.open)dialog.close();viewButton.current?.focus();};},[viewOpen]);
- function clearResult(){takeReport.current=null;lastSmartReading.current=null;videoShareAbort.current?.abort();videoShareAbort.current=null;setVideoShareBusy(false);storyAbort.current?.abort();storyAbort.current=null;storyCache.current=null;setStoryBusy(false);setStoryProgress(null);setStoryStage('');setStoryHint('');setAdminResultOpen(false);releaseMediaElement(previewResult.current);releaseMediaElement(resultThumb.current);clearStems();masterAbort.current?.abort();masterAbort.current=null;setMasterProgress(null);setMasterStats(null);setMasterMessage('');closeViewer();shareAttempt.current++;shareBusy.current=false;setSharing(false);setShareHint('');setSocialTarget(null);if(url.current)URL.revokeObjectURL(url.current);url.current='';setResult(null);}
+ function clearResult(){takeReport.current=null;lastSmartReading.current=null;videoShareAbort.current?.abort();videoShareAbort.current=null;setVideoShareBusy(false);setDownloadBusy(false);setDownloadConsent(null);storyAbort.current?.abort();storyAbort.current=null;storyCache.current=null;setStoryBusy(false);setStoryProgress(null);setStoryStage('');setStoryHint('');setAdminResultOpen(false);releaseMediaElement(previewResult.current);releaseMediaElement(resultThumb.current);clearStems();masterAbort.current?.abort();masterAbort.current=null;setMasterProgress(null);setMasterStats(null);setMasterMessage('');closeViewer();shareAttempt.current++;shareBusy.current=false;setSharing(false);setShareHint('');setSocialTarget(null);if(url.current)URL.revokeObjectURL(url.current);url.current='';setResult(null);}
  function complete(r:MediaRecorder,timedOut=false){
   if(recorder.current!==r)return;
   clearTimeout(finishTimer.current);clearTimeout(tailTimer.current);tailTimer.current=undefined;finishTimer.current=undefined;finalizing.current=false;recorder.current=null;
@@ -349,7 +350,7 @@ export function VideoKaraoke(props:Props){
     for(const track of videoTracks)track.addEventListener('ended',()=>{if(mounted.current&&recorder.current?.state==='recording')finish(trUi('Видеопоток с текстом прерван.'));},{once:true});
    }
    const stream=new MediaStream([...videoTracks,...prepared.stream.getAudioTracks()]);
-   let r:MediaRecorder;try{r=startRecorder(stream,true,profile.current);}catch(e){if(apple){cancel();setUnsupported(true);setError(trUi('На этом iPhone/iPad не удалось запустить запись MP4. Видеокараоке недоступно в текущем браузере.'));return;}throw e;}recordingStartedAt.current=performance.now();recorder.current=r;
+   let r:MediaRecorder;try{r=startRecorder(stream,true,profile.current,desktopRecording(props.telegramMode));}catch(e){if(apple){cancel();setUnsupported(true);setError(trUi('На этом iPhone/iPad не удалось запустить запись MP4. Видеокараоке недоступно в текущем браузере.'));return;}throw e;}recordingStartedAt.current=performance.now();recorder.current=r;
    noteTake('recorder-start',{mimeType:r.mimeType,audioBitsPerSecond:r.audioBitsPerSecond,videoBitsPerSecond:r.videoBitsPerSecond,canvasSize:fixedCanvas.current??null,captureProfile:{...profile.current},snapshot:recordingSnapshot()});
    try{stemTake.current=startStemCapture(prepared.musicStream,prepared.voiceStream,apple);noteTake('stem-recorders',stemTake.current.metadata.map(item=>item?{kind:item.kind,mimeType:item.mimeType,audioBitsPerSecond:item.audioBitsPerSecond,offsetFromVideoStartMs:Math.round(item.startedAt-(recordingStartedAt.current??item.startedAt))}:null))}catch{noteTake('stem-recorders',null)/* Video remains available even if audio-only encoding fails. */}
    r.ondataavailable=e=>{if(recorder.current===r&&e.data.size){chunks.current.push(e.data);bytes.current+=e.data.size;if(bytes.current>=180*1024*1024&&r.state==='recording')finish(trUi('Достигнут предел размера записи.'));}};
@@ -364,23 +365,56 @@ export function VideoKaraoke(props:Props){
   for(const media of [previewResult.current,resultThumb.current,...Object.values(stemPlayers.current)])if(media){media.pause();media.preload='none';media.load();}
   if(appleMobile()||props.telegramMode==='mini')latest.current.audio.current?.resetMediaOutput();
  }
+ function offerDesktopDownload(file:File){
+  if(storyAbort.current){setShareHint(trUi('Дождитесь завершения подготовки Stories или отмените передачу.'));return}
+  if(file!==result?.file||!nativeRecordingDownloadSupported(nativeShareClient())){setShareHint(trUi('Сохранение файлов недоступно в этой версии Telegram. Обновите Telegram и повторите.'));return}
+  if(!props.accountToken){setShareHint(trUi('Для скачивания видео войдите в Telegram.'));return}
+  if(file.size>storyMaxBytes){setShareHint(trUi('Оригинал больше 30 МБ. Скачивание через Telegram недоступно для этого файла.'));return}
+  setDownloadConsent(file);
+ }
+ async function downloadDesktopVideo(file:File){
+  setDownloadConsent(null);
+  const token=props.accountToken,ext=file.type==='video/mp4'?'mp4':file.type==='video/webm'?'webm':null;
+  if(!token||!ext||!result||result.file!==file||shareBusy.current||storyAbort.current||!nativeRecordingDownloadSupported(nativeShareClient())||file.size>storyMaxBytes)return;
+  const controller=new AbortController();videoShareAbort.current=controller;const attempt=++shareAttempt.current;
+  const current=()=>mounted.current&&videoShareAbort.current===controller&&shareAttempt.current===attempt&&!controller.signal.aborted&&latest.current.accountToken===token;
+  shareBusy.current=true;setSharing(true);setDownloadBusy(true);setShareHint(trUi('Загружаем видео…'));
+  const timer=window.setTimeout(()=>controller.abort(new DOMException('Timeout','TimeoutError')),180000);
+  try{
+   const value=await api.recordingDownloadUpload(file,token,controller.signal,(p:number)=>{if(current())setShareHint(trUi('Загружаем видео…')+' '+p+'%')});
+   if(!current())return;
+   const media=normalizeRecordingDownload(value,origin,ext),native=nativeShareClient();
+   if(!media||!nativeRecordingDownloadSupported(native)||document.hidden)throw Error('Download unavailable');
+   const accepted=await new Promise<boolean|null>((resolve,reject)=>{
+    const abort=()=>{cleanup();reject(controller.signal.reason)};
+    const timeout=window.setTimeout(()=>{cleanup();resolve(null)},60000);
+    function cleanup(){clearTimeout(timeout);controller.signal.removeEventListener('abort',abort)}
+    controller.signal.addEventListener('abort',abort,{once:true});
+    if(controller.signal.aborted){abort();return}
+    try{native!.downloadFile!({url:media,file_name:file.name},ok=>{cleanup();resolve(typeof ok==='boolean'?ok:null)})}catch(e){cleanup();reject(e)}
+   });
+   if(current())setShareHint(trUi(accepted===true?'Запрошено скачивание видео. Проверьте папку загрузок.':accepted===false?'Скачивание отменено.':'Не удалось подтвердить скачивание видео. Повторите попытку.'));
+  }catch{if(mounted.current&&videoShareAbort.current===controller&&latest.current.accountToken===token)setShareHint(trUi(controller.signal.aborted&&controller.signal.reason?.name!=='TimeoutError'?'Скачивание отменено.':'Не удалось подготовить скачивание. Оригинал остаётся в приложении.'))}
+  finally{clearTimeout(timer);if(videoShareAbort.current===controller){videoShareAbort.current=null;shareBusy.current=false;if(mounted.current){setSharing(false);setDownloadBusy(false)}}}
+ }
  async function saveLocalFile(file:File){
-  if(shareBusy.current)return;
+  if(shareBusy.current||downloadConsent)return;
   setSocialTarget(null);previewResult.current?.pause();resultThumb.current?.pause();pauseStems();
-  // Never navigate to a media Blob in Telegram's embedded browser. Local File
-  // objects can be handed to the OS without uploading the performance.
+  // Never substitute the desktop share menu for Save, or upload without consent.
   const picker=(window as Window&{showSaveFilePicker?:(options:{suggestedName:string})=>Promise<{createWritable:()=>Promise<{write:(data:File)=>Promise<void>;close:()=>Promise<void>}>}>}).showSaveFilePicker;
+  const desktop=desktopRecording(props.telegramMode);
+  if(desktop&&(!picker||window.top!==window.self)){offerDesktopDownload(file);return}
   if(!picker&&!canShareFile(file)){setShareHint(trUi('Сохранение файлов недоступно в этой версии Telegram. Обновите Telegram и повторите.'));return;}
-  shareBusy.current=true;setSharing(true);setShareHint(trUi('Выберите «Сохранить в Файлы» в системном меню.'));
+  shareBusy.current=true;setSharing(true);setShareHint(desktop?'':trUi('Выберите «Сохранить в Файлы» в системном меню.'));
   const attempt=++shareAttempt.current;
   try{
-   if(canShareFile(file)){await navigator.share({files:[file]});}
+   if(!desktop&&canShareFile(file)){await navigator.share({files:[file]});}
    else if(picker){const handle=await picker.call(window,{suggestedName:file.name});const writable=await handle.createWritable();await writable.write(file);await writable.close();}
-  }catch(e){if(mounted.current&&shareAttempt.current===attempt&&!(e instanceof DOMException&&e.name==='AbortError'))setShareHint(trUi('Не удалось открыть сохранение файла. Повторите попытку.'));}
+  }catch(e){if(mounted.current&&shareAttempt.current===attempt&&!(e instanceof DOMException&&e.name==='AbortError')){if(desktop)offerDesktopDownload(file);else setShareHint(trUi('Не удалось открыть сохранение файла. Повторите попытку.'));}}
   finally{if(mounted.current&&shareAttempt.current===attempt){restoreAfterFileSheet();shareBusy.current=false;setSharing(false);}}
  }
  async function sharePreparedVideo(){
-  if(!result||shareBusy.current||storyAbort.current)return;
+  if(!result||shareBusy.current||storyAbort.current||downloadConsent)return;
   const token=props.accountToken,file=result.file,native=nativeShareClient(),trackId=props.trackId;
   if(!token||!native||!supportsPreparedShare(native)){setShareHint(trUi('Для отправки видео войдите в Telegram. Оригинал можно сохранить.'));return}
   const controller=new AbortController();videoShareAbort.current=controller;const attempt=++shareAttempt.current;
@@ -389,8 +423,9 @@ export function VideoKaraoke(props:Props){
   const timer=window.setTimeout(()=>controller.abort(new DOMException('Timeout','TimeoutError')),300000);
   let stage:'compress'|'upload'|'dialog'='compress';
   try{
-   const preparedFile=await prepareStoryFile(file,controller.signal,p=>{if(current())setShareHint(trUi('Готовим видео для отправки…')+' '+p+'%')});
-   if(!current())return;
+   const cache=storyCache.current?.file===file&&storyCache.current.token===token?storyCache.current:{file,token};storyCache.current=cache;
+   const preparedFile=cache.readyFile??await prepareStoryFile(file,controller.signal,p=>{if(current())setShareHint(trUi('Готовим видео для отправки…')+' '+p+'%')},desktopRecording(props.telegramMode));
+   if(!current())return;cache.readyFile=preparedFile;
    stage='upload';
    setShareHint(trUi('Отправляем видео в Telegram…'));
    const value=await api.recordingVideoSharePrepare(preparedFile,{requestId:crypto.randomUUID(),trackId,locale:getLanguage()},token,controller.signal,(p:number)=>{if(current())setShareHint(trUi('Отправляем видео в Telegram…')+' '+p+'%')});
@@ -422,7 +457,7 @@ export function VideoKaraoke(props:Props){
   finally{clearTimeout(timer);if(videoShareAbort.current===controller){videoShareAbort.current=null;shareBusy.current=false;if(mounted.current){setSharing(false);setVideoShareBusy(false)}}}
  }
  async function share(target?:SocialPlatform){
-  if(!result||shareBusy.current)return;
+  if(!result||shareBusy.current||downloadConsent)return;
   if(!target&&props.telegramMode==='mini'&&supportsPreparedShare(nativeShareClient())){if(storyAbort.current){setShareHint(trUi('Дождитесь завершения подготовки Stories или отмените передачу.'));return}await sharePreparedVideo();return}
   setSocialTarget(target??null);
   const socialHint=(key:string)=>trUi(key).replace('{platform}',target??'');
@@ -437,7 +472,7 @@ export function VideoKaraoke(props:Props){
   const controller=storyAbort.current;if(!controller)return;storyAbort.current=null;controller.abort();setStoryBusy(false);setStoryProgress(null);setStoryStage('');setStoryHint(trUi('Передача отменена. Оригинал сохранён.'));
  }
  async function publishRecordingStory(){
-  if(!result||storyAbort.current||shareBusy.current)return;
+  if(!result||storyAbort.current||shareBusy.current||downloadConsent)return;
   const token=props.accountToken,native=nativeShareClient(),file=result.file;
   if(props.telegramMode==='mini'&&!recordingStoryAllowed(native,resultAdmin)){setStoryHint(trUi('Функция доступна подписчикам Telegram Premium'));return}
   if(props.telegramMode!=='mini'||!nativeRecordingStorySupported(native)){setStoryHint(trUi('Откройте AnyMinus в актуальном Telegram или сохраните видео для Stories.'));return}
@@ -450,9 +485,9 @@ export function VideoKaraoke(props:Props){
    const linkTask=cache.link?Promise.resolve(cache.link):api.sharePrepare({requestId:crypto.randomUUID(),placement:'video_result',locale:getLanguage(),trackId:props.trackId},token,controller.signal).then(value=>{const prepared=normalizePreparedShare(value,props.trackId);if(!prepared||!current())throw Error('Invitation unavailable');cache.link=prepared.url;return prepared.url});
    const mediaTask=(async()=>{
     if(cache.media&&cache.media.expiresAt>Date.now()+60000&&normalizeRecordingStory(cache.media,origin))return cache.media;
-    const compress=file.type!=='video/mp4'||file.size>storyMaxBytes;
+    const compress=desktopRecording(props.telegramMode)||file.type!=='video/mp4'||file.size>storyMaxBytes;
     if(compress&&!cache.readyFile){setStoryStage(trUi('Сжимаем видео…'));setStoryProgress(0)}
-    const prepared=cache.readyFile??await prepareStoryFile(file,controller.signal,p=>{if(current())setStoryProgress(p)});
+    const prepared=cache.readyFile??await prepareStoryFile(file,controller.signal,p=>{if(current())setStoryProgress(p)},desktopRecording(props.telegramMode));
     if(!current())throw Error('Cancelled');cache.readyFile=prepared;
     setStoryStage(trUi('Загружаем видео…'));setStoryProgress(0);
     const media=await api.recordingStoryUpload(prepared,token,controller.signal,(p:number)=>{if(current())setStoryProgress(p)});
@@ -481,8 +516,10 @@ export function VideoKaraoke(props:Props){
  }
  const survey=surveyOpen&&phase==='idle'?<HeadphoneSurvey onAnswer={answerHeadphones} disabled={props.disabled||!supported||account.status==='loading'}/>:null;
  const surveyHost=props.triggerHost?.closest('.app');
+ const downloadSheet=downloadConsent&&phase==='result'?<BottomSheet label={trUi('Сохранить видео')} onClose={()=>setDownloadConsent(null)}><div className="sheet-title ds-headphone-survey-heading"><h2>{trUi('Сохранить видео')}</h2></div><p className="ds-headphone-survey-copy">{trUi('Чтобы скачать видео через Telegram на компьютере, нужно временно загрузить его на сервер. Ссылка действует 15 минут. Видео не публикуется.')}</p><div className="ds-headphone-survey-actions"><Button variant="secondary" onClick={()=>setDownloadConsent(null)}>{trUi('Отмена')}</Button><Button variant="primary" onClick={()=>void downloadDesktopVideo(downloadConsent)}>{trUi('Сохранить')}</Button></div></BottomSheet>:null;
  return <div className="video-karaoke" aria-label={trUi("Видеокараоке")} data-video-back-protected={phase!=='idle'||surveyOpen?'true':undefined}>
   {survey&&(surveyHost?createPortal(survey,surveyHost):survey)}
+  {downloadSheet&&(surveyHost?createPortal(downloadSheet,surveyHost):downloadSheet)}
   {phase==='idle'&&<>{props.triggerHost&&createPortal(<><button className="video-karaoke-trigger" type="button" aria-label={trUi("Записать видео")} title={trUi("Записать видео")} disabled={props.disabled||!supported} onClick={()=>{if(!latest.current.disabled&&supported&&!document.hidden)setSurveyOpen(true)}}><Video size={22} aria-hidden="true"/><span className="video-trigger-label">{keepUiWords(trUi("Записать видео"))}</span></button></>,props.triggerHost)}{!supported&&!error&&<p className="video-karaoke-error" role="status">{missingMP4?trUi('В этом браузере iPhone/iPad недоступна запись MP4. Видеокараоке отключено.'):missingCanvas?trUi('Браузер не поддерживает запись видео с оформлением.'):trUi('Ваш телефон или браузер не поддерживает видеокараоке. Попробуйте Chrome или Safari.')}</p>}</>}
  {props.closeHost&&(active||phase==='permission')&&createPortal(<IconButton className="video-mode-close" label={trUi('Закрыть')} disabled={phase==='finishing'} onClick={cancel}><X size={32} aria-hidden="true"/></IconButton>,props.closeHost)}
  {phase==='permission'&&<div className="video-karaoke-actions"><span role="status">{keepUiWords(trUi("Разрешите камеру и микрофон…"))}</span></div>}
@@ -507,8 +544,8 @@ export function VideoKaraoke(props:Props){
 
   </section></NativeDialog>}
   {phase==='result'&&result&&masterProgress!==null&&<section className="smart-mastering-progress" role="status"><strong>{trUi('Обрабатываем звук видео…')} {masterProgress}%</strong><progress max={100} value={masterProgress}/><button type="button" onClick={cancelMastering}>{keepUiWords(trUi('Пропустить мастеринг'))}</button></section>}
-  {phase==='result'&&result&&masterProgress===null&&!(resultAdmin&&adminResultOpen)&&<RecordingResultScreen url={result.url} filename={result.file.name} mini={props.telegramMode==='mini'} admin={resultAdmin} busy={sharing} videoShareBusy={videoShareBusy} onCancelVideoShare={()=>videoShareAbort.current?.abort()} storyBusy={storyBusy} storyProgress={storyProgress} storyStage={storyStage} storyHint={storyHint} storyPremiumBlocked={props.telegramMode==='mini'&&!recordingStoryAllowed(nativeShareClient(),resultAdmin)} onDismissStoryHint={()=>setStoryHint('')} onCancelStory={cancelStory} hint={shareHint} warning={error||masterMessage} videoRef={resultThumb} onClose={()=>{clearResult();setPhase('idle');setError('')}} onAdmin={()=>{resultThumb.current?.pause();setShareHint('');setAdminResultOpen(true)}} onSave={()=>void saveLocalFile(result.file)} onShare={()=>void share()} onStory={()=>void publishRecordingStory()}/>}
-  {phase==='result'&&result&&masterProgress===null&&resultAdmin&&adminResultOpen&&<section className="recording-result-screen recording-result-admin" aria-label={trUi('Технические параметры записи')}><header className="recording-result-heading"><IconButton label={trUi('Назад')} disabled={sharing} onClick={()=>{previewResult.current?.pause();pauseStems();setSocialTarget(null);setShareHint('');setAdminResultOpen(false)}}><X size={22}/></IconButton><h1>{keepUiWords(trUi('Технические параметры записи'))}</h1><span/></header><div className="video-karaoke-panel video-result-panel"><button type="button" className="video-result-thumb" aria-label={trUi("Открыть просмотр видео")} onClick={()=>{pauseStems();setViewOpen(true)}}><video ref={resultThumb} className="video-karaoke-result" style={frameStyle} src={result.url} muted playsInline preload="metadata" disablePictureInPicture aria-label={trUi("Записанное видео")}/><span><Play size={20} fill="currentColor"/></span></button><div className="video-karaoke-actions video-result-actions"><button ref={viewButton} type="button" disabled={sharing} onClick={()=>{pauseStems();setViewOpen(true)}}><Play size={16}/>{trUi("Просмотреть")}</button>{props.telegramMode==='mini'?<button type="button" disabled={sharing} onClick={()=>void saveLocalFile(result.file)}><Download size={16}/>{keepUiWords(trUi("Сохранить видео"))}</button>:<a href={result.url} download={result.file.name}><Download size={16}/>{keepUiWords(trUi("Сохранить видео"))}</a>}{(props.telegramMode==='mini'&&supportsPreparedShare(nativeShareClient())||(!apple||result.file.type==='video/mp4')&&canShareFile(result.file))&&<button type="button" disabled={sharing} onClick={()=>void share()}><Share2 size={15}/>{sharing?trUi('Открыто меню отправки…'):trUi('Поделиться')}</button>}{props.onShareSong&&<VideoResultInvite disabled={sharing} onShare={()=>{previewResult.current?.pause();pauseStems();props.onShareSong?.(result.file)}}/>}<button type="button" disabled={sharing} onClick={()=>{clearResult();setPhase('idle');setError('')}}><X size={14}/>{trUi("Закрыть")}</button><span>{result.file.type==='video/mp4'?'MP4':'WebM'} · {(result.file.size/1048576).toFixed(1)}{trUi(" МБ")}</span><span>{keepUiWords(trUi('Видео загружается только при выборе Stories. Аудиодорожки остаются на устройстве.'))}</span><SocialPublishActions label={trUi('Опубликовать видео')} instagramLabel={trUi('Опубликовать в Instagram')} tiktokLabel={trUi('Опубликовать в TikTok')} disabled={sharing} onPublish={target=>void share(target)}/><span role="status">{shareHint||(props.telegramMode==='mini'?trUi('Выберите «Сохранить в Файлы» в системном меню.'):!canShareFile(result.file)?trUi('Сохраните файл и прикрепите его в мессенджере.'):appleMobile()&&result.file.type==='video/webm'?trUi('WebM: для Telegram надёжнее сохранить и прикрепить файл вручную.'):trUi('Если Telegram зависнет, сохраните файл и прикрепите его из чата.'))}</span>{socialTarget&&!sharing&&<a className="ds-social-open" href={socialTarget==='Instagram'?'https://www.instagram.com/':'https://www.tiktok.com/upload'} target="_blank" rel="noopener noreferrer" onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&tryOpenExternalInMiniApp(e.currentTarget.href,props.telegramMode??'browser'))e.preventDefault()}}>{trUi('Открыть {platform}').replace('{platform}',socialTarget)}</a>}<div className="video-stem-results" aria-label={trUi('Отдельные аудиодорожки')}>{(['music','voice'] as const).map(kind=>{const item=stemFiles.find(f=>f.kind===kind),label=trUi(kind==='music'?'Музыка (запись)':'Ваш вокал (запись)');return <div className="video-stem-row" key={kind}><span>{label}</span>{item?<><audio ref={el=>{if(el)stemPlayers.current[kind]=el;else delete stemPlayers.current[kind]}} src={item.url} controls preload="none" aria-label={label} onPlay={()=>pauseStems(kind)}/>{props.telegramMode==='mini'?<button type="button" disabled={sharing} onClick={()=>void saveLocalFile(item.file)} aria-label={trUi(kind==='music'?'Скачать музыку':'Скачать вокал')}><Download size={18}/></button>:<a href={item.url} download={item.file.name} aria-label={trUi(kind==='music'?'Скачать музыку':'Скачать вокал')}><Download size={18}/></a>}</>:<small role="status">{trUi(stemsPending?'Сохраняем аудио…':'Дорожка недоступна')}</small>}</div>})}</div>{takeReport.current&&<details className="video-take-report"><summary>{keepUiWords(trUi('Отчёт диагностики'))}</summary><textarea ref={reportTextArea} readOnly rows={8} aria-label={trUi('Отчёт диагностики')} value={recordingReportText()}/><button type="button" disabled={sharing||stemsPending} onClick={()=>void copyDiagnosticReport()}>{trUi('Скопировать отчёт')}</button><button type="button" disabled={sharing||stemsPending} onClick={()=>void saveDiagnosticReport()}><Download size={16}/>{trUi('Сохранить отчёт')}</button></details>}</div></div>{masterMessage&&<p role="status">{masterMessage}{masterStats?.lufs!=null&&<> · {masterStats.lufs.toFixed(1)} LUFS</>}</p>}{error&&<p role="alert">{error}</p>}</section>}
+  {phase==='result'&&result&&masterProgress===null&&!(resultAdmin&&adminResultOpen)&&<RecordingResultScreen url={result.url} filename={result.file.name} mini={props.telegramMode==='mini'} admin={resultAdmin} busy={sharing} videoShareBusy={videoShareBusy} downloadBusy={downloadBusy} onCancelVideoShare={()=>videoShareAbort.current?.abort()} storyBusy={storyBusy} storyProgress={storyProgress} storyStage={storyStage} storyHint={storyHint} storyPremiumBlocked={props.telegramMode==='mini'&&!recordingStoryAllowed(nativeShareClient(),resultAdmin)} onDismissStoryHint={()=>setStoryHint('')} onCancelStory={cancelStory} hint={shareHint} warning={error||masterMessage} videoRef={resultThumb} onClose={()=>{clearResult();setPhase('idle');setError('')}} onAdmin={()=>{resultThumb.current?.pause();setShareHint('');setAdminResultOpen(true)}} onSave={()=>void saveLocalFile(result.file)} onShare={()=>void share()} onStory={()=>void publishRecordingStory()}/>}
+  {phase==='result'&&result&&masterProgress===null&&resultAdmin&&adminResultOpen&&<section className="recording-result-screen recording-result-admin" aria-label={trUi('Технические параметры записи')}><header className="recording-result-heading"><IconButton label={trUi('Назад')} disabled={sharing} onClick={()=>{previewResult.current?.pause();pauseStems();setSocialTarget(null);setShareHint('');setAdminResultOpen(false)}}><X size={22}/></IconButton><h1>{keepUiWords(trUi('Технические параметры записи'))}</h1><span/></header><div className="video-karaoke-panel video-result-panel"><button type="button" className="video-result-thumb" aria-label={trUi("Открыть просмотр видео")} onClick={()=>{pauseStems();setViewOpen(true)}}><video ref={resultThumb} className="video-karaoke-result" style={frameStyle} src={result.url} muted playsInline preload="metadata" disablePictureInPicture aria-label={trUi("Записанное видео")}/><span><Play size={20} fill="currentColor"/></span></button><div className="video-karaoke-actions video-result-actions"><button ref={viewButton} type="button" disabled={sharing} onClick={()=>{pauseStems();setViewOpen(true)}}><Play size={16}/>{trUi("Просмотреть")}</button>{props.telegramMode==='mini'?<button type="button" disabled={sharing} onClick={()=>void saveLocalFile(result.file)}><Download size={16}/>{keepUiWords(trUi("Сохранить видео"))}</button>:<a href={result.url} download={result.file.name}><Download size={16}/>{keepUiWords(trUi("Сохранить видео"))}</a>}{(props.telegramMode==='mini'&&supportsPreparedShare(nativeShareClient())||(!apple||result.file.type==='video/mp4')&&canShareFile(result.file))&&<button type="button" disabled={sharing} onClick={()=>void share()}><Share2 size={15}/>{sharing?trUi('Открыто меню отправки…'):trUi('Поделиться')}</button>}{props.onShareSong&&<VideoResultInvite disabled={sharing} onShare={()=>{previewResult.current?.pause();pauseStems();props.onShareSong?.(result.file)}}/>}<button type="button" disabled={sharing} onClick={()=>{clearResult();setPhase('idle');setError('')}}><X size={14}/>{trUi("Закрыть")}</button><span>{result.file.type==='video/mp4'?'MP4':'WebM'} · {(result.file.size/1048576).toFixed(1)}{trUi(" МБ")}</span><span>{keepUiWords(trUi('Видео загружается только по вашему запросу для Stories, отправки или скачивания. Аудиодорожки остаются на устройстве.'))}</span><SocialPublishActions label={trUi('Опубликовать видео')} instagramLabel={trUi('Опубликовать в Instagram')} tiktokLabel={trUi('Опубликовать в TikTok')} disabled={sharing} onPublish={target=>void share(target)}/><span role="status">{shareHint||(props.telegramMode==='mini'?(desktopRecording(props.telegramMode)?'':trUi('Выберите «Сохранить в Файлы» в системном меню.')):!canShareFile(result.file)?trUi('Сохраните файл и прикрепите его в мессенджере.'):appleMobile()&&result.file.type==='video/webm'?trUi('WebM: для Telegram надёжнее сохранить и прикрепить файл вручную.'):trUi('Если Telegram зависнет, сохраните файл и прикрепите его из чата.'))}</span>{downloadBusy&&<button type="button" onClick={()=>videoShareAbort.current?.abort()}>{trUi('Отменить передачу')}</button>}{socialTarget&&!sharing&&<a className="ds-social-open" href={socialTarget==='Instagram'?'https://www.instagram.com/':'https://www.tiktok.com/upload'} target="_blank" rel="noopener noreferrer" onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&tryOpenExternalInMiniApp(e.currentTarget.href,props.telegramMode??'browser'))e.preventDefault()}}>{trUi('Открыть {platform}').replace('{platform}',socialTarget)}</a>}<div className="video-stem-results" aria-label={trUi('Отдельные аудиодорожки')}>{(['music','voice'] as const).map(kind=>{const item=stemFiles.find(f=>f.kind===kind),label=trUi(kind==='music'?'Музыка (запись)':'Ваш вокал (запись)');return <div className="video-stem-row" key={kind}><span>{label}</span>{item?<><audio ref={el=>{if(el)stemPlayers.current[kind]=el;else delete stemPlayers.current[kind]}} src={item.url} controls preload="none" aria-label={label} onPlay={()=>pauseStems(kind)}/>{props.telegramMode==='mini'?<button type="button" disabled={sharing} onClick={()=>void saveLocalFile(item.file)} aria-label={trUi(kind==='music'?'Скачать музыку':'Скачать вокал')}><Download size={18}/></button>:<a href={item.url} download={item.file.name} aria-label={trUi(kind==='music'?'Скачать музыку':'Скачать вокал')}><Download size={18}/></a>}</>:<small role="status">{trUi(stemsPending?'Сохраняем аудио…':'Дорожка недоступна')}</small>}</div>})}</div>{takeReport.current&&<details className="video-take-report"><summary>{keepUiWords(trUi('Отчёт диагностики'))}</summary><textarea ref={reportTextArea} readOnly rows={8} aria-label={trUi('Отчёт диагностики')} value={recordingReportText()}/><button type="button" disabled={sharing||stemsPending} onClick={()=>void copyDiagnosticReport()}>{trUi('Скопировать отчёт')}</button><button type="button" disabled={sharing||stemsPending} onClick={()=>void saveDiagnosticReport()}><Download size={16}/>{trUi('Сохранить отчёт')}</button></details>}</div></div>{masterMessage&&<p role="status">{masterMessage}{masterStats?.lufs!=null&&<> · {masterStats.lufs.toFixed(1)} LUFS</>}</p>}{error&&<p role="alert">{error}</p>}</section>}
 
   {result&&viewOpen&&<NativeDialog dialogRef={viewer} className="video-result-dialog" label={trUi("Просмотр записи")} onDismiss={closeViewer}><div className="video-result-viewer"><header><strong>{keepUiWords(trUi("Просмотр видео"))}</strong><IconButton autoFocus label={trUi("Закрыть просмотр видео")} onClick={closeViewer}><X size={24} aria-hidden="true"/></IconButton></header><video ref={previewResult} src={result.url} controls playsInline disablePictureInPicture preload="metadata" aria-label={trUi("Видео для просмотра")}/></div></NativeDialog>}
   {active&&maskEnabled&&<p className={'video-karaoke-error video-mask-status'+(maskStatus==='error'?' video-mask-warning':'')} role="status" data-mask-state={maskStatus}>{trUi(maskLabel)}</p>}

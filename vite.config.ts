@@ -16,7 +16,8 @@ const require=createRequire(import.meta.url);
 const manifest=()=>JSON.stringify({schemaVersion:1,version:deployedVersion,channel:anyminusChannel,...(cloudflareBuild?{originBuild:cloudflareBuild}:{}),highlights:notes.version===version?releaseHighlights(notes):[]})+'\n';
 const worklet=()=>readFileSync(require.resolve('signalsmith-stretch'));
 let catalogOrigin:string|undefined;
-export default defineConfig({base:'./',define:{__ANYMINUS_VERSION__:JSON.stringify(deployedVersion),__ANYMINUS_PAGES_REVISION__:JSON.stringify(cloudflareBuild)},plugins:[react(),{
+// The AAC encoder loads WASM/JS chunks dynamically. All four app Workers use type:'module'.
+export default defineConfig({base:'./',worker:{format:'es'},define:{__ANYMINUS_VERSION__:JSON.stringify(deployedVersion),__ANYMINUS_PAGES_REVISION__:JSON.stringify(cloudflareBuild)},plugins:[react(),{
  name:'anyminus-release-artifacts',
  configResolved(config){
   const value=config.env.VITE_DEMO_API_ORIGIN||'https://anyminus-demo-search-dev.demo-search.workers.dev';

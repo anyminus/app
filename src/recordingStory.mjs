@@ -46,3 +46,17 @@ export function storyWaitingMessage(stage,elapsedMs){
  const phrases=storyWaitingCopy[stage]??storyWaitingCopy.prepare;
  return phrases[Math.floor(elapsed/4000)%phrases.length];
 }
+
+/** Native downloads are distinct from posting/sharing a video. */
+export function nativeRecordingDownloadSupported(native){try{return typeof native?.downloadFile==='function'&&native.isVersionAtLeast?.('8.0')!==false}catch{return false}}
+export function desktopRecordingClient(native,platform='',userAgent=''){
+ const client=native?.platform;
+ return client==='tdesktop'||client==='macos'||((!client||client==='unknown')&&(/^(Win32|Win64|Windows)$/i.test(platform)||/\bWindows NT\b/i.test(userAgent)));
+}
+export function normalizeRecordingDownload(value,origin,ext,now=Date.now()){
+ if(ext!=='mp4'&&ext!=='webm')return null;
+ try{
+  const u=new URL(value?.url),match=/^\/v1\/recording-story\/media\/(\d{13})-[a-f0-9]{32}-download\.(mp4|webm)$/.exec(u.pathname);
+  return u.protocol==='https:'&&u.origin===origin&&!u.username&&!u.password&&!u.search&&!u.hash&&match&&match[2]===ext&&Number(match[1])===value.expiresAt&&value.expiresAt>now&&value.expiresAt<=now+16*60_000?u.href:null;
+ }catch{return null}
+}

@@ -37,7 +37,7 @@ export function validStoryMediaUrl(value){
  if(typeof value!=='string')return null;
  try{const u=new URL(value);return u.origin==='https://anyminus.github.io'&&!u.username&&!u.password&&!u.search&&!u.hash&&(u.pathname.startsWith('/app/')||u.pathname==='/story-v1.jpg')&&/\.(jpg|mp4)$/i.test(u.pathname)?u.href:null}catch{return null}
 }
-/** @typedef {{shareToStory?:(mediaUrl:string,params:{text:string,widget_link:{url:string,name:string}})=>void,shareMessage?:(id:string,callback:(sent:boolean)=>void)=>void,openTelegramLink?:(url:string)=>void,isVersionAtLeast?:(version:string)=>boolean}} NativeShare */
+/** @typedef {{platform?:string,downloadFile?:(params:{url:string,file_name:string},callback?:(accepted:boolean)=>void)=>void,shareToStory?:(mediaUrl:string,params:{text:string,widget_link:{url:string,name:string}})=>void,shareMessage?:(id:string,callback:(sent:boolean)=>void)=>void,openTelegramLink?:(url:string)=>void,isVersionAtLeast?:(version:string)=>boolean}} NativeShare */
 /** @returns {NativeShare|undefined} */
 export function nativeShareClient(){return typeof window==='undefined'?undefined:/** @type {Window & {Telegram?:{WebApp?:NativeShare}}} */(window).Telegram?.WebApp;}
 /** @param {NativeShare|undefined} native */
