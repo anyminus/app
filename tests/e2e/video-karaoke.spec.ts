@@ -1067,3 +1067,89 @@ test('compact camera uses one visible lyric layer without relational CSS selecto
  expect(await page.evaluate(async href=>(await (await fetch(href!)).blob()).size,await save.getAttribute('href'))).toBeGreaterThan(1000);
  await expect(player).not.toHaveClass(/karaoke-capture-active/);
 });
+
+test('Windows Telegram saves the original WebM with explicit native-download consent and never opens OS Share',async({page})=>{
+ await mockApi(page,'accepted');
+ await page.addInitScript(()=>{
+  Object.defineProperty(navigator,'platform',{configurable:true,value:'Win32'});
+  Object.defineProperty(window,'showSaveFilePicker',{configurable:true,value:undefined});
+  Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>true});
+  Object.defineProperty(navigator,'share',{configurable:true,value:async()=>{Reflect.set(window,'__unexpectedOSShare',true)}});
+  const sdk=Reflect.get(window,'Telegram').WebApp;sdk.platform='tdesktop';sdk.isVersionAtLeast=()=>true;
+  sdk.downloadFile=(params:unknown,done:(ok:boolean)=>void)=>{Reflect.set(window,'__nativeDownload',params);done(true)};
+  const supports=MediaRecorder.isTypeSupported.bind(MediaRecorder);Reflect.set(window,'__desktopCodecAttempts',[]);
+  MediaRecorder.isTypeSupported=(type:string)=>{if(type.startsWith('video/')){(Reflect.get(window,'__desktopCodecAttempts') as string[]).push(type);if(type.startsWith('video/mp4'))return false}return supports(type)};
+ });
+ let uploads=0,uploaded:Buffer|null=null;const cors=(req:import('@playwright/test').Request)=>({'Access-Control-Allow-Origin':req.headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'GET, POST, OPTIONS'});
+ await page.route('**/v1/recording-story/access',async r=>{const headers=cors(r.request());if(r.request().method()==='OPTIONS')await r.fulfill({status:204,headers});else await r.fulfill({json:{admin:false},headers})});
+ await page.route('**/v1/recording-story/download',async r=>{const req=r.request(),headers=cors(req);if(req.method()==='OPTIONS'){await r.fulfill({status:204,headers});return}uploads++;expect(req.headers()['content-type']).toBe('video/webm');expect(req.headers().authorization).toBe('Bearer test-telegram-only');uploaded=req.postDataBuffer();const expiresAt=Date.now()+900000;await r.fulfill({json:{url:new URL(req.url()).origin+'/v1/recording-story/media/'+expiresAt+'-0123456789abcdef0123456789abcdef-download.webm',expiresAt},headers})});
+ await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();
+ await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('dialog',{name:'Вы в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();
+ await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByRole('timer').filter({hasText:/^REC \d+:\d{2}$/})).toBeVisible({timeout:20000});await page.waitForTimeout(1200);await page.getByRole('button',{name:'Остановить',exact:true}).click();
+ const preview=page.getByLabel('Записанное видео'),save=page.getByRole('button',{name:'Сохранить видео',exact:true});
+ await expect(save).toBeEnabled();
+ const original=await preview.evaluate(async el=>Array.from(new Uint8Array(await (await fetch((el as HTMLVideoElement).src)).arrayBuffer())));
+ expect((await page.evaluate(()=>Reflect.get(window,'__desktopCodecAttempts') as string[])).find(type=>type.startsWith('video/'))).toMatch(/^video\/mp4/);
+ await save.click();const consent=page.getByRole('dialog',{name:'Сохранить видео',exact:true});await expect(consent).toBeVisible();expect(uploads).toBe(0);
+ await consent.getByRole('button',{name:'Отмена',exact:true}).click();await expect(consent).toHaveCount(0);expect(uploads).toBe(0);
+ await save.click();await consent.getByRole('button',{name:'Сохранить',exact:true}).click();
+ await expect.poll(()=>uploads).toBe(1);await expect(page.getByText('Запрошено скачивание видео. Проверьте папку загрузок.')).toBeVisible();
+ expect(uploaded).toEqual(Buffer.from(original));expect(await page.evaluate(()=>Reflect.get(window,'__nativeDownload'))).toMatchObject({url:expect.stringMatching(/-download\.webm$/),file_name:expect.stringMatching(/\.webm$/)});expect(await page.evaluate(()=>Reflect.get(window,'__unexpectedOSShare'))).toBeFalsy();await expect(preview).toBeVisible();await expect(save).toBeEnabled();
+ // A genuine local picker takes precedence over OS share and avoids upload.
+ await page.evaluate(()=>{Object.defineProperty(window,'showSaveFilePicker',{configurable:true,value:async(options:{suggestedName:string})=>({createWritable:async()=>({write:async(file:File)=>{Reflect.set(window,'__pickedRecording',{name:options.suggestedName,bytes:Array.from(new Uint8Array(await file.arrayBuffer()))})},close:async()=>{}})})})});
+ await save.click();await expect.poll(async()=>await page.evaluate(()=>Reflect.get(window,'__pickedRecording')?.name)).toMatch(/\.webm$/);await expect(save).toBeEnabled();
+ expect(await page.evaluate(()=>Reflect.get(window,'__pickedRecording')?.bytes)).toEqual(original);expect(uploads).toBe(1);expect(await page.evaluate(()=>Reflect.get(window,'__unexpectedOSShare'))).toBeFalsy();
+ // Cancellation never starts a server transfer; sandbox rejection offers consent.
+ await page.evaluate(()=>Object.defineProperty(window,'showSaveFilePicker',{configurable:true,value:async()=>{throw new DOMException('Cancelled','AbortError')}}));
+ await save.click();await expect(save).toBeEnabled();await expect(consent).toHaveCount(0);expect(uploads).toBe(1);
+ await page.evaluate(()=>Object.defineProperty(window,'showSaveFilePicker',{configurable:true,value:async()=>{throw new DOMException('Blocked','SecurityError')}}));
+ await save.click();await expect(consent).toBeVisible();await consent.getByRole('button',{name:'Отмена',exact:true}).click();expect(uploads).toBe(1);
+
+});
+
+test('Windows Telegram remuxes AVC/Opus to AVC/AAC, shares and reuses the same prepared video for Stories',async({page})=>{
+ // Synthetic 0.3s black/silent 16x32 MP4 generated by FFmpeg/libx264/libopus, not a user recording.
+ const fixture=Buffer.from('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','base64');
+ await mockApi(page,'accepted');
+ await page.addInitScript(bytes=>{
+  Object.defineProperty(navigator,'platform',{configurable:true,value:'Win32'});
+  const sdk=Reflect.get(window,'Telegram').WebApp;sdk.platform='tdesktop';sdk.isVersionAtLeast=()=>true;sdk.initDataUnsafe={user:{id:42,is_premium:true}};
+  sdk.shareMessage=(id:string,done:(ok:boolean)=>void)=>{Reflect.set(window,'__desktopShareMessage',id);done(true)};
+  sdk.shareToStory=(url:string,params:unknown)=>Reflect.set(window,'__desktopStory',{url,params});
+  Object.defineProperty(navigator,'share',{configurable:true,value:async()=>{Reflect.set(window,'__unexpectedOSShare',true)}});
+  // The actual recording lifecycle stays in place. Replace only the final
+  // video bytes with a known codec fixture, independent of Linux encoder availability.
+  const descriptor=Object.getOwnPropertyDescriptor(MediaRecorder.prototype,'ondataavailable')!;
+  Object.defineProperty(MediaRecorder.prototype,'ondataavailable',{configurable:true,get:descriptor.get,set(this:MediaRecorder,handler:((e:BlobEvent)=>void)|null){
+   if(!handler||!this.stream.getVideoTracks().length){descriptor.set!.call(this,handler);return}
+   let emitted=false;descriptor.set!.call(this,(e:BlobEvent)=>{if(!emitted&&e.data.size){emitted=true;handler.call(this,new BlobEvent('dataavailable',{data:new Blob([new Uint8Array(bytes)],{type:'video/mp4'})}))}});
+  }});
+ },Array.from(fixture));
+ const cors=(req:import('@playwright/test').Request)=>({'Access-Control-Allow-Origin':req.headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'GET, POST, OPTIONS'});
+ let chat:Buffer|null=null,story:Buffer|null=null;
+ const {Input,BlobSource,ALL_FORMATS,EncodedPacketSink}=await import('mediabunny');
+ async function validate(body:Buffer|null){
+  expect(body).not.toBeNull();const input=new Input({source:new BlobSource(new Blob([new Uint8Array(body!)])),formats:ALL_FORMATS});
+  const source=new Input({source:new BlobSource(new Blob([new Uint8Array(fixture)])),formats:ALL_FORMATS});
+  try{
+   const video=await input.getPrimaryVideoTrack(),audio=await input.getPrimaryAudioTrack(),sourceVideo=await source.getPrimaryVideoTrack();
+   expect(await video?.getCodec()).toBe('avc');expect(await audio?.getCodec()).toBe('aac');
+   expect(Math.abs(await input.computeDuration()-.3)).toBeLessThan(.25);
+   const packet=await new EncodedPacketSink(video!).getFirstPacket(),original=await new EncodedPacketSink(sourceVideo!).getFirstPacket();
+   expect(packet?.data).toEqual(original?.data);
+  }finally{input.dispose();source.dispose()}
+ }
+ await page.route('**/v1/recording-story/access',async r=>{const headers=cors(r.request());if(r.request().method()==='OPTIONS')await r.fulfill({status:204,headers});else await r.fulfill({json:{admin:false},headers})});
+ await page.route('**/v1/share/result',async r=>{const headers=cors(r.request());if(r.request().method()==='OPTIONS')await r.fulfill({status:204,headers});else await r.fulfill({json:{accepted:true},headers})});
+ await page.route('**/v1/share/prepare',async r=>{const headers=cors(r.request());if(r.request().method()==='OPTIONS')await r.fulfill({status:204,headers});else await r.fulfill({json:{code:'0123456789abcdef0123456789abcdef',url:'https://t.me/anyminusbot?startapp=sh1_0123456789abcdef0123456789abcdef_t_101'},headers})});
+ await page.route(/^https:\/\/[^/]+\/v1\/recording-share\/prepare\?/,async r=>{const req=r.request(),headers=cors(req);if(req.method()==='OPTIONS'){await r.fulfill({status:204,headers});return}expect(req.headers()['content-type']).toBe('video/mp4');expect(req.headers().authorization).toBe('Bearer test-telegram-only');chat=req.postDataBuffer();await validate(chat);await r.fulfill({json:{code:'0123456789abcdef0123456789abcdef',url:'https://t.me/anyminusbot?startapp=sh1_0123456789abcdef0123456789abcdef_t_101',messageId:'desktop-video-fixture',expiresAt:Math.floor(Date.now()/1000)+600},headers})});
+ await page.route('**/v1/recording-story/upload',async r=>{const req=r.request(),headers=cors(req);if(req.method()==='OPTIONS'){await r.fulfill({status:204,headers});return}expect(req.headers()['content-type']).toBe('video/mp4');story=req.postDataBuffer();expect(story).toEqual(chat);const expiresAt=Date.now()+900000;await r.fulfill({json:{url:new URL(req.url()).origin+'/v1/recording-story/media/'+expiresAt+'-0123456789abcdef0123456789abcdef.mp4',expiresAt},headers})});
+ await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();
+ await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('dialog',{name:'Вы в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();
+ await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByRole('timer').filter({hasText:/^REC \d+:\d{2}$/})).toBeVisible({timeout:20000});await page.waitForTimeout(1200);await page.getByRole('button',{name:'Остановить',exact:true}).click();
+ const preview=page.getByLabel('Записанное видео');await expect(preview).toBeVisible();
+ await page.getByRole('button',{name:'Поделиться',exact:true}).click();await expect(page.getByText('Видео отправлено.',{exact:true})).toBeVisible({timeout:25000});expect(chat).not.toBeNull();expect(await page.evaluate(()=>Reflect.get(window,'__desktopShareMessage'))).toBe('desktop-video-fixture');
+ await page.getByRole('button',{name:'Опубликовать в Stories'}).click();await expect(page.getByText('Открываем Stories в Telegram…',{exact:true})).toBeVisible({timeout:15000});expect(story).toEqual(chat);expect(await page.evaluate(()=>Reflect.get(window,'__desktopStory'))).toBeTruthy();
+ const unchanged=await preview.evaluate(async el=>Array.from(new Uint8Array(await (await fetch((el as HTMLVideoElement).src)).arrayBuffer())));
+ expect(Buffer.from(unchanged)).toEqual(fixture);expect(await page.evaluate(()=>Reflect.get(window,'__unexpectedOSShare'))).toBeFalsy();
+});

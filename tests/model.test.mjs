@@ -855,3 +855,27 @@ test('production verified pair isolates repeated chirps at ordinary and extended
  }
  assert.throws(()=>verifiedPairPlan(4000,650));assert.throws(()=>verifiedPairPlan(0,600));
 });
+
+import {desktopRecordingClient,nativeRecordingDownloadSupported,normalizeRecordingDownload} from '../src/recordingStory.mjs';
+test('desktop recording is selected by Telegram platform, not mobile user agent',()=>{
+ assert.equal(desktopRecordingClient({platform:'tdesktop'},'Win32'),true);
+ assert.equal(desktopRecordingClient({platform:'macos'}),true);
+ assert.equal(desktopRecordingClient({},'Win32'),true);
+ assert.equal(desktopRecordingClient({platform:'android'},'Win32'),false);
+ assert.equal(desktopRecordingClient({platform:'ios'},'MacIntel'),false);
+ assert.equal(nativeRecordingDownloadSupported({downloadFile(){},isVersionAtLeast:()=>true}),true);
+ assert.equal(nativeRecordingDownloadSupported({downloadFile(){},isVersionAtLeast:()=>false}),false);
+ assert.equal(nativeRecordingDownloadSupported({}),false);
+});
+test('native recording download capabilities are origin, lifetime and original-format bound and cannot be used as Stories',()=>{
+ const now=1796490000000,expiresAt=now+900000,origin='https://example.test';
+ for(const ext of ['webm','mp4']){
+  const value={expiresAt,url:origin+'/v1/recording-story/media/'+expiresAt+'-0123456789abcdef0123456789abcdef-download.'+ext};
+  assert.equal(normalizeRecordingDownload(value,origin,ext,now),value.url);
+  assert.equal(normalizeRecordingDownload(value,origin,ext,expiresAt),null);
+  assert.equal(normalizeRecordingDownload(value,'https://evil.test',ext,now),null);
+  assert.equal(normalizeRecordingDownload(value,origin,ext==='mp4'?'webm':'mp4',now),null);
+  assert.equal(normalizeRecordingDownload({...value,url:value.url+'?x=1'},origin,ext,now),null);
+  assert.equal(normalizeRecordingStory(value,origin,now),null);
+ }
+});
