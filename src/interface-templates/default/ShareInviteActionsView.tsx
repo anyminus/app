@@ -1,10 +1,7 @@
-import {useEffect,useRef,useState} from 'react';
 import {Clock3,Copy,Share2,X} from 'lucide-react';
-import {AppBrandIcon,BottomSheet,Button,IconButton} from '../../design-system';
-import {Artwork} from '../../components';
-import {ShareLinkField} from '../../ShareLinkField';
-import {api} from '../../catalog';
-import {nativeShareClient,normalizePreparedShare,plainShareUrl,supportsPreparedShare,supportsStoryShare,requestStoryEditor,canShareVideoLink} from '../../shareReferral.mjs';
+import {AppBrandIcon,BottomSheet,Button,IconButton} from './components/design-system';
+import {Artwork} from './components/components';
+import {ShareLinkField} from './components/ShareLinkField';
 import {t as trUi} from '../../i18n.mjs';
 import {ShareInviteActions,type ShareInviteActionsViewModel,type ShareInviteProps,type SongPreview} from '../../AppShareSheet';
 export function renderDefaultShareInviteActions(model:ShareInviteActionsViewModel){

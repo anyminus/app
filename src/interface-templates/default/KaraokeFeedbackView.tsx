@@ -1,9 +1,8 @@
-import {useEffect,useRef,useState} from 'react';
 import {TriangleAlert,Star,Check,Plus,ChevronRight,Timer} from 'lucide-react';
-import {BottomSheet,Button,ErrorState,IconButton,Switch} from '../../design-system';
+import {BottomSheet,Button,ErrorState,IconButton,Switch} from './components/design-system';
 import {t} from '../../i18n.mjs';
 import {keepUiWords} from '../../titleTypography.mjs';
-import {Artwork} from '../../components';
+import {Artwork} from './components/components';
 import type {KaraokeFeedbackViewModel} from '../../KaraokeFeedback';
 export function renderDefaultKaraokeFeedback(model:KaraokeFeedbackViewModel){
  const {label,show,open,close,sent,busy,submit,title,artist,trackId,rating,setRating,edited,setReasons,reasons,showReasons,commentOpen,setCommentOpen,comment,setComment,position,includePosition,setIncludePosition,error,ratings,reasonsList}=model;

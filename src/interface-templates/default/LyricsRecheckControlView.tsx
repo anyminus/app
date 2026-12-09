@@ -1,7 +1,5 @@
-import {useEffect,useRef,useState} from 'react';
-import {BottomSheet,Button,DialogHeading,ErrorState} from '../../design-system';
+import {BottomSheet,Button,DialogHeading,ErrorState} from './components/design-system';
 import {t} from '../../i18n.mjs';
-import {normalizeStoredLyrics} from '../../lyrics.mjs';
 import type {LyricsRecheckControlViewModel} from '../../LyricsRecheckControl';
 export function renderDefaultLyricsRecheckControl(model:LyricsRecheckControlViewModel){
  const {data,setOpen,preview,clearPreview,open,close,busy,listen,act,queued,error}=model;

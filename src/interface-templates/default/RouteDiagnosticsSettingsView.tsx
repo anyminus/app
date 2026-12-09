@@ -1,9 +1,6 @@
-import {useEffect,useRef,useState,type RefObject} from 'react';
 import {X} from 'lucide-react';
-import {BottomSheet,Button,IconButton,SettingsRow,Switch} from '../../design-system';
+import {BottomSheet,Button,IconButton,SettingsRow,Switch} from './components/design-system';
 import {t as trUi} from '../../i18n.mjs';
-import type {RemoteAudio} from '../../RemoteAudio';
-import {createAutoRouteDetector} from '../../routeEvidence.mjs';
 import type {RouteDiagnosticsSettingsViewModel} from '../../RouteDiagnostics';
 export function renderDefaultRouteDiagnosticsSettings(model:RouteDiagnosticsSettingsViewModel){
  const {changeEnabled,openReport,clearReport,copyReport,title,enabled,setEnabled,report,setReport,copied,setCopied}=model;

@@ -1,7 +1,5 @@
-import {Button} from '../../design-system';
-import {createContext,useContext,useEffect,useState,useSyncExternalStore,type ReactNode} from 'react';
+import {Button} from './components/design-system';
 import {t as trUi} from '../../i18n.mjs';
-import {AccountProfileStore,openAccountProfile,ProfileStorageContext,useProfileStorage,guestProfileStorage} from '../../profileStorage';
 import {useAccountProfileGate} from '../../AccountProfileGate';
 export function renderDefaultAccountSyncStatus({hasStore,status,gate,retry,resolve}:{hasStore:boolean;status:string|null;gate:ReturnType<typeof useAccountProfileGate>;retry:()=>void;resolve:(keepLocal:boolean)=>void}){
  if(!hasStore)return gate.error?<section className="telegram-login-panel" role="alert"><p className="metadata">{trUi('Не удалось загрузить профиль. Локальные данные сохранены.')}</p><Button variant="secondary" onClick={gate.retry}>{trUi('Повторить')}</Button><Button variant="secondary" onClick={gate.logout}>{trUi('Выйти из аккаунта')}</Button></section>:gate.pending?<p className="ds-visually-hidden" role="status">{trUi('Загружаем профиль…')}</p>:null;

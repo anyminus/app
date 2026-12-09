@@ -1,5 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
-import {BottomSheet,Button,DialogHeading,ErrorState} from '../../design-system';
+import {BottomSheet,Button,DialogHeading,ErrorState} from './components/design-system';
 import {t} from '../../i18n.mjs';
 import type {LyricsQualityFeedbackViewModel} from '../../LyricsQualityFeedback';
 export function renderDefaultLyricsQualityFeedback(model:LyricsQualityFeedbackViewModel){

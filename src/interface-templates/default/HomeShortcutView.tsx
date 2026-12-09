@@ -1,11 +1,9 @@
-import {createContext,useContext,useEffect,useState,type ReactNode} from 'react';
+import {useEffect,useState} from 'react';
 import {House,Pause,Play} from 'lucide-react';
-import {BottomSheet,Button,IconButton,SettingsLink} from '../../design-system';
+import {BottomSheet,Button,IconButton,SettingsLink} from './components/design-system';
 import shortcutAnimation from '../../brand/home-shortcut-animation-v1.gif';
 import shortcutPoster from '../../brand/home-shortcut-poster-v1.jpg';
 import {t as trUi} from '../../i18n.mjs';
-import {enqueueShortcutEvent,type ShortcutPlacement} from '../../analytics';
-import {observeShortcutStatus} from '../../shortcutObservation.mjs';
 import {HomeShortcutPrompt} from '../../HomeShortcut';
 // The approved illustration is decorative; the dialog text and native button explain the action.
 function HomeShortcutIllustration(){

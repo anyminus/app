@@ -1,10 +1,7 @@
-import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {UserRound} from 'lucide-react';
-import {BottomSheet,Button,ErrorState} from '../../design-system';
-import {AvatarCropEditor} from '../../AvatarCropEditor';
+import {BottomSheet,Button,ErrorState} from './components/design-system';
+import {AvatarCropEditor} from './components/AvatarCropEditor';
 import {t as trUi} from '../../i18n.mjs';
-import {api} from '../../catalog';
-import {normalizeUsername,parseProfileIdentity} from '../../profileIdentity.mjs';
 import type {ProfileIdentityEditorViewModel} from '../../ProfileIdentityEditor';
 export function renderDefaultProfileIdentityEditor(model:ProfileIdentityEditorViewModel){
  const {confirmCrop,removeAvatar,dismiss,source,setSource,setAvatar,setError,saving,onClose,submit,identity,avatar,busy,decoding,pick,generation,draft,setDraft,username,setUsername,valid,error}=model;

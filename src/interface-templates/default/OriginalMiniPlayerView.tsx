@@ -1,15 +1,10 @@
 import {keepTitleWords} from '../../titleTypography.mjs';
-import {Slider} from '../../design-system';
+import {Slider} from './components/design-system';
 import {t as trUi} from '../../i18n.mjs';
-import {useCallback,useEffect,useRef,useState} from 'react';
 import {Play,Pause,X,Heart,LoaderCircle} from 'lucide-react';
-import {Artwork} from '../../components';
-import {origin,isTrackId,coverFor,type LiveTrack} from '../../catalog';
+import {Artwork} from './components/components';
+import {coverFor,type LiveTrack} from '../../catalog';
 import {formatTime} from '../../model.mjs';
-import {playbackSession} from '../../RemoteAudio';
-import {useSystemMedia} from '../../useSystemMedia';
-import {createPlaybackOccurrence} from '../../playbackAnalytics.mjs';
-import {enqueuePlaybackEvent} from '../../analytics';
 import type {OriginalPlayer} from '../../OriginalPlayer';
 export function renderDefaultOriginalMiniPlayer({player:p,onOpen,liked,onLike}:{player:OriginalPlayer;onOpen:(track:LiveTrack)=>void;liked:boolean;onLike:(track:LiveTrack)=>void}){
  const t=p.track;if(!t)return null;

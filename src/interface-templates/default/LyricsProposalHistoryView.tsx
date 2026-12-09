@@ -1,7 +1,5 @@
-import {useEffect,useRef,useState} from 'react';
-import {BottomSheet,Button,DialogHeading,ErrorState,LoadingState} from '../../design-system';
+import {BottomSheet,Button,DialogHeading,ErrorState,LoadingState} from './components/design-system';
 import {t} from '../../i18n.mjs';
-import {normalizeProposalHistory} from '../../lyrics-proposal-history.mjs';
 import type {LyricsProposalHistoryViewModel} from '../../LyricsProposalHistory';
 export function renderDefaultLyricsProposalHistory(model:LyricsProposalHistoryViewModel){
  const {label,onClose,busy,loaded,error,rows,trackTitle,onTrack,refresh,more}=model;

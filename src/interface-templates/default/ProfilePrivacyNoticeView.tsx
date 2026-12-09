@@ -1,8 +1,6 @@
-import {GuestVisitPreference} from '../../GuestVisitPreference';
-import {useEffect,useState} from 'react';
-import {api} from '../../catalog';
+import {GuestVisitPreference} from './components/GuestVisitPreference';
 import {ShieldCheck,X} from 'lucide-react';
-import {BottomSheet,Button,IconButton,SettingsLink} from '../../design-system';
+import {BottomSheet,Button,IconButton,SettingsLink} from './components/design-system';
 import {t as trUi} from '../../i18n.mjs';
 import type {ProfilePrivacyNoticeViewModel} from '../../ProfilePrivacyNotice';
 export function renderDefaultProfilePrivacyNotice(model:ProfilePrivacyNoticeViewModel){

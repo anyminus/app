@@ -1,13 +1,10 @@
 import {keepTitleWords} from '../../titleTypography.mjs';
 import {t as trUi} from '../../i18n.mjs';
-import {useEffect,useState} from 'react';
-import type {Dispatch,SetStateAction,ReactNode} from 'react';
 import {Fragment} from 'react';
 import {ArrowLeft,Check,ChevronRight,EyeOff,ListMusic,Plus,Search,Trash2,X,Pencil} from 'lucide-react';
-import {Artwork,IconButton,type Track} from '../../components';
-import {Button,ScreenHeader,BottomSheet,EmptyState,TrackSkeleton,ErrorState,TrackRowLayout,SearchField,PlaylistSummary} from '../../design-system';
-import {useCatalog,coverFor,type LiveTrack} from '../../catalog';
-import {SortableTrackList} from '../../SortableTrackList';
+import {Artwork,IconButton,type Track} from './components/components';
+import {Button,ScreenHeader,BottomSheet,EmptyState,TrackSkeleton,ErrorState,TrackRowLayout,SearchField,PlaylistSummary} from './components/design-system';
+import {SortableTrackList} from './components/SortableTrackList';
 import type {PlaylistManagerViewModel} from '../../PlaylistManager';
 export function renderDefaultPlaylistManager(model:PlaylistManagerViewModel){
  const {addSong,removeSong,removeMissingSong,moveSong,playlist,tracks,renderMissing,playlists,setPlaylists,playlistId,nativeBack,navigate,onHide,notify,query,setQuery,searching,setSearching,result,found,editing,setEditing,name,setName,deleting,setDeleting,removing,setRemoving,save,remove}=model;

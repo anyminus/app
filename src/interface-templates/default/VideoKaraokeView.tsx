@@ -1,13 +1,13 @@
 import {keepUiWords} from '../../titleTypography.mjs';
-import {BottomSheet,Button,IconButton,Switch,Slider,CaptureAction,RecordingBadge,DialogHeading,SettingsDisclosure,SocialPublishActions,NativeDialog} from '../../design-system';
-import {ContextHelp,InlineSettingHelp,SettingDescription} from '../../ContextHelp';
-import {RecordingResultScreen} from '../../RecordingResultScreen';
+import {BottomSheet,Button,IconButton,Switch,Slider,CaptureAction,RecordingBadge,DialogHeading,SettingsDisclosure,SocialPublishActions,NativeDialog} from './components/design-system';
+import {ContextHelp,InlineSettingHelp,SettingDescription} from './components/ContextHelp';
+import {RecordingResultScreen} from './components/RecordingResultScreen';
 import {nativeShareClient,supportsPreparedShare} from '../../shareReferral.mjs';
 import {recordingStoryAllowed} from '../../recordingStory.mjs';
 import {VideoResultInvite} from '../../AppShareSheet';
 import {RecordingPresetShare} from '../../RecordingPreset';
 import {tryOpenExternalInMiniApp} from '../../miniAppLinks.mjs';
-import {HeadphoneSurvey} from '../../HeadphoneSurvey';
+import {HeadphoneSurvey} from './components/HeadphoneSurvey';
 import {t as trUi} from '../../i18n.mjs';
 import {createPortal} from 'react-dom';
 import {Video,Download,X,Share2,Settings,Play,Music2,MicVocal,SwitchCamera,PictureInPicture2} from 'lucide-react';

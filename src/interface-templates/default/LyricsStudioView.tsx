@@ -1,5 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
-import {BottomSheet,Button,DialogHeading,ErrorState,LoadingState} from '../../design-system';
+import {BottomSheet,Button,DialogHeading,ErrorState,LoadingState} from './components/design-system';
 import {t} from '../../i18n.mjs';
 import type {LyricsStudioViewModel} from '../../LyricsStudio';
 export function renderDefaultLyricsStudio(model:LyricsStudioViewModel){

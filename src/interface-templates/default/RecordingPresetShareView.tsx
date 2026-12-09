@@ -1,17 +1,6 @@
-import {useEffect,useState} from 'react';
-import {Button,BottomSheet} from '../../design-system';
+import {Button} from './components/design-system';
 import {t as trUi} from '../../i18n.mjs';
-import {appShareUrl,appShareTarget,miniAppRecordingPresetUrl} from '../../miniAppLinks.mjs';
-import {ShareLinkField} from '../../ShareLinkField';
-import {anyminusChannel} from '../../../package.json';
-import {encodeRecordingPreset,readRecordingPresetHash,compatibleRecordingPreset,recordingPresetPath} from '../../recordingPresetModel.mjs';
-import {readAccountRecording,queueRecordingPatch,saveGuestMonitor,type RecordingAudioProfile} from '../../recordingAccount';
-import {saveRecordingLevels,saveVoiceEffects,saveSync,saveMonitorBoost,type RecordingLevels,type VoiceEffects,type SyncSettings} from '../../recordingSync';
-import {saveHiFiMode,setMusicSessionOverride,hifiLabels,type HiFiMode} from '../../hiFiCapture';
-import {saveMastering,saveMasterTarget} from '../../smartMastering';
-import {saveSmartVocal,type SmartVocalSettings} from '../../smartVocal';
-import {saveSmartLatency} from '../../smartLatency';
-import {saveBleedMode,type BleedMode} from '../../musicBleed';
+import {ShareLinkField} from './components/ShareLinkField';
 import {Share2,Copy} from 'lucide-react';
 import type {RecordingPresetShareViewModel} from '../../RecordingPreset';
 export function renderDefaultRecordingPresetShare(model:RecordingPresetShareViewModel){
