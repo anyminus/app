@@ -40,8 +40,11 @@ def validate(candidate):
         raise RuntimeError("Expected index.html and one compiled JS/CSS pair")
     html=files["index.html"]
     refs=re.findall(r'(?:src|href)="([^"]+)"',html)
-    expected={"/app/panel/"+n for n in compiled}
-    if present: expected.add("/app/panel/performance/")
+    # The same overlay is served at /app/panel/ on GitHub and /panel/ on
+    # Cloudflare. Require document-relative paths so neither host gets the
+    # app's HTML fallback instead of the panel assets.
+    expected={"./"+n for n in compiled}
+    if present: expected.add("./performance/")
     if set(refs)!=expected:
         raise RuntimeError("Panel asset references do not match compiled files")
     return len(files)
