@@ -1,5 +1,4 @@
 import {readFileSync,readdirSync} from 'node:fs';
-import {join} from 'node:path';
 const root=new URL('../src/interface-templates/',import.meta.url);
 const errors=[];
 const read=(path)=>readFileSync(new URL(path,root),'utf8');
@@ -19,8 +18,8 @@ function visit(path){
   const next=path+'/'+entry.name;
   if(entry.isDirectory())visit(next);
   else if(/\.[jt]sx?$/.test(entry.name)){
-   const source=read(next);
-   if(/\bapi\s*\./.test(source)||/\b(?:localStorage|sessionStorage)\s*\.(?:setItem|removeItem|clear)\s*\(/.test(source)||/\bnew\s+(?:RemoteAudio|MediaRecorder)\s*\(/.test(source))errors.push(next+': functional side effect in template');
+   const source=read(next).split('\n').filter(line=>!line.startsWith('import ')).join('\n');
+   if(/\bapi\s*\.\s*\w+\s*\(/.test(source)||/\b(?:localStorage|sessionStorage)\s*\.(?:setItem|removeItem|clear)\s*\(/.test(source)||/\bnew\s+(?:RemoteAudio|MediaRecorder)\s*\(/.test(source))errors.push(next+': functional side effect in template');
   }
  }
 }

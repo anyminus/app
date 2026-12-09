@@ -114,3 +114,7 @@ test('module workers retain code splitting required by the AAC encoder',()=>{
  }
  assert.equal(classify(['vite.config.ts']),'full');
 });
+
+test('new template implementations and registries require full safety scope',()=>{
+ for(const path of ['src/interface-templates/default/AppView.tsx','src/interface-templates/default/styles/index.css','src/interface-templates/registries/LiveCatalog.ts','src/interface-templates/experimental/VideoKaraokeView.tsx'])assert.equal(classify([path]),'full',path);
+});
