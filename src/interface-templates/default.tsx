@@ -1,7 +1,8 @@
 import type {ComponentPropsWithRef} from 'react';
+import type {InterfaceTemplateId} from './selection';
 
-// The baseline preserves the existing DOM, CSS tokens, routes and presentation.
-// Keep the application state and media pipeline outside the template shell.
-export function DefaultInterfaceTemplate(props:ComponentPropsWithRef<'div'>){
- return <div {...props} data-interface-template="default"/>;
+// Keep one stable host and DOM ref across template changes; view renderers own layout.
+// The audio element and controller must not be remounted by a different root component.
+export function InterfaceTemplateRoot({templateId,...props}:ComponentPropsWithRef<'div'>&{templateId:InterfaceTemplateId}){
+ return <div {...props} data-interface-template={templateId}/>;
 }

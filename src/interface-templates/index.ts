@@ -1,6 +1,4 @@
-import {DefaultInterfaceTemplate} from './default';
-
-const defaultTemplate={id:'default',label:'default',Root:DefaultInterfaceTemplate} as const;
+const defaultTemplate={id:'default',label:'default'} as const;
 export const interfaceTemplates=[defaultTemplate] as const;
 export type InterfaceTemplate=typeof interfaceTemplates[number];
 export const interfaceTemplateStorageKey='anyminus:interface-template-v1';

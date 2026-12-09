@@ -1,3 +1,5 @@
+import {useInterfaceTemplateId,resolveInterfaceView} from './interface-templates/selection';
+import {renderDefaultPortraitNotice} from './interface-templates/default/PortraitNoticeView';
 import {useEffect,useState} from 'react';
 import {Smartphone} from 'lucide-react';
 import {t as trUi} from './i18n.mjs';
@@ -24,4 +26,4 @@ export function usePortraitOnly(mode:'checking'|'mini'|'browser'){
  },[mode]);
  return blocked;
 }
-export function PortraitNotice(){return <div className="portrait-notice" role="alert"><Smartphone size={42} aria-hidden="true"/><strong>{trUi('Поверните телефон вертикально')}</strong><p>{trUi('AnyMinus работает в портретном режиме.')}</p></div>}
+export function PortraitNotice(){return resolveInterfaceView(useInterfaceTemplateId(),{default:renderDefaultPortraitNotice})();}

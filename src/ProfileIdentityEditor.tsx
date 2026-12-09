@@ -1,3 +1,5 @@
+import {useInterfaceTemplateId,resolveInterfaceView} from './interface-templates/selection';
+import {renderDefaultProfileIdentityEditor} from './interface-templates/default/ProfileIdentityEditorView';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {UserRound} from 'lucide-react';
 import {BottomSheet,Button,ErrorState} from './design-system';
@@ -38,7 +40,7 @@ export function useProfileIdentity(token:string|null,active:boolean){
  }
  return {value:state.token===token?state.value:null,error:state.token===token&&state.error,pending:!!token&&state.token!==token,refresh,save};
 }
-export function ProfileIdentityEditor({name,identity,onClose,onSave}:{name:string;identity:ProfileIdentity|null;onClose:()=>void;onSave:(name:string|null,patch:IdentityPatch)=>Promise<void>}){
+function useProfileIdentityEditorController({name,identity,onClose,onSave}:{name:string;identity:ProfileIdentity|null;onClose:()=>void;onSave:(name:string|null,patch:IdentityPatch)=>Promise<void>}){
  const [draft,setDraft]=useState(name),[username,setUsername]=useState(identity?.username??''),[avatar,setAvatar]=useState(identity?.avatar??null),[source,setSource]=useState<HTMLImageElement|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[decoding,setDecoding]=useState(false);
  const baseline=useRef({name,identity}).current;
  const mounted=useRef(true),generation=useRef(0),saving=useRef(false);
@@ -66,14 +68,10 @@ export function ProfileIdentityEditor({name,identity,onClose,onSave}:{name:strin
   catch(e){if(mounted.current){const status=e&&typeof e==='object'&&'status' in e?e.status:undefined;setError(trUi(status===409?'Этот username уже занят':status===400?'Не удалось принять фото или username. Выберите фото повторно.':status===401?'Сессия истекла. Откройте приложение заново.':status===429?'Слишком много попыток. Попробуйте позже.':status===503?'Сервис профиля временно недоступен.':status===0?'Не удалось подключиться. Проверьте интернет.':'Не удалось сохранить профиль. Повторите попытку.'))}}
   finally{saving.current=false;if(mounted.current)setBusy(false)}
  }
- if(source)return <BottomSheet label={trUi('Кадрирование фото')} onClose={()=>setSource(null)}><AvatarCropEditor source={source} onConfirm={value=>{setAvatar(value);setSource(null);setError('')}} onCancel={()=>setSource(null)}/></BottomSheet>;
- return <BottomSheet label={trUi('Редактировать профиль')} onClose={()=>{if(!saving.current)onClose()}} onSubmit={submit}>
-  <h2>{trUi('Редактировать профиль')}</h2>
-  {identity&&<div className="ds-identity-photo"><div className="avatar">{avatar?<img className="profile-avatar-photo" src={avatar} alt=""/>:<UserRound size={34}/>}</div><label className="ds-identity-file">{trUi('Выбрать фото')}<input type="file" accept="image/*" disabled={busy||decoding} aria-label={trUi('Выбрать фото')} onChange={e=>{void pick(e.target.files?.[0]??null);e.target.value=''}}/></label>{avatar&&<Button variant="secondary" disabled={busy||decoding} onClick={()=>{++generation.current;setSource(null);setAvatar(null);setError('')}}>{trUi('Удалить фото')}</Button>}</div>}
-  <label className="ds-profile-name-label">{trUi('Имя')}<input className="name-input" value={draft} maxLength={60} required disabled={busy} onChange={e=>setDraft(e.target.value)}/></label>
-  {identity?<label className="ds-profile-name-label">Username<input className="name-input" aria-label="Username" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="@username" value={username} maxLength={33} disabled={busy} aria-invalid={!valid} onChange={e=>{setUsername(e.target.value);setError('')}}/><span className="metadata">{trUi('5–32 латинских букв, цифр или знаков подчёркивания')}</span></label>:<p className="metadata">{trUi('Фото и username пока недоступны. Имя можно изменить.')}</p>}
-  {error&&<ErrorState inline className="ds-profile-save-error">{error}</ErrorState>}
-  <Button variant="primary" type="submit" disabled={!draft.trim()||!valid||busy||decoding} busy={busy}>{trUi('Сохранить')}</Button>
-  <Button variant="secondary" disabled={busy} onClick={onClose}>{trUi('Отмена')}</Button>
- </BottomSheet>
+ return {source,setSource,setAvatar,setError,saving,onClose,submit,identity,avatar,busy,decoding,pick,generation,draft,setDraft,username,setUsername,valid,error};
+}
+export type ProfileIdentityEditorViewModel=ReturnType<typeof useProfileIdentityEditorController>;
+export function ProfileIdentityEditor(props:Parameters<typeof useProfileIdentityEditorController>[0]){
+ const templateId=useInterfaceTemplateId();const model=useProfileIdentityEditorController(props);
+ return resolveInterfaceView(templateId,{default:renderDefaultProfileIdentityEditor})(model);
 }

@@ -1,0 +1,10 @@
+import {Button} from '../../design-system';
+import {createContext,useContext,useEffect,useState,useSyncExternalStore,type ReactNode} from 'react';
+import {t as trUi} from '../../i18n.mjs';
+import {AccountProfileStore,openAccountProfile,ProfileStorageContext,useProfileStorage,guestProfileStorage} from '../../profileStorage';
+import {useAccountProfileGate} from '../../AccountProfileGate';
+export function renderDefaultAccountSyncStatus({store,status,gate}:{store:AccountProfileStore|null;status:string|null;gate:ReturnType<typeof useAccountProfileGate>}){
+ if(!store)return gate.error?<section className="telegram-login-panel" role="alert"><p className="metadata">{trUi('Не удалось загрузить профиль. Локальные данные сохранены.')}</p><Button variant="secondary" onClick={gate.retry}>{trUi('Повторить')}</Button><Button variant="secondary" onClick={gate.logout}>{trUi('Выйти из аккаунта')}</Button></section>:gate.pending?<p className="ds-visually-hidden" role="status">{trUi('Загружаем профиль…')}</p>:null;
+ if(status==='saved'||status==='saving')return <p role="status" className="ds-visually-hidden">{trUi(status==='saved'?'Профиль сохранён в облаке':'Сохраняем профиль…')}</p>;
+ return <section className="telegram-login-panel" aria-label={trUi('Синхронизация профиля')}><p role="alert" className="metadata">{trUi(status==='conflict'?'На другом устройстве изменены те же данные. Выберите, какие сохранить.':'Профиль не синхронизирован. Изменения сохранены локально.')}</p>{status==='offline'&&<Button variant="secondary" onClick={store.retry}>{trUi('Повторить')}</Button>}{status==='conflict'&&<><Button variant="secondary" onClick={()=>store.resolve(false)}>{trUi('Загрузить серверные данные')}</Button><Button variant="primary" onClick={()=>store.resolve(true)}>{trUi('Сохранить мои изменения')}</Button></>}</section>;
+}

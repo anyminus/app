@@ -1,3 +1,5 @@
+import {useInterfaceTemplateId,resolveInterfaceView} from './interface-templates/selection';
+import {renderDefaultLyricsRecheckControl} from './interface-templates/default/LyricsRecheckControlView';
 import {useEffect,useRef,useState} from 'react';
 import {BottomSheet,Button,DialogHeading,ErrorState} from './design-system';
 import {t} from './i18n.mjs';
@@ -27,7 +29,7 @@ function normalized(raw:unknown,durationMs:number):Status{
  return {state:'ready',selection:active,canSelect:v.canSelect,resultSha:v.resultSha,original:original.lines,corrected:corrected.lines};
 }
 
-export function LyricsRecheckControl({token,durationMs,status,start,select,onPreview,onActive}:Props){
+function useLyricsRecheckControlController({token,durationMs,status,start,select,onPreview,onActive}:Props){
  const [data,setData]=useState<Status|null>(null),[open,setOpen]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(false),[queued,setQueued]=useState(false),[preview,setPreview]=useState<Version|null>(null);
  const actions=useRef({status,start,select,onPreview,onActive});actions.current={status,start,select,onPreview,onActive};
  const request=useRef<AbortController|null>(null);
@@ -64,25 +66,11 @@ export function LyricsRecheckControl({token,durationMs,status,start,select,onPre
    }
   }finally{if(request.current===c){request.current=null;if(!c.signal.aborted)setBusy(false)}}
  }
- if(!data)return null;
- const label=t('Перепроверить таймкоды');
- return <>
-  <button type="button" className="text-button lyrics-quality-action" onClick={()=>setOpen(true)}>{label}</button>
-  {preview&&<button type="button" className="text-button lyrics-quality-action" onClick={clearPreview}>{t('Выйти из предпросмотра')}</button>}
-  {open&&<BottomSheet label={label} onClose={close}>
-   <DialogHeading title={label} closeLabel={t('Закрыть')} onClose={close}/>
-   <div className="lyrics-quality-form">
-    <p className="metadata">{t('Активно для всех')}: {t(data.selection.version==='corrected'?'Исправленная версия':'Исходная версия')}</p>
-    {data.state==='ready'?<>
-      <Button type="button" disabled={busy} onClick={()=>listen('original')}>{t('Прослушать исходную')}</Button>
-      <Button type="button" disabled={busy} onClick={()=>listen('corrected')}>{t('Прослушать исправленную')}</Button>
-      {data.canSelect&&<Button type="button" disabled={busy} onClick={()=>void act(data.selection.version==='corrected'?'use-original':'use-corrected')}>{t(data.selection.version==='corrected'?'Вернуть исходную всем':'Применить исправленную для всех')}</Button>}
-    </>:<><p>{t(queued?'Запрос принят. Исходная версия остаётся активной.':'В работе используется текущий текст и уже готовая дорожка голоса.')}</p>
-      {!queued&&<Button type="button" disabled={busy} onClick={()=>void act('start')}>{t('Отправить на перепроверку')}</Button>}
-    </>}
-    {error&&<ErrorState inline>{t('Не удалось обновить таймкоды. Обновите статус и повторите попытку.')}</ErrorState>}
-    <Button type="button" disabled={busy} onClick={()=>void act('refresh')}>{t('Обновить статус')}</Button>
-   </div>
-  </BottomSheet>}
- </>;
+ return {data,setOpen,preview,clearPreview,open,close,busy,listen,act,queued,error};
+}
+export type LyricsRecheckControlViewModel=ReturnType<typeof useLyricsRecheckControlController>;
+export function LyricsRecheckControl(props:Parameters<typeof useLyricsRecheckControlController>[0]){
+ const templateId=useInterfaceTemplateId();
+ const model=useLyricsRecheckControlController(props);
+ return resolveInterfaceView(templateId,{default:renderDefaultLyricsRecheckControl})(model);
 }
