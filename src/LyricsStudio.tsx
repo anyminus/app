@@ -41,7 +41,16 @@ function useLyricsStudioController({revisionId,pairId,trackId,accountId,title,ar
  const valid=validStudioLines(lines,duration),changed=JSON.stringify(lines)!==JSON.stringify(base),current=lines[selected];
  function close(){if(busy)return;if(changed&&!sent&&!stored&&!window.confirm(t('Отбросить несохранённые изменения?')))return;audio.current?.pause();onClose()}
  const label=t('Исправить текст и таймкоды');
- return {label,close,sent,busy,title,artist,loading,current,stored,mediaBusy,preview,mediaError,audioUrl,audio,role,duration,setAudioReady,setMediaError,rate,setRate,loop,lines,selected,choose,patch,mark,step,setStep,audioReady,setLoop,insert,mergeNext,apply,shift,undo,redo,goBack,goForward,valid,error,changed,base,submit,setRetry};
+ const onMediaMetadata=()=>{const a=audio.current;if(a&&current){if(!Number.isFinite(a.duration)||Math.abs(a.duration*1000-duration)>2000){a.pause();setAudioReady(false);setMediaError(t('Не удалось загрузить дорожку для проверки.'));return}a.playbackRate=rate;a.currentTime=Math.max(0,Math.min(a.duration,(current.startMs-500)/1000));setAudioReady(true)}};
+ const onMediaTime=()=>{const a=audio.current;if(loop&&a&&!a.paused&&a.currentTime*1000>=loop.to)a.currentTime=loop.from/1000};
+ const onMediaError=()=>{setAudioReady(false);setMediaError(t('Не удалось загрузить дорожку для проверки.'))};
+ const changeRate=(r:number)=>{setRate(r);if(audio.current)audio.current.playbackRate=r};
+ const markHere=()=>{const a=audio.current;if(a&&a.readyState>=1)mark(Math.round(a.currentTime*1000))};
+ const toggleLoop=()=>{if(loop){setLoop(null);return}const next=studioLoop(lines,selected,duration),a=audio.current;if(next&&a){setLoop(next);a.currentTime=next.from/1000;void a.play().catch(()=>{setLoop(null);setMediaError(t('Не удалось загрузить дорожку для проверки.'))})}};
+ const canUndo=undo.current.length>0;
+ const canRedo=redo.current.length>0;
+ const canSubmit=changed&&!!studioProposal(lines,base,duration)&&!busy;
+ return {onMediaMetadata,onMediaTime,onMediaError,changeRate,markHere,toggleLoop,canUndo,canRedo,canSubmit,label,close,sent,busy,title,artist,loading,current,stored,mediaBusy,preview,mediaError,audioUrl,audio,role,duration,setAudioReady,setMediaError,rate,setRate,loop,lines,selected,choose,patch,mark,step,setStep,audioReady,setLoop,insert,mergeNext,apply,shift,undo,redo,goBack,goForward,valid,error,changed,base,submit,setRetry};
 }
 export type LyricsStudioViewModel=ReturnType<typeof useLyricsStudioController>;
 export function LyricsStudio(props:Parameters<typeof useLyricsStudioController>[0]){

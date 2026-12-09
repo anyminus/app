@@ -68,7 +68,10 @@ function useProfileIdentityEditorController({name,identity,onClose,onSave}:{name
   catch(e){if(mounted.current){const status=e&&typeof e==='object'&&'status' in e?e.status:undefined;setError(trUi(status===409?'Этот username уже занят':status===400?'Не удалось принять фото или username. Выберите фото повторно.':status===401?'Сессия истекла. Откройте приложение заново.':status===429?'Слишком много попыток. Попробуйте позже.':status===503?'Сервис профиля временно недоступен.':status===0?'Не удалось подключиться. Проверьте интернет.':'Не удалось сохранить профиль. Повторите попытку.'))}}
   finally{saving.current=false;if(mounted.current)setBusy(false)}
  }
- return {source,setSource,setAvatar,setError,saving,onClose,submit,identity,avatar,busy,decoding,pick,generation,draft,setDraft,username,setUsername,valid,error};
+ const confirmCrop=(value:string)=>{setAvatar(value);setSource(null);setError('')};
+ const removeAvatar=()=>{++generation.current;setSource(null);setAvatar(null);setError('')};
+ const dismiss=()=>{if(!saving.current)onClose()};
+ return {confirmCrop,removeAvatar,dismiss,source,setSource,setAvatar,setError,saving,onClose,submit,identity,avatar,busy,decoding,pick,generation,draft,setDraft,username,setUsername,valid,error};
 }
 export type ProfileIdentityEditorViewModel=ReturnType<typeof useProfileIdentityEditorController>;
 export function ProfileIdentityEditor(props:Parameters<typeof useProfileIdentityEditorController>[0]){
