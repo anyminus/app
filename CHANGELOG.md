@@ -96,6 +96,13 @@
 
 - Rework the rejected sliding tab animation using the owner's two recordings: a transient glass lens with two-axis shape recovery, translucent rim and clipped magnified glyphs, followed by the unchanged selected capsule. Preserve reduced motion and navigation; CI/device comparison pending.
 
+## 0.9.3 — sing, record, share
+
+- Explain recording sound controls inline without changing saved preferences.
+- Fix saving, sending and the Stories handoff in Telegram for Windows. Preserve the local original and require consent before temporary transfer for downloads.
+- Prefer a native window when opening the Mini App on Telegram desktop.
+- Return from a chain of karaoke tracks to the original browsing page. Keep playback controls below lyrics, and show independently elapsed take time in the REC badge.
+
 ## 0.9.2 — pick up where you left off
 
 - Preserve the confirmed Telegram fullscreen safe area while the native bridge reports transient false/zero values after minimize; verify player header geometry and explicit fullscreen exit.
