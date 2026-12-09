@@ -47,4 +47,19 @@ export default defineConfig({base:'./',worker:{format:'es'},define:{__ANYMINUS_V
    next();
   })
  }
-},{name:'anyminus-startup-entry-id',transformIndexHtml:{order:'post',handler(html){return html.replace(/<script(?![^>]*\bid=)(?=[^>]*\btype="module")(?=[^>]*\bsrc=)/,'<script id="am-app-entry"')}}}]});
+},{name:'anyminus-startup-entry-assets',transformIndexHtml:{order:'post',handler(html,context){
+ const page=html.replace(/<script(?![^>]*\bid=)(?=[^>]*\btype="module")(?=[^>]*\bsrc=)/,'<script id="am-app-entry"');
+ if(!context.bundle||!context.chunk)return page; // Dev uses Vite's normal module loader.
+ const [file]=context.chunk.dynamicImports;
+ const app=context.bundle[file];
+ const styles=app?.type==='chunk'?[...app.viteMetadata?.importedCss??[]]:[];
+ if(context.chunk.dynamicImports.length!==1||!/^assets\/[A-Za-z0-9_.-]+\.js$/.test(file??'')||!styles.length
+  ||styles.some(style=>!/^assets\/[A-Za-z0-9_.-]+\.css$/.test(style)||context.bundle?.[style]?.type!=='asset'))
+  throw new Error('Unverified startup JS/CSS entry assets');
+ // The exact app JS and CSS must be visible to production smoke. Preload
+ // them in parallel but keep CSS application/waiting with Vite's lazy loader.
+ return {html:page,tags:[
+  {tag:'link',attrs:{rel:'modulepreload',crossorigin:true,href:'./'+file},injectTo:'head'},
+  ...styles.map(style=>({tag:'link',attrs:{rel:'preload',as:'style',crossorigin:true,href:'./'+style},injectTo:'head' as const})),
+ ]};
+}}}]});

@@ -105,3 +105,30 @@ test('startup notices a pending bundle that never returns and resumes when the h
   expect(assets).toBe(2);
  }finally{release()}
 });
+
+test('built HTML declares the smoke-verifiable startup shim, app bundle and entry CSS',async({request})=>{
+ const response=await request.get('/',{timeout:5000});
+ expect(response.ok()).toBe(true);
+ const html=await response.text();
+ expect(html).toMatch(/<script id="am-app-entry"[^>]+src="\.\/assets\/index-[\w-]+\.js"/);
+ expect(html).toMatch(/<link rel="modulepreload"[^>]+href="\.\/assets\/main-[\w-]+\.js"/);
+ expect(html).toMatch(/<link rel="preload" as="style"[^>]+href="\.\/assets\/main-[\w-]+\.css"/);
+});
+
+test('failed startup CSS leaves the UI unmounted until styled recovery',async({page})=>{
+ await mockApi(page);let available=false,failed=0;
+ await page.route('**/version.json',route=>available?route.fallback():route.abort('internetdisconnected'));
+ await page.route(/\/assets\/main-[\w-]+\.css$/,route=>{
+  if(available)return route.fallback();
+  failed++;return route.abort('internetdisconnected');
+ });
+ await page.goto('/#/home');
+ await expect(page.locator('#am-startup-status')).toHaveText('Не удалось загрузить приложение. Продолжаем попытки…');
+ await expect(page.locator('.app')).toHaveCount(0);
+ expect(failed).toBeGreaterThan(0);
+ available=true;
+ await expect(page.getByRole('button',{name:'Test song one',exact:true})).toBeVisible({timeout:15000});
+ const style=page.locator('link[rel="stylesheet"][href*="/assets/main-"]');
+ await expect(style).toHaveCount(1);
+ expect(await style.evaluate(el=>Boolean((el as HTMLLinkElement).sheet))).toBe(true);
+});
