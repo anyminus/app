@@ -106,12 +106,15 @@ test('default template keeps the same mounted host and styles across ordinary ro
  await page.goto('/#/home');
  const host=page.locator('.app[data-interface-template="default"]');
  await expect(host).toHaveCount(1);
+ await expect(host).toHaveAttribute('data-am-host','true');
+ await expect(host.locator('[data-am-surface="content"]')).toHaveCount(1);
  await expect(page.locator('head [data-interface-style="default"]').first()).toHaveCount(1);
  const root=await host.elementHandle();
  if(!root)throw Error('Missing template host');
  for(const name of ['Поиск','Профиль','Главная']){
   await page.getByRole('navigation').getByRole('button',{name,exact:true}).click();
   await expect(host).toHaveCount(1);
+  await expect(host.locator('[data-am-surface="content"]')).toHaveCount(1);
   expect(await root.evaluate(el=>el.isConnected&&el===document.querySelector('.app'))).toBe(true);
  }
  await expect(page.getByRole('button',{name:'Шаблоны интерфейса',exact:true})).toHaveCount(0);

@@ -1,3 +1,4 @@
+import './check-interface-contract.mjs';
 import {readFileSync} from 'node:fs';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const source=read('src/interface-templates/default/components/design-system.tsx'),stories=read('stories/DesignSystem.stories.tsx'),{components}=JSON.parse(read('tests/visual/component-coverage.json'));

@@ -433,6 +433,6 @@ function AppContent(props:Parameters<typeof useAppController>[0]){
  const {interfaceTemplate,edgeRoot,theme,original,uiTextScale,anyminusChannel,language,landscapeBlocked,trackPage,telegram}=model;
  const TemplateRoot=InterfaceTemplateRoot;
  useInsertionEffect(()=>{activateInterfaceStyles(interfaceTemplate.id)},[interfaceTemplate.id]);
- const render=resolveInterfaceView(interfaceTemplate.id,appViews);
- return <InterfaceTemplateProvider value={interfaceTemplate.id}><HomeShortcutProvider mode={telegram.mode} refreshKey={trackPage?'track':'browse'}><TemplateRoot templateId={interfaceTemplate.id} ref={edgeRoot} className={'app '+theme+(original.track?' has-original-player':'')} data-theme={theme} data-text-scale={uiTextScale} data-channel={anyminusChannel} lang={language}>{landscapeBlocked&&<PortraitNotice/>}<OriginalAudio player={original}/>{render(model)}</TemplateRoot></HomeShortcutProvider></InterfaceTemplateProvider>;
+ const View=resolveInterfaceView(interfaceTemplate.id,appViews);
+ return <InterfaceTemplateProvider value={interfaceTemplate.id}><HomeShortcutProvider mode={telegram.mode} refreshKey={trackPage?'track':'browse'}><TemplateRoot templateId={interfaceTemplate.id} ref={edgeRoot} className={'app '+theme+(original.track?' has-original-player':'')} data-theme={theme} data-text-scale={uiTextScale} data-channel={anyminusChannel} lang={language}>{landscapeBlocked&&<PortraitNotice/>}<OriginalAudio player={original}/><View {...model}/></TemplateRoot></HomeShortcutProvider></InterfaceTemplateProvider>;
 }

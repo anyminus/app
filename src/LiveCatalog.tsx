@@ -9,7 +9,6 @@ import {type ExternalLyricsBetaState,type LyricsCheckPhase} from './LyricsPrepar
 import {AccountProfileStore,useProfileStorage} from './profileStorage';
 import {t as trUi} from './i18n.mjs';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
-import {usePlayerEdgeBackground} from './playerEdgeBackground';
 import {normalizeJob,mediaUrl,providerLyricsHint,canRetryKaraoke,submitKaraoke} from './api.mjs';
 import {generationFailureDelay} from './generation-availability.mjs';
 import {api,origin,coverFor,originalCoverFor,type LiveTrack} from './catalog';
@@ -208,7 +207,6 @@ function useLiveCatalogController({creationEnabled=true,creationUnavailable=fals
  const backgroundVisible=brightBackground&&playerReady&&!loadingAudio&&!!backgroundSource&&loadedBackground===backgroundSource;
  // Lock the page itself. Only the independent lyrics viewport may scroll.
  const playerVisible=job?.karaokeAvailable!==false&&(playerReady||loadingAudio||(job?.state==='ready'&&!waitingForLyrics&&!alignmentGate.current));useLayoutEffect(()=>{if(!playerVisible)return;document.body.classList.add('karaoke-open');window.scrollTo(0,0);return()=>document.body.classList.remove('karaoke-open')},[playerVisible]);
- usePlayerEdgeBackground(playerVisible,backgroundVisible&&!videoMode,backgroundSource,coverFor(selected.providerTrackId));
  const lyricFrame=useRef<number|null>(null);
  function stopLyricMotion(){if(lyricFrame.current!==null){cancelAnimationFrame(lyricFrame.current);lyricFrame.current=null}}
  function centerLine(smooth:boolean){
@@ -292,5 +290,5 @@ export type LiveCatalogViewModel=ReturnType<typeof useLiveCatalogController>;
 export function LiveCatalog(props:Props){
  const templateId=useInterfaceTemplateId();
  const model=useLiveCatalogController(props);
- return resolveInterfaceView(templateId,liveCatalogViews)(model);
+ const View=resolveInterfaceView(templateId,liveCatalogViews);return <View {...model}/>;
 }
