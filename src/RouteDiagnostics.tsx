@@ -1,3 +1,5 @@
+import {routeDiagnosticsSettingsViews,playerRouteDiagnosticsViews} from './interface-templates/registries/RouteDiagnostics';
+import {useInterfaceTemplateId,resolveInterfaceView} from './interface-templates/selection';
 import {useEffect,useRef,useState,type RefObject} from 'react';
 import {X} from 'lucide-react';
 import {BottomSheet,Button,IconButton,SettingsRow,Switch} from './design-system';
@@ -5,12 +7,21 @@ import {t as trUi} from './i18n.mjs';
 import type {RemoteAudio} from './RemoteAudio';
 import {routeDiagnosticsEnabled,setRouteDiagnostics,routeReport,clearRouteLog,observeRoute,outputEvidence,noteDeviceChange,noteAutoRoute} from './routeDiagnostics';
 import {createAutoRouteDetector} from './routeEvidence.mjs';
-export function RouteDiagnosticsSettings(){
+function useRouteDiagnosticsSettingsController(){
  const [enabled,setEnabled]=useState(routeDiagnosticsEnabled),[report,setReport]=useState<string|null>(null),[copied,setCopied]=useState(false);
  const title=trUi('Диагностика CarPlay');
- return <div className="route-diagnostics-settings"><SettingsRow><span>{title}</span><Switch checked={enabled} onChange={e=>{setRouteDiagnostics(e.target.checked);setEnabled(e.target.checked)}}/></SettingsRow><p className="metadata">{trUi('Сохраняет параметры аудиовыхода локально. Без микрофона и отправки на сервер.')}</p><div className="ds-headphone-survey-actions"><Button variant="secondary" onClick={()=>{setCopied(false);setReport(routeReport())}}>{trUi('Отчёт диагностики')}</Button><Button variant="secondary" onClick={()=>{clearRouteLog();setReport(null)}}>{trUi('Очистить отчёт')}</Button></div>{report!==null&&<BottomSheet label={trUi('Отчёт диагностики')} onClose={()=>setReport(null)}><div className="sheet-title"><h2>{trUi('Отчёт диагностики')}</h2><IconButton label={trUi('Закрыть')} onClick={()=>setReport(null)}><X size={20}/></IconButton></div><textarea aria-label={trUi('Отчёт диагностики')} className="route-diagnostics-report" readOnly value={report} onFocus={e=>e.target.select()}/><Button onClick={()=>void navigator.clipboard?.writeText(report).then(()=>setCopied(true)).catch(()=>{})}>{trUi(copied?'Скопировано':'Копировать')}</Button></BottomSheet>}</div>
+ const changeEnabled=(value:boolean)=>{setRouteDiagnostics(value);setEnabled(value)};
+ const openReport=()=>{setCopied(false);setReport(routeReport())};
+ const clearReport=()=>{clearRouteLog();setReport(null)};
+ const copyReport=()=>{if(report!==null)void navigator.clipboard?.writeText(report).then(()=>setCopied(true)).catch(()=>{})};
+ return {changeEnabled,openReport,clearReport,copyReport,title,enabled,setEnabled,report,setReport,copied,setCopied};
 }
-export function PlayerRouteDiagnostics({audio,playing,ready,blocked,isSeeking,onAutoRoute}:{audio:RefObject<RemoteAudio|null>;playing:boolean;ready:boolean;blocked:boolean;isSeeking:()=>boolean;onAutoRoute:(compatibility:boolean)=>void}){
+export type RouteDiagnosticsSettingsViewModel=ReturnType<typeof useRouteDiagnosticsSettingsController>;
+export function RouteDiagnosticsSettings(){
+ const templateId=useInterfaceTemplateId();const model=useRouteDiagnosticsSettingsController();
+ return resolveInterfaceView(templateId,routeDiagnosticsSettingsViews)(model);
+}
+function usePlayerRouteDiagnosticsController({audio,playing,ready,blocked,isSeeking,onAutoRoute}:{audio:RefObject<RemoteAudio|null>;playing:boolean;ready:boolean;blocked:boolean;isSeeking:()=>boolean;onAutoRoute:(compatibility:boolean)=>void}){
  const [status,setStatus]=useState<string|null>(null);
  const applyRoute=useRef(onAutoRoute);applyRoute.current=onAutoRoute;const seeking=useRef(isSeeking);seeking.current=isSeeking;
  const detector=useRef(createAutoRouteDetector()),owner=useRef<RemoteAudio|null>(null),lastNative=useRef(false);
@@ -49,6 +60,10 @@ export function PlayerRouteDiagnostics({audio,playing,ready,blocked,isSeeking,on
   void refreshDevices();sample();
   return()=>{stopped=true;clearInterval(timer);clearInterval(deviceTimer);navigator.mediaDevices?.removeEventListener?.('devicechange',device);document.removeEventListener('visibilitychange',visibility);reset()};
  },[audio,playing,ready,blocked]);
- if(!ready||blocked)return null;
- return status?<p className="metadata" role="status">{trUi(status)}</p>:null;
+ return {ready,blocked,status};
+}
+export type PlayerRouteDiagnosticsViewModel=ReturnType<typeof usePlayerRouteDiagnosticsController>;
+export function PlayerRouteDiagnostics(props:Parameters<typeof usePlayerRouteDiagnosticsController>[0]){
+ const templateId=useInterfaceTemplateId();const model=usePlayerRouteDiagnosticsController(props);
+ return resolveInterfaceView(templateId,playerRouteDiagnosticsViews)(model);
 }

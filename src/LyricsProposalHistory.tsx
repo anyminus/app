@@ -1,10 +1,12 @@
+import {lyricsProposalHistoryViews} from './interface-templates/registries/LyricsProposalHistory';
+import {useInterfaceTemplateId,resolveInterfaceView} from './interface-templates/selection';
 import {useEffect,useRef,useState} from 'react';
 import {BottomSheet,Button,DialogHeading,ErrorState,LoadingState} from './design-system';
 import {t} from './i18n.mjs';
 import {normalizeProposalHistory} from './lyrics-proposal-history.mjs';
 type Proposal=ReturnType<typeof normalizeProposalHistory>[number];
 type Props={getToken:()=>string|null;load:(before:string|null,beforeId:string|null,token:string,signal:AbortSignal)=>Promise<unknown>;onClose:()=>void;onTrack:(id:string)=>void;trackTitle:(id:string)=>string};
-export function LyricsProposalHistory({getToken,load,onClose,onTrack,trackTitle}:Props){
+function useLyricsProposalHistoryController({getToken,load,onClose,onTrack,trackTitle}:Props){
  const [rows,setRows]=useState<Proposal[]>([]),[busy,setBusy]=useState(false),[loaded,setLoaded]=useState(false),[more,setMore]=useState(false),[error,setError]=useState('');
  const request=useRef<AbortController|null>(null);
  async function refresh(append=false){
@@ -17,12 +19,11 @@ export function LyricsProposalHistory({getToken,load,onClose,onTrack,trackTitle}
  }
  useEffect(()=>{void refresh();return()=>{request.current?.abort();request.current=null}},[]);
  const label=t('Мои исправления текстов');
- return <BottomSheet label={label} onClose={onClose}><DialogHeading title={label} closeLabel={t('Закрыть')} onClose={onClose}/>
- <div style={{maxHeight:'60dvh',overflowY:'auto',display:'grid',gap:12}}>
- {busy&&!loaded&&<LoadingState inline>{t('Загрузка…')}</LoadingState>}{error&&<ErrorState inline>{error}</ErrorState>}
- {loaded&&!rows.length&&<p className="metadata">{t('Отправленных исправлений пока нет.')}</p>}
- {rows.map(v=><div key={v.id} className="setting-row"><div><strong>{trackTitle(v.trackId)}</strong><p className="metadata">{t(v.proposalState==='pending'?'На модерации':v.proposalState==='accepted'?v.active?'Принято · активная версия':'Принято':'Отклонено')} · {new Date(v.createdAt).toLocaleDateString()}</p></div><Button variant="secondary" onClick={()=>onTrack(v.trackId)}>{t('Открыть')}</Button></div>)}
- <Button variant="secondary" disabled={busy} onClick={()=>void refresh()}>{t('Обновить')}</Button>
- {more&&<Button variant="secondary" disabled={busy} onClick={()=>void refresh(true)}>{t('Ещё исправления')}</Button>}
- </div></BottomSheet>
+ return {label,onClose,busy,loaded,error,rows,trackTitle,onTrack,refresh,more};
+}
+export type LyricsProposalHistoryViewModel=ReturnType<typeof useLyricsProposalHistoryController>;
+export function LyricsProposalHistory(props:Parameters<typeof useLyricsProposalHistoryController>[0]){
+ const templateId=useInterfaceTemplateId();
+ const model=useLyricsProposalHistoryController(props);
+ return resolveInterfaceView(templateId,lyricsProposalHistoryViews)(model);
 }

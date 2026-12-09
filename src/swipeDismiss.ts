@@ -1,5 +1,4 @@
 import {useLayoutEffect,useRef,type MouseEvent,type PointerEvent} from 'react';
-import './swipe-dismiss.css';
 type Direction='up'|'down';
 type Drag={id:number;x:number;y:number;start:number;panel:HTMLElement;active:boolean;rejected:boolean;distance:number};
 const motion=220;

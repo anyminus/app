@@ -2,8 +2,8 @@ import {useEffect,useRef,type RefObject} from 'react';
 
 // Native touch events keep vertical scrolling and existing range controls
 // untouched until we have positively identified a rightward edge gesture.
-const blocked='dialog[open], [role="dialog"][aria-modal="true"], .modal-backdrop, .video-capture-panel, .video-result-panel, .player-coach-panel';
-const interactive='input,textarea,select,[contenteditable="true"],[role="slider"],[draggable="true"],[data-no-edge-back],.karaoke-timeline,.karaoke-mix-tools,.original-mini-player,.tab-bar';
+const blocked='dialog[open], [role="dialog"][aria-modal="true"], [data-am-edge-block]';
+const interactive='input,textarea,select,[contenteditable="true"],[role="slider"],[draggable="true"],[data-no-edge-back]';
 type Drag={id:number;x:number;y:number;start:number;dx:number;active:boolean;surface:HTMLElement;width:number;hash:string};
 export function useEdgeBack(root:RefObject<HTMLDivElement|null>,enabled:boolean,onBack:()=>void,routeKey:string,showPreview?:(app:HTMLDivElement)=>HTMLElement|null){
  const latest=useRef(onBack);latest.current=onBack;const previewFactory=useRef(showPreview);previewFactory.current=showPreview;
@@ -31,7 +31,7 @@ export function useEdgeBack(root:RefObject<HTMLDivElement|null>,enabled:boolean,
    const target=e.target;if(!(target instanceof Element)||target.closest(interactive))return;
    const t=e.touches[0],rect=app!.getBoundingClientRect();
    if(t.clientX<rect.left||t.clientX-rect.left>30)return;
-   const surface=app!.querySelector<HTMLElement>('.karaoke-screen')??app!.querySelector<HTMLElement>(':scope > .content');
+   const surface=app!.querySelector<HTMLElement>('[data-am-surface="player"]')??app!.querySelector<HTMLElement>('[data-am-surface="content"]');
    if(!surface||!surface.contains(target))return;
    const r=surface.getBoundingClientRect();
    if(t.clientY<r.top||t.clientY>r.bottom||r.width<100)return;

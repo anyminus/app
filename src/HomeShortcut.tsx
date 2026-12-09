@@ -1,3 +1,5 @@
+import {homeShortcutPromptViews,profileHomeShortcutViews} from './interface-templates/registries/HomeShortcut';
+import {useInterfaceTemplateId,resolveInterfaceView} from './interface-templates/selection';
 import {createContext,useContext,useEffect,useState,type ReactNode} from 'react';
 import {House,Pause,Play} from 'lucide-react';
 import {BottomSheet,Button,IconButton,SettingsLink} from './design-system';
@@ -77,28 +79,13 @@ export function HomeShortcutProvider({mode,refreshKey,children}:Props&{refreshKe
 function useHomeShortcut(props:Props){const shared=useContext(ShortcutContext);const local=useNativeHomeShortcut({...props,mode:shared?'browser':props.mode});return shared??local}
 
 export function ProfileHomeShortcut(props:Props){
+ const templateId=useInterfaceTemplateId();
  const {status,request}=useHomeShortcut(props),[open,setOpen]=useState(false);
  useEffect(()=>{if(status==='added'||status==='unsupported')setOpen(false)},[status]);
- if(status!=='missed'&&status!=='unknown')return null;
- return <><SettingsLink icon={<House size={20}/>} label={trUi('Добавить на главный экран')} onClick={()=>{if(!props.sdk)enqueueShortcutEvent('profile_opened','profile');setOpen(true)}}/>{open&&<HomeShortcutPrompt presentation="sheet" placement="profile" telemetry={!props.sdk} request={request} onDismiss={()=>setOpen(false)}/>}</>
-}
-// The approved illustration is decorative; the dialog text and native button explain the action.
-function HomeShortcutIllustration(){
- const [paused,setPaused]=useState(false);
- const [reducedMotion,setReducedMotion]=useState(()=>typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
- useEffect(()=>{
-  if(typeof window.matchMedia!=='function')return;
-  const preference=window.matchMedia('(prefers-reduced-motion: reduce)');
-  const update=()=>setReducedMotion(preference.matches);
-  update();preference.addEventListener('change',update);
-  return()=>preference.removeEventListener('change',update);
- },[]);
- return <div className="home-shortcut-illustration">
-  <picture>
-   <img src={paused||reducedMotion?shortcutPoster:shortcutAnimation} alt="" width={358} height={358} decoding="async"/>
-  </picture>
-  <IconButton className="home-shortcut-motion-control" label={trUi(paused?'Продолжить анимацию':'Приостановить анимацию')} onClick={()=>setPaused(v=>!v)}>{paused?<Play size={18}/>:<Pause size={18}/>}</IconButton>
- </div>;
+ const visible=status==='missed'||status==='unknown';
+ const show=()=>{if(!props.sdk)enqueueShortcutEvent('profile_opened','profile');setOpen(true)};
+ const close=()=>setOpen(false);
+ return resolveInterfaceView(templateId,profileHomeShortcutViews)({visible,show,open,request,close,telemetry:!props.sdk});
 }
 function mayOffer(persist:boolean){return !persist||(!saved(offerKey)&&!saved(addedKey))}
 export function HomeShortcutOffer({persist=true,presentation='inline',...props}:Props&{persist?:boolean;presentation?:'inline'|'sheet'}){
@@ -109,10 +96,12 @@ export function HomeShortcutOffer({persist=true,presentation='inline',...props}:
  return <HomeShortcutPrompt presentation={presentation} placement={presentation==='sheet'?'exit':'completion'} telemetry={persist&&!props.sdk} request={request} onDismiss={()=>setDismissed(true)}/>;
 }
 // Both entry points share exactly the same sheet, artwork and native action.
-function HomeShortcutPrompt({presentation,placement,telemetry,request,onDismiss}:{presentation:'inline'|'sheet';placement:ShortcutPlacement;telemetry:boolean;request:()=>boolean;onDismiss:()=>void}){
+export function HomeShortcutPrompt({presentation,placement,telemetry,request,onDismiss}:{presentation:'inline'|'sheet';placement:ShortcutPlacement;telemetry:boolean;request:()=>boolean;onDismiss:()=>void}){
+ const templateId=useInterfaceTemplateId();
  const [failed,setFailed]=useState(false);
  const title=trUi('Твоё караоке всегда под рукой');
- const actions=<><p className="metadata">{trUi('Добавь AnyMinus на главный экран телефона, чтобы открывать его одним нажатием.')}</p>{presentation==='sheet'&&<HomeShortcutIllustration/>}<Button variant="secondary" onClick={()=>{if(telemetry)enqueueShortcutEvent('add_requested',placement);if(request())onDismiss();else{if(telemetry)enqueueShortcutEvent('request_error',placement);setFailed(true)}}}>{trUi('Добавить на экран')}</Button><Button variant="secondary" onClick={()=>{if(telemetry)enqueueShortcutEvent('later',placement);onDismiss()}}>{trUi('Позже')}</Button>{failed&&<p role="status" className="metadata">{trUi('Не удалось открыть добавление ярлыка. Попробуй ещё раз.')}</p>}</>;
- if(presentation==='sheet')return <BottomSheet label={title} onClose={()=>{if(telemetry)enqueueShortcutEvent('dismissed',placement);onDismiss()}}><h2>{title}</h2>{actions}</BottomSheet>;
- return <section className="home-shortcut-prompt" aria-label={title}><strong>{title}</strong>{actions}</section>
+ const add=()=>{if(telemetry)enqueueShortcutEvent('add_requested',placement);if(request())onDismiss();else{if(telemetry)enqueueShortcutEvent('request_error',placement);setFailed(true)}};
+ const later=()=>{if(telemetry)enqueueShortcutEvent('later',placement);onDismiss()};
+ const close=()=>{if(telemetry)enqueueShortcutEvent('dismissed',placement);onDismiss()};
+ return resolveInterfaceView(templateId,homeShortcutPromptViews)({presentation,title,add,later,close,failed});
 }

@@ -1,3 +1,5 @@
+import {profilePrivacyNoticeViews} from './interface-templates/registries/ProfilePrivacyNotice';
+import {useInterfaceTemplateId,resolveInterfaceView} from './interface-templates/selection';
 import {GuestVisitPreference} from './GuestVisitPreference';
 import {useEffect,useState} from 'react';
 import {api} from './catalog';
@@ -6,11 +8,17 @@ import {BottomSheet,Button,IconButton,SettingsLink} from './design-system';
 import {t as trUi} from './i18n.mjs';
 
 // Informational, not an opt-in or a claim that every metric is active.
-export function ProfilePrivacyNotice({onSupport,getToken,guestVisit}:{onSupport:()=>void;getToken?:()=>string|null;guestVisit?:{visible:boolean;allowed:boolean;failed:boolean;setAllowed:(allowed:boolean)=>void}}){
+function useProfilePrivacyNoticeController({onSupport,getToken,guestVisit}:{onSupport:()=>void;getToken?:()=>string|null;guestVisit?:{visible:boolean;allowed:boolean;failed:boolean;setAllowed:(allowed:boolean)=>void}}){
  const [open,setOpen]=useState(false),[consent,setConsent]=useState<boolean|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(false);
  const token=getToken?.()??null;
  useEffect(()=>{if(!open||!token){setConsent(null);setBusy(false);setError(false);return}const c=new AbortController();setBusy(true);setError(false);setConsent(null);void api.productConsent(token,undefined,c.signal).then(x=>{if(!c.signal.aborted&&typeof x?.enabled==='boolean')setConsent(x.enabled)}).catch(()=>{if(!c.signal.aborted)setError(true)}).finally(()=>{if(!c.signal.aborted)setBusy(false)});return()=>c.abort()},[open,token]);
  async function updateConsent(){if(!token||consent===null||busy)return;setBusy(true);setError(false);try{const x=await api.productConsent(token,!consent,AbortSignal.timeout(10000));if(getToken?.()===token&&typeof x?.enabled==='boolean')setConsent(x.enabled)}catch{setError(true)}finally{setBusy(false)}}
  const title=trUi('Конфиденциальность и приглашения');
- return <><SettingsLink icon={<ShieldCheck size={20}/>} label={title} onClick={()=>setOpen(true)}/>{open&&<BottomSheet label={title} onClose={()=>setOpen(false)}><div className="sheet-title"><h2>{title}</h2><IconButton label={trUi('Закрыть')} onClick={()=>setOpen(false)}><X/></IconButton></div><strong>{trUi('Как учитываются приглашения')}</strong><p className="metadata">{trUi("При использовании ссылки с кодом приглашения AnyMinus может учитывать отправку, переходы, входы через Telegram, исполнение караоке и создание записи аккаунта. Это помогает понять, как находят приложение.")}</p><p className="metadata">{trUi("Для учёта используются идентификаторы Telegram или записи аккаунта и код приглашения. Содержимое чатов, контакты и записи голоса или видео не собираются для этой статистики.")}</p><p className="metadata">{trUi("Связанные с аккаунтом записи хранятся до 60 дней; изолированные резервные копии — ещё до 30 дней. Обезличенные месячные итоги — до 12 месяцев.")}</p><p className="metadata">{trUi("Запросить удаление связанных записей можно через поддержку. Обычная ссылка без кода не содержит реферального идентификатора. Добровольная статистика рекламного сайта настраивается отдельно на самом сайте.")}</p>{guestVisit?.visible&&<GuestVisitPreference {...guestVisit}/>}<strong>{trUi('Статистика использования')}</strong><p className="metadata">{trUi('Общие показатели ярлыков, поиска и активности учитываются без открытых идентификаторов. По умолчанию персональная история для аналитики отключена.')}</p><p className="metadata">{trUi('Разрешить связывать поисковые запросы, песни и источники входа с моим аккаунтом для анализа приложения на 60 дней. Доступ только у владельца сервиса. Отключение удаляет эту историю.')}</p>{token?<>{busy&&<p role="status" className="metadata">{trUi('Загрузка…')}</p>}{error&&<p role="status" className="metadata">{trUi('Настройка аналитики пока недоступна')}</p>}{consent!==null&&<Button variant="secondary" disabled={busy} onClick={()=>void updateConsent()}>{trUi(consent?'Отключить и удалить историю аналитики':'Разрешить персональную аналитику')}</Button>}</>:<p className="metadata">{trUi('Войдите через Telegram, чтобы управлять персональной аналитикой.')}</p>}<Button variant="secondary" onClick={()=>{setOpen(false);onSupport()}}>{trUi('Написать в поддержку')}</Button></BottomSheet>}</>;
+ return {title,setOpen,open,guestVisit,token,busy,error,consent,updateConsent,onSupport};
+}
+export type ProfilePrivacyNoticeViewModel=ReturnType<typeof useProfilePrivacyNoticeController>;
+export function ProfilePrivacyNotice(props:Parameters<typeof useProfilePrivacyNoticeController>[0]){
+ const templateId=useInterfaceTemplateId();
+ const model=useProfilePrivacyNoticeController(props);
+ return resolveInterfaceView(templateId,profilePrivacyNoticeViews)(model);
 }
