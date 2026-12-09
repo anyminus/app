@@ -1,3 +1,7 @@
+## Admin panel in the profile — 2026-12-09
+
+Place the native SettingsExternalLink «Админ-панель» immediately above «Архитектура проекта» at the bottom of the profile. Reuse the same server-confirmed, current-session-only administrator gate. No link renders during role verification, after failed verification or logout, for guests, or for non-admin sessions. All five locales use the existing typography and 44px minimum settings-link target. Open the canonical, verified GitHub Pages panel at https://anyminus.github.io/app/panel/ in a separate context using the same browser/Telegram bridge behavior as Architecture. Do not send access tokens in links or change panel authentication. Do not link the Cloudflare panel until provider routing and entry assets are verified.
+
 ## Interface templates — 2026-12-09
 
 The owner requests a switchable interface-template architecture, starting with exactly one option, `default`. The current application is the baseline; no visual redesign or functional change is authorized in this step.
