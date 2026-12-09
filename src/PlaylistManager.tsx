@@ -21,7 +21,11 @@ function usePlaylistManagerController({tracks,renderMissing,remember,playlists,s
  const [removing,setRemoving]=useState(false);
  function save(){const clean=normalizeName(name);if(!clean)return;if(editing==='create'){const id=crypto.randomUUID();setPlaylists(old=>addPlaylist(old,id,clean));setEditing(null);navigate('playlist',id);notify(trUi('Плейлист создан'));}else if(playlist){setPlaylists(old=>renamePlaylist(old,playlist.id,clean));setEditing(null);notify(trUi('Название сохранено'));}}
  function remove(){if(!deleting)return;setPlaylists(old=>deletePlaylist(old,deleting.id));if(playlistId===deleting.id)navigate('playlists');setDeleting(null);notify(trUi('Плейлист удалён'));}
- return {playlist,tracks,renderMissing,playlists,setPlaylists,playlistId,nativeBack,navigate,onHide,notify,query,setQuery,searching,setSearching,result,found,editing,setEditing,name,setName,deleting,setDeleting,removing,setRemoving,save,remove};
+ const addSong=(id:string)=>{if(playlist){setPlaylists(old=>addTrack(old,playlist.id,id));notify(trUi('Песня добавлена'));}};
+ const removeSong=(id:string)=>{if(playlist){setPlaylists(old=>removeTrack(old,playlist.id,id));notify(trUi('Песня удалена из плейлиста'));}};
+ const removeMissingSong=(id:string)=>{if(playlist)setPlaylists(old=>removeTrack(old,playlist.id,id))};
+ const moveSong=(from:number,to:number)=>{if(playlist)setPlaylists(old=>movePlaylistTrack(old,playlist.id,from,to))};
+ return {addSong,removeSong,removeMissingSong,moveSong,playlist,tracks,renderMissing,playlists,setPlaylists,playlistId,nativeBack,navigate,onHide,notify,query,setQuery,searching,setSearching,result,found,editing,setEditing,name,setName,deleting,setDeleting,removing,setRemoving,save,remove};
 }
 export type PlaylistManagerViewModel=ReturnType<typeof usePlaylistManagerController>;
 export function PlaylistManager(props:Parameters<typeof usePlaylistManagerController>[0]){

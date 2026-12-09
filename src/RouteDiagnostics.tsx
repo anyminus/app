@@ -11,7 +11,11 @@ import {createAutoRouteDetector} from './routeEvidence.mjs';
 function useRouteDiagnosticsSettingsController(){
  const [enabled,setEnabled]=useState(routeDiagnosticsEnabled),[report,setReport]=useState<string|null>(null),[copied,setCopied]=useState(false);
  const title=trUi('Диагностика CarPlay');
- return {title,enabled,setEnabled,report,setReport,copied,setCopied};
+ const changeEnabled=(value:boolean)=>{setRouteDiagnostics(value);setEnabled(value)};
+ const openReport=()=>{setCopied(false);setReport(routeReport())};
+ const clearReport=()=>{clearRouteLog();setReport(null)};
+ const copyReport=()=>{if(report!==null)void navigator.clipboard?.writeText(report).then(()=>setCopied(true)).catch(()=>{})};
+ return {changeEnabled,openReport,clearReport,copyReport,title,enabled,setEnabled,report,setReport,copied,setCopied};
 }
 export type RouteDiagnosticsSettingsViewModel=ReturnType<typeof useRouteDiagnosticsSettingsController>;
 export function RouteDiagnosticsSettings(){
