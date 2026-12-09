@@ -227,7 +227,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  useEffect(()=>{if(artistPopular.name!==null&&artistPopular.items.length)remember(artistPopular.items)},[artistPopular.name,artistPopular.items,remember]);
  useEffect(()=>{setFavoritePlaylists(old=>pruneFavoritePlaylists(old,playlists))},[playlists,setFavoritePlaylists]);
  useEffect(()=>{if(route.page!=='favorites')setEditingFavorites(false);if(managerPage&&!playlistMode)location.hash='#/profile'},[route.page,managerPage,playlistMode]);
- useEffect(()=>{const handler=()=>{if(tabHistory.current.current!==location.hash)tabHistory.current.markCurrentDetail(!!edgeRoot.current?.querySelector('.ds-song-detail'));tabHistory.current.sync(location.hash);const next=parseRoute(location.hash);if(pendingLaunch.current&&(next.page!=='track'||next.id!==pendingLaunch.current.id))clearLaunch();setRoute(next);setShare(null);setPromotion(null)};window.addEventListener('hashchange',handler);return()=>window.removeEventListener('hashchange',handler)},[]);
+ useEffect(()=>{const handler=()=>{if(tabHistory.current.current!==location.hash)tabHistory.current.markCurrentDetail(!!edgeRoot.current?.querySelector('[data-am-surface="song-detail"]'));tabHistory.current.sync(location.hash);const next=parseRoute(location.hash);if(pendingLaunch.current&&(next.page!=='track'||next.id!==pendingLaunch.current.id))clearLaunch();setRoute(next);setShare(null);setPromotion(null)};window.addEventListener('hashchange',handler);return()=>window.removeEventListener('hashchange',handler)},[]);
  const cacheRef=useRef(cache);cacheRef.current=cache;
  const sharedSelection=route.page==='shared-playlist'?parseShareNavigation(route.id):null;
  const sharedTracks=sharedSelection?.kind==='playlist'?sharedSelection.trackIds??[]:[];
@@ -329,12 +329,12 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  async function recover(){attempt++;try{const track=await recoverTrackMetadata(id,c.signal);if(!c.signal.aborted)remember([track])}catch(e){if(c.signal.aborted||attempt>=3)return;const wait=e instanceof Error&&'retryAfter' in e?Number(e.retryAfter):0;timer=window.setTimeout(()=>void recover(),Math.max(30000,Number.isFinite(wait)?wait:0))}}
  timer=window.setTimeout(()=>void recover(),15000);return()=>{clearTimeout(timer);c.abort()}
  },[selected?.providerTrackId,selected?.metadataUnavailable,remember]);
- function navigate(page:string,id='',authorId?:string){const next=page==='artist'?'#'+artistPath(id,authorId):'#/'+page+(id?'/'+encodeURIComponent(id):'');if(location.hash!==next){saveRouteScroll();backPreviews.current.capture(edgeRoot.current,location.hash||'#/home');clearLaunch();if(page==='track'&&isTrackId(id)&&(!original.active.current||!!cache[id]?.pairOperationId)){let audio:RemoteAudio|null=new RemoteAudio();try{audio.prepare()}catch{audio.dispose();audio=null}pendingLaunch.current={id,audio}}tabHistory.current.markCurrentDetail(!!edgeRoot.current?.querySelector('.ds-song-detail'));tabHistory.current.push(next);location.hash=next}setShare(null)}
+ function navigate(page:string,id='',authorId?:string){const next=page==='artist'?'#'+artistPath(id,authorId):'#/'+page+(id?'/'+encodeURIComponent(id):'');if(location.hash!==next){saveRouteScroll();backPreviews.current.capture(edgeRoot.current,location.hash||'#/home');clearLaunch();if(page==='track'&&isTrackId(id)&&(!original.active.current||!!cache[id]?.pairOperationId)){let audio:RemoteAudio|null=new RemoteAudio();try{audio.prepare()}catch{audio.dispose();audio=null}pendingLaunch.current={id,audio}}tabHistory.current.markCurrentDetail(!!edgeRoot.current?.querySelector('[data-am-surface="song-detail"]'));tabHistory.current.push(next);location.hash=next}setShare(null)}
  // Mount and focus the real input within the trusted click, before iOS loses user activation.
  function findSong(){flushSync(()=>{navigate('search');setRoute(parseRoute(location.hash))});focusSearch()}
  // The track route hosts both the player and the ordinary song details. A
  // player exit (including its initial loading state) skips consecutive players.
- function playerExit(){return ['track','player','prepare'].includes(parseRoute(location.hash).page)&&!edgeRoot.current?.querySelector('.ds-song-detail')}
+ function playerExit(){return ['track','player','prepare'].includes(parseRoute(location.hash).page)&&!edgeRoot.current?.querySelector('[data-am-surface="song-detail"]')}
  function back(){saveRouteScroll();clearLaunch();tabHistory.current.sync(location.hash);const next=playerExit()?tabHistory.current.backFromPlayer():tabHistory.current.back();if(location.hash!==next){selectionHaptic(telegram.mode==='mini');location.hash=next}}
  function selectTab(page:string){const before=location.hash;saveRouteScroll();const next=tabHistory.current.select(page);if(next!==before){backPreviews.current.capture(edgeRoot.current,before||'#/home');clearLaunch();selectionHaptic(telegram.mode==='mini');if(next==='#/search'){flushSync(()=>{location.hash=next;setRoute(parseRoute(next));setShare(null)});focusSearch()}else{location.hash=next;setShare(null)}}else if(page==='search')focusSearch()}
  function profileTap(fromTab=false){if(!playlistMode){const next=registerProfileTap(profileTaps.current,Date.now());profileTaps.current=next;if(next.count===5){setPlaylistMode(true);try{sessionStorage.setItem('anyminus:playlist-mode','1')}catch{}profileTaps.current={count:0,startedAt:0}}}if(fromTab)selectTab('profile');else navigate('profile')}
@@ -407,7 +407,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  const nativeBack=useTelegramBack(telegram.mode,!['home','live','search','favorites','profile','playlists'].includes(route.page),location.hash,()=>{
   const root=edgeRoot.current;if(!root||landscapeBlocked)return;
   // Dismiss existing modal controls before navigating to another route.
-  const sheet=Array.from(root.querySelectorAll<HTMLElement>('.ds-bottom-sheet')).at(-1);
+  const sheet=Array.from(root.querySelectorAll<HTMLElement>('[data-am-sheet]')).at(-1);
   if(sheet){sheet.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));return}
   const dialog=Array.from(root.querySelectorAll<HTMLDialogElement>('dialog[open]')).at(-1);
   if(dialog){dialog.dispatchEvent(new Event('cancel',{bubbles:true,cancelable:true}));return}

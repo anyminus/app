@@ -12,7 +12,7 @@ export function SettingsGroup({title,children}:{title:string;children:ReactNode}
 type NavigationItemProps={active:boolean;label:string;icon:ReactNode;onClick:()=>void};
 export function NavigationBar({activeIndex,count,children,style,className='',...props}:ComponentPropsWithoutRef<'nav'>&{activeIndex:number;count:number}){
  const {nav,pill,fill,glass,glyphs}=useNavigationGlass(activeIndex,count);
- return <nav {...props} ref={nav} className={'tab-bar ds-sliding-nav'+(count===5?' five-tabs':'')+(className?' '+className:'')} style={{...style,'--ds-nav-index':Math.max(0,activeIndex),'--ds-nav-count':count} as CSSProperties}>{activeIndex>=0&&<><span ref={pill} className="ds-nav-highlight" aria-hidden="true"><span ref={fill} className="ds-nav-highlight-fill"/></span><span ref={glass} className="ds-nav-glass" aria-hidden="true"/><span ref={glyphs} className="ds-nav-glass-glyphs" aria-hidden="true">{Children.toArray(children).map((child,i)=>isValidElement<NavigationItemProps>(child)&&child.type===NavigationItem?<span key={i} data-lens-glyph="true" className="ds-nav-glass-glyph">{child.props.icon}</span>:null)}</span></>}{children}</nav>
+ return <nav {...props} ref={nav} data-no-edge-back className={'tab-bar ds-sliding-nav'+(count===5?' five-tabs':'')+(className?' '+className:'')} style={{...style,'--ds-nav-index':Math.max(0,activeIndex),'--ds-nav-count':count} as CSSProperties}>{activeIndex>=0&&<><span ref={pill} className="ds-nav-highlight" aria-hidden="true"><span ref={fill} className="ds-nav-highlight-fill"/></span><span ref={glass} className="ds-nav-glass" aria-hidden="true"/><span ref={glyphs} className="ds-nav-glass-glyphs" aria-hidden="true">{Children.toArray(children).map((child,i)=>isValidElement<NavigationItemProps>(child)&&child.type===NavigationItem?<span key={i} data-lens-glyph="true" className="ds-nav-glass-glyph">{child.props.icon}</span>:null)}</span></>}{children}</nav>
 }
 export function NavigationItem({active,label,icon,onClick}:NavigationItemProps){
  return <button type="button" className={active?'active':''} aria-current={active?'page':undefined} onClick={onClick}><span className="ds-nav-indicator" aria-hidden="true">{icon}</span><span className="ds-nav-label">{keepUiWords(label)}</span></button>
@@ -31,7 +31,7 @@ export function ScreenHeader({title,leading,trailing,primary=false}:{title:strin
  return <header className="screen-header">{leading??<span className="header-space" aria-hidden="true"/>}{title&&(primary?<h1 className="ds-page-header-title">{keepUiWords(title)}</h1>:<strong>{keepUiWords(title)}</strong>)}{trailing??<span className="header-space" aria-hidden="true"/>}</header>
 }
 export function SearchField({inputRef,label,placeholder,value,onChange,onClear,clearLabel,maxLength=200,autoFocus=false}:{inputRef?:Ref<HTMLInputElement>;label:string;placeholder:string;value:string;onChange:(value:string)=>void;onClear:()=>void;clearLabel:string;maxLength?:number;autoFocus?:boolean}){
- return <div className="search-field ds-search-field"><Search size={22} aria-hidden="true"/><input ref={inputRef} autoFocus={autoFocus} aria-label={label} placeholder={placeholder} value={value} maxLength={maxLength} onChange={e=>onChange(e.target.value)}/>{value&&<IconButton label={clearLabel} onClick={onClear}><X aria-hidden="true"/></IconButton>}</div>
+ return <div className="search-field ds-search-field" data-am-search><Search size={22} aria-hidden="true"/><input ref={inputRef} autoFocus={autoFocus} aria-label={label} placeholder={placeholder} value={value} maxLength={maxLength} onChange={e=>onChange(e.target.value)}/>{value&&<IconButton label={clearLabel} onClick={onClear}><X aria-hidden="true"/></IconButton>}</div>
 }
 
 type NativeInputProps=Omit<ComponentPropsWithoutRef<'input'>,'type'>;
@@ -75,9 +75,9 @@ export function BottomSheet({label,onClose,children,role='dialog',onSubmit,dismi
   if(e.shiftKey&&(current===first||current===panel)){e.preventDefault();last.focus()}
   else if(!e.shiftKey&&current===last){e.preventDefault();first.focus()}
  }
- const common={className:'share-sheet ds-bottom-sheet'+(dismissLabel?' ds-swipe-dismiss':''),role,'aria-modal':true as const,'aria-label':label,tabIndex:-1,onKeyDown:keyboard,...swipe};
+ const common={'data-am-sheet':true,className:'share-sheet ds-bottom-sheet'+(dismissLabel?' ds-swipe-dismiss':''),role,'aria-modal':true as const,'aria-label':label,tabIndex:-1,onKeyDown:keyboard,...swipe};
  const content=<>{dismissLabel?<DismissHandle label={dismissLabel} onDismiss={onClose}/>:<div className="sheet-handle" aria-hidden="true"/>}{children}</>;
- return <div ref={root} className="modal-backdrop" onClick={e=>{if(e.target===e.currentTarget)onClose()}}>{onSubmit?<form {...common} onSubmit={onSubmit}>{content}</form>:<section {...common}>{content}</section>}</div>
+ return <div ref={root} className="modal-backdrop" data-am-edge-block onClick={e=>{if(e.target===e.currentTarget)onClose()}}>{onSubmit?<form {...common} onSubmit={onSubmit}>{content}</form>:<section {...common}>{content}</section>}</div>
 }
 
 // Feature owners retain showModal/close timing and media/focus cleanup; this

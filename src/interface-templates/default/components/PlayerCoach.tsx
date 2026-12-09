@@ -91,7 +91,7 @@ export function PlayerCoach({hasCover,timed,pitchAvailable,mixerExpanded,onMixer
  useLayoutEffect(()=>{if(!step)return;function key(e:KeyboardEvent){if(e.key==='Escape'){e.preventDefault();close()}}window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[step?.id]);
  return <div ref={host} className="player-coach-layer">
   {!step&&position&&<button ref={help} type="button" className="player-coach-help" aria-label={trUi('Подсказки плеера')} title={trUi('Подсказки плеера')} style={{top:position.helpTop,right:position.helpRight}} onClick={start}><CircleHelp size={21}/></button>}
-  {step&&position&&<aside ref={panel} className="player-coach-panel help-bubble" data-side={position.side} data-arrow={String(position.showArrow)} aria-label={trUi('Подсказки плеера')} data-step={step.id} style={{left:position.left,top:position.top,width:position.width,maxHeight:position.maxHeight,'--bubble-arrow':position.arrow+'px'} as CSSProperties}>
+  {step&&position&&<aside ref={panel} className="player-coach-panel help-bubble" data-am-edge-block data-side={position.side} data-arrow={String(position.showArrow)} aria-label={trUi('Подсказки плеера')} data-step={step.id} style={{left:position.left,top:position.top,width:position.width,maxHeight:position.maxHeight,'--bubble-arrow':position.arrow+'px'} as CSSProperties}>
    <div className="help-bubble-tail" aria-hidden="true"/><div className="help-bubble-body">
    <div className="player-coach-heading"><span>{trUi('Подсказки плеера')} · {index+1}/{tour.length}</span><button type="button" aria-label={trUi('Закрыть подсказки')} onClick={close}><X size={18}/></button></div>
    <strong>{keepUiWords(trUi(step.title))}</strong><p role="status">{keepUiWords(trUi(step.message))}</p>
