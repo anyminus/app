@@ -1,6 +1,7 @@
+import './check-interface-contract.mjs';
 import {readFileSync} from 'node:fs';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
-const source=read('src/design-system.tsx'),stories=read('stories/DesignSystem.stories.tsx'),{components}=JSON.parse(read('tests/visual/component-coverage.json'));
+const source=read('src/interface-templates/default/components/design-system.tsx'),stories=read('stories/DesignSystem.stories.tsx'),{components}=JSON.parse(read('tests/visual/component-coverage.json'));
 const exported=[...source.matchAll(/^export\s+(?:async\s+)?(?:function|const|class)\s+([A-Z]\w*)/gm)].map(m=>m[1]);
 const storyNames=new Set([...stories.matchAll(/^export const (\w+)\s*:/gm)].map(m=>m[1]));
 const errors=[];

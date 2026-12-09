@@ -1,3 +1,5 @@
+import {accountSyncStatusViews} from './interface-templates/registries/AccountProfileGate';
+import {useInterfaceTemplateId,resolveInterfaceView} from './interface-templates/selection';
 import {Button} from './design-system';
 import {createContext,useContext,useEffect,useState,useSyncExternalStore,type ReactNode} from 'react';
 import {t as trUi} from './i18n.mjs';
@@ -20,9 +22,4 @@ export function AccountProfileGate({token,onLogout,children}:{token:string|null;
  const store=current?.store??null,error=!!current?.error;
  return <GateContext.Provider value={{ready:!!store,pending:!!token&&!store&&!error,error,retry:()=>setAttempt(n=>n+1),logout:onLogout}}><ProfileStorageContext.Provider value={store??guestProfileStorage}>{children}</ProfileStorageContext.Provider></GateContext.Provider>;
 }
-export function AccountSyncStatus(){const scope=useProfileStorage(),gate=useAccountProfileGate();return scope instanceof AccountProfileStore?<Status store={scope}/>:gate.error?<section className="telegram-login-panel" role="alert"><p className="metadata">{trUi('Не удалось загрузить профиль. Локальные данные сохранены.')}</p><Button variant="secondary" onClick={gate.retry}>{trUi('Повторить')}</Button><Button variant="secondary" onClick={gate.logout}>{trUi('Выйти из аккаунта')}</Button></section>:gate.pending?<p className="ds-visually-hidden" role="status">{trUi('Загружаем профиль…')}</p>:null}
-function Status({store}:{store:AccountProfileStore}){
- const status=useSyncExternalStore(store.subscribeStatus,store.getStatus,store.getStatus);
- if(status==='saved'||status==='saving')return <p role="status" className="ds-visually-hidden">{trUi(status==='saved'?'Профиль сохранён в облаке':'Сохраняем профиль…')}</p>;
- return <section className="telegram-login-panel" aria-label={trUi('Синхронизация профиля')}><p role="alert" className="metadata">{trUi(status==='conflict'?'На другом устройстве изменены те же данные. Выберите, какие сохранить.':'Профиль не синхронизирован. Изменения сохранены локально.')}</p>{status==='offline'&&<Button variant="secondary" onClick={store.retry}>{trUi('Повторить')}</Button>}{status==='conflict'&&<><Button variant="secondary" onClick={()=>store.resolve(false)}>{trUi('Загрузить серверные данные')}</Button><Button variant="primary" onClick={()=>store.resolve(true)}>{trUi('Сохранить мои изменения')}</Button></>}</section>;
-}
+export function AccountSyncStatus(){const templateId=useInterfaceTemplateId();const scope=useProfileStorage(),gate=useAccountProfileGate();const store=scope instanceof AccountProfileStore?scope:null;const status=useSyncExternalStore(store?store.subscribeStatus:()=>()=>{},store?store.getStatus:()=>null,store?store.getStatus:()=>null);return resolveInterfaceView(templateId,accountSyncStatusViews)({hasStore:!!store,status,gate,retry:()=>store?.retry(),resolve:(keepLocal:boolean)=>store?.resolve(keepLocal)});}

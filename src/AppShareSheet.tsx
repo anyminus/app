@@ -1,3 +1,5 @@
+import {shareInviteActionsViews} from './interface-templates/registries/AppShareSheet';
+import {useInterfaceTemplateId,resolveInterfaceView} from './interface-templates/selection';
 import {useEffect,useRef,useState} from 'react';
 import {Clock3,Copy,Share2,X} from 'lucide-react';
 import {AppBrandIcon,BottomSheet,Button,IconButton} from './design-system';
@@ -11,22 +13,13 @@ export type SharePlacement='home'|'profile'|'track'|'song_end'|'video_result'|'a
 type PrepareInput={requestId:string;placement:SharePlacement;locale:string;trackId:string|null;navigation?:string};
 type Prepare=(input:PrepareInput,token:string,signal:AbortSignal)=>Promise<unknown>;
 type Report=(code:string,kind:'sent'|'failed'|'copied',token:string,signal:AbortSignal)=>Promise<unknown>;
-type SongPreview={title:string;artist:string;color:string;artworkUrl?:string|null};
-/** Spotlight: reuse the approved brand mark, canonical track artwork and accessible share controls. */
-export function SongSpotlightPreview({song,trackId,time}:{song:SongPreview;trackId?:string|null;time?:number|null}){
- const start=typeof time==='number'&&Number.isInteger(time)&&time>=0&&time<=900?Math.floor(time/60)+':'+String(time%60).padStart(2,'0'):null;
- return <div className="song-spotlight" data-share-template="spotlight">
-  <div className="song-spotlight-brand"><AppBrandIcon size={34}/><span>AnyMinus Karaoke</span><small aria-hidden="true">YOUR VOICE</small></div>
-  <div className="song-spotlight-cover"><Artwork color={song.color} title={song.title} src={song.artworkUrl} trackId={trackId??undefined}/></div>
-  <div className="song-spotlight-info"><strong>{song.title}</strong><p>{song.artist}</p>{start!==null&&<span className="song-spotlight-time"><Clock3 size={14} aria-hidden="true"/>{trUi('Начать воспроизведение с')} {start}</span>}</div>
- </div>;
-}
-type Props={song?:SongPreview;placement:SharePlacement;locale:string;token:string|null;mode:'mini'|'checking'|'browser';trackId?:string|null;navigation?:string|null;file?:File|null;onDone:()=>void;notify:(message:string)=>void;prepare?:Prepare;report?:Report};
+export type SongPreview={title:string;artist:string;color:string;artworkUrl?:string|null};
+export type ShareInviteProps={song?:SongPreview;placement:SharePlacement;locale:string;token:string|null;mode:'mini'|'checking'|'browser';trackId?:string|null;navigation?:string|null;file?:File|null;onDone:()=>void;notify:(message:string)=>void;prepare?:Prepare;report?:Report};
 const defaultPrepare:Prepare=(input,token,signal)=>api.sharePrepare(input,token,signal);
 const defaultReport:Report=(code,kind,token,signal)=>api.shareResult(code,kind,token,signal);
 type Prepared=NonNullable<ReturnType<typeof normalizePreparedShare>>;
 
-export function ShareInviteActions({placement,locale,token,mode,trackId=null,navigation=null,file=null,onDone,notify,prepare=defaultPrepare,report=defaultReport}:Props){
+function useShareInviteActionsController({placement,locale,token,mode,trackId=null,navigation=null,file=null,onDone,notify,prepare=defaultPrepare,report=defaultReport}:ShareInviteProps){
  const [prepared,setPrepared]=useState<Prepared|null>(null),[busy,setBusy]=useState(!!token),[failed,setFailed]=useState(false),[sending,setSending]=useState(false),[retry,setRetry]=useState(0);
  const request=useRef<{key:string;id:string}|null>(null),inSend=useRef(false),mounted=useRef(false),sendTimer=useRef(0),sendAttempt=useRef(0);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;clearTimeout(sendTimer.current);sendAttempt.current++}},[]);
@@ -107,28 +100,11 @@ export function ShareInviteActions({placement,locale,token,mode,trackId=null,nav
   if(requestStoryEditor(nativeShareClient(),storyMediaUrl,url)){notify(trUi('Запрошено открытие редактора истории. Публикация не подтверждена.'));onDone()}
   else notify(trUi('Редактор истории недоступен.'));
  }
- return <>
-  {busy?<p className="metadata" role="status">{trUi('Готовим ссылку для приглашения…')}</p>:<>
-   <ShareLinkField url={url} label={trUi('Ссылка для отправки')}/>
-   {prepared?<p className="metadata">{trUi('Код приглашения в ссылке позволяет учесть, кто пригласил пользователя.')}</p>:<p className="metadata" role="status">{trUi('Обычная ссылка без статистики приглашений.')}</p>}
-   {failed&&<Button variant="secondary" onClick={()=>setRetry(x=>x+1)}>{trUi('Повторить')}</Button>}
-  </>}
-  <Button variant="secondary" disabled={busy||sending} onClick={copy}><Copy size={20}/>{trUi('Копировать ссылку')}</Button>
-  <Button variant="primary" busy={sending} disabled={busy||sending} onClick={send}><Share2 size={20}/>{trUi('Отправить в Telegram')}</Button>
-  {file&&!busy&&(videoLink?<Button variant="secondary" disabled={sending} onClick={shareVideoLink}><Share2 size={20}/>{trUi('Поделиться видео со ссылкой')}</Button>:<p className="metadata">{trUi('Скопируйте ссылку и прикрепите видео отдельно.')}</p>)}
-  {storyAvailable&&<Button variant="secondary" disabled={busy||sending} onClick={story}><Share2 size={20}/>{trUi('Поделиться рекламной историей')}</Button>}
- </>;
+ return {busy,url,prepared,failed,setRetry,sending,copy,send,file,videoLink,shareVideoLink,storyAvailable,story};
 }
-/** A separate invitation action: never uploads or attaches the recording. */
-export function VideoResultInvite({disabled,onShare}:{disabled?:boolean;onShare:()=>void}){
- return <button type="button" className="video-result-invite" disabled={disabled} onClick={onShare}><Share2 size={16}/>{trUi('Поделиться песней')}</button>;
+export type ShareInviteActionsViewModel=ReturnType<typeof useShareInviteActionsController>;
+export function ShareInviteActions(props:Parameters<typeof useShareInviteActionsController>[0]){
+ const templateId=useInterfaceTemplateId();const model=useShareInviteActionsController(props);
+ return resolveInterfaceView(templateId,shareInviteActionsViews)(model);
 }
-export function AppShareSheet(props:Omit<Props,'onDone'>&{onClose:()=>void}){
- const label=trUi(props.trackId?'Поделиться песней':props.placement==='playlist'?'Поделиться подборкой':'Поделиться приложением');
- return <BottomSheet label={label} onClose={props.onClose}>
-  <div className="sheet-title"><h2>{label}</h2><IconButton label={trUi('Закрыть')} onClick={props.onClose}><X/></IconButton></div>
-  {props.song?<SongSpotlightPreview song={props.song} trackId={props.trackId}/>:<div className="share-preview"><AppBrandIcon size={64}/><div><strong>AnyMinus Karaoke</strong><p className="metadata">{trUi('Караоке прямо в Telegram')}</p></div></div>}
-  {props.placement==='playlist'&&<p className="metadata">{trUi('В ссылку входят только песни подборки, без имени и личных данных владельца.')}</p>}
-  <ShareInviteActions {...props} onDone={props.onClose}/>
- </BottomSheet>;
-}
+export {SongSpotlightPreview,VideoResultInvite,AppShareSheet} from './interface-templates/default/ShareInviteActionsView';

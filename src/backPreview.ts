@@ -8,7 +8,7 @@ function visible(rect:DOMRect,height:number,left:number,right:number){
  return rect.width>0&&rect.height>0&&rect.bottom>=-OVERSCAN&&rect.top<=height+OVERSCAN&&rect.right>=left&&rect.left<=right;
 }
 function publicImage(el:HTMLImageElement){
- if(!el.complete||!el.naturalWidth||!el.classList.contains('cover-image'))return null;
+ if(!el.complete||!el.naturalWidth||!el.hasAttribute('data-am-public-artwork'))return null;
  try{
   const url=new URL(el.currentSrc||el.src);
   if(url.protocol!=='https:'||url.username||url.password||url.hash)return null;
@@ -25,8 +25,8 @@ export function createBackPreviews(){
    // Replace stale entries even when the new screen cannot safely be captured.
    cache.delete(hash);
    if(document.body.classList.contains('karaoke-open'))return;
-   const source=root.querySelector<HTMLElement>(':scope > .content');
-   if(!source||source.querySelector('.karaoke-screen'))return;
+   const source=root.querySelector<HTMLElement>('[data-am-surface="content"]');
+   if(!source||source.querySelector('[data-am-surface="player"]'))return;
    const rect=source.getBoundingClientRect(),height=window.innerHeight;
    if(rect.width<=0||height<=0)return;
    let remaining=MAX_NODES;
@@ -41,12 +41,12 @@ export function createBackPreviews(){
     }
     if(el instanceof HTMLInputElement){
      // Show a non-interactive search value only, not profile/private form data.
-     if(!el.closest('.ds-search-field'))return null;
+     if(!el.closest('[data-am-search]'))return null;
      const span=document.createElement('span');span.textContent=el.value||el.placeholder;span.className='ds-back-preview-query';return span;
     }
     const node=el.cloneNode(false) as Element;
     for(const attr of Array.from(node.attributes)){
-     if(/^(id|href|src|srcset|autofocus|action|formaction|xlink:href)$/i.test(attr.name)||/^on/i.test(attr.name)||(attr.name==='style'&&/url\s*\(/i.test(attr.value)))node.removeAttribute(attr.name);
+     if(/^(id|href|src|srcset|autofocus|action|formaction|xlink:href)$/i.test(attr.name)||/^data-am-/.test(attr.name)||/^on/i.test(attr.name)||(attr.name==='style'&&/url\s*\(/i.test(attr.value)))node.removeAttribute(attr.name);
     }
     // Long ordinary containers use absolute viewport intersections for their
     // visible direct children; small sections retain the original layout.

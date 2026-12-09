@@ -1,6 +1,7 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+"Шаблоны интерфейса":["Interface templates","Oberflächenvorlagen","Plantillas de interfaz","Πρότυπα διεπαφής"],
 "Добавляет затухающие повторы голоса.":["Adds fading repeats of your voice.","Fügt abklingende Wiederholungen deiner Stimme hinzu.","Añade repeticiones de tu voz que se atenúan.","Προσθέτει επαναλήψεις της φωνής που σβήνουν."],
 "Добавляет ощущение пространства, как при пении в зале.":["Adds a sense of space, like singing in a hall.","Erzeugt Raumklang, als würdest du in einem Saal singen.","Añade sensación de espacio, como cantar en una sala.","Προσθέτει αίσθηση χώρου, σαν να τραγουδάς σε αίθουσα."],
 "Уменьшает музыку, попавшую в микрофон при пении без наушников.":["Reduces music picked up by the microphone when singing without headphones.","Verringert Musik, die beim Singen ohne Kopfhörer vom Mikrofon aufgenommen wird.","Reduce la música que capta el micrófono al cantar sin auriculares.","Μειώνει τη μουσική που συλλαμβάνει το μικρόφωνο όταν τραγουδάς χωρίς ακουστικά."],

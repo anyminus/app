@@ -1,13 +1,14 @@
+import {lyricsStudioViews} from './interface-templates/registries/LyricsStudio';
+import {useInterfaceTemplateId,resolveInterfaceView} from './interface-templates/selection';
 import {useEffect,useRef,useState} from 'react';
 import {BottomSheet,Button,DialogHeading,ErrorState,LoadingState} from './design-system';
 import {decodeStudio,validStudioLines,studioProposal,offsetStudio,insertStudioLine,validStudioPosition,splitStudioLine,mergeStudioLines,studioLoop} from './lyrics-studio.mjs';
 import {t} from './i18n.mjs';
-import './lyrics-studio.css';
 type Line={text:string;startMs:number};
 type Role='vocals'|'instrumental';
 type Draft={lines:Line[];key:string|null};
 type Props={revisionId:string;pairId:string;trackId:string;accountId:string;title:string;artist:string;getToken:()=>string|null;onClose:()=>void;load:(id:string,token:string,signal:AbortSignal)=>Promise<unknown>;loadMedia:(id:string,role:Role,token:string,signal:AbortSignal)=>Promise<Blob>;send:(body:{generatedResultId:string;idempotencyKey:string;edit:{mode:string;lines:Line[]}},token:string,signal:AbortSignal)=>Promise<{accepted:boolean;proposalId?:string}>};
-export function LyricsStudio({revisionId,pairId,trackId,accountId,title,artist,getToken,onClose,load,loadMedia,send}:Props){
+function useLyricsStudioController({revisionId,pairId,trackId,accountId,title,artist,getToken,onClose,load,loadMedia,send}:Props){
  const [base,setBase]=useState<Line[]>([]),[lines,setLines]=useState<Line[]>([]),[duration,setDuration]=useState(0),[selected,setSelected]=useState(0),[step,setStep]=useState(100),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(''),[sent,setSent]=useState(false),[stored,setStored]=useState(true);
  const [audioUrl,setAudioUrl]=useState(''),[mediaBusy,setMediaBusy]=useState(false),[mediaError,setMediaError]=useState(''),[role,setRole]=useState<Role>('vocals'),[rate,setRate]=useState(1),[audioReady,setAudioReady]=useState(false),[loop,setLoop]=useState<{from:number;to:number}|null>(null),[retry,setRetry]=useState(0);
  const audio=useRef<HTMLAudioElement>(null),request=useRef<AbortController|null>(null),mediaRequest=useRef<AbortController|null>(null),objectUrl=useRef(''),key=useRef<string|null>(null),undo=useRef<Line[][]>([]),redo=useRef<Line[][]>([]);
@@ -40,23 +41,20 @@ export function LyricsStudio({revisionId,pairId,trackId,accountId,title,artist,g
  const valid=validStudioLines(lines,duration),changed=JSON.stringify(lines)!==JSON.stringify(base),current=lines[selected];
  function close(){if(busy)return;if(changed&&!sent&&!stored&&!window.confirm(t('Отбросить несохранённые изменения?')))return;audio.current?.pause();onClose()}
  const label=t('Исправить текст и таймкоды');
- return <BottomSheet label={label} onClose={close} dismissLabel={sent&&!busy?t('Закончить редактирование'):undefined}>{!sent&&<DialogHeading title={label} closeLabel={t('Закрыть')} onClose={close}/>} <p className="metadata">{title} · {artist}</p>
- {loading?<LoadingState inline>{t('Загрузка текста…')}</LoadingState>:sent?<p role="status">{t('Правки отправлены на проверку.')}</p>:current?<div className="lyrics-studio">
- <p className="metadata">{t('Черновик')} · {stored?t('Сохраняется на устройстве'):t('Черновик доступен только в этой сессии')}</p>
- <div className="lyrics-studio-row"><Button variant="secondary" disabled={mediaBusy||busy} onClick={()=>void preview('vocals')}>{t('Вокал')}</Button><Button variant="secondary" disabled={mediaBusy||busy} onClick={()=>void preview('instrumental')}>{t('Музыка')}</Button></div>
- {mediaBusy&&<LoadingState inline>{t('Загрузка дорожек')}</LoadingState>}{mediaError&&<ErrorState inline>{mediaError}</ErrorState>}
- {audioUrl&&<><audio key={audioUrl} ref={audio} src={audioUrl} controls preload="metadata" aria-label={t(role==='vocals'?'Вокал':'Музыка')} onLoadedMetadata={()=>{const a=audio.current;if(a){if(!Number.isFinite(a.duration)||Math.abs(a.duration*1000-duration)>2000){a.pause();setAudioReady(false);setMediaError(t('Не удалось загрузить дорожку для проверки.'));return}a.playbackRate=rate;a.currentTime=Math.max(0,Math.min(a.duration,(current.startMs-500)/1000));setAudioReady(true)}}} onTimeUpdate={()=>{const a=audio.current;if(loop&&a&&!a.paused&&a.currentTime*1000>=loop.to)a.currentTime=loop.from/1000}} onError={()=>{setAudioReady(false);setMediaError(t('Не удалось загрузить дорожку для проверки.'))}}/><label>{t('Скорость')} <select value={rate} onChange={e=>{const r=Number(e.target.value);setRate(r);if(audio.current)audio.current.playbackRate=r}}><option value={.75}>0.75×</option><option value={1}>1×</option></select></label></>}
- <div className="lyrics-studio-lines" role="list" aria-label={t('Текст песни')}>{lines.map((l,i)=><div role="listitem" key={i}><button type="button" className="lyrics-studio-line" aria-pressed={i===selected} onClick={()=>choose(i)}><span>{(l.startMs/1000).toFixed(3)}</span><span>{l.text||'…'}</span></button></div>)}</div>
- <label>{t('Текст строки')}<textarea value={current.text} maxLength={4096} rows={2} disabled={busy} onChange={e=>patch({text:e.target.value.replace(/[\r\n]/gu,' ')})}/></label>
- <label>{t('Таймкод, мс')}<input type="number" step={1} value={current.startMs} disabled={busy} onChange={e=>{const n=Number(e.target.value);if(e.target.value.trim()&&Number.isSafeInteger(n))mark(n)}}/></label>
- <div className="lyrics-studio-row"><select aria-label={t('Шаг, мс')} value={step} onChange={e=>setStep(Number(e.target.value))}>{[50,100,500].map(n=><option key={n}>{n}</option>)}</select><Button variant="secondary" disabled={busy} onClick={()=>mark(current.startMs-step)}>{t('Раньше')}</Button><Button variant="secondary" disabled={busy} onClick={()=>mark(current.startMs+step)}>{t('Позже')}</Button></div>
- <div className="lyrics-studio-row"><Button variant="secondary" disabled={!audioReady||busy} onClick={()=>{const a=audio.current;if(a&&a.readyState>=1)mark(Math.round(a.currentTime*1000))}}>{t('Начало здесь')}</Button><Button variant="secondary" disabled={!audioReady||busy} onClick={()=>{if(loop){setLoop(null);return}const next=studioLoop(lines,selected,duration),a=audio.current;if(next&&a){setLoop(next);a.currentTime=next.from/1000;void a.play().catch(()=>{setLoop(null);setMediaError(t('Не удалось загрузить дорожку для проверки.'))})}}}>{t(loop?'Отключить повтор':'Повтор фрагмента')}</Button></div>
- <div className="lyrics-studio-row"><Button variant="secondary" disabled={busy||lines.length>=1000} onClick={()=>insert()}>{t('Добавить строку')}</Button><Button variant="secondary" disabled={busy||lines.length>=1000} onClick={()=>insert(true)}>{t('Разделить строку')}</Button><Button variant="secondary" disabled={busy||selected>=lines.length-1} onClick={mergeNext}>{t('Объединить со следующей')}</Button><Button variant="secondary" disabled={busy||lines.length<=1} onClick={()=>apply(lines.filter((_,i)=>i!==selected))}>{t('Удалить строку')}</Button></div>
- <div className="lyrics-studio-row"><Button variant="secondary" disabled={busy} onClick={()=>shift(-step)}>{t('Все строки')} −{step}</Button><Button variant="secondary" disabled={busy} onClick={()=>shift(step)}>{t('Все строки')} +{step}</Button></div>
- <div className="lyrics-studio-row"><Button variant="secondary" disabled={busy||!undo.current.length} onClick={goBack}>{t('Отменить правку')}</Button><Button variant="secondary" disabled={busy||!redo.current.length} onClick={goForward}>{t('Вернуть правку')}</Button></div>
- {!valid&&<ErrorState inline>{t('Проверьте текст и порядок таймкодов.')}</ErrorState>}
- {error&&<ErrorState inline>{error}</ErrorState>}
- <Button disabled={!changed||!studioProposal(lines,base,duration)||busy} busy={busy} onClick={()=>void submit()}>{t('Отправить на проверку')}</Button>
- </div>:<><ErrorState inline>{error||t('Не удалось открыть редактор.')}</ErrorState><Button variant="secondary" onClick={()=>setRetry(n=>n+1)}>{t('Повторить')}</Button></>}
- </BottomSheet>;
+ const onMediaMetadata=()=>{const a=audio.current;if(a&&current){if(!Number.isFinite(a.duration)||Math.abs(a.duration*1000-duration)>2000){a.pause();setAudioReady(false);setMediaError(t('Не удалось загрузить дорожку для проверки.'));return}a.playbackRate=rate;a.currentTime=Math.max(0,Math.min(a.duration,(current.startMs-500)/1000));setAudioReady(true)}};
+ const onMediaTime=()=>{const a=audio.current;if(loop&&a&&!a.paused&&a.currentTime*1000>=loop.to)a.currentTime=loop.from/1000};
+ const onMediaError=()=>{setAudioReady(false);setMediaError(t('Не удалось загрузить дорожку для проверки.'))};
+ const changeRate=(r:number)=>{setRate(r);if(audio.current)audio.current.playbackRate=r};
+ const markHere=()=>{const a=audio.current;if(a&&a.readyState>=1)mark(Math.round(a.currentTime*1000))};
+ const toggleLoop=()=>{if(loop){setLoop(null);return}const next=studioLoop(lines,selected,duration),a=audio.current;if(next&&a){setLoop(next);a.currentTime=next.from/1000;void a.play().catch(()=>{setLoop(null);setMediaError(t('Не удалось загрузить дорожку для проверки.'))})}};
+ const canUndo=undo.current.length>0;
+ const canRedo=redo.current.length>0;
+ const canSubmit=changed&&!!studioProposal(lines,base,duration)&&!busy;
+ return {onMediaMetadata,onMediaTime,onMediaError,changeRate,markHere,toggleLoop,canUndo,canRedo,canSubmit,label,close,sent,busy,title,artist,loading,current,stored,mediaBusy,preview,mediaError,audioUrl,audio,role,duration,setAudioReady,setMediaError,rate,setRate,loop,lines,selected,choose,patch,mark,step,setStep,audioReady,setLoop,insert,mergeNext,apply,shift,undo,redo,goBack,goForward,valid,error,changed,base,submit,setRetry};
+}
+export type LyricsStudioViewModel=ReturnType<typeof useLyricsStudioController>;
+export function LyricsStudio(props:Parameters<typeof useLyricsStudioController>[0]){
+ const templateId=useInterfaceTemplateId();
+ const model=useLyricsStudioController(props);
+ return resolveInterfaceView(templateId,lyricsStudioViews)(model);
 }
