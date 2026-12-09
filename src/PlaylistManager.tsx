@@ -24,7 +24,7 @@ function usePlaylistManagerController({tracks,renderMissing,remember,playlists,s
  const addSong=(id:string)=>{if(playlist){setPlaylists(old=>addTrack(old,playlist.id,id));notify(trUi('Песня добавлена'));}};
  const removeSong=(id:string)=>{if(playlist){setPlaylists(old=>removeTrack(old,playlist.id,id));notify(trUi('Песня удалена из плейлиста'));}};
  const removeMissingSong=(id:string)=>{if(playlist)setPlaylists(old=>removeTrack(old,playlist.id,id))};
- const moveSong=(from:number,to:number)=>{if(playlist)setPlaylists(old=>movePlaylistTrack(old,playlist.id,from,to))};
+ const moveSong=(from:string,to:string)=>{if(playlist)setPlaylists(old=>movePlaylistTrack(old,playlist.id,from,to))};
  return {addSong,removeSong,removeMissingSong,moveSong,playlist,tracks,renderMissing,playlists,setPlaylists,playlistId,nativeBack,navigate,onHide,notify,query,setQuery,searching,setSearching,result,found,editing,setEditing,name,setName,deleting,setDeleting,removing,setRemoving,save,remove};
 }
 export type PlaylistManagerViewModel=ReturnType<typeof usePlaylistManagerController>;
