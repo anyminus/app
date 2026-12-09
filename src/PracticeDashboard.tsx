@@ -1,11 +1,11 @@
+import {practiceCardViews} from './interface-templates/registries/PracticeDashboard';
 import {useInterfaceTemplateId,resolveInterfaceView} from './interface-templates/selection';
-import {DefaultPracticeCard} from './interface-templates/default/PracticeCardView';
 import {useCallback,useId,useState,useSyncExternalStore} from 'react';
 import {Button} from './design-system';
 import {getLanguage,t as appText} from './i18n.mjs';
 import {listenPractice,parsePractice,practiceSummary,readPractice,setPracticeEnabled,setPracticeGoal} from './localPractice.mjs';
 
-export function PracticeCard(props:Parameters<typeof DefaultPracticeCard>[0]){const templateId=useInterfaceTemplateId();const Card=resolveInterfaceView(templateId,{default:DefaultPracticeCard});return <Card {...props}/>;}
+export function PracticeCard(props:Parameters<typeof practiceCardViews.default>[0]){const templateId=useInterfaceTemplateId();const Card=resolveInterfaceView(templateId,practiceCardViews);return <Card {...props}/>;}
 export function PracticeDashboard({scope}:{scope:string|null}){
  const subscribe=useCallback((listener:()=>void)=>listenPractice(scope,listener),[scope]);
  const snapshot=useCallback(()=>readPractice(scope),[scope]);

@@ -1,5 +1,5 @@
+import {originalMiniPlayerViews} from './interface-templates/registries/OriginalPlayer';
 import {useInterfaceTemplateId,resolveInterfaceView} from './interface-templates/selection';
-import {renderDefaultOriginalMiniPlayer} from './interface-templates/default/OriginalMiniPlayerView';
 import {keepTitleWords} from './titleTypography.mjs';
 import {Slider} from './design-system';
 import {t as trUi} from './i18n.mjs';
@@ -34,4 +34,4 @@ export type OriginalPlayer=ReturnType<typeof useOriginalPlayer>;
 export function OriginalAudio({player:p}:{player:OriginalPlayer}){
  return <audio ref={p.audio} crossOrigin="anonymous" preload="none" onTimeUpdate={p.update} onLoadedMetadata={p.update} onDurationChange={p.update} onPlaying={()=>{if(p.active.current){p.analyticsResume();p.setPlaying(true);p.setWaiting(false)}}} onPause={()=>{p.analyticsBreak();if(p.audio.current?.paused)p.setPlaying(false)}} onSeeking={p.analyticsBreak} onWaiting={()=>{p.analyticsBreak();if(p.active.current&&!p.audio.current?.paused)p.setWaiting(true)}} onCanPlay={()=>p.setWaiting(false)} onEnded={()=>{p.analyticsEnd();p.setPlaying(false);p.setWaiting(false);p.update()}} onError={()=>{if(p.active.current&&p.audio.current?.error){p.setPlaying(false);p.setWaiting(false);p.setError(trUi('Оригинальная дорожка недоступна. Повторите воспроизведение.'))}}}/>;
 }
-export function OriginalMiniPlayer(props:Parameters<typeof renderDefaultOriginalMiniPlayer>[0]){const templateId=useInterfaceTemplateId();return resolveInterfaceView(templateId,{default:renderDefaultOriginalMiniPlayer})(props);}
+export function OriginalMiniPlayer(props:Parameters<typeof originalMiniPlayerViews.default>[0]){const templateId=useInterfaceTemplateId();return resolveInterfaceView(templateId,originalMiniPlayerViews)(props);}

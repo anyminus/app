@@ -1,5 +1,5 @@
+import {liveCatalogViews} from './interface-templates/registries/LiveCatalog';
 import {useInterfaceTemplateId,resolveInterfaceView} from './interface-templates/selection';
-import {renderDefaultLiveCatalog} from './interface-templates/default/LiveCatalogView';
 import {collectPractice,parsePractice,readPractice} from './localPractice.mjs';
 import {type RecheckLine} from './LyricsRecheckControl';
 import {type LyricsQualityIdentity} from './LyricsQualityFeedback';
@@ -292,5 +292,5 @@ export type LiveCatalogViewModel=ReturnType<typeof useLiveCatalogController>;
 export function LiveCatalog(props:Props){
  const templateId=useInterfaceTemplateId();
  const model=useLiveCatalogController(props);
- return resolveInterfaceView(templateId,{default:renderDefaultLiveCatalog})(model);
+ return resolveInterfaceView(templateId,liveCatalogViews)(model);
 }

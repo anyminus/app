@@ -1,5 +1,5 @@
+import {accountSyncStatusViews} from './interface-templates/registries/AccountProfileGate';
 import {useInterfaceTemplateId,resolveInterfaceView} from './interface-templates/selection';
-import {renderDefaultAccountSyncStatus} from './interface-templates/default/AccountSyncStatusView';
 import {Button} from './design-system';
 import {createContext,useContext,useEffect,useState,useSyncExternalStore,type ReactNode} from 'react';
 import {t as trUi} from './i18n.mjs';
@@ -22,4 +22,4 @@ export function AccountProfileGate({token,onLogout,children}:{token:string|null;
  const store=current?.store??null,error=!!current?.error;
  return <GateContext.Provider value={{ready:!!store,pending:!!token&&!store&&!error,error,retry:()=>setAttempt(n=>n+1),logout:onLogout}}><ProfileStorageContext.Provider value={store??guestProfileStorage}>{children}</ProfileStorageContext.Provider></GateContext.Provider>;
 }
-export function AccountSyncStatus(){const templateId=useInterfaceTemplateId();const scope=useProfileStorage(),gate=useAccountProfileGate();const store=scope instanceof AccountProfileStore?scope:null;const status=useSyncExternalStore(store?store.subscribeStatus:()=>()=>{},store?store.getStatus:()=>null,store?store.getStatus:()=>null);return resolveInterfaceView(templateId,{default:renderDefaultAccountSyncStatus})({hasStore:!!store,status,gate,retry:()=>store?.retry(),resolve:(keepLocal:boolean)=>store?.resolve(keepLocal)});}
+export function AccountSyncStatus(){const templateId=useInterfaceTemplateId();const scope=useProfileStorage(),gate=useAccountProfileGate();const store=scope instanceof AccountProfileStore?scope:null;const status=useSyncExternalStore(store?store.subscribeStatus:()=>()=>{},store?store.getStatus:()=>null,store?store.getStatus:()=>null);return resolveInterfaceView(templateId,accountSyncStatusViews)({hasStore:!!store,status,gate,retry:()=>store?.retry(),resolve:(keepLocal:boolean)=>store?.resolve(keepLocal)});}

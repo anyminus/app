@@ -1,5 +1,5 @@
+import {karaokeFeedbackViews} from './interface-templates/registries/KaraokeFeedback';
 import {useInterfaceTemplateId,resolveInterfaceView} from './interface-templates/selection';
-import {renderDefaultKaraokeFeedback} from './interface-templates/default/KaraokeFeedbackView';
 import {useEffect,useRef,useState} from 'react';
 import {TriangleAlert,Star,Check,Plus,ChevronRight,Timer} from 'lucide-react';
 import {BottomSheet,Button,ErrorState,IconButton,Switch} from './design-system';
@@ -44,5 +44,5 @@ export type KaraokeFeedbackViewModel=ReturnType<typeof useKaraokeFeedbackControl
 export function KaraokeFeedback(props:Parameters<typeof useKaraokeFeedbackController>[0]){
  const templateId=useInterfaceTemplateId();
  const model=useKaraokeFeedbackController(props);
- return resolveInterfaceView(templateId,{default:renderDefaultKaraokeFeedback})(model);
+ return resolveInterfaceView(templateId,karaokeFeedbackViews)(model);
 }

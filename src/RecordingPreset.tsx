@@ -1,6 +1,5 @@
+import {recordingPresetShareViews,recordingPresetImportViews} from './interface-templates/registries/RecordingPreset';
 import {useInterfaceTemplateId,resolveInterfaceView} from './interface-templates/selection';
-import {renderDefaultRecordingPresetShare} from './interface-templates/default/RecordingPresetShareView';
-import {renderDefaultRecordingPresetImport} from './interface-templates/default/RecordingPresetImportView';
 import {useEffect,useState} from 'react';
 import {Button,BottomSheet} from './design-system';
 import {t as trUi} from './i18n.mjs';
@@ -34,7 +33,7 @@ function useRecordingPresetShareController({values,disabled,telegramMode}:{value
 export type RecordingPresetShareViewModel=ReturnType<typeof useRecordingPresetShareController>;
 export function RecordingPresetShare(props:Parameters<typeof useRecordingPresetShareController>[0]){
  const templateId=useInterfaceTemplateId();const model=useRecordingPresetShareController(props);
- return resolveInterfaceView(templateId,{default:renderDefaultRecordingPresetShare})(model);
+ return resolveInterfaceView(templateId,recordingPresetShareViews)(model);
 }
 function applyPreset(p:Preset,token:string|null){
  const patch:Partial<RecordingAudioProfile>={levels:p.levels,effects:p.effects,sync:p.sync,carplaySync:p.carplaySync,monitorBoost:p.monitorBoost,smart:p.smart,smartLatency:p.smartLatency,hifi:p.hifi==='music'?'standard':p.hifi,mastering:p.mastering,vocalMonitorVolume:p.vocalMonitorVolume,vocalMonitorPreferred:p.vocalMonitorPreferred};
@@ -57,5 +56,5 @@ export type RecordingPresetImportViewModel=NonNullable<ReturnType<typeof useReco
 export function RecordingPresetImport(props:Parameters<typeof useRecordingPresetImportController>[0]){
  const templateId=useInterfaceTemplateId();const model=useRecordingPresetImportController(props);
  if(!model)return null;
- return resolveInterfaceView(templateId,{default:renderDefaultRecordingPresetImport})(model);
+ return resolveInterfaceView(templateId,recordingPresetImportViews)(model);
 }

@@ -1,5 +1,5 @@
+import {lyricsQualityFeedbackViews} from './interface-templates/registries/LyricsQualityFeedback';
 import {useInterfaceTemplateId,resolveInterfaceView} from './interface-templates/selection';
-import {renderDefaultLyricsQualityFeedback} from './interface-templates/default/LyricsQualityFeedbackView';
 import {useEffect,useRef,useState} from 'react';
 import {BottomSheet,Button,DialogHeading,ErrorState} from './design-system';
 import {t} from './i18n.mjs';
@@ -30,5 +30,5 @@ export type LyricsQualityFeedbackViewModel=ReturnType<typeof useLyricsQualityFee
 export function LyricsQualityFeedback(props:Parameters<typeof useLyricsQualityFeedbackController>[0]){
  const templateId=useInterfaceTemplateId();
  const model=useLyricsQualityFeedbackController(props);
- return resolveInterfaceView(templateId,{default:renderDefaultLyricsQualityFeedback})(model);
+ return resolveInterfaceView(templateId,lyricsQualityFeedbackViews)(model);
 }

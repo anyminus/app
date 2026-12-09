@@ -1,5 +1,5 @@
+import {videoKaraokeViews} from './interface-templates/registries/VideoKaraoke';
 import {useInterfaceTemplateId,resolveInterfaceView} from './interface-templates/selection';
-import {renderDefaultVideoKaraoke} from './interface-templates/default/VideoKaraokeView';
 import {type SocialPlatform} from './design-system';
 import {api,origin} from './catalog';
 import {nativeShareClient,normalizePreparedShare,supportsPreparedShare} from './shareReferral.mjs';
@@ -523,5 +523,5 @@ export type VideoKaraokeViewModel=ReturnType<typeof useVideoKaraokeController>;
 export function VideoKaraoke(props:Props){
  const templateId=useInterfaceTemplateId();
  const model=useVideoKaraokeController(props);
- return resolveInterfaceView(templateId,{default:renderDefaultVideoKaraoke})(model);
+ return resolveInterfaceView(templateId,videoKaraokeViews)(model);
 }

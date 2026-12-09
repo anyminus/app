@@ -1,5 +1,5 @@
+import {lyricsStudioViews} from './interface-templates/registries/LyricsStudio';
 import {useInterfaceTemplateId,resolveInterfaceView} from './interface-templates/selection';
-import {renderDefaultLyricsStudio} from './interface-templates/default/LyricsStudioView';
 import {useEffect,useRef,useState} from 'react';
 import {BottomSheet,Button,DialogHeading,ErrorState,LoadingState} from './design-system';
 import {decodeStudio,validStudioLines,studioProposal,offsetStudio,insertStudioLine,validStudioPosition,splitStudioLine,mergeStudioLines,studioLoop} from './lyrics-studio.mjs';
@@ -56,5 +56,5 @@ export type LyricsStudioViewModel=ReturnType<typeof useLyricsStudioController>;
 export function LyricsStudio(props:Parameters<typeof useLyricsStudioController>[0]){
  const templateId=useInterfaceTemplateId();
  const model=useLyricsStudioController(props);
- return resolveInterfaceView(templateId,{default:renderDefaultLyricsStudio})(model);
+ return resolveInterfaceView(templateId,lyricsStudioViews)(model);
 }

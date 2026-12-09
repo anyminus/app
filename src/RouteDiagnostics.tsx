@@ -1,6 +1,5 @@
+import {routeDiagnosticsSettingsViews,playerRouteDiagnosticsViews} from './interface-templates/registries/RouteDiagnostics';
 import {useInterfaceTemplateId,resolveInterfaceView} from './interface-templates/selection';
-import {renderDefaultRouteDiagnosticsSettings} from './interface-templates/default/RouteDiagnosticsSettingsView';
-import {renderDefaultPlayerRouteDiagnostics} from './interface-templates/default/PlayerRouteDiagnosticsView';
 import {useEffect,useRef,useState,type RefObject} from 'react';
 import {X} from 'lucide-react';
 import {BottomSheet,Button,IconButton,SettingsRow,Switch} from './design-system';
@@ -20,7 +19,7 @@ function useRouteDiagnosticsSettingsController(){
 export type RouteDiagnosticsSettingsViewModel=ReturnType<typeof useRouteDiagnosticsSettingsController>;
 export function RouteDiagnosticsSettings(){
  const templateId=useInterfaceTemplateId();const model=useRouteDiagnosticsSettingsController();
- return resolveInterfaceView(templateId,{default:renderDefaultRouteDiagnosticsSettings})(model);
+ return resolveInterfaceView(templateId,routeDiagnosticsSettingsViews)(model);
 }
 function usePlayerRouteDiagnosticsController({audio,playing,ready,blocked,isSeeking,onAutoRoute}:{audio:RefObject<RemoteAudio|null>;playing:boolean;ready:boolean;blocked:boolean;isSeeking:()=>boolean;onAutoRoute:(compatibility:boolean)=>void}){
  const [status,setStatus]=useState<string|null>(null);
@@ -66,5 +65,5 @@ function usePlayerRouteDiagnosticsController({audio,playing,ready,blocked,isSeek
 export type PlayerRouteDiagnosticsViewModel=ReturnType<typeof usePlayerRouteDiagnosticsController>;
 export function PlayerRouteDiagnostics(props:Parameters<typeof usePlayerRouteDiagnosticsController>[0]){
  const templateId=useInterfaceTemplateId();const model=usePlayerRouteDiagnosticsController(props);
- return resolveInterfaceView(templateId,{default:renderDefaultPlayerRouteDiagnostics})(model);
+ return resolveInterfaceView(templateId,playerRouteDiagnosticsViews)(model);
 }

@@ -1,5 +1,5 @@
+import {portraitNoticeViews} from './interface-templates/registries/portraitOnly';
 import {useInterfaceTemplateId,resolveInterfaceView} from './interface-templates/selection';
-import {renderDefaultPortraitNotice} from './interface-templates/default/PortraitNoticeView';
 import {useEffect,useState} from 'react';
 import {Smartphone} from 'lucide-react';
 import {t as trUi} from './i18n.mjs';
@@ -26,4 +26,4 @@ export function usePortraitOnly(mode:'checking'|'mini'|'browser'){
  },[mode]);
  return blocked;
 }
-export function PortraitNotice(){return resolveInterfaceView(useInterfaceTemplateId(),{default:renderDefaultPortraitNotice})();}
+export function PortraitNotice(){return resolveInterfaceView(useInterfaceTemplateId(),portraitNoticeViews)();}

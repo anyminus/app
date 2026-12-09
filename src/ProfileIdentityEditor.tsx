@@ -1,5 +1,5 @@
+import {profileIdentityEditorViews} from './interface-templates/registries/ProfileIdentityEditor';
 import {useInterfaceTemplateId,resolveInterfaceView} from './interface-templates/selection';
-import {renderDefaultProfileIdentityEditor} from './interface-templates/default/ProfileIdentityEditorView';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {UserRound} from 'lucide-react';
 import {BottomSheet,Button,ErrorState} from './design-system';
@@ -76,5 +76,5 @@ function useProfileIdentityEditorController({name,identity,onClose,onSave}:{name
 export type ProfileIdentityEditorViewModel=ReturnType<typeof useProfileIdentityEditorController>;
 export function ProfileIdentityEditor(props:Parameters<typeof useProfileIdentityEditorController>[0]){
  const templateId=useInterfaceTemplateId();const model=useProfileIdentityEditorController(props);
- return resolveInterfaceView(templateId,{default:renderDefaultProfileIdentityEditor})(model);
+ return resolveInterfaceView(templateId,profileIdentityEditorViews)(model);
 }

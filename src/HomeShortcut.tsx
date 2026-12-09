@@ -1,5 +1,5 @@
+import {homeShortcutPromptViews,profileHomeShortcutViews} from './interface-templates/registries/HomeShortcut';
 import {useInterfaceTemplateId,resolveInterfaceView} from './interface-templates/selection';
-import {renderDefaultHomeShortcutPrompt,renderDefaultProfileHomeShortcut} from './interface-templates/default/HomeShortcutView';
 import {createContext,useContext,useEffect,useState,type ReactNode} from 'react';
 import {House,Pause,Play} from 'lucide-react';
 import {BottomSheet,Button,IconButton,SettingsLink} from './design-system';
@@ -85,7 +85,7 @@ export function ProfileHomeShortcut(props:Props){
  const visible=status==='missed'||status==='unknown';
  const show=()=>{if(!props.sdk)enqueueShortcutEvent('profile_opened','profile');setOpen(true)};
  const close=()=>setOpen(false);
- return resolveInterfaceView(templateId,{default:renderDefaultProfileHomeShortcut})({visible,show,open,request,close,telemetry:!props.sdk});
+ return resolveInterfaceView(templateId,profileHomeShortcutViews)({visible,show,open,request,close,telemetry:!props.sdk});
 }
 function mayOffer(persist:boolean){return !persist||(!saved(offerKey)&&!saved(addedKey))}
 export function HomeShortcutOffer({persist=true,presentation='inline',...props}:Props&{persist?:boolean;presentation?:'inline'|'sheet'}){
@@ -103,5 +103,5 @@ export function HomeShortcutPrompt({presentation,placement,telemetry,request,onD
  const add=()=>{if(telemetry)enqueueShortcutEvent('add_requested',placement);if(request())onDismiss();else{if(telemetry)enqueueShortcutEvent('request_error',placement);setFailed(true)}};
  const later=()=>{if(telemetry)enqueueShortcutEvent('later',placement);onDismiss()};
  const close=()=>{if(telemetry)enqueueShortcutEvent('dismissed',placement);onDismiss()};
- return resolveInterfaceView(templateId,{default:renderDefaultHomeShortcutPrompt})({presentation,title,add,later,close,failed});
+ return resolveInterfaceView(templateId,homeShortcutPromptViews)({presentation,title,add,later,close,failed});
 }

@@ -1,5 +1,5 @@
+import {profilePrivacyNoticeViews} from './interface-templates/registries/ProfilePrivacyNotice';
 import {useInterfaceTemplateId,resolveInterfaceView} from './interface-templates/selection';
-import {renderDefaultProfilePrivacyNotice} from './interface-templates/default/ProfilePrivacyNoticeView';
 import {GuestVisitPreference} from './GuestVisitPreference';
 import {useEffect,useState} from 'react';
 import {api} from './catalog';
@@ -20,5 +20,5 @@ export type ProfilePrivacyNoticeViewModel=ReturnType<typeof useProfilePrivacyNot
 export function ProfilePrivacyNotice(props:Parameters<typeof useProfilePrivacyNoticeController>[0]){
  const templateId=useInterfaceTemplateId();
  const model=useProfilePrivacyNoticeController(props);
- return resolveInterfaceView(templateId,{default:renderDefaultProfilePrivacyNotice})(model);
+ return resolveInterfaceView(templateId,profilePrivacyNoticeViews)(model);
 }

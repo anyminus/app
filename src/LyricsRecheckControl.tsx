@@ -1,5 +1,5 @@
+import {lyricsRecheckControlViews} from './interface-templates/registries/LyricsRecheckControl';
 import {useInterfaceTemplateId,resolveInterfaceView} from './interface-templates/selection';
-import {renderDefaultLyricsRecheckControl} from './interface-templates/default/LyricsRecheckControlView';
 import {useEffect,useRef,useState} from 'react';
 import {BottomSheet,Button,DialogHeading,ErrorState} from './design-system';
 import {t} from './i18n.mjs';
@@ -72,5 +72,5 @@ export type LyricsRecheckControlViewModel=ReturnType<typeof useLyricsRecheckCont
 export function LyricsRecheckControl(props:Parameters<typeof useLyricsRecheckControlController>[0]){
  const templateId=useInterfaceTemplateId();
  const model=useLyricsRecheckControlController(props);
- return resolveInterfaceView(templateId,{default:renderDefaultLyricsRecheckControl})(model);
+ return resolveInterfaceView(templateId,lyricsRecheckControlViews)(model);
 }

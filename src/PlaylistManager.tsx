@@ -1,5 +1,5 @@
+import {playlistManagerViews} from './interface-templates/registries/PlaylistManager';
 import {useInterfaceTemplateId,resolveInterfaceView} from './interface-templates/selection';
-import {renderDefaultPlaylistManager} from './interface-templates/default/PlaylistManagerView';
 import {keepTitleWords} from './titleTypography.mjs';
 import {t as trUi} from './i18n.mjs';
 import {useEffect,useState} from 'react';
@@ -30,5 +30,5 @@ function usePlaylistManagerController({tracks,renderMissing,remember,playlists,s
 export type PlaylistManagerViewModel=ReturnType<typeof usePlaylistManagerController>;
 export function PlaylistManager(props:Parameters<typeof usePlaylistManagerController>[0]){
  const templateId=useInterfaceTemplateId();const model=usePlaylistManagerController(props);
- return resolveInterfaceView(templateId,{default:renderDefaultPlaylistManager})(model);
+ return resolveInterfaceView(templateId,playlistManagerViews)(model);
 }

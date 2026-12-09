@@ -1,5 +1,5 @@
+import {lyricsProposalHistoryViews} from './interface-templates/registries/LyricsProposalHistory';
 import {useInterfaceTemplateId,resolveInterfaceView} from './interface-templates/selection';
-import {renderDefaultLyricsProposalHistory} from './interface-templates/default/LyricsProposalHistoryView';
 import {useEffect,useRef,useState} from 'react';
 import {BottomSheet,Button,DialogHeading,ErrorState,LoadingState} from './design-system';
 import {t} from './i18n.mjs';
@@ -25,5 +25,5 @@ export type LyricsProposalHistoryViewModel=ReturnType<typeof useLyricsProposalHi
 export function LyricsProposalHistory(props:Parameters<typeof useLyricsProposalHistoryController>[0]){
  const templateId=useInterfaceTemplateId();
  const model=useLyricsProposalHistoryController(props);
- return resolveInterfaceView(templateId,{default:renderDefaultLyricsProposalHistory})(model);
+ return resolveInterfaceView(templateId,lyricsProposalHistoryViews)(model);
 }

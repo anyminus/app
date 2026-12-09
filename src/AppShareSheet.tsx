@@ -1,5 +1,5 @@
+import {shareInviteActionsViews} from './interface-templates/registries/AppShareSheet';
 import {useInterfaceTemplateId,resolveInterfaceView} from './interface-templates/selection';
-import {renderDefaultShareInviteActions} from './interface-templates/default/ShareInviteActionsView';
 import {useEffect,useRef,useState} from 'react';
 import {Clock3,Copy,Share2,X} from 'lucide-react';
 import {AppBrandIcon,BottomSheet,Button,IconButton} from './design-system';
@@ -105,6 +105,6 @@ function useShareInviteActionsController({placement,locale,token,mode,trackId=nu
 export type ShareInviteActionsViewModel=ReturnType<typeof useShareInviteActionsController>;
 export function ShareInviteActions(props:Parameters<typeof useShareInviteActionsController>[0]){
  const templateId=useInterfaceTemplateId();const model=useShareInviteActionsController(props);
- return resolveInterfaceView(templateId,{default:renderDefaultShareInviteActions})(model);
+ return resolveInterfaceView(templateId,shareInviteActionsViews)(model);
 }
 export {SongSpotlightPreview,VideoResultInvite,AppShareSheet} from './interface-templates/default/ShareInviteActionsView';
