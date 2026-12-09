@@ -4,6 +4,7 @@ import {apiOrigin,createDemoApi,normalizeTracks,normalizeArtistCredits,normalize
 import {trackArtworkUrl,artistArtworkUrl,originalArtworkUrl} from './artwork.mjs';
 import {matchesArtist} from './model.mjs';
 import {fetchWithHomeStartup,homeStartupSeed} from './homeStartup.mjs';
+import {readHomeWithReconnect} from './homeReconnect.mjs';
 export const origin=apiOrigin(import.meta.env.VITE_DEMO_API_ORIGIN||'https://anyminus-demo-search-dev.demo-search.workers.dev')!;
 export const api=createDemoApi(origin,fetchWithHomeStartup);
 export const coverFor=(id:string,provided?:string|null)=>trackArtworkUrl(origin,id,provided);
@@ -75,8 +76,15 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
    try{
     if(artist!==null){await loadArtist(c.signal);return}
     if(query!==null)onSearchRequest?.(query);
-    const r=query===null?await boundedRead(local=>api.catalog(null,local,seed,homePageSize),c.signal,12000,'/demo/catalog'):await api.search(query,c.signal,getTelegramToken?.()??undefined);
+    const report=(message:string)=>{if(!c.signal.aborted){setLoading(false);setError(trUi(message))}};
+    const r=query===null?await readHomeWithReconnect(local=>api.catalog(null,local,seed,homePageSize),{
+     signal:c.signal,retryable:e=>transient(e)||(e instanceof ApiError&&e.status===429)||e instanceof TypeError,
+     timeoutError:()=>new ApiError(408,0,'/demo/catalog'),offlineError:()=>new ApiError(0,0,'/demo/catalog'),
+     onSlow:()=>report('Загрузка занимает больше времени. Проверяем соединение…'),
+     onWaiting:()=>report(navigator.onLine===false?'Похоже, интернет недоступен. Продолжаем попытки…':'Не удалось загрузить каталог. Продолжаем попытки…')
+    }):await api.search(query,c.signal,getTelegramToken?.()??undefined);
     if(c.signal.aborted)return;
+    setError('');
     const tracks=normalizeTracks(r,query===null,true) as LiveTrack[];
     const next=home&&isTrackId(r.nextCursor)?r.nextCursor:null;
     if(home&&seed)homeSnapshot.current={seed,items:tracks,cursor:next,seen:[],loadedAt:Date.now(),pages:1,prefetchStopped:false};
