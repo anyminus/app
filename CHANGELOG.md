@@ -6,6 +6,8 @@
 
 ## Unreleased
 
+- Add a localized profile shortcut to the existing admin panel above Architecture, visible only to server-confirmed administrators.
+
 - Return from consecutive karaoke players to the last non-player page, preserving the original route and tab; cold song links fall back to Home. Supersedes the 2026-12-06 forced Search behavior. CI and device acceptance pending.
 
 - Use a warmed, verified acoustic pair and one bounded retry for every recording route, including CarPlay; remove fixed 60 ms and 6/12 ms additions; retain the existing fallback and per-attempt local diagnostics. Physical-device acceptance pending.
