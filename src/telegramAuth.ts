@@ -3,6 +3,8 @@ import {isTrackedShareLaunch} from './shareReferral.mjs';
 import {t as trUi,telegramAutoLanguage} from './i18n.mjs';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {api} from './catalog';
+import {ApiError} from './api.mjs';
+import {readHomeWithReconnect} from './homeReconnect.mjs';
 import {noteMiniLifecycle} from './routeDiagnostics';
 import {base64url,telegramSubject,readDevice,saveDevice,deleteDevice,deviceProof,type DeviceMode,type DeviceSession} from './telegramDevice';
 type WebApp={initData?:string;platform?:string;isActive?:boolean;ready?:()=>void;expand?:()=>void;disableVerticalSwipes?:()=>void;requestFullscreen?:()=>void;exitFullscreen?:()=>void;isVersionAtLeast?:(version:string)=>boolean;isFullscreen?:boolean;safeAreaInset?:{top?:number;bottom?:number};contentSafeAreaInset?:{top?:number;bottom?:number};onEvent?:(name:string,callback:(payload?:{error?:string})=>void)=>void;offEvent?:(name:string,callback:(payload?:{error?:string})=>void)=>void;openTelegramLink?:(url:string)=>void};
@@ -187,12 +189,17 @@ function safeHash(value:unknown){return typeof value==='string'&&/^#\/(?:profile
 function validSession(response:any):response is {accessToken:string;expiresIn:number;tokenType:'Bearer';name?:string;photoUrl?:string}{
  return typeof response?.accessToken==='string'&&!!response.accessToken&&Number.isFinite(response.expiresIn)&&response.expiresIn>0&&response.expiresIn<=86400&&response.tokenType==='Bearer';
 }
-export function useTelegramAuth(){
+// Only the signed Mini launch and device-renewal protocol may auto retry.
+ // Browser OIDC starts and exchanges are single-use and remain untouched.
+ const retryableStartupAuth=(error:unknown)=>error instanceof ApiError&&[0,408,429,500,502,503,504].includes(error.status);
+ const startupAuthUnavailable=()=>new ApiError(0);
+ const startupAuthTimedOut=()=>new ApiError(408);
+ export function useTelegramAuth(){
  const [session,setSession]=useState<Session|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[mode,setMode]=useState<Mode>(()=>miniLaunch()?'mini':'checking');
  const miniSignature=useRef<string|null>(null);
  const ref=useRef<Session|null>(null),inflight=useRef<Promise<void>|null>(null),controller=useRef<AbortController|null>(null),generation=useRef(0);
  const callbackHandled=useRef(false),alias=useRef<string|null>(null),device=useRef<DeviceSession|null>(null),deviceMode=useRef<DeviceMode>('browser'),renewing=useRef<Promise<string|null>|null>(null);
- const recovering=useRef<Promise<boolean>|null>(null),enrolling=useRef<number|null>(null),browserRestoreBlocked=useRef(false);
+ const recovering=useRef<Promise<boolean>|null>(null),recoveryController=useRef<AbortController|null>(null),enrolling=useRef<number|null>(null),browserRestoreBlocked=useRef(false);
  const [needsFreshLaunch,setNeedsFreshLaunch]=useState(false),rejectedLaunch=useRef<string|null>(null);
  const deviceDeletion=useRef<Promise<void>|null>(null);
  // A non-exportable proof credential may remain in memory briefly, never
@@ -211,7 +218,7 @@ export function useTelegramAuth(){
     reentryTimer.current=window.setTimeout(discardReentry,Math.max(0,reentry.current.deadline-Date.now()));
    }
   }else browserRestoreBlocked.current=true;
-  clearPending();forgetBrowserSession();forgetMiniSession();generation.current++;controller.current?.abort();inflight.current=null;renewing.current=null;recovering.current=null;ref.current=null;alias.current=null;device.current=null;api.clearTelegramTransport();rejectedLaunch.current=null;setNeedsFreshLaunch(false);deviceDeletion.current=deleteDevice(kind);
+  clearPending();forgetBrowserSession();forgetMiniSession();generation.current++;controller.current?.abort();recoveryController.current?.abort();inflight.current=null;renewing.current=null;recovering.current=null;ref.current=null;alias.current=null;device.current=null;api.clearTelegramTransport();rejectedLaunch.current=null;setNeedsFreshLaunch(false);deviceDeletion.current=deleteDevice(kind);
   if(notify&&kind==='browser')signalDevice('logout');setSession(null);setBusy(false);setError('')
  },[discardReentry]);
  const logout=useCallback(()=>endSession(true),[endSession]);
@@ -265,20 +272,32 @@ export function useTelegramAuth(){
   }catch{/* Backend rollout or unavailable device storage: keep the verified short session. */}
   finally{if(enrolling.current===version)enrolling.current=null}
  },[persist]);
- const recover=useCallback(async(kind:DeviceMode,data='')=>{
+ const recover=useCallback(async(kind:DeviceMode,data='',automatic=false)=>{
   if(kind==='browser'&&browserRestoreBlocked.current)return false;
-  if(recovering.current)return recovering.current;
+  if(recovering.current){
+   if(automatic)return recovering.current;
+   // An explicit login should never queue behind indefinite background recovery.
+   recoveryController.current?.abort();
+   await recovering.current;
+  }
+  const c=new AbortController();recoveryController.current=c;
   const task=(async()=>{
   const version=generation.current,record=await readDevice(kind);
   if(!record||version!==generation.current||ref.current||(kind==='mini'&&data&&record.signature!==launchSignature(data)))return false;
   try{
-   const r=await api.telegramRenew(await deviceProof(record),AbortSignal.timeout(12000));
-   if(version!==generation.current||ref.current||!validSession(r)||telegramSubject(r.accessToken)!==record.subject)return false;
+   const request=async(signal:AbortSignal)=>{
+    if(signal.aborted||version!==generation.current||record.expires<=Date.now()||ref.current||(kind==='browser'&&browserRestoreBlocked.current)||(kind==='mini'&&(isMiniSignedOut(miniInitData())||miniInitData()!==data)))throw new DOMException('Aborted','AbortError');
+    const proof=await deviceProof(record);
+    if(signal.aborted||version!==generation.current)throw new DOMException('Aborted','AbortError');
+    return api.telegramRenew(proof,signal);
+   };
+   const r=automatic?await readHomeWithReconnect(request,{signal:c.signal,retryable:retryableStartupAuth,timeoutError:startupAuthTimedOut,offlineError:startupAuthUnavailable,onWaiting:()=>{if(kind==='browser'&&generation.current===version)setBusy(false)}}):await request(AbortSignal.any([c.signal,AbortSignal.timeout(12000)]));
+   if(c.signal.aborted||version!==generation.current||ref.current||(kind==='mini'&&miniInitData()!==data)||!validSession(r)||telegramSubject(r.accessToken)!==record.subject)return false;
    device.current=record;
    activate({token:r.accessToken,expires:Date.now()+r.expiresIn*1000,name:record.name,photoUrl:safeProfilePhoto(record.photoUrl)},kind,record.signature);
    return true;
   }catch(e){if(version===generation.current&&e instanceof Error&&'status' in e&&e.status===401)void deleteDevice(kind);return false}
-  })();recovering.current=task;try{return await task}finally{if(recovering.current===task)recovering.current=null}
+  })();recovering.current=task;try{return await task}finally{if(recovering.current===task)recovering.current=null;if(recoveryController.current===c)recoveryController.current=null}
  },[activate]);
  // Explicit same-launch re-entry always asks the server for a fresh bearer
  // using the existing proof protocol. No fallback to a cached access token.
@@ -303,13 +322,17 @@ export function useTelegramAuth(){
    setError(trUi('Не удалось войти через Telegram. Попробуйте ещё раз.'));return true;
   }finally{clearTimeout(timer);reentering.current=false;if(version===generation.current)setBusy(false)}
  }
- const authenticate=useCallback(async(initData:string)=>{
+ const authenticate=useCallback(async(initData:string,explicit=false)=>{
   if(inflight.current)return inflight.current;
   const version=generation.current,c=new AbortController();controller.current=c;setBusy(true);setError('');
-  const timer=window.setTimeout(()=>c.abort(),15000);
   const task=(async()=>{try{
-   const response=await api.telegram(initData,c.signal);
-   if(c.signal.aborted||generation.current!==version)return;
+   const response=await readHomeWithReconnect(signal=>{
+    if(generation.current!==version||(!explicit&&isMiniSignedOut(miniInitData()))||miniInitData()!==initData)throw new DOMException('Aborted','AbortError');
+    return api.telegram(initData,signal);
+   },{signal:c.signal,retryable:retryableStartupAuth,timeoutError:startupAuthTimedOut,offlineError:startupAuthUnavailable,timeoutMs:15000,
+    onWaiting:()=>{if(generation.current===version&&!ref.current)setError(trUi('Не удалось подключиться. Продолжаем попытки…'))}});
+
+   if(c.signal.aborted||generation.current!==version||miniInitData()!==initData)return;
    if(!validSession(response))throw Error(trUi('Некорректный ответ авторизации'));
    // Display name is read only after the backend accepted the signed initData. It never grants permissions.
    let name='Telegram';let photoUrl:string|undefined;
@@ -323,8 +346,8 @@ export function useTelegramAuth(){
    else activate(next,'mini',signature);
    void enroll(next,'mini',signature);
    routeMiniLaunch(initData);
-  }catch(e){if(generation.current===version){if(!ref.current)forgetMiniSession();const denied=e instanceof Error&&'status' in e&&e.status===401;if(denied){rejectedLaunch.current=launchSignature(initData)??'';if(!ref.current)setNeedsFreshLaunch(true)}setError(denied?trUi('Telegram не подтвердил вход. Откройте мини-приложение заново.'):trUi('Не удалось войти через Telegram. Попробуйте ещё раз.'))}}
-  finally{clearTimeout(timer);if(generation.current===version)setBusy(false)}
+  }catch(e){if(!c.signal.aborted&&generation.current===version&&miniInitData()===initData){if(!ref.current)forgetMiniSession();const denied=e instanceof Error&&'status' in e&&e.status===401;if(denied){rejectedLaunch.current=launchSignature(initData)??'';if(!ref.current)setNeedsFreshLaunch(true)}setError(denied?trUi('Telegram не подтвердил вход. Откройте мини-приложение заново.'):trUi('Не удалось войти через Telegram. Попробуйте ещё раз.'))}}
+  finally{if(generation.current===version)setBusy(false)}
   })();inflight.current=task;try{await task}finally{if(inflight.current===task)inflight.current=null}
  },[activate,enroll,persist,renew]);
  useEffect(()=>{
@@ -385,18 +408,19 @@ export function useTelegramAuth(){
   const fullscreenChanged=()=>syncViewport(!document.hidden&&webApp()?.isActive!==false&&(isDesktopPlatform(miniWindowPlatform())||Date.now()>=restoringUntil));
   const fullscreenFailed=(payload?:{error?:string})=>syncViewport(payload?.error==='UNSUPPORTED');
   const recoverMini=async(force=false)=>{
-   if(cancelled||resolved!=='mini'||miniTask||document.hidden)return;
+   if(cancelled||resolved!=='mini'||document.hidden)return;
    const data=miniInitData(),signature=launchSignature(data)??'',now=Date.now();
+   if(miniTask){if(signature&&signature!==lastData){controller.current?.abort();recoveryController.current?.abort()}return;}
    if(isMiniSignedOut(data))return;
    if(!force&&signature===lastData&&now-lastAttempt<15000)return;
    lastData=signature;lastAttempt=now;miniTask=true;
    // A different signed launch must be verified independently. Do not show
    // the previous account while its replacement is being verified.
    if(ref.current&&signature&&miniSignature.current&&signature!==miniSignature.current){
-    generation.current++;controller.current?.abort();inflight.current=null;recovering.current=null;renewing.current=null;ref.current=null;alias.current=null;device.current=null;miniSignature.current=null;api.clearTelegramTransport();forgetMiniSession();setSession(null);setError('');
+    generation.current++;controller.current?.abort();recoveryController.current?.abort();inflight.current=null;recovering.current=null;renewing.current=null;ref.current=null;alias.current=null;device.current=null;miniSignature.current=null;api.clearTelegramTransport();forgetMiniSession();setSession(null);setError('');
    }
    const version=generation.current;
-   const valid=()=>!cancelled&&generation.current===version&&resolved==='mini'&&!isMiniSignedOut(miniInitData());
+   const valid=()=>!cancelled&&generation.current===version&&resolved==='mini'&&!isMiniSignedOut(miniInitData())&&miniInitData()===data;
    try{
     const current=ref.current;
     if(current){
@@ -410,13 +434,13 @@ export function useTelegramAuth(){
     setBusy(true);
     const saved=restoreMiniSession(data);
     if(saved&&valid()){activate(saved,'mini',launchSignature(data)??undefined);void enroll(saved,'mini',launchSignature(data)??undefined);noteMiniLifecycle('session-restored');return}
-    const ok=await recover('mini',data);
+    const ok=await recover('mini',data,true);
     if(!valid())return;
     if(ok){noteMiniLifecycle('session-restored');return}
     if(data&&rejectedLaunch.current!==signature)await authenticate(data);
     else if(!data){rejectedLaunch.current='';setNeedsFreshLaunch(true);setError(trUi('Telegram не подтвердил вход. Откройте мини-приложение заново.'))}
     if(valid())noteMiniLifecycle(ref.current?'session-restored':'session-unavailable');
-   }finally{miniTask=false;if(valid()&&!inflight.current)setBusy(false)}
+   }finally{miniTask=false;if(valid()&&!inflight.current)setBusy(false);else if(!cancelled&&generation.current===version&&miniInitData()!==data)void recoverMini(true)}
   };
   function detachBridge(){if(bound){for(const event of events)try{bound.offEvent?.(event,viewportChanged)}catch{}try{bound.offEvent?.('fullscreenChanged',fullscreenChanged);bound.offEvent?.('fullscreenFailed',fullscreenFailed);bound.offEvent?.('activated',activated);bound.offEvent?.('deactivated',deactivated)}catch{}}bound=undefined}
   function bindBridge(){
@@ -430,7 +454,7 @@ export function useTelegramAuth(){
    const changed=resolved!=='mini';
    if(resolved==='browser'){
     // Do not reuse browser credentials for a newly detected Mini App.
-    generation.current++;controller.current?.abort();inflight.current=null;recovering.current=null;renewing.current=null;ref.current=null;alias.current=null;device.current=null;api.clearTelegramTransport();setSession(null);setError('');
+    generation.current++;controller.current?.abort();recoveryController.current?.abort();inflight.current=null;recovering.current=null;renewing.current=null;ref.current=null;alias.current=null;device.current=null;api.clearTelegramTransport();setSession(null);setError('');
    }
    resolved='mini';setMode('mini');forgetBrowserSession();bindBridge();
    if(changed){routeMiniLaunch(miniInitData());try{webApp()?.ready?.()}catch{}noteMiniLifecycle('mini-detected')}
@@ -444,7 +468,7 @@ export function useTelegramAuth(){
    if(resolved!=='checking')return;
    resolved='browser';setMode('browser');const saved=restoreBrowserSession();
    if(saved){activate(saved,'browser');void enroll(saved,'browser')}
-   else{setBusy(true);const version=generation.current;void recover('browser').then(ok=>{if(!cancelled&&resolved==='browser'&&version===generation.current&&!ok&&!browserRestoreBlocked.current)signalDevice('request')}).finally(()=>{if(!cancelled&&resolved==='browser'&&version===generation.current)setBusy(false)})}
+   else{setBusy(true);const version=generation.current;void recover('browser','',true).then(ok=>{if(!cancelled&&resolved==='browser'&&version===generation.current&&!ok&&!browserRestoreBlocked.current)signalDevice('request')}).finally(()=>{if(!cancelled&&resolved==='browser'&&version===generation.current)setBusy(false)})}
   }
   function resync(retryFullscreen=false){
    if(cancelled||document.hidden)return;
@@ -485,7 +509,7 @@ export function useTelegramAuth(){
    if(!force&&Date.now()-last<15000)return;last=Date.now();
    if(ref.current){if(!device.current)void enroll(ref.current,'browser');return}
    if(controller.current&&!controller.current.signal.aborted&&callbackHandled.current&&!ref.current)return;
-   void recover('browser');
+   void recover('browser','',true);
   };
   const onStorage=(e:StorageEvent)=>{
    if(e.key!==DEVICE_EVENT)return;
@@ -524,7 +548,7 @@ export function useTelegramAuth(){
   const data=miniInitData();
   if(ref.current&&await renew()){popup?.close();return}
   if(!ref.current&&mode==='mini'&&!isMiniSignedOut(data)){const saved=restoreMiniSession(data);if(saved){activate(saved,'mini',launchSignature(data)??undefined);void enroll(saved,'mini',launchSignature(data)??undefined);return}}
-  if(data){popup?.close();await authenticate(data);return}
+  if(data){popup?.close();await authenticate(data,true);return}
   if(mode==='mini'){rejectedLaunch.current='';setNeedsFreshLaunch(true);setError(trUi('Telegram не подтвердил вход. Откройте мини-приложение заново.'));return}
   setBusy(true);const c=new AbortController();controller.current=c;const version=generation.current;
   let timer=window.setTimeout(()=>c.abort(),15000);

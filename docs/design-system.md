@@ -1,3 +1,7 @@
+## Resilient startup states — 2026-12-09
+
+The task is to open AnyMinus without closing and reopening Telegram when the network repeatedly degrades. Prefer unobtrusive recovery over a retry modal: the initial HTML shows one accessible, localized status only on slow or failed launch; ordinary successful startup shows no additional surface. The catalog continues automatic retry in its existing error area and keeps the same seed. The startup status is a role=status text with system light/dark palette and a fluid width, no animation, focus move or compulsory user action; the HTML layer is necessary before React can be downloaded. Storybook states: Startup/Connection status (Slow Connection, Reconnecting, and Reopen Required). E2E covers delayed/repeated failures and recovery without unrelated navigation or new authentication. Publish only after ordinary CI. Real Telegram loading-screen and network behavior still need device acceptance.
+
 ## Interface templates — 2026-12-09
 
 The owner requests a switchable interface-template architecture, starting with exactly one option, `default`. The current application is the baseline; no visual redesign or functional change is authorized in this step.
