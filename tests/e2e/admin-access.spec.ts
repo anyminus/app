@@ -63,7 +63,7 @@ for(const admin of [false,true]){
    const dialog=page.getByRole('dialog',{name:'Шаблоны интерфейса',exact:true});
    const baseline=dialog.getByRole('button',{name:'default',exact:true});
    await expect(dialog).toBeVisible();
-   await expect(dialog.locator('button[aria-pressed]')).toHaveCount(1);
+   await expect(dialog.locator('button[aria-pressed]')).toHaveCount(2);
    await expect(baseline).toHaveAttribute('aria-pressed','true');
    await baseline.click();
    await expect(dialog).toHaveCount(0);

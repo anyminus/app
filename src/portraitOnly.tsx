@@ -11,7 +11,10 @@ export function usePortraitOnly(mode:'checking'|'mini'|'browser'){
   if(mode==='checking')return;
   const app=(window as Window&{Telegram?:{WebApp?:TelegramOrientation}}).Telegram?.WebApp;
   const mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(/Mac/i.test(navigator.platform)&&navigator.maxTouchPoints>1)|| (mode==='mini'&&['ios','android','android_x'].includes(app?.platform??''));
-  if(!mobile)return;
+  // Device class controls orientation, while CSS viewport controls layout. iPadOS desktop UA is touch Mac.
+  const ua=navigator.userAgent;
+  const tablet=/iPad/i.test(ua)||(/Mac/i.test(navigator.platform)&&navigator.maxTouchPoints>1)||(/Android/i.test(ua)&&(!/Mobile/i.test(ua)||Math.min(screen.width,screen.height)>=600));
+  if(!mobile||tablet)return;
   const orientation=screen.orientation as Orientation|undefined;
   let nativeLocked=false,webLockPending=false;
   function landscape(){const type=orientation?.type;if(type)return type.startsWith('landscape');const angle=(window as Window&{orientation?:number}).orientation;return typeof angle==='number'?Math.abs(angle)===90:screen.width>screen.height}

@@ -46,5 +46,5 @@
     "sharp": "0.34.1",
     "three": "0.180.0"
   },
-  "anyminusChannel": "production"
+  "anyminusChannel": "experimental"
 }
