@@ -170,8 +170,8 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  const canUseExperimentalTemplate=!!architectureToken&&!!telegram.session&&telegram.session.expires>Date.now()&&architectureAdminToken===architectureToken;
  const canViewArchitecture=route.page==='profile'&&canUseExperimentalTemplate;
  // Public visual preview only: production and all privileged actions retain server authorization.
- const publicTabletPreview=anyminusChannel==='experimental'&&(location.hostname==='prototype-tablet.anyminus.pages.dev'||(location.hostname==='anyminus.github.io'&&location.pathname.startsWith('/app/prototype/tablet/')));
- const interfaceTemplate=canUseExperimentalTemplate?interfacePreference:resolveInterfaceTemplate(publicTabletPreview?'tablet':'default');
+ const publicTabletPreview=anyminusChannel==='experimental'&&location.hostname==='anyminus.github.io'&&(/^\/app\/tablet(?:\/|$)/.test(location.pathname));
+ const interfaceTemplate=publicTabletPreview?resolveInterfaceTemplate('tablet'):canUseExperimentalTemplate?interfacePreference:resolveInterfaceTemplate('default');
  // The existing server-confirmed role gates all experimental interface controls.
  useEffect(()=>{if(!canViewArchitecture)setTemplatePickerOpen(false)},[canViewArchitecture]);
  function chooseInterfaceTemplate(id:InterfaceTemplate['id']){if(!canViewArchitecture)return;const template=resolveInterfaceTemplate(id);setInterfacePreference(template);saveInterfaceTemplate(template.id);setTemplatePickerOpen(false)}
