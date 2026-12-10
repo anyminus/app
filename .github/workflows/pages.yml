@@ -96,7 +96,7 @@ jobs:
           cache: npm
           cache-dependency-path: package.json
       - run: npm install --prefer-offline --no-audit --no-fund
-        if: needs.scope.outputs.mode != 'panel' && needs.scope.outputs.mode != 'demo'
+        if: needs.scope.outputs.mode != 'panel' && needs.scope.outputs.mode != 'demo' && needs.scope.outputs.mode != 'tablet'
       - run: npm test
         if: contains(fromJSON('["full","smart"]'), needs.scope.outputs.mode)
       - name: Probe public artwork (explicit diagnostic)
@@ -136,8 +136,15 @@ jobs:
         id: demo
         if: needs.scope.outputs.mode == 'demo'
         run: python scripts/assemble-demo-pages.py --stage dist/demo
+      - name: Build only pinned Tablet preview
+        if: needs.scope.outputs.mode == 'tablet'
+        env:
+          VITE_DEMO_API_ORIGIN: ${{ vars.DEMO_API_ORIGIN }}
+          VITE_TELEGRAM_MINI_APP_URL: ${{ vars.TELEGRAM_MINI_APP_URL }}
+          VITE_GUEST_VISIT_NOTICES_ENABLED: 'false'
+        run: python scripts/assemble-tablet-pages.py --stage dist/tablet
       - run: npm run build
-        if: needs.scope.outputs.mode != 'architecture' && needs.scope.outputs.mode != 'panel' && needs.scope.outputs.mode != 'demo'
+        if: needs.scope.outputs.mode != 'architecture' && needs.scope.outputs.mode != 'panel' && needs.scope.outputs.mode != 'demo' && needs.scope.outputs.mode != 'tablet'
         env:
           VITE_DEMO_API_ORIGIN: ${{ vars.DEMO_API_ORIGIN }}
           VITE_TELEGRAM_MINI_APP_URL: ${{ vars.TELEGRAM_MINI_APP_URL }}
@@ -362,7 +369,7 @@ jobs:
     needs: scope
     outputs:
       demo_revision: ${{ steps.demo.outputs.revision }}
-    if: needs.scope.outputs.mode != 'docs' && needs.scope.outputs.mode != 'architecture' && needs.scope.outputs.mode != 'panel' && needs.scope.outputs.mode != 'demo' && ((github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')) || (github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref == 'ci/build-acceleration-20261204' && github.event.pull_request.head.repo.full_name == github.repository))
+    if: needs.scope.outputs.mode != 'docs' && needs.scope.outputs.mode != 'architecture' && needs.scope.outputs.mode != 'panel' && needs.scope.outputs.mode != 'demo' && needs.scope.outputs.mode != 'tablet' && ((github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')) || (github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref == 'ci/build-acceleration-20261204' && github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -377,6 +384,13 @@ jobs:
           VITE_DEMO_API_ORIGIN: ${{ vars.DEMO_API_ORIGIN }}
           VITE_TELEGRAM_MINI_APP_URL: ${{ vars.TELEGRAM_MINI_APP_URL }}
         run: node scripts/build-pages-previews.mjs
+      - name: Retain the pinned Tablet preview in full deployments
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VITE_DEMO_API_ORIGIN: ${{ vars.DEMO_API_ORIGIN }}
+          VITE_TELEGRAM_MINI_APP_URL: ${{ vars.TELEGRAM_MINI_APP_URL }}
+          VITE_GUEST_VISIT_NOTICES_ENABLED: 'false'
+        run: python scripts/assemble-tablet-pages.py --retain pages-previews/tablet
       - name: Stage the allowlisted static demo branch
         id: demo
         run: python scripts/assemble-demo-pages.py --stage pages-previews/demo
@@ -413,6 +427,9 @@ jobs:
           test ! -e site/demo
           test -d previews/demo
           cp -a previews/demo site/demo
+          test ! -e site/tablet
+          test -d previews/tablet
+          cp -a previews/tablet site/tablet
       - name: Include Motion Studio (optional, never replaces production)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -453,6 +470,8 @@ jobs:
           kind=none
           if [[ "$MODE" == demo ]]; then
             kind=demo
+          elif [[ "$MODE" == tablet ]]; then
+            kind=tablet
           elif [[ "$MODE" == panel ]]; then
             kind=panel
           elif [[ ( "$MODE" == ultra || "$MODE" == smart ) && "$PREVIEWS_RESULT" == success && "$PACKAGE_RESULT" == success ]]; then
@@ -469,13 +488,13 @@ jobs:
           echo "kind=$kind" >> "$GITHUB_OUTPUT"
           echo "### Pages assembly: $kind" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@v4
-        if: steps.plan.outputs.kind == 'architecture' || steps.plan.outputs.kind == 'panel' || steps.plan.outputs.kind == 'demo'
+        if: steps.plan.outputs.kind == 'architecture' || steps.plan.outputs.kind == 'panel' || steps.plan.outputs.kind == 'demo' || steps.plan.outputs.kind == 'tablet'
         with:
           fetch-depth: 0
           persist-credentials: false
           path: gallery-src
       - uses: actions/download-artifact@v4
-        if: steps.plan.outputs.kind == 'architecture' || steps.plan.outputs.kind == 'panel' || steps.plan.outputs.kind == 'demo'
+        if: steps.plan.outputs.kind == 'architecture' || steps.plan.outputs.kind == 'panel' || steps.plan.outputs.kind == 'demo' || steps.plan.outputs.kind == 'tablet'
         with:
           name: production-build
           path: candidate
@@ -496,15 +515,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python gallery-src/scripts/assemble-demo-pages.py --candidate candidate/demo --output site
+      - name: Preserve deployed site and replace only tablet
+        if: steps.plan.outputs.kind == 'tablet'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python gallery-src/scripts/assemble-tablet-pages.py --candidate candidate/tablet --output site
       - uses: actions/upload-pages-artifact@v3
-        if: steps.plan.outputs.kind == 'demo' || steps.plan.outputs.kind == 'panel' || (steps.plan.outputs.kind == 'architecture' && steps.overlay.outputs.changed == 'true')
+        if: steps.plan.outputs.kind == 'tablet' || steps.plan.outputs.kind == 'demo' || steps.plan.outputs.kind == 'panel' || (steps.plan.outputs.kind == 'architecture' && steps.overlay.outputs.changed == 'true')
         with:
           name: ${{ steps.plan.outputs.artifact_name }}
           path: site
           retention-days: 90
       - name: Record actual publication eligibility
         id: publication
-        run: echo "ready=${{ steps.plan.outputs.kind == 'full' || steps.plan.outputs.kind == 'demo' || steps.plan.outputs.kind == 'panel' || (steps.plan.outputs.kind == 'architecture' && steps.overlay.outputs.changed == 'true') }}" >> "$GITHUB_OUTPUT"
+        run: echo "ready=${{ steps.plan.outputs.kind == 'full' || steps.plan.outputs.kind == 'tablet' || steps.plan.outputs.kind == 'demo' || steps.plan.outputs.kind == 'panel' || (steps.plan.outputs.kind == 'architecture' && steps.overlay.outputs.changed == 'true') }}" >> "$GITHUB_OUTPUT"
   deploy:
     if: always() && !cancelled() && needs.assemble.result == 'success' && needs.assemble.outputs.ready == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: assemble
@@ -562,6 +586,18 @@ jobs:
         env:
           DEMO_REVISION: ${{ needs.assemble.outputs.kind == 'demo' && needs.prepare.outputs.demo_revision || needs.previews.outputs.demo_revision }}
         run: python scripts/assemble-demo-pages.py --smoke "$DEMO_REVISION"
+
+  tablet-smoke:
+    name: Verify live Tablet preview revision
+    needs: [assemble, deploy]
+    if: always() && !cancelled() && needs.assemble.outputs.kind == 'tablet' && needs.deploy.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python scripts/assemble-tablet-pages.py --smoke
 
   release:
     if: needs.assemble.outputs.kind == 'full' && github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish_release == true) || (github.event_name == 'push' && (contains(github.event.head_commit.message, 'Release-Approved:') || contains(github.event.head_commit.message, 'Release-Notes-Approved:'))))
