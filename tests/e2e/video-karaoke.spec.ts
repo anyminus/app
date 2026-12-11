@@ -754,23 +754,25 @@ test('camera layer is mirrored in preview and recording while text stays readabl
 });
 
 
-// Default Playwright context emulates iPhone 13, including its user agent.
-// Override BOTH signals to represent each real device consistently.
-for(const [device,platform,userAgent,showNotice] of [
- ['iPhone','iPhone','Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1',true],
- ['iPad','iPad','Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1',false],
- ['Android','Linux armv8l','Mozilla/5.0 (Linux; Android 14) Chrome/134.0.0.0 Mobile Safari/537.36',false],
- ['desktop','Linux x86_64','Mozilla/5.0 (X11; Linux x86_64) Chrome/134.0.0.0 Safari/537.36',false],
+// Default Playwright context emulates iPhone 13; override all device hints.
+for(const [device,platform,userAgent,maxTouchPoints,noticeDevice] of [
+ ['iPhone','iPhone','Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1',5,'iPhone'],
+ ['iPad','iPad','Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1',5,'iPad'],
+ ['iPad desktop UA','MacIntel','Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15',5,'iPad'],
+ ['Mac desktop','MacIntel','Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15',0,null],
+ ['Android','Linux armv8l','Mozilla/5.0 (Linux; Android 14) Chrome/134.0.0.0 Mobile Safari/537.36',5,null],
+ ['desktop','Linux x86_64','Mozilla/5.0 (X11; Linux x86_64) Chrome/134.0.0.0 Safari/537.36',0,null],
 ] as const){
  test('headphone survey recording quality notice on '+device,async({page})=>{
-  await page.addInitScript(({platform,userAgent})=>{Object.defineProperty(navigator,'platform',{configurable:true,value:platform});Object.defineProperty(navigator,'userAgent',{configurable:true,value:userAgent})},{platform,userAgent});
+  await page.addInitScript(({platform,userAgent,maxTouchPoints})=>{Object.defineProperty(navigator,'platform',{configurable:true,value:platform});Object.defineProperty(navigator,'userAgent',{configurable:true,value:userAgent});Object.defineProperty(navigator,'maxTouchPoints',{configurable:true,value:maxTouchPoints})},{platform,userAgent,maxTouchPoints});
   await mockApi(page);await page.setViewportSize({width:320,height:664});await page.goto('/');
   await page.getByRole('button',{name:'Test song one',exact:true}).click();
   await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
   await page.getByRole('button',{name:/Записать видео/}).click();
-  const survey=page.getByRole('dialog',{name:'Вы в наушниках?'}),notice=survey.getByText('Не переживайте, во время записи на iPhone музыка может звучать чуть хуже обычного. В готовом видео звук будет чистым и красивым. А вы — как всегда, великолепны! ❤️',{exact:true});
+  const survey=page.getByRole('dialog',{name:'Вы в наушниках?'}),notice=survey.locator('.ds-headphone-survey-copy');
   await expect(survey.getByRole('heading',{name:'Вы в наушниках?',exact:true})).toBeVisible();
-  if(showNotice)await expect(notice).toBeVisible();else await expect(notice).toHaveCount(0);
+  if(noticeDevice){await expect(notice).toBeVisible();await expect(notice).toHaveText('Не переживайте, во время записи на '+noticeDevice+' музыка может звучать чуть хуже обычного. В готовом видео звук будет чистым и красивым. А вы — как всегда, великолепны! ❤️');}
+  else await expect(notice).toHaveCount(0);
   for(const name of ['Да','Нет'])await expect(survey.getByRole('button',{name,exact:true})).toBeInViewport();
   await expect(survey.getByRole('button')).toHaveCount(2);
  });
