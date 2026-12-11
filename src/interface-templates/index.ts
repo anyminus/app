@@ -1,9 +1,10 @@
 const defaultTemplate={id:'default',label:'default'} as const;
-export const interfaceTemplates=[defaultTemplate] as const;
+const tabletTemplate={id:'tablet',label:'Tablet'} as const;
+export const interfaceTemplates=[defaultTemplate,tabletTemplate] as const;
 export type InterfaceTemplate=typeof interfaceTemplates[number];
 export const interfaceTemplateStorageKey='anyminus:interface-template-v1';
 
-// Only the shipped baseline is eligible. Unknown/old preferences fail closed.
+// Unknown/old preferences fail closed; controller gates experimental selection.
 export function resolveInterfaceTemplate(value:unknown):InterfaceTemplate{
  return interfaceTemplates.find(template=>template.id===value)??defaultTemplate;
 }

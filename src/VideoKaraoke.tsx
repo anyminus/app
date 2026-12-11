@@ -1,3 +1,4 @@
+import {appleMobileDevice} from './appleMobileDevice';
 import {tryOpenExternalInMiniApp} from './miniAppLinks.mjs';
 import {videoKaraokeViews} from './interface-templates/registries/VideoKaraoke';
 import {useInterfaceTemplateId,resolveInterfaceView} from './interface-templates/selection';
@@ -40,7 +41,7 @@ const opposite=(facing:Facing):Facing=>facing==='user'?'environment':'user';
 type CaptureProfile={fps:number;width:number;height:number;bitrate:number};
 const standardProfile:CaptureProfile={fps:30,width:1280,height:720,bitrate:2800000};
 const mp4=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4'];
-function appleMobile(){return /iPhone|iPad|iPod/i.test(navigator.platform)||(/Mac/i.test(navigator.platform)&&navigator.maxTouchPoints>1)||(/Apple/i.test(navigator.vendor)&&/iPhone|iPad|iPod/i.test(navigator.userAgent));}
+function appleMobile(){return appleMobileDevice()!==null;}
 function requestedProfile():CaptureProfile{
  if(appleMobile())return {...standardProfile};
  const memory=(navigator as Navigator&{deviceMemory?:number}).deviceMemory;
@@ -243,7 +244,7 @@ function useVideoKaraokeController(props:Props){
   if(!parts.length){clearStems();setPhase('idle');setError(timedOut?trUi('Браузер не завершил запись. Начните новый дубль.'):stopReason.current||trUi('Видео не записалось. Попробуйте снова.'));return;}
   if(type!=='video/mp4'&&type!=='video/webm'){clearStems();setPhase('idle');setError(trUi('Не удалось определить формат записанного видео.'));return;}
   if(timedOut)setError(trUi('Сохранена доступная часть записи. Браузер не завершил файл — он может не открываться. Можно начать новый дубль.'));
-  else if(appleMobile()&&type!=='video/mp4')setError(trUi('Браузер неожиданно вернул WebM вместо MP4. Этот файл можно сохранить для конвертации, но он может не открываться на iPhone.'));
+  else if(appleMobile()&&type!=='video/mp4')setError(trUi('Браузер неожиданно вернул WebM вместо MP4. Этот файл можно сохранить для конвертации, но он может не открываться на iPhone/iPad.'));
   try{const file=new File(parts,'AnyMinus-'+Date.now()+(type==='video/mp4'?'.mp4':'.webm'),{type});url.current=URL.createObjectURL(file);setResult({url:url.current,file});finishStems();setPhase('result');if(masterTake.current&&!timedOut){const controller=new AbortController();masterAbort.current=controller;setMasterProgress(0);void masterRecording(file,controller.signal,value=>{if(mounted.current&&masterAbort.current===controller)setMasterProgress(value)},masterTargetTake.current).then(out=>{if(!mounted.current||masterAbort.current!==controller)return;masterAbort.current=null;if(out.file!==file){const next=URL.createObjectURL(out.file);URL.revokeObjectURL(url.current);url.current=next;setResult({url:next,file:out.file})}setMasterStats(out.stats);setMasterMessage(trUi(out.unchanged?'Мастеринг: коррекция не требуется.':'Мастеринг завершён.'));setMasterProgress(null)}).catch(()=>{if(!mounted.current||masterAbort.current!==controller)return;masterAbort.current=null;setMasterProgress(null);setMasterMessage(trUi('Мастеринг недоступен. Сохранена исходная запись.'))})}}
   catch{clearStems();setPhase('idle');setError(trUi('Не удалось создать видеофайл. Начните новый дубль.'));}
  }
