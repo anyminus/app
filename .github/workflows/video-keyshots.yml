@@ -13,7 +13,7 @@ jobs:
   keyshots:
     if: github.ref == 'refs/heads/video'
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,13 +25,17 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run build
       - run: npx playwright test --config video/playwright.config.ts
-      - run: node video/render.mjs
+      - run: node video/render.mjs --full
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: anyminus-video-keyshots
+          name: anyminus-video-final
           path: |
-            video/out/
+            video/out/*.mp4
+            video/out/shot-*.png
+            video/out/contact-sheet.png
+            video/out/*.json
+            video/out/score.wav
             video/captures/
             test-results/
           if-no-files-found: warn

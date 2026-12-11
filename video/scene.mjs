@@ -16,7 +16,7 @@ const specs=[
  ['ТВОЯ ПЕСНЯ','ТВОЯ СЦЕНА','12 / КУЛЬМИНАЦИЯ','Твой голос. Твоё исполнение.','lyrics'],
  ['AnyMinus','Karaoke','13 / ФИНАЛ','Музыка остаётся. Главный голос — твой.','lyrics']
 ];
-const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(W,H,false);renderer.setPixelRatio(1);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.2;document.querySelector('#scene').append(renderer.domElement);
+const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));renderer.setSize(W,H,false);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.2;document.querySelector('#scene').append(renderer.domElement);
 const scene=new T.Scene();scene.background=new T.Color('#101019');const cam=new T.PerspectiveCamera(42,W/H,.1,100);cam.position.set(0,0,9.3);
 scene.add(new T.AmbientLight(0xc5acff,2.4));const key=new T.DirectionalLight(0xffffff,3.8);key.position.set(-4,6,5);scene.add(key);const rim=new T.PointLight(0x8837f8,90,25);rim.position.set(4,-1,3);scene.add(rim);
 const root=new T.Group();scene.add(root);const v=new T.Color('#8837f8'),pink=new T.Color('#e92be7'),lav=new T.Color('#cbb2ff');const loader=new T.TextureLoader();const screens={};
@@ -51,6 +51,11 @@ const setFrame=(frame)=>{
  performerCards.forEach((card,i)=>{card.visible=k===6&&i===0||k===8&&i===0||k===11;if(card.visible){window.anyminusPerformer.draw(performerCanvases[i],t,i);performerTextures[i].needsUpdate=true;card.position.set(k===11?1.15+i*1.45:k===8?-4.1:4.15,k===11?(i===1?.38:-.1):.05,-1.7-(i%2)*.3);card.rotation.set(0,i===0?.28:i===2?-.25:0,i===0?.10:i===2?-.08:0);card.scale.setScalar(k===11?1.3:1.15);}});
  if(k===11){phone.position.x=2.8;phone.scale.setScalar(.97+.08*Math.sin(u*Math.PI));copies.forEach(c=>c.visible=false);}
  if(k===12){phone.position.x=2.7;phone.rotation.y=-.12;phone.rotation.z=-.06;}
+ // Distinct lens motion on each shot, with a settled end card.
+ const zooms=[.11,.055,.08,.14,.12,.08,.07,.07,.1,.11,.08,.13,0];
+ cam.position.z=9.3-zooms[k]*Math.sin(u*Math.PI);cam.lookAt(0,0,0);
+ if(k===3){screenMat.map=u<.3?screens.mixer:screens['mixer-off'];}
+ if(k===8){rim.intensity=80+35*Math.pow(Math.max(0,Math.sin(t*7.9)),2);rim.color.set('#ff467d');}else{rim.intensity=90;rim.color.set('#8837f8');}
  renderer.render(scene,cam);
  const type=document.getElementById('type');type.dataset.light=String(light);type.dataset.shot=String(k);if(k===12){type.innerHTML='<div class="final"><img src="/public/icons/logo-v1.2.svg" alt=""><div>AnyMinus<br>Karaoke</div><div class="sub" style="font-size:32px">Музыка остаётся.<br>Главный голос — твой.</div><div class="cta">Открой @anyminusbot</div><div class="sub">Пой прямо в Telegram</div></div>';}else{const cls='copy '+(k===2?'center ':'')+(left?'right ':'')+(s[0].length>10||s[1].length>13?'small ':'')+(light?'light':'');type.innerHTML='<div class="header" style="color:'+(light?'#4b276f':'#e3d4ff')+'">ANYMINUS / KARAOKE</div><div class="index" style="color:'+(light?'#4b276f':'#c0a3ef')+'">'+String(k+1).padStart(2,'0')+' / 13</div><div class="'+cls+'" style="transform:translateX('+((1-e)*(left?85:-85))+'px);opacity:'+(.65+.35*e)+'"><div class="eyebrow">'+s[2]+'</div>'+s[0]+'<span>'+s[1]+'</span><div class="sub">'+s[3]+'</div></div><div class="footer">YOUR VOICE / YOUR STAGE</div><div class="tag">@anyminusbot</div>';}
 };
