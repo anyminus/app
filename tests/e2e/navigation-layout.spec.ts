@@ -142,3 +142,100 @@ test('theme value uses the same font size as its label in both themes',async({pa
   await row.click();
  }
 });
+
+test.describe('native portrait orientation policy',()=>{
+ for(const scenario of [
+  {name:'iPhone',platform:'ios',ua:'iPhone',sideways:false,supported:true,phone:true,late:false},
+  {name:'Android phone',platform:'android',ua:'Android Mobile',sideways:false,supported:true,phone:true,late:false},
+  {name:'landscape launch',platform:'ios',ua:'iPhone',sideways:true,supported:true,phone:true,late:false},
+  {name:'legacy client',platform:'ios',ua:'iPhone',sideways:true,supported:false,phone:true,late:false},
+  {name:'late platform',platform:'ios',ua:'iPhone',sideways:false,supported:true,phone:true,late:true},
+  {name:'iPad',platform:'ios',ua:'iPad',sideways:true,supported:true,phone:false,late:false},
+  {name:'iPad desktop UA',platform:'ios',ua:'Macintosh',sideways:true,supported:true,phone:false,late:false},
+  {name:'Android tablet',platform:'android',ua:'Android',sideways:true,supported:true,phone:false,late:false},
+  {name:'Telegram Desktop',platform:'tdesktop',ua:'iPhone',sideways:true,supported:true,phone:false,late:false},
+  {name:'Telegram macOS',platform:'macos',ua:'iPhone',sideways:true,supported:true,phone:false,late:false},
+ ]){
+  test(scenario.name,async({page})=>{
+   await mockApi(page);
+   await page.addInitScript(s=>{
+    Object.defineProperty(navigator,'userAgent',{configurable:true,value:s.ua});
+    Object.defineProperty(navigator,'platform',{configurable:true,value:s.ua==='iPad'?'iPad':s.ua==='Macintosh'?'MacIntel':'Linux'});
+    if(s.ua==='Macintosh')Object.defineProperty(navigator,'maxTouchPoints',{configurable:true,value:5});
+    let sideways=s.sideways,locked=false,nativeLocked=false,locks=0,replays=0,unlocks=0,resumes=0;
+    Object.defineProperty(screen.orientation,'type',{configurable:true,get:()=>sideways?'landscape-primary':'portrait-primary'});
+    const events=new Map<string,Set<()=>void>>();
+    const emit=(event:string)=>{for(const fn of events.get(event)??[])fn()};
+    window.addEventListener('anyminus:telegram-resume',()=>resumes++);
+    const app={platform:s.late?'unknown':s.platform,initData:'user='+encodeURIComponent(JSON.stringify({id:42,first_name:'Test Telegram'}))+'&hash=test-only',isActive:true,isFullscreen:true,ready(){},expand(){},disableVerticalSwipes(){},isVersionAtLeast:()=>s.supported,
+     get isOrientationLocked(){return locked},
+     lockOrientation(){locks++;locked=true;nativeLocked=true},
+     unlockOrientation(){unlocks++;locked=false;nativeLocked=false},
+     onEvent(event:string,fn:()=>void){if(!events.has(event))events.set(event,new Set());events.get(event)!.add(fn)},
+     offEvent(event:string,fn:()=>void){events.get(event)?.delete(fn)}
+    };
+    Object.defineProperty(window,'Telegram',{configurable:true,value:{WebApp:app,WebView:{postEvent(name:string,_callback:false,params:{locked?:boolean}){if(name==='web_app_toggle_orientation_lock'){replays++;nativeLocked=params.locked===true}}}}});
+    const rotate=(value:boolean)=>{sideways=value;screen.orientation.dispatchEvent(new Event('change'))};
+    Reflect.set(window,'__testOrientation',{app,emit,state:()=>({locks,replays,unlocks,locked,nativeLocked,resumes,listeners:events.get('viewportChanged')?.size??0}),rotate,physicalRotate(value:boolean){if(!nativeLocked)rotate(value)},lose(stale:boolean){nativeLocked=false;if(!stale)locked=false}});
+   },scenario);
+   await page.setViewportSize(scenario.sideways?{width:667,height:375}:{width:390,height:664});
+   await page.goto('/#/profile');
+   const guard=page.locator('.portrait-notice'),nav=page.getByRole('navigation');
+   const state=()=>page.evaluate(()=>Reflect.get(window,'__testOrientation').state() as {locks:number;replays:number;unlocks:number;locked:boolean;nativeLocked:boolean;resumes:number;listeners:number});
+   await expect(nav).toBeVisible();
+   // Wait for both the shared Telegram lifecycle and orientation hook to bind.
+   await expect.poll(async()=> (await state()).listeners).toBeGreaterThanOrEqual(2);
+   if(scenario.phone&&scenario.sideways)await expect(guard).toBeVisible();else await expect(guard).toHaveCount(0);
+   if(!scenario.phone||!scenario.supported||scenario.sideways||scenario.late){
+    expect((await state()).locks).toBe(0);
+    expect((await state()).replays).toBe(0);
+   }
+   if(scenario.late){
+    await page.evaluate(platform=>{const t=Reflect.get(window,'__testOrientation');t.app.platform=platform;t.emit('activated')},scenario.platform);
+   }
+   if(!scenario.phone||!scenario.supported){
+    const before=await state();
+    await page.evaluate(()=>Reflect.get(window,'__testOrientation').emit('activated'));
+    await expect.poll(async()=> (await state()).resumes).toBeGreaterThan(before.resumes+1);
+    expect(await state()).toMatchObject({locks:0,replays:0,unlocks:0});
+    if(!scenario.phone)await expect(guard).toHaveCount(0);
+    else await expect(guard).toBeVisible();
+    await page.setViewportSize({width:390,height:664});
+    await page.evaluate(()=>Reflect.get(window,'__testOrientation').rotate(false));
+    await expect(guard).toHaveCount(0);
+    expect(await state()).toMatchObject({locks:0,replays:0,unlocks:0});
+    return;
+   }
+   if(scenario.sideways){
+    await page.setViewportSize({width:390,height:664});
+    await page.evaluate(()=>Reflect.get(window,'__testOrientation').rotate(false));
+    await expect(guard).toHaveCount(0);
+   }
+   await expect.poll(async()=> (await state()).nativeLocked).toBe(true);
+   // A native resume with a reset SDK flag must request the lock again.
+   const before=await state();
+   await page.evaluate(()=>{const t=Reflect.get(window,'__testOrientation');t.app.isActive=false;t.emit('deactivated');t.lose(false);t.app.isActive=true;t.emit('activated')});
+   await expect.poll(async()=> (await state()).locks).toBeGreaterThan(before.locks);
+   await expect.poll(async()=> (await state()).nativeLocked).toBe(true);
+   // The SDK may still report true after native state was lost. Replay the
+   // documented lock event on activation, without unlocking the portrait UI.
+   const after=await state();
+   await page.evaluate(()=>{const t=Reflect.get(window,'__testOrientation');t.app.isActive=false;t.emit('deactivated');t.lose(true);t.app.isActive=true;t.emit('activated')});
+   await expect.poll(async()=> (await state()).replays).toBeGreaterThan(after.replays);
+   await expect.poll(async()=> (await state()).nativeLocked).toBe(true);
+   expect((await state()).unlocks).toBe(0);
+   await page.evaluate(()=>Reflect.get(window,'__testOrientation').physicalRotate(true));
+   await expect(guard).toHaveCount(0);
+   // If native lock fails to prevent an actual landscape transition, the
+   // existing fallback remains and the next portrait transition relocks.
+   await page.setViewportSize({width:667,height:375});
+   await page.evaluate(()=>Reflect.get(window,'__testOrientation').rotate(true));
+   await expect(guard).toBeVisible();
+   await expect.poll(async()=> (await state()).unlocks).toBe(1);
+   await page.setViewportSize({width:390,height:664});
+   await page.evaluate(()=>Reflect.get(window,'__testOrientation').rotate(false));
+   await expect(guard).toHaveCount(0);
+   await expect.poll(async()=> (await state()).nativeLocked).toBe(true);
+  });
+ }
+});
