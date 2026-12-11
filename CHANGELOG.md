@@ -6,6 +6,8 @@
 
 ## Unreleased
 
+- Load the next page of an artist’s popular songs automatically when “Load more” comes into view. The button still works manually, and a failed request keeps the existing songs available for retry.
+
 - Recover the closed karaoke review after an interrupted request, distinguish slow and offline reads from authorization failures, and retry safely in the foreground.
 
 - Keep song titles and status clear of the Listen button in narrow owner review windows; place the filters side by side.

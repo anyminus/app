@@ -245,7 +245,7 @@ export async function lookupTrack(id:string,signal:AbortSignal):Promise<LiveTrac
  export function useArtistPopular(name:string|null,authorId?:string){
   const [result,setResult]=useState<ArtistPopularResult>(emptyArtist(null));
   const active=useRef<AbortController|null>(null),busy=useRef(false);
-  async function load(c:AbortController,artistName:string,previous:ArtistPopularResult){
+  const load=useCallback(async(c:AbortController,artistName:string,previous:ArtistPopularResult)=>{
    if(c.signal.aborted||busy.current)return;
    busy.current=true;setResult({...previous,error:'',loading:true});
    const deadline=window.setTimeout(()=>{if(active.current===c&&!c.signal.aborted){c.abort();busy.current=false;setResult({...previous,error:trUi('Время ожидания популярных песен истекло'),loading:false})}},20000);
@@ -261,16 +261,20 @@ export async function lookupTrack(id:string,signal:AbortSignal):Promise<LiveTrac
    }catch(e){
     if(!c.signal.aborted&&active.current===c)setResult({...previous,error:e instanceof ApiError&&[404,501].includes(e.status)?trUi('Популярные песни пока недоступны: требуется обновление API.'):e instanceof Error?e.message:trUi('Не удалось загрузить популярные песни'),loading:false});
    }finally{clearTimeout(deadline);if(active.current===c)busy.current=false}
-  }
+  },[authorId]);
   useEffect(()=>{
    active.current?.abort();busy.current=false;
    if(name===null){setResult(emptyArtist(null));return}
    const c=new AbortController();active.current=c;setResult(emptyArtist(name,true));
    const timer=window.setTimeout(()=>void load(c,name,emptyArtist(name)),0);
    return()=>{clearTimeout(timer);active.current?.abort();busy.current=false};
-  },[name,authorId]);
+  },[name,load]);
   const current=result.name===name&&(!authorId||!result.artistId||result.artistId===authorId)?result:emptyArtist(name,name!==null);
-  function more(){if(!name||busy.current||current.loading||!current.cursor)return;const c=new AbortController();active.current=c;void load(c,name,current)}
+  // Keep the observer subscribed across unrelated renders such as playback updates.
+  const more=useCallback(()=>{
+   if(!name||busy.current||current.loading||current.error||!current.cursor)return;
+   const c=new AbortController();active.current=c;void load(c,name,current);
+  },[name,current,load]);
   function retry(){if(!name||busy.current||current.loading)return;const c=new AbortController();active.current=c;void load(c,name,current)}
   return {...current,more,retry};
  }

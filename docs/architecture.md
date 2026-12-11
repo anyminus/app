@@ -1,5 +1,9 @@
 # Frontend architecture
 
+## Artist pagination on scroll (2026-12-12)
+
+The shared renderer observes the Popular songs button through `useCatalogEnd`, also used by the Home marker. Both viewport entry and manual activation call `useArtistPopular().more`. The catalog controller retains request ownership, cancellation, cursor validation and deduplication. See the [interaction](design-system.md#artist-pagination-on-scroll) and [existing artist API](api-integration.md#042-artist-continuation-and-artwork).
+
 ## Investor presentation and profile visibility (2026-12-06)
 The standalone architecture presentation is intentionally unlisted: the profile entry is shown only after the existing authenticated full-admin predicate returns `admin: true` for the active account token. Guests, ordinary members, unknown/denied roles and failed requests do not see the entry. The presentation remains directly shareable with investors; it is not an authentication boundary. The experience explains AI stem separation and LRC generation, the recording studio, native Telegram Stories and video sharing, invitations and cloud scalability, with twelve localized chapters and distinct Three.js scenes. Internal operational details and acceptance commentary are excluded. The chapter progress control uses one dynamically sized row with non-overlapping button hit areas; the compact navigation remains usable across all twelve chapters. No semantic version change.
 
