@@ -1,3 +1,4 @@
+import {appleMobileDevice} from './appleMobileDevice';
 import {portraitNoticeViews} from './interface-templates/registries/portraitOnly';
 import {useInterfaceTemplateId,resolveInterfaceView} from './interface-templates/selection';
 import {useEffect,useState} from 'react';
@@ -10,10 +11,11 @@ export function usePortraitOnly(mode:'checking'|'mini'|'browser'){
  useEffect(()=>{
   if(mode==='checking')return;
   const app=(window as Window&{Telegram?:{WebApp?:TelegramOrientation}}).Telegram?.WebApp;
-  const mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(/Mac/i.test(navigator.platform)&&navigator.maxTouchPoints>1)|| (mode==='mini'&&['ios','android','android_x'].includes(app?.platform??''));
+  const apple=appleMobileDevice();
+  const mobile=apple!==null||/Android/i.test(navigator.userAgent)||(mode==='mini'&&['ios','android','android_x'].includes(app?.platform??''));
   // Device class controls orientation, while CSS viewport controls layout. iPadOS desktop UA is touch Mac.
   const ua=navigator.userAgent;
-  const tablet=/iPad/i.test(ua)||(/Mac/i.test(navigator.platform)&&navigator.maxTouchPoints>1)||(/Android/i.test(ua)&&(!/Mobile/i.test(ua)||Math.min(screen.width,screen.height)>=600));
+  const tablet=apple==='iPad'||(/Android/i.test(ua)&&(!/Mobile/i.test(ua)||Math.min(screen.width,screen.height)>=600));
   if(!mobile||tablet)return;
   const orientation=screen.orientation as Orientation|undefined;
   let nativeLocked=false,webLockPending=false;
