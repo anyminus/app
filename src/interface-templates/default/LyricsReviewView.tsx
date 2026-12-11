@@ -1,3 +1,4 @@
+import {reviewConnectionCopy,type ReviewConnection} from '../../lyricsReviewConnection';
 import {useEffect,useState} from 'react';
 import {t} from '../../i18n.mjs';
 import {reviewIndex,type reviewDetail,type reviewQueue} from '../../lyrics-review.mjs';
@@ -5,7 +6,7 @@ import {Button,ErrorState,LoadingState} from './components/design-system';
 import './styles/lyrics-review.css';
 type Props={
  list:ReturnType<typeof reviewQueue>|null; selected:string|null; select:(id:string|null)=>void;
- detail:ReturnType<typeof reviewDetail>|null;audio:string;status:'loading'|'ready'|'error'|'denied';error:boolean;busy:boolean;
+ detail:ReturnType<typeof reviewDetail>|null;audio:string;status:'loading'|'ready'|'error'|ReviewConnection;error:boolean;busy:boolean;
  filter:'all'|'favorites';setFilter:(v:'all'|'favorites')=>void;reload:()=>void;next:()=>void;
  decide:(kind:'publish'|'rework',reason:string)=>void; notice:'publish'|'rework'|null;
 }
@@ -39,7 +40,8 @@ function ReviewPlayer({item,detail,audio,busy,error,decide}:{item:NonNullable<Pr
 export function LyricsReviewView(props:Props){
  const {list,status,filter,setFilter,select,selected,detail,audio,error,busy,reload,next,decide,notice}=props;
  const item=list?.items.find(x=>x.id===selected);
- if(status==='denied')return <ErrorState>{t('Раздел доступен только главному администратору.')}</ErrorState>;
+ if(status==='denied'||status==='session'||status==='unavailable')return <><ErrorState>{t(reviewConnectionCopy[status])}</ErrorState><Button variant="secondary" onClick={reload}>{t('Повторить')}</Button></>;
+ if(status==='slow'||status==='offline'||status==='unreachable'||status==='checking')return <LoadingState>{t(reviewConnectionCopy[status])}</LoadingState>;
  return <section className="ds-profile am-lyrics-review">
   <p className="metadata">{t('Черновики видны только тебе. Для всех открываются после проверки.')}</p>
   {notice&&<p role="status">{t(notice==='publish'?'Версия опубликована':'Версия оставлена на доработку')}</p>}

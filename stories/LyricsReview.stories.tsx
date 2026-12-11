@@ -2,7 +2,7 @@ import {useState} from 'react';
 import type {Meta,StoryObj} from '@storybook/react';
 import {LyricsReviewView} from '../src/interface-templates/default/LyricsReviewView';
 
-function Example({status='ready',empty=false}:{status?:'loading'|'ready'|'error';empty?:boolean}){
+function Example({status='ready',empty=false}:{status?:'loading'|'ready'|'error'|'slow'|'offline'|'unreachable'|'denied'|'session';empty?:boolean}){
  const [filter,setFilter]=useState<'all'|'favorites'>('all');
  const [selected,select]=useState<string|null>(null);
  const items=[
@@ -18,3 +18,7 @@ export const Light:StoryObj<typeof meta>={decorators:[Story=><div className="app
 export const Empty:StoryObj<typeof meta>={args:{empty:true}};
 export const Error:StoryObj<typeof meta>={args:{status:'error'}};
 export const Loading:StoryObj<typeof meta>={args:{status:'loading'}};
+
+export const Slow:StoryObj<typeof meta>={args:{status:'slow'}};
+export const Reconnecting:StoryObj<typeof meta>={args:{status:'offline'}};
+export const SessionExpired:StoryObj<typeof meta>={args:{status:'session'}};

@@ -1,3 +1,4 @@
+import {useLyricsReviewAccess} from './lyricsReviewConnection';
 import {FeedbackAuthContext} from './feedbackAuth';
 import {appViews} from './interface-templates/registries/App';
 import {appendPerformance} from './performanceHistory.mjs';
@@ -155,16 +156,8 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  const [theme,setTheme]=useStored<'dark'|'light'>('theme','dark'),[name,setName]=useStored('name','Гость'),[font,setFont]=useStored('font',32),[autoScroll,setAutoScroll]=useStored('autoscroll',true);
  const [profileEdit,setProfileEdit]=useState(false),[logoutConfirm,setLogoutConfirm]=useState(false),[proposalHistory,setProposalHistory]=useState(false);
  const reviewToken=route.page==='profile'||route.page==='lyrics-review'?telegram.getToken():null;
- const [ownerReviewToken,setOwnerReviewToken]=useState<string|null>(null);
- useEffect(()=>{
-  setOwnerReviewToken(null);if(!reviewToken)return;
-  const c=new AbortController();
-  void api.lyricsReviewAccess(reviewToken,c.signal).then(v=>{
-   if(!c.signal.aborted&&v?.owner===true)setOwnerReviewToken(reviewToken);
-  }).catch(()=>{});
-  return()=>c.abort();
- },[reviewToken]);
- const lyricsReviewToken=ownerReviewToken&&ownerReviewToken===reviewToken?reviewToken:null;
+ const lyricsReviewAccess=useLyricsReviewAccess(reviewToken);
+ const lyricsReviewToken=lyricsReviewAccess.state==='allowed'?reviewToken:null;
  const [interfacePreference,setInterfacePreference]=useState(readInterfaceTemplate);
  const [templatePickerOpen,setTemplatePickerOpen]=useState(false);
  const displayName=typeof name==='string'&&name.trim()&&name!=='Гость'?name:telegram.session?.name??trUi('Гость');
@@ -440,7 +433,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  const reorderFavoritePlaylists=(from:string,to:string)=>setFavoritePlaylists(old=>moveItem(old,from,to));
  const rememberPerformance=(id:string)=>{const startedAt=new Date().toISOString();setHistory(old=>appendPerformance(old,id,startedAt))};
  const loadLyricsProposals:typeof api.lyricsQualityMyProposals=(...args)=>api.lyricsQualityMyProposals(...args);
- return {lyricsReviewToken,requestFeedbackAuth,authPromptCopy,confirmAuthPrompt,loadLyricsProposals,openSupport,changeAudioOutput,removeSearchHistory,togglePlaylistFavorite,reorderFavorites,reorderFavoritePlaylists,rememberPerformance,telegram,query,setQuery,generation,guestVisit,storage,outputMode,setOutputMode,languagePreference,chooseLanguage,language,original,release,route,stemCacheInfo,cacheBusy,cacheError,emptyCache,searchInput,setSearchHistory,searchHistory,favorites,setFavorites,history,playlists,setPlaylists,favoritePlaylists,setFavoritePlaylists,cache,lyricsSubscriptions,karaokeNotices,queueBusy,queueErrors,authRequired,setAuthRequired,verifiedRows,theme,setTheme,setName,font,setFont,autoScroll,setAutoScroll,profileEdit,setProfileEdit,logoutConfirm,setLogoutConfirm,proposalHistory,setProposalHistory,interfaceTemplate,chooseInterfaceTemplate,templatePickerOpen,setTemplatePickerOpen,displayName,diagnosticsEnabled,profileIdentity,canViewArchitecture,editProfile,landscapeBlocked,uiTextScale,setUiTextScale,brightPlayerBackground,setBrightPlayerBackground,rememberSongPlayback,setRememberSongPlayback,editingFavorites,setEditingFavorites,favoriteTab,setFavoriteTab,playlistMode,includePlayback,setIncludePlayback,includeTime,setIncludeTime,promotion,setPromotion,share,setShare,toast,lookupError,setLookupRetry,tabHistory,takeLaunch,managerPage,trackPage,grantedPracticeScope,shortcutAfterExit,catalog,artistTab,setArtistTab,artistPopular,remember,sharedTracks,listFailures,setListRetry,selected,confirmRowReady,orderPhases,karaokePending,karaokeReadyList,karaokeReady,watchKaraoke,dismissKaraoke,readReadyNotices,openReadyList,toggleLyricsSubscription,dismissLyricsNotification,navigate,findSong,back,selectTab,profileTap,hidePlaylists,notify,like,shareTrack,shareArtist,shareUrl,extendedNavigation,plainTracked,copyLink,sendLink,open,openArtist,queueFromRow,savedPlaylists,collection,sharePlaylist,artistReady,artistPortrait,searchArtists,edgeRoot,nativeBack,toTrack,appVersion,anyminusChannel,songPlaybackPersistenceEnabled:SONG_PLAYBACK_PERSISTENCE_ENABLED};
+ return {lyricsReviewToken,lyricsReviewAccess,requestFeedbackAuth,authPromptCopy,confirmAuthPrompt,loadLyricsProposals,openSupport,changeAudioOutput,removeSearchHistory,togglePlaylistFavorite,reorderFavorites,reorderFavoritePlaylists,rememberPerformance,telegram,query,setQuery,generation,guestVisit,storage,outputMode,setOutputMode,languagePreference,chooseLanguage,language,original,release,route,stemCacheInfo,cacheBusy,cacheError,emptyCache,searchInput,setSearchHistory,searchHistory,favorites,setFavorites,history,playlists,setPlaylists,favoritePlaylists,setFavoritePlaylists,cache,lyricsSubscriptions,karaokeNotices,queueBusy,queueErrors,authRequired,setAuthRequired,verifiedRows,theme,setTheme,setName,font,setFont,autoScroll,setAutoScroll,profileEdit,setProfileEdit,logoutConfirm,setLogoutConfirm,proposalHistory,setProposalHistory,interfaceTemplate,chooseInterfaceTemplate,templatePickerOpen,setTemplatePickerOpen,displayName,diagnosticsEnabled,profileIdentity,canViewArchitecture,editProfile,landscapeBlocked,uiTextScale,setUiTextScale,brightPlayerBackground,setBrightPlayerBackground,rememberSongPlayback,setRememberSongPlayback,editingFavorites,setEditingFavorites,favoriteTab,setFavoriteTab,playlistMode,includePlayback,setIncludePlayback,includeTime,setIncludeTime,promotion,setPromotion,share,setShare,toast,lookupError,setLookupRetry,tabHistory,takeLaunch,managerPage,trackPage,grantedPracticeScope,shortcutAfterExit,catalog,artistTab,setArtistTab,artistPopular,remember,sharedTracks,listFailures,setListRetry,selected,confirmRowReady,orderPhases,karaokePending,karaokeReadyList,karaokeReady,watchKaraoke,dismissKaraoke,readReadyNotices,openReadyList,toggleLyricsSubscription,dismissLyricsNotification,navigate,findSong,back,selectTab,profileTap,hidePlaylists,notify,like,shareTrack,shareArtist,shareUrl,extendedNavigation,plainTracked,copyLink,sendLink,open,openArtist,queueFromRow,savedPlaylists,collection,sharePlaylist,artistReady,artistPortrait,searchArtists,edgeRoot,nativeBack,toTrack,appVersion,anyminusChannel,songPlaybackPersistenceEnabled:SONG_PLAYBACK_PERSISTENCE_ENABLED};
 }
 export type AppViewModel=ReturnType<typeof useAppController>;
 function AppContent(props:Parameters<typeof useAppController>[0]){

@@ -22,7 +22,7 @@ test('non-owner receives no entry and direct links never request a queue',async(
  await expect.poll(()=>access).toBeGreaterThan(0);
  await expect(page.getByRole('button',{name:'Проверка караоке'})).toHaveCount(0);
  await page.goto('/#/lyrics-review');
- await expect(page.getByText('Раздел доступен только главному администратору.')).toBeVisible();
+ await expect(page.getByText('Сервер не подтвердил доступ главного администратора.')).toBeVisible();
  expect(loads).toBe(0);
 });
 test('owner can compare pilot lyrics without a new media request; no publish action',async({page})=>{

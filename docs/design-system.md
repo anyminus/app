@@ -1,3 +1,7 @@
+## Karaoke review connection states (2026-12-11)
+
+The closed review reports pending checks, slow requests, interruptions and authentication failures separately. The existing foreground recovery loop wakes on online, focus and Telegram resume; browser connectivity alone never grants access. Only the access and queue reads are retried automatically, not playback or decisions. A verified authorization result is held only in memory for the active session; protected data is still guarded by the server. No network telemetry is sent.
+
 ## Karaoke review layout (2026-12-11)
 
 Closed karaoke review uses template-local grid rows with a flexible identity column and an intrinsic touch button, plus two equal-width filter/comparison controls. Metadata omits the artist line when absent. Shared buttons, tokens and media behavior are unchanged.
