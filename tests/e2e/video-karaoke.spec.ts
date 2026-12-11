@@ -153,6 +153,7 @@ test('opening camera retains playing position and recording resumes both stems f
 });
 
 test('unsupported recorder leaves normal karaoke available without requesting camera',async({page})=>{
+ await page.addInitScript(()=>{Object.defineProperty(navigator,'platform',{configurable:true,value:'Linux armv8l'});Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 (Linux; Android 14) Chrome/134.0.0.0 Mobile Safari/537.36'});Object.defineProperty(navigator,'maxTouchPoints',{configurable:true,value:5})});
  await page.addInitScript(()=>{Object.defineProperty(window,'MediaRecorder',{configurable:true,value:undefined});Reflect.set(window,'__cameraCalls',0);Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async()=>{Reflect.set(window,'__cameraCalls',1);throw Error('unexpected camera request')}})});
  await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();
  await expect(page.getByRole('button',{name:/Записать видео/})).toBeDisabled();
@@ -557,6 +558,7 @@ test('CarPlay zero reported latency applies separate auto estimate to recording 
 });
 
 test('optional listening boost stays outside recording mix and restores normal output',async({page})=>{
+ await page.addInitScript(()=>{Object.defineProperty(navigator,'platform',{configurable:true,value:'Linux armv8l'});Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 (Linux; Android 14) Chrome/134.0.0.0 Mobile Safari/537.36'});Object.defineProperty(navigator,'maxTouchPoints',{configurable:true,value:5})});
  await page.addInitScript(()=>{
  const connect=AudioNode.prototype.connect,disconnect=AudioNode.prototype.disconnect;
  Reflect.set(window,'__boostEdges',[]);
@@ -670,6 +672,7 @@ test('headphone recording preset preserves echo and reverb and only changes spec
 test('HQ recording gains preserve backing at unity independently of vocal level',async()=>{const {recordingGains}=await import('../../src/recordingSync');expect(recordingGains({music:100,voice:100})).toEqual({music:1,voice:1});expect(recordingGains({music:100,voice:0})).toEqual({music:1,voice:0});expect(recordingGains({music:47,voice:100}).music).toBe(.47);expect(recordingGains({music:0,voice:100}).voice).toBe(1)});
 
 for(const fallback of [false,true])test('Hi-Fi MediaStream monitor routes music once and restores output, fallback '+fallback,async({page})=>{
+ await page.addInitScript(()=>{Object.defineProperty(navigator,'platform',{configurable:true,value:'Linux armv8l'});Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 (Linux; Android 14) Chrome/134.0.0.0 Mobile Safari/537.36'});Object.defineProperty(navigator,'maxTouchPoints',{configurable:true,value:5})});
  await page.addInitScript(fail=>{
   const connect=AudioNode.prototype.connect,disconnect=AudioNode.prototype.disconnect,play=HTMLMediaElement.prototype.play;
   Reflect.set(window,'__hifiEdges',[]);
@@ -865,6 +868,7 @@ test('video mode preserves the shared mixer visibility preference in both direct
 });
 
 test('camera switch and dual PiP preserve microphone and canvas recording stream',async({page})=>{
+ await page.addInitScript(()=>{Object.defineProperty(navigator,'platform',{configurable:true,value:'Linux armv8l'});Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 (Linux; Android 14) Chrome/134.0.0.0 Mobile Safari/537.36'});Object.defineProperty(navigator,'maxTouchPoints',{configurable:true,value:5})});
  await page.addInitScript(()=>{
   const gum=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices),draw=CanvasRenderingContext2D.prototype.drawImage;
   Reflect.set(window,'__dualDraws',0);Reflect.set(window,'__dualMic',null);
@@ -970,6 +974,7 @@ test('verified Mini App admin saves video and both audio stems as original local
 });
 
 test('PiP is hidden with one camera or after concurrent capture is rejected',async({page})=>{
+ await page.addInitScript(()=>{Object.defineProperty(navigator,'platform',{configurable:true,value:'Linux armv8l'});Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 (Linux; Android 14) Chrome/134.0.0.0 Mobile Safari/537.36'});Object.defineProperty(navigator,'maxTouchPoints',{configurable:true,value:5})});
  await page.addInitScript(()=>{
   const gum=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
   Reflect.set(window,'__cameraCount',1);Reflect.set(window,'__dualRequests',0);

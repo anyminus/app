@@ -136,6 +136,9 @@ test('default template keeps the same mounted host and styles across ordinary ro
 
 test('verified Tablet admin can play in landscape and rotate without replacing the player',async({page})=>{
  await mockApi(page,'accepted');
+ // The general fixture intentionally returns a transient lyric error first;
+ // this geometry test requires a deterministic timed lyric payload.
+ await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/lyrics(?:\?|$)/,r=>r.fulfill({json:{state:'available',format:'LRC',timing:'line',lines:[{text:'Tablet first timed line',startMs:0,endMs:4000,startOrigin:'source'},{text:'Tablet second timed line',startMs:4000,endMs:8000,startOrigin:'source'}]},headers:{'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true'}}));
  await page.route('**/v1/recording-story/access',async route=>{
   const req=route.request(),headers={'Access-Control-Allow-Origin':req.headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'content-type, authorization','Access-Control-Allow-Methods':'GET, OPTIONS'};
   if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
@@ -161,6 +164,7 @@ test('verified Tablet admin can play in landscape and rotate without replacing t
  const a=(await cover.boundingBox())!,b=(await lyrics.boundingBox())!,d=(await dock.boundingBox())!;
  expect(a.x+a.width).toBeLessThan(b.x);expect(d.x+d.width).toBeLessThan(b.x);
  const slider=player.getByRole('slider',{name:'Позиция песни'});await slider.press('Home');const pos=await slider.inputValue();
+ await expect(lyrics.getByRole('button',{name:'Tablet first timed line',exact:true})).toBeAttached();
  await expect(player.locator(':scope > .lyric-seek-hint-wrap')).toBeVisible();
  await page.setViewportSize({width:820,height:1180});
  await expect(page.locator('.portrait-notice')).toHaveCount(0);await expect(player).toBeVisible();
