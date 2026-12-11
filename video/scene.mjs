@@ -1,6 +1,6 @@
 import * as T from 'three';
-const W=1920,H=1080,FPS=24;
-const cuts=[0,24,48,74,96,122,144,168,192,216,242,266,312,360];
+import {FPS,SPEED_FACTOR,CUTS as cuts,FRAMES,SHOTS,smoothstep} from './timeline.mjs';
+const W=1920,H=1080;
 const specs=[
  ['ЛЮБИМАЯ','ПЕСНЯ','01 / ОТКРОЙ МУЗЫКУ','Любимые песни и исполнители','home'],
  ['НАЙДИ','СВОЮ','02 / ПОИСК','Выбери готовое караоке или создай новое','search'],
@@ -37,11 +37,11 @@ const copies=[];for(let i=0;i<3;i++){const m=new T.Mesh(new T.PlaneGeometry(1.25
 const performerCanvases=[],performerTextures=[],performerCards=[];
 for(let i=0;i<3;i++){const cv=document.createElement('canvas');cv.width=720;cv.height=1280;const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;const card=new T.Mesh(new T.PlaneGeometry(1.7,3.02),new T.MeshBasicMaterial({map:tex,toneMapped:false}));root.add(card);performerCanvases.push(cv);performerTextures.push(tex);performerCards.push(card);}
 const setFrame=(frame)=>{
- frame=Math.max(0,Math.min(359,frame));let k=cuts.findIndex((c,i)=>i<13&&frame>=c&&frame<cuts[i+1]);const f=frame-cuts[k],dur=cuts[k+1]-cuts[k],u=f/(dur-1),e=1-Math.pow(1-Math.min(1,u*5),3),t=frame/24,s=specs[k];
+ frame=Math.max(0,Math.min(FRAMES-1,frame));let k=cuts.findIndex((c,i)=>i<SHOTS&&frame>=c&&frame<cuts[i+1]);const f=frame-cuts[k],dur=cuts[k+1]-cuts[k],u=f/(dur-1),e=smoothstep(f/Math.min(15,dur*.22)),t=frame/FPS/SPEED_FACTOR,s=specs[k];
  const light=k===1||k===4;scene.background.set(light?'#ddd0fa':k===6?'#251344':k===8?'#23113a':k===11?'#1c103c':'#101019');stars.visible=!light;stars.rotation.z=t*.055;cam.position.set(0,0,9.3);cam.lookAt(0,0,0);
  phone.visible=!!s[4];if(phone.visible)screenMat.map=screens[s[4]];
  const left=[3,5,8,10].includes(k), px=left?-2.6:2.55;
- phone.position.set(px+(left?-1:1)*(1-e)*1.8,Math.sin(t*2)*.10,0);phone.rotation.set(-.05+Math.sin(t*1.6)*.07,(left?.26:-.26)+.17*Math.sin(u*Math.PI),(left?.12:-.12)+.07*Math.sin(u*Math.PI));phone.scale.setScalar(k===12?1.12:k===9?1.28:k===5?1.34:1.22);
+ phone.position.set(px+(left?-1:1)*(1-e)*.48,Math.sin(t*2)*.10,0);phone.rotation.set(-.05+Math.sin(t*1.6)*.07,(left?.26:-.26)+.17*Math.sin(u*Math.PI),(left?.12:-.12)+.07*Math.sin(u*Math.PI));phone.scale.setScalar(k===12?1.12:k===9?1.28:k===5?1.34:1.22);
  band.visible=[0,2,6,9,11,12].includes(k);band.position.set(k===2?0:2.1,0,-.8);band.rotation.set(.28,t*.21,.24);rings.forEach((m,i)=>{m.scale.setScalar(1+.1*Math.sin(t*4-i*.6));m.material.opacity=(k===11?.55:.24)*(1-i*.045)});
  waves.forEach((l,j)=>{l.visible=[2,3,4,5,7,8,11].includes(k);const a=l.geometry.attributes.position;const sep=k===2?(.5+e*1.35):.42;for(let i=0;i<=180;i++){const x=-5.8+i*11.6/180;const env=.25+.75*Math.pow(Math.sin(i/180*Math.PI),2);const amp=j===1&&k===2?1-u*.92:1;const y=(j?1:-1)*sep+.45*amp*env*(Math.sin(x*(j?7:4)+t*8)+.5*Math.sin(x*11-t*5));a.setXYZ(i,x,y,-.4)}a.needsUpdate=true;l.material.opacity=j===1&&k===2?1-u*.8:.7});
  bars.visible=[0,3,4,7,8,11].includes(k);bars.position.set(0,-2.35,-.3);bars.children.forEach((m,i)=>{m.position.x=-6+i*.145;m.scale.y=.12+(.2+.75*Math.abs(Math.sin(i*.22+t*6)))*(.4+.6*Math.abs(Math.sin(i*.7-t*9)))});
@@ -57,6 +57,6 @@ const setFrame=(frame)=>{
  if(k===3){screenMat.map=u<.3?screens.mixer:screens['mixer-off'];}
  if(k===8){rim.intensity=80+35*Math.pow(Math.max(0,Math.sin(t*7.9)),2);rim.color.set('#ff467d');}else{rim.intensity=90;rim.color.set('#8837f8');}
  renderer.render(scene,cam);
- const type=document.getElementById('type');type.dataset.light=String(light);type.dataset.shot=String(k);if(k===12){type.innerHTML='<div class="final"><img src="'+(window.__videoAssets?.logo||'/public/icons/logo-v1.2.svg')+'" alt=""><div>AnyMinus<br>Karaoke</div><div class="sub" style="font-size:32px">Музыка остаётся.<br>Главный голос — твой.</div><div class="cta">Открой @anyminusbot</div><div class="sub">Пой прямо в Telegram</div></div>';}else{const cls='copy '+(k===2?'center ':'')+(left?'right ':'')+(s[0].length>10||s[1].length>13?'small ':'')+(light?'light':'');type.innerHTML='<div class="header" style="color:'+(light?'#4b276f':'#e3d4ff')+'">ANYMINUS / KARAOKE</div><div class="index" style="color:'+(light?'#4b276f':'#c0a3ef')+'">'+String(k+1).padStart(2,'0')+' / 13</div><div class="'+cls+'" style="transform:translateX('+((1-e)*(left?85:-85))+'px);opacity:'+(.65+.35*e)+'"><div class="eyebrow">'+s[2]+'</div>'+s[0]+'<span>'+s[1]+'</span><div class="sub">'+s[3]+'</div></div><div class="footer">YOUR VOICE / YOUR STAGE</div><div class="tag">@anyminusbot</div>';}
+ const type=document.getElementById('type');type.dataset.light=String(light);type.dataset.shot=String(k);if(k===12){type.innerHTML='<div class="final"><img src="'+(window.__videoAssets?.logo||'/public/icons/logo-v1.2.svg')+'" alt=""><div>AnyMinus<br>Karaoke</div><div class="sub" style="font-size:32px">Музыка остаётся.<br>Главный голос — твой.</div><div class="cta">Открой @anyminusbot</div><div class="sub">Пой прямо в Telegram</div></div>';}else{const cls='copy '+(k===2?'center ':'')+(left?'right ':'')+(s[0].length>10||s[1].length>13?'small ':'')+(light?'light':'');type.innerHTML='<div class="header" style="color:'+(light?'#4b276f':'#e3d4ff')+'">ANYMINUS / KARAOKE</div><div class="index" style="color:'+(light?'#4b276f':'#c0a3ef')+'">'+String(k+1).padStart(2,'0')+' / 13</div><div class="'+cls+'" style="transform:translateX('+((1-e)*(left?22:-22))+'px);opacity:'+(.92+.08*e)+'"><div class="eyebrow">'+s[2]+'</div>'+s[0]+'<span>'+s[1]+'</span><div class="sub">'+s[3]+'</div></div><div class="footer">YOUR VOICE / YOUR STAGE</div><div class="tag">@anyminusbot</div>';}
 };
 window.renderFrame=setFrame;window.videoReady=true;setFrame(0);
