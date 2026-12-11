@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {classify,select,isPanelBootstrap,effectiveVisualScope} from '../scripts/ci-scope.mjs';
+import {classify,select,isPanelBootstrap,isTabletPublication,effectiveVisualScope} from '../scripts/ci-scope.mjs';
 test('isolated docs and architecture changes select only relevant checks',()=>{
  assert.equal(classify(['docs/architecture.md','CHANGELOG.md']),'docs');
  assert.equal(classify(['public/architecture/index.html','docs/design-roadmap.md']),'architecture');
@@ -117,4 +117,13 @@ test('module workers retain code splitting required by the AAC encoder',()=>{
 
 test('new template implementations and registries require full safety scope',()=>{
  for(const path of ['src/interface-templates/default/AppView.tsx','src/interface-templates/default/styles/index.css','src/interface-templates/registries/LiveCatalog.ts','src/interface-templates/experimental/VideoKaraokeView.tsx'])assert.equal(classify([path]),'full',path);
+});
+
+test('Tablet publication is restricted to the exact bootstrap or explicit preview revision update',()=>{
+ const paths=[".github/workflows/pages.yml","scripts/ci-scope.mjs","tests/ci-scope.test.mjs","docs/pages-previews.md","docs/ci-policy.md","AGENTS.md","scripts/assemble-tablet-pages.py","tablet-preview.json"];
+ assert.equal(isTabletPublication(paths,'Tablet-Preview-Publication: 1'),true);
+ assert.equal(isTabletPublication([...paths,'src/App.tsx'],'Tablet-Preview-Publication: 1'),false);
+ assert.equal(isTabletPublication(paths.slice(1),'Tablet-Preview-Publication: 1'),false);
+ assert.equal(isTabletPublication(['tablet-preview.json'],'Tablet-Preview-Publication: 1'),true);
+ assert.equal(isTabletPublication(['tablet-preview.json'],'no marker'),false);
 });

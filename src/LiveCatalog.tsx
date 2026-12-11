@@ -222,7 +222,11 @@ function useLiveCatalogController({creationEnabled=true,creationUnavailable=fals
      const row=line.getBoundingClientRect();
      // When a very long lyric exceeds the stage, show its first line instead
      // of centering on the middle of the wrapped text. It remains scrollable.
-     const delta=row.top-viewport.getBoundingClientRect().top+Math.min(0,(row.height-available)/2);
+     // A presentation may place the active lyric higher in its own viewport.
+     // Default remains centered; over-height rows still start at their first line.
+     const layoutAnchor=Number.parseFloat(getComputedStyle(viewport).getPropertyValue('--am-lyric-anchor'));
+     const fraction=Number.isFinite(layoutAnchor)?Math.max(0,Math.min(1,layoutAnchor)):0.5;
+     const delta=row.top-viewport.getBoundingClientRect().top-Math.max(0,available-row.height)*fraction;
      return Math.max(0,Math.min(viewport.scrollHeight-available,viewport.scrollTop+delta));
    };
    const from=viewport.scrollTop;

@@ -23,6 +23,13 @@ const panelBootstrap=new Set(['scripts/ci-scope.mjs','tests/ci-scope.test.mjs','
 export function isPanelBootstrap(paths,message){
   return /^Panel-Publication-Bootstrap: 1$/m.test(message)&&paths.length===panelBootstrap.size&&paths.every(p=>panelBootstrap.has(p));
 }
+// An explicit preview-only scope cannot include application source or dependencies.
+const tabletBootstrap=new Set([".github/workflows/pages.yml","scripts/ci-scope.mjs","tests/ci-scope.test.mjs","docs/pages-previews.md","docs/ci-policy.md","AGENTS.md","scripts/assemble-tablet-pages.py","tablet-preview.json"]);
+const tabletRevisionUpdate=new Set(['tablet-preview.json','docs/pages-previews.md','docs/ci-policy.md','AGENTS.md']);
+export function isTabletPublication(paths,message){
+ if(!/^Tablet-Preview-Publication: 1$/m.test(message)||!paths.includes('tablet-preview.json'))return false;
+ return (paths.length===tabletBootstrap.size&&paths.every(p=>tabletBootstrap.has(p)))||paths.every(p=>tabletRevisionUpdate.has(p));
+}
 const command = (cmd,args) => execFileSync(cmd,args,{encoding:'utf8',maxBuffer:32*1024*1024}).trim();
 const git = (...args) => command('git',args);
 // Fast scopes use the last fully verified production ancestor, not a Storybook
@@ -75,6 +82,7 @@ export function select(env=process.env) {
       const mode=classify(immediate);
       if(mode==='docs')return {mode,reason:'documentation only; no application build or deployment',paths:immediate};
       if(mode==='architecture'||mode==='panel')return {mode,reason:'isolated '+mode+' push; preserve deployed app',paths:immediate};
+      if(isTabletPublication(immediate,message))return {mode:'tablet',reason:'owner-authorized isolated tablet preview; preserve deployed app',paths:immediate};
       if(isPanelBootstrap(immediate,message))return {mode:'panel',reason:'explicit panel publication bootstrap; preserve deployed app',paths:immediate};
     } catch {}
   }
