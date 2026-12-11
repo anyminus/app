@@ -21,8 +21,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: npm
-      - run: npm ci --no-audit --no-fund
+      - run: npm install --prefer-offline --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - run: npm run build
       - run: npx playwright test --config video/playwright.config.ts
