@@ -6,6 +6,8 @@
 
 ## Unreleased
 
+- Recover the closed karaoke review after an interrupted request, distinguish slow and offline reads from authorization failures, and retry safely in the foreground.
+
 - Keep song titles and status clear of the Listen button in narrow owner review windows; place the filters side by side.
 
 - Add an owner-only karaoke review entry in Profile, including private comparison of pilot lyric timing when the backend enables it. Existing public playback is unchanged.

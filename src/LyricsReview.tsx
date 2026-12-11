@@ -1,21 +1,22 @@
+import {readReviewWithReconnect,reviewFailure,type ReviewConnection} from './lyricsReviewConnection';
 import {useEffect,useRef,useState} from 'react';
 import {api} from './catalog';
 import {reviewDecision,reviewDetail,reviewQueue} from './lyrics-review.mjs';
 import {LyricsReviewView} from './interface-templates/default/LyricsReviewView';
 
-export function LyricsReview({token}:{token:string}){
+export function LyricsReview({token,recheck}:{token:string;recheck:()=>void}){
  const [list,setList]=useState<ReturnType<typeof reviewQueue>|null>(null);
  const [selected,setSelected]=useState<string|null>(null);
  const [detail,setDetail]=useState<ReturnType<typeof reviewDetail>|null>(null);
  const [audio,setAudio]=useState('');
- const [status,setStatus]=useState<'loading'|'ready'|'error'|'denied'>('loading');
+ const [status,setStatus]=useState<'loading'|'ready'|'error'|ReviewConnection>('loading');
  const [busy,setBusy]=useState(false),[retry,setRetry]=useState(0),[filter,setFilter]=useState<'all'|'favorites'>('all');
  const [error,setError]=useState(false),[notice,setNotice]=useState<'publish'|'rework'|null>(null);
  const action=useRef<AbortController|null>(null),more=useRef<AbortController|null>(null);
  useEffect(()=>{
   setStatus('loading');setList(null);setSelected(null);setError(false);
   const c=new AbortController();
-  void api.lyricsReviewQueue(filter,null,token,c.signal).then(value=>{if(c.signal.aborted)return;setList(reviewQueue(value));setStatus('ready')}).catch(e=>{if(!c.signal.aborted)setStatus(e?.status===403||e?.status===401?'denied':'error')});
+  void readReviewWithReconnect(signal=>api.lyricsReviewQueue(filter,null,token,signal),c.signal,state=>{if(!c.signal.aborted)setStatus(state)}).then(value=>{if(c.signal.aborted)return;setList(reviewQueue(value));setStatus('ready')}).catch(e=>{if(!c.signal.aborted)setStatus(reviewFailure(e))});
   return()=>{c.abort();more.current?.abort();more.current=null;action.current?.abort();action.current=null};
  },[token,retry,filter]);
  useEffect(()=>{
@@ -49,5 +50,5 @@ export function LyricsReview({token}:{token:string}){
    if(!c.signal.aborted){setNotice(kind);setRetry(v=>v+1)}
   }catch{if(!c.signal.aborted)setError(true)}finally{if(action.current===c){setBusy(false);action.current=null}}
  }
- return <LyricsReviewView list={list} selected={selected} select={id=>{setNotice(null);setSelected(id)}} detail={detail?.id===selected?detail:null} audio={detail?.id===selected?audio:''} status={status} error={error} busy={busy} filter={filter} setFilter={v=>{setNotice(null);setFilter(v)}} reload={()=>setRetry(v=>v+1)} next={next} decide={decide} notice={notice}/>;
+ return <LyricsReviewView list={list} selected={selected} select={id=>{setNotice(null);setSelected(id)}} detail={detail?.id===selected?detail:null} audio={detail?.id===selected?audio:''} status={status} error={error} busy={busy} filter={filter} setFilter={v=>{setNotice(null);setFilter(v)}} reload={()=>{if(status==='session'||status==='denied')recheck();else setRetry(v=>v+1)}} next={next} decide={decide} notice={notice}/>;
 }
