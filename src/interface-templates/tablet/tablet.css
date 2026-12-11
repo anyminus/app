@@ -64,7 +64,7 @@
   --am-tablet-gutter:clamp(32px,6.5vw,100px);
   display:grid;
   grid-template-columns:minmax(0,var(--am-tablet-column)) minmax(0,1fr);
-  grid-template-rows:minmax(0,1fr) auto;
+  grid-template-rows:auto minmax(0,1fr);
   column-gap:var(--am-tablet-gutter);row-gap:0;
   padding-inline:max(clamp(26px,4.8vw,72px),env(safe-area-inset-left,0px)) max(clamp(26px,4.8vw,72px),env(safe-area-inset-right,0px));
   padding-bottom:max(16px,var(--am-safe-bottom));
@@ -74,7 +74,11 @@
  }
  .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode)>.karaoke-top{
   grid-column:1;grid-row:1;min-width:0;min-height:0;max-height:100%;
-  align-self:end;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;
+  align-self:start;max-height:calc(100dvh - 230px - var(--am-content-top) - var(--am-safe-bottom));
+  overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;
+ }
+ .app[data-interface-template="tablet"] .karaoke-screen.karaoke-focus:not(.karaoke-video-mode)>.karaoke-top{
+  max-height:calc(100dvh - 135px - var(--am-content-top) - var(--am-safe-bottom));
  }
  .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-header{
   display:grid;grid-template-columns:minmax(0,1fr) auto auto;
@@ -110,6 +114,11 @@
   grid-column:2;grid-row:1/3;min-height:0;align-self:stretch;
   padding:0 0 8px;scrollbar-width:none;
  }
+ /* Feedback follows the lyrics column, not the baseline second-row/left-column area. */
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode)>.karaoke-report-action{
+  grid-area:1/2/3/3;top:51px;right:3px;z-index:3;
+ }
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode)>.karaoke-lyrics.song-ended~.karaoke-report-action{top:3px}
  .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode)>.karaoke-lyrics.timed{
   mask-image:linear-gradient(to bottom,transparent 0%,black 11%,black 83%,transparent 100%);
  }
@@ -124,7 +133,7 @@
   font-size:1em;line-height:1.18;letter-spacing:inherit;
  }
  .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode)>.karaoke-dock{
-  grid-column:1;grid-row:2;align-self:end;min-height:0;max-height:48dvh;
+  grid-column:1;grid-row:2;align-self:start;min-height:0;max-height:min(48dvh,100%);
   overflow:auto;overscroll-behavior:contain;border:0;padding:4px 0 0;gap:8px;scrollbar-width:thin;
  }
  .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-timeline .time-label{
