@@ -1,3 +1,7 @@
+## Tablet landscape visual correction — physical iPad feedback 2026-12-11
+
+The owner compared the published Tablet preview photo (IMG_8370.jpeg) with the original Apple Music reference (image(20261210-221007).webp). The visible issues are a small floating cover, large gap before controls, overly distinct blurred cover logo and lyrics centered too low. The landscape layout now aligns the square cover, title, timeline and transport/mixer to one responsive column width, adjacent vertically; lyrics use a template-controlled 0.30 available-height anchor (default remains 0.5), larger equal-size rows, strong active contrast and softer adjacent rows. Preserve all karaoke controls, text size preference, line seeking, scroll/resize behavior, themes, contrast accessibility and video mode. No source merge into main, no formal release, owner-approved no application test execution; iPad acceptance and compilation/deployment are still pending. CSS layout budgets are an engineering estimate until confirmed on device.
+
 ## Tablet preview hosting — owner decision 2026-12-11
 
 Publish this branch only on GitHub Pages at `/app/tablet/`; the experimental channel and exact hostname/path select Tablet for visual evaluation without granting administrator privileges. Cloudflare preview is withdrawn; production mirror is not affected. No claim of successful build or deployment until verified.
