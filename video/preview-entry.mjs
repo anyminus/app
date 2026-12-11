@@ -3,7 +3,7 @@ import {FPS,FRAMES,DURATION} from './timeline.mjs';
 const viewport=document.getElementById('viewport'),stage=document.getElementById('stage'),play=document.getElementById('play'),seek=document.getElementById('seek'),clock=document.getElementById('clock'),error=document.getElementById('error');
 const audio=new Audio(window.__videoAssets.audio);audio.preload='auto';
 const resize=()=>{const r=viewport.getBoundingClientRect(),scale=Math.min(r.width/1920,r.height/1080);stage.style.transform=document.fullscreenElement?'translate(-50%,-50%) scale('+scale+')':'scale('+scale+')';};new ResizeObserver(resize).observe(viewport);document.addEventListener('fullscreenchange',resize);resize();
-const draw=t=>{window.renderFrame(Math.min(FRAMES-1,Math.floor(t*FPS)));seek.value=String(t);clock.textContent='0:'+String(Math.floor(t)).padStart(2,'0')+' / 0:'+String(DURATION).padStart(2,'0');};
+const draw=t=>{window.renderFrame(Math.min(FRAMES-1,t*FPS));seek.value=String(t);clock.textContent='0:'+String(Math.floor(t)).padStart(2,'0')+' / 0:'+String(DURATION).padStart(2,'0');};
 let raf=0;const tick=()=>{draw(audio.currentTime);if(!audio.paused&&!audio.ended)raf=requestAnimationFrame(tick);};
 const sync=()=>{play.textContent=audio.paused?'▶ Смотреть':'Ⅱ Пауза';};
 play.onclick=async()=>{try{if(!audio.paused){audio.pause();return;}if(audio.ended||audio.currentTime>=DURATION-.01)audio.currentTime=0;await audio.play();}catch(e){error.textContent=String(e);}};

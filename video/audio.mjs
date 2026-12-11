@@ -1,6 +1,6 @@
 import {writeFileSync} from 'node:fs';
-import {DURATION,CUTS,FPS,SPEED_FACTOR} from './timeline.mjs';
-const sr=48000,d=DURATION,n=sr*d,b=Buffer.alloc(44+n*4),pi=Math.PI,beat=60/100,cut=CUTS.slice(0,-1).map(x=>x/FPS);let rng=12345;const noise=()=>{rng=(1664525*rng+1013904223)>>>0;return rng/4294967296*2-1};
+import {DURATION,CUTS,FPS,BPM} from './timeline.mjs';
+const sr=48000,d=DURATION,n=sr*d,b=Buffer.alloc(44+n*4),pi=Math.PI,beat=60/BPM,cut=CUTS.slice(0,-1).map(x=>x/FPS);let rng=12345;const noise=()=>{rng=(1664525*rng+1013904223)>>>0;return rng/4294967296*2-1};
 b.write('RIFF');b.writeUInt32LE(b.length-8,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(2,22);b.writeUInt32LE(sr,24);b.writeUInt32LE(sr*4,28);b.writeUInt16LE(4,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(n*4,40);
 const chords=[[55,65.406,82.407,110],[65.406,82.407,97.999,130.81],[73.416,87.307,110,146.83],[49,61.735,73.416,97.999]], melody=[0,2,3,2,1,0,2,3,0,1,2,3,2,1,0,2];
 const clamp=x=>Math.max(0,Math.min(1,x));

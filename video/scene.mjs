@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {FPS,SPEED_FACTOR,CUTS as cuts,FRAMES,SHOTS,smoothstep} from './timeline.mjs';
+import {FPS,SPEED_FACTOR,CUTS as cuts,FRAMES,SHOTS,TRANSITION_FRAMES,smoothstep} from './timeline.mjs';
 const W=1920,H=1080;
 const specs=[
  ['ЛЮБИМАЯ','ПЕСНЯ','01 / ОТКРОЙ МУЗЫКУ','Любимые песни и исполнители','home'],
@@ -27,6 +27,7 @@ const chassis=new T.Mesh(new T.ExtrudeGeometry(round(2.07,4.36,.22),{depth:.13,b
 const screenMat=new T.MeshBasicMaterial({map:screens.home,toneMapped:false});
 const sg=new T.ShapeGeometry(round(1.95,4.22,.15));const uv=sg.attributes.uv;for(let i=0;i<uv.count;i++){uv.setXY(i,(uv.getX(i)+.975)/1.95,(uv.getY(i)+2.11)/4.22)}uv.needsUpdate=true;
 const screen=new T.Mesh(sg,screenMat);screen.position.z=.068;phone.add(screen);
+const screenBlend=new T.Mesh(sg,new T.MeshBasicMaterial({map:screens['mixer-off'],toneMapped:false,transparent:true,opacity:0,depthWrite:false}));screenBlend.position.z=.069;screenBlend.visible=false;phone.add(screenBlend);
 const band=new T.Group();root.add(band);
 const rings=[];for(let i=0;i<7;i++){const m=new T.Mesh(new T.TorusGeometry(1.1+i*.36,.012,8,128),new T.MeshBasicMaterial({color:i%2?v:lav,transparent:true,opacity:.32,depthWrite:false}));rings.push(m);band.add(m);}
 const waves=[];for(let j=0;j<2;j++){const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(181*3),3));const l=new T.Line(g,new T.LineBasicMaterial({color:j?pink:lav,transparent:true,opacity:1}));waves.push(l);root.add(l);}
@@ -36,8 +37,9 @@ const tiles=[];for(let i=0;i<16;i++){const cn=document.createElement('canvas');c
 const copies=[];for(let i=0;i<3;i++){const m=new T.Mesh(new T.PlaneGeometry(1.25,2.7),new T.MeshBasicMaterial({map:screens.result,toneMapped:false}));root.add(m);copies.push(m)}
 const performerCanvases=[],performerTextures=[],performerCards=[];
 for(let i=0;i<3;i++){const cv=document.createElement('canvas');cv.width=720;cv.height=1280;const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;const card=new T.Mesh(new T.PlaneGeometry(1.7,3.02),new T.MeshBasicMaterial({map:tex,toneMapped:false}));root.add(card);performerCanvases.push(cv);performerTextures.push(tex);performerCards.push(card);}
-const setFrame=(frame)=>{
- frame=Math.max(0,Math.min(FRAMES-1,frame));let k=cuts.findIndex((c,i)=>i<SHOTS&&frame>=c&&frame<cuts[i+1]);const f=frame-cuts[k],dur=cuts[k+1]-cuts[k],u=f/(dur-1),e=smoothstep(f/Math.min(15,dur*.22)),t=frame/FPS/SPEED_FACTOR,s=specs[k];
+const shotAt=frame=>cuts.findIndex((c,i)=>i<SHOTS&&frame>=c&&frame<cuts[i+1]);
+const drawShot=(frame,k)=>{
+ const dur=cuts[k+1]-cuts[k],f=Math.max(0,Math.min(dur-1,frame-cuts[k])),u=f/(dur-1),e=smoothstep(f/Math.min(FPS*.625,dur*.22)),t=frame/FPS/SPEED_FACTOR,s=specs[k];
  const light=k===1||k===4;scene.background.set(light?'#ddd0fa':k===6?'#251344':k===8?'#23113a':k===11?'#1c103c':'#101019');stars.visible=!light;stars.rotation.z=t*.055;cam.position.set(0,0,9.3);cam.lookAt(0,0,0);
  phone.visible=!!s[4];if(phone.visible)screenMat.map=screens[s[4]];
  const left=[3,5,8,10].includes(k), px=left?-2.6:2.55;
@@ -54,9 +56,18 @@ const setFrame=(frame)=>{
  // Distinct lens motion on each shot, with a settled end card.
  const zooms=[.11,.055,.08,.14,.12,.08,.07,.07,.1,.11,.08,.13,0];
  cam.position.z=9.3-zooms[k]*Math.sin(u*Math.PI);cam.lookAt(0,0,0);
- if(k===3){screenMat.map=u<.3?screens.mixer:screens['mixer-off'];}
+ screenBlend.visible=k===3; if(k===3){screenMat.map=screens.mixer;screenBlend.material.opacity=smoothstep((u-.24)/.16);}
  if(k===8){rim.intensity=80+35*Math.pow(Math.max(0,Math.sin(t*7.9)),2);rim.color.set('#ff467d');}else{rim.intensity=90;rim.color.set('#8837f8');}
  renderer.render(scene,cam);
- const type=document.getElementById('type');type.dataset.light=String(light);type.dataset.shot=String(k);if(k===12){type.innerHTML='<div class="final"><img src="'+(window.__videoAssets?.logo||'/public/icons/logo-v1.2.svg')+'" alt=""><div>AnyMinus<br>Karaoke</div><div class="sub" style="font-size:32px">Музыка остаётся.<br>Главный голос — твой.</div><div class="cta">Открой @anyminusbot</div><div class="sub">Пой прямо в Telegram</div></div>';}else{const cls='copy '+(k===2?'center ':'')+(left?'right ':'')+(s[0].length>10||s[1].length>13?'small ':'')+(light?'light':'');type.innerHTML='<div class="header" style="color:'+(light?'#4b276f':'#e3d4ff')+'">ANYMINUS / KARAOKE</div><div class="index" style="color:'+(light?'#4b276f':'#c0a3ef')+'">'+String(k+1).padStart(2,'0')+' / 13</div><div class="'+cls+'" style="transform:translateX('+((1-e)*(left?22:-22))+'px);opacity:'+(.92+.08*e)+'"><div class="eyebrow">'+s[2]+'</div>'+s[0]+'<span>'+s[1]+'</span><div class="sub">'+s[3]+'</div></div><div class="footer">YOUR VOICE / YOUR STAGE</div><div class="tag">@anyminusbot</div>';}
+ const type=document.getElementById('type');type.dataset.light=String(light);type.dataset.shot=String(k);if(k===12){type.innerHTML='<div class="final"><img src="'+(window.__videoAssets?.logo||'/public/icons/logo-v1.2.svg')+'" alt=""><div>AnyMinus<br>Karaoke</div><div class="sub" style="font-size:32px">Музыка остаётся.<br>Главный голос — твой.</div><div class="cta">Открой @anyminusbot</div><div class="sub">Пой прямо в Telegram</div></div>';}else{const cls='copy '+(k===2?'center ':'')+(left?'right ':'')+(s[0].length>10||s[1].length>13?'small ':'')+(light?'light':'');type.innerHTML='<div class="header" style="color:'+(light?'#4b276f':'#e3d4ff')+'">ANYMINUS / KARAOKE</div><div class="index" style="color:'+(light?'#4b276f':'#c0a3ef')+'">'+String(k+1).padStart(2,'0')+' / 13</div><div class="'+cls+'" style="transform:translateX('+((1-e)*(left?12:-12))+'px);opacity:'+(.98+.02*e)+'"><div class="eyebrow">'+s[2]+'</div>'+s[0]+'<span>'+s[1]+'</span><div class="sub">'+s[3]+'</div></div><div class="footer">YOUR VOICE / YOUR STAGE</div><div class="tag">@anyminusbot</div>';}
+};
+// The previous shot is evaluated on the same continuous clock, then dissolved
+// over the next shot. No frame interpolation, repeated frames or time-stretched audio.
+const transition=document.createElement('div');transition.id='transition';transition.style.cssText='position:absolute;inset:0;pointer-events:none;display:none;';const previousCanvas=document.createElement('canvas'),previousType=document.createElement('div');previousType.className='transition-copy';previousType.style.cssText='position:absolute;inset:0;';transition.append(previousCanvas,previousType);document.getElementById('type').after(transition);
+const setFrame=frame=>{
+ frame=Math.max(0,Math.min(FRAMES-1,frame));const k=shotAt(frame),offset=frame-cuts[k],blend=k>0&&offset<TRANSITION_FRAMES;
+ if(blend){drawShot(frame,k-1);const src=renderer.domElement;if(previousCanvas.width!==src.width||previousCanvas.height!==src.height){previousCanvas.width=src.width;previousCanvas.height=src.height;}previousCanvas.getContext('2d').drawImage(src,0,0);const type=document.getElementById('type');previousType.innerHTML=type.innerHTML;previousType.dataset.light=type.dataset.light;previousType.dataset.shot=type.dataset.shot;transition.style.display='block';transition.style.opacity=String(1-smoothstep(offset/TRANSITION_FRAMES));}
+ else{transition.style.display='none';previousType.replaceChildren();}
+ drawShot(frame,k);
 };
 window.renderFrame=setFrame;window.videoReady=true;setFrame(0);
