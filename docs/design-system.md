@@ -1,3 +1,7 @@
+## Tablet profile and settings — owner feedback 2026-12-11
+
+On physical iPad the guest Telegram sign-in CTA stretched across the profile and song detail; app settings appeared in two columns. For the tablet template only, login CTA uses natural localized content width, a 48px minimum touch height and existing spacing/color tokens, constrained to its panel. App settings use one vertical column with a 680px maximum width, centered in the content area, retaining all groups and order. The accepted karaoke player, default/mobile template and authentication behavior remain unchanged. The owner previously authorized no application tests for the public preview; actual iPad layout acceptance follows deployment.
+
 ## Tablet palette correction — owner feedback 2026-12-11
 
 Owner accepted current landscape layout and requested only the original AnyMinus colors/style plus seamless background coverage. Preserve all existing tablet geometry, spacing, typography sizes and control placement. Remove tablet-specific text/transport color and opacity overrides and custom artwork blur/scrim; inherit the baseline palette and adaptive cover contrast. Make the artwork layer viewport-sized independently of grid tracks, with centered object-fit: cover; the reported horizontal seam is visible on the owner's iPad photo but its WebKit rendering cause is not independently reproduced. Verify on device after publication. No application tests, production merge or formal release.
