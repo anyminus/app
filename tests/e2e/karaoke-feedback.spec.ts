@@ -183,3 +183,16 @@ for(const feedbackRequired of [false,true]){
   await expect(page.getByRole('dialog',{name:'Сообщить о проблеме караоке',exact:true})).toBeVisible();
  });
 }
+
+// Guest must choose explicitly whether to authorize; no report is sent by opening the entry.
+test('guest quality triangle opens the shared authorization offer and cancel preserves the player',async({page})=>{
+ await mockApi(page,'guest');let posts=0;
+ await page.route(/\/demo\/karaoke\/feedback$/,async route=>{if(route.request().method()==='POST')posts++;await route.abort()});
+ await page.goto('/#/track/101');const entry=page.locator('.karaoke-screen').getByRole('button',{name:'Сообщить о проблеме караоке',exact:true});
+ await expect(entry).toBeVisible();const url=page.url();await entry.click();
+ const offer=page.getByRole('dialog',{name:'Необходима авторизация'});
+ await expect(offer).toBeVisible();await expect(offer.getByText('Для отправки отзыва о качестве караоке войдите через Telegram.')).toBeVisible();
+ await expect(offer.getByRole('button',{name:'Войти через Telegram',exact:true})).toBeVisible();
+ await expect(page.getByRole('dialog',{name:'Сообщить о проблеме караоке',exact:true})).toHaveCount(0);
+ await offer.getByRole('button',{name:'Отмена',exact:true}).click();await expect(offer).toHaveCount(0);await expect(entry).toBeVisible();expect(page.url()).toBe(url);expect(posts).toBe(0);
+});

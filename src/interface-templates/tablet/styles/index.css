@@ -1,0 +1,171 @@
+/* Tablet: responsive composition of the existing AnyMinus visual primitives.
+   Scoped to the selected template; CSS-only resizing preserves media/controller mounts. */
+@media(min-width:760px) and (min-height:500px){
+ .app[data-interface-template="tablet"]{--am-tablet-rail:clamp(168px,21vw,236px);--am-shell-width:100%;max-width:none;box-shadow:none}
+ body:not(.karaoke-open) .app[data-interface-template="tablet"]>.content{
+  margin-inline-start:var(--am-tablet-rail);padding-inline:clamp(20px,3vw,48px);min-height:100dvh;
+  max-width:1440px;gap:var(--am-space-5);
+ }
+ body:not(.karaoke-open) .app[data-interface-template="tablet"]:not(.is-player) .content{padding-bottom:max(24px,var(--am-safe-bottom))}
+ body:not(.karaoke-open) .app[data-interface-template="tablet"].has-original-player:not(.is-player) .content{padding-bottom:calc(120px + var(--am-safe-bottom))}
+ .app[data-interface-template="tablet"]>.tab-bar{
+  inset-inline-start:0;inset-inline-end:auto;top:0;bottom:0;transform:none;width:var(--am-tablet-rail);height:100dvh;
+  padding:max(24px,calc(var(--am-content-top) + 12px)) 12px max(16px,var(--am-safe-bottom));
+  border:0;border-inline-end:1px solid var(--border);border-radius:0;background:var(--card);box-shadow:none;
+  grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(48px,auto);align-content:start;gap:6px;overflow:auto;
+ }
+ .app[data-interface-template="tablet"]>.tab-bar .ds-nav-highlight,
+ .app[data-interface-template="tablet"]>.tab-bar .ds-nav-glass,
+ .app[data-interface-template="tablet"]>.tab-bar .ds-nav-glass-glyphs{display:none!important}
+ .app[data-interface-template="tablet"]>.tab-bar button{
+  display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:12px;
+  min-height:48px;padding:8px 12px;border-radius:var(--am-radius-md);font-size:var(--am-font-body);text-align:start;
+ }
+ .app[data-interface-template="tablet"]>.tab-bar button .ds-nav-indicator{flex:0 0 24px}
+ .app[data-interface-template="tablet"]>.tab-bar button .ds-nav-label{white-space:normal;overflow-wrap:anywhere}
+ .app[data-interface-template="tablet"]>.tab-bar.ds-sliding-nav button.active{background:var(--am-nav-selected);color:var(--accent)}
+ .app[data-interface-template="tablet"]>.original-mini{
+  inset-inline-start:calc(var(--am-tablet-rail) + 16px);inset-inline-end:16px;left:auto;right:16px;transform:none;
+  margin-inline-start:calc(var(--am-tablet-rail) + 16px);width:auto;bottom:calc(var(--am-safe-bottom) + 10px);
+ }
+ .app[data-interface-template="tablet"] .content>.home-title{font-size:clamp(34px,4vw,48px);line-height:1.12}
+ .app[data-interface-template="tablet"] .content>.primary,
+ .app[data-interface-template="tablet"] .content>.secondary{align-self:flex-start;min-width:min(240px,100%);max-width:100%}
+ .app[data-interface-template="tablet"] .content>.ds-profile{max-width:100%;width:100%;gap:var(--am-space-5)}
+ /* Tablet sign-in CTA uses natural content width, not the entire panel. */
+ .app[data-interface-template="tablet"] .telegram-login-panel>.telegram-login{
+  width:fit-content;max-width:100%;min-height:var(--am-touch-comfort);
+  justify-self:start;padding:var(--am-space-2) var(--am-space-5);white-space:normal;
+ }
+ .app[data-interface-template="tablet"] .content>.ds-profile.ds-app-settings{
+  display:flex;flex-direction:column;align-items:stretch;width:100%;max-width:680px;align-self:center;
+ }
+ .app[data-interface-template="tablet"] .artist-profile{height:clamp(220px,32vw,340px)}
+ .app[data-interface-template="tablet"] .ds-song-detail{width:100%;max-width:740px;align-self:center}
+ .app[data-interface-template="tablet"] .ds-song-detail>.artwork,
+ .app[data-interface-template="tablet"] .ds-song-detail>.original-detail-cover{width:min(100%,360px);height:auto;aspect-ratio:1;align-self:center}
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode){width:100%;max-width:none}
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-lyrics .lyric{font-size:clamp(26px,calc(var(--lyric-size,32px) * 1.18),48px)}
+}
+@media(min-width:1100px) and (min-height:500px){
+ .app[data-interface-template="tablet"] .content>.ds-profile:not(.ds-app-settings){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+ .app[data-interface-template="tablet"] .ds-profile-heading,.app[data-interface-template="tablet"] .ds-profile-summary,.app[data-interface-template="tablet"] .ds-profile .ds-version{grid-column:1/-1}
+ .app[data-interface-template="tablet"] .content>.section:has(>.track-row),
+ .app[data-interface-template="tablet"] .search-track-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;align-items:start}
+ .app[data-interface-template="tablet"] .content>.section:has(>.track-row)>:not(.track-row),
+ .app[data-interface-template="tablet"] .search-track-list>:not(.track-row){grid-column:1/-1}
+}
+/* Physical iPad review 2026-12-11: one continuous left column, larger artwork,
+   left-aligned lyrics anchored near the upper third, readable artwork atmosphere.
+   Use actual viewport height (including Safari chrome), not device dimensions. */
+@media(min-width:800px) and (min-height:500px) and (orientation:landscape){
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode){
+  --am-tablet-column:clamp(240px,min(38vw,calc(100dvh - 284px - var(--am-content-top) - var(--am-safe-bottom))),480px);
+  --am-tablet-gutter:clamp(32px,6.5vw,100px);
+  display:grid;
+  grid-template-columns:minmax(0,var(--am-tablet-column)) minmax(0,1fr);
+  grid-template-rows:auto minmax(0,1fr);
+  column-gap:var(--am-tablet-gutter);row-gap:0;
+  padding-inline:max(clamp(26px,4.8vw,72px),env(safe-area-inset-left,0px)) max(clamp(26px,4.8vw,72px),env(safe-area-inset-right,0px));
+  padding-bottom:max(16px,var(--am-safe-bottom));
+ }
+ .app[data-interface-template="tablet"] .karaoke-screen.karaoke-focus:not(.karaoke-video-mode){
+  --am-tablet-column:clamp(240px,min(38vw,calc(100dvh - 195px - var(--am-content-top) - var(--am-safe-bottom))),480px);
+ }
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode)>.karaoke-top{
+  grid-column:1;grid-row:1;min-width:0;min-height:0;max-height:100%;
+  align-self:start;max-height:calc(100dvh - 230px - var(--am-content-top) - var(--am-safe-bottom));
+  overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;
+ }
+ .app[data-interface-template="tablet"] .karaoke-screen.karaoke-focus:not(.karaoke-video-mode)>.karaoke-top{
+  max-height:calc(100dvh - 135px - var(--am-content-top) - var(--am-safe-bottom));
+ }
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-header{
+  display:grid;grid-template-columns:minmax(0,1fr) auto auto;
+  grid-template-rows:minmax(44px,auto) auto auto;
+  gap:8px 6px;justify-items:start;align-items:center;border:0;padding:0 0 2px;
+ }
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-header>.icon-button{grid-column:1;grid-row:1;justify-self:start}
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-header>.karaoke-cover{
+  grid-column:1/-1;grid-row:2;justify-self:stretch;width:100%;height:auto;aspect-ratio:1;
+  margin:0;padding:0;border-radius:var(--am-radius-md);overflow:hidden;
+ }
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-cover .artwork{
+  width:100%;height:100%;aspect-ratio:1;border-radius:inherit
+ }
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-cover .artwork svg{width:35%;height:35%}
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-heading{
+  grid-column:1/-1;grid-row:3;display:grid;grid-template-rows:auto auto;
+  width:100%;gap:3px;padding:8px 0 2px;
+ }
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-heading h1{
+  font-size:clamp(19px,2.1vw,30px);line-height:1.2;letter-spacing:-.025em;
+ }
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-heading .artist-link,
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-heading .artist-credits{
+  font-size:clamp(15px,1.55vw,20px);
+ }
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-header>.karaoke-video-trigger-host{
+  grid-column:2;grid-row:1;position:static;transform:none;max-width:100%;justify-self:end;
+ }
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-header>.karaoke-video-close-host{grid-column:3;grid-row:1}
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode)>.karaoke-lyrics{
+  --am-lyric-anchor:.30;
+  grid-column:2;grid-row:1/3;min-height:0;align-self:stretch;
+  padding:0 0 8px;scrollbar-width:none;
+ }
+ /* Tablet-only hint belongs above the lyrics, not below the artwork.
+    Reserve a small strip in the lyrics column only while it is visible. */
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode)>.lyric-seek-hint-wrap{
+  position:absolute;grid-area:1/2/3/3;top:0;left:0;right:52px;z-index:2;
+ }
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode)>.lyric-seek-hint-wrap .lyric-seek-hint{
+  justify-content:flex-start;text-align:start;padding-top:7px;
+ }
+ .app[data-interface-template="tablet"] .karaoke-screen.tablet-seek-hint-visible:not(.karaoke-video-mode)>.karaoke-lyrics{margin-top:32px}
+ .app[data-interface-template="tablet"] .karaoke-screen.tablet-seek-hint-visible:not(.karaoke-video-mode)>.karaoke-report-action{top:83px}
+ /* Feedback follows the lyrics column, not the baseline second-row/left-column area. */
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode)>.karaoke-report-action{
+  grid-area:1/2/3/3;top:51px;right:3px;z-index:3;
+ }
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode)>.karaoke-lyrics.song-ended~.karaoke-report-action{top:3px}
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode)>.karaoke-lyrics.timed{
+  mask-image:linear-gradient(to bottom,transparent 0%,black 11%,black 83%,transparent 100%);
+ }
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode)>.karaoke-lyrics.timed:before{height:31%}
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode)>.karaoke-lyrics.timed:after{height:72%}
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-lyrics .lyric{
+  font-size:clamp(32px,calc(var(--lyric-size,32px) * 1.48),62px);
+  line-height:1.18;text-align:start;padding:clamp(12px,2.2dvh,23px) 0;
+  letter-spacing:-.025em;font-weight:740;
+ }
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-lyrics .lyric-text{
+  font-size:1em;line-height:1.18;letter-spacing:inherit;
+ }
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode)>.karaoke-dock{
+  grid-column:1;grid-row:2;align-self:start;min-height:0;max-height:min(48dvh,100%);
+  overflow:auto;overscroll-behavior:contain;border:0;padding:4px 0 0;gap:8px;scrollbar-width:thin;
+ }
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-timeline .time-label{
+  font-size:12px;
+ }
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-transport{padding-inline:0;gap:8px}
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-transport .play-main{
+  width:56px;height:56px;
+ }
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-mix-tools{
+  grid-template-columns:minmax(0,1fr) minmax(68px,.38fr) minmax(68px,.38fr);gap:8px;
+ }
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-mix-tools>.mixer{padding-inline:0}
+ /* Keep artwork on one viewport-sized layer independent of grid tracks.
+    Restore default artwork blur, contrast scrim and theme tokens. */
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode)>.karaoke-cover-background{
+  grid-area:auto;position:fixed;inset:0;width:100vw;height:100dvh;pointer-events:none;
+ }
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode)>.karaoke-cover-background img{
+  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;
+ }
+ @media(prefers-contrast:more){
+  .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode)>.karaoke-lyrics.timed{mask-image:none}
+ }
+}
