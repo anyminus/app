@@ -2,6 +2,7 @@ import {useEffect,useState} from 'react';
 import {t} from '../../i18n.mjs';
 import {reviewIndex,type reviewDetail,type reviewQueue} from '../../lyrics-review.mjs';
 import {Button,ErrorState,LoadingState} from './components/design-system';
+import './styles/lyrics-review.css';
 type Props={
  list:ReturnType<typeof reviewQueue>|null; selected:string|null; select:(id:string|null)=>void;
  detail:ReturnType<typeof reviewDetail>|null;audio:string;status:'loading'|'ready'|'error'|'denied';error:boolean;busy:boolean;
@@ -15,14 +16,14 @@ function ReviewPlayer({item,detail,audio,busy,error,decide}:{item:NonNullable<Pr
  const [heard,setHeard]=useState(false),[prompt,setPrompt]=useState<'publish'|'rework'|null>(null),[reason,setReason]=useState('');
  useEffect(()=>{setHeard(false);setPrompt(null);setReason('');setTime(0)},[detail?.version,audio]);
  const rows=detail?.[mode]??[];const at=reviewIndex(rows,time);
- return <section aria-label={t('Прослушивание')} className="settings-group">
-  <h2>{item.title}</h2><p className="metadata">{item.artist}</p>
-  {detail?.existing.length?<div role="group" aria-label={t('Версия таймкодов')}>
+ return <section aria-label={t('Прослушивание')} className="settings-group am-lyrics-review__player">
+  <div className="am-lyrics-review__identity"><h2>{item.title}</h2>{item.artist&&<p className="metadata">{item.artist}</p>}</div>
+  {detail?.existing.length?<div className="am-lyrics-review__switch" role="group" aria-label={t('Версия таймкодов')}>
    <Button variant={mode==='draft'?'primary':'secondary'} aria-pressed={mode==='draft'} onClick={()=>setMode('draft')}>{t('Новые таймкоды')}</Button>
    <Button variant={mode==='existing'?'primary':'secondary'} aria-pressed={mode==='existing'} onClick={()=>setMode('existing')}>{t('Как в приложении')}</Button>
   </div>:null}
-  {audio?<audio src={audio} controls playsInline preload="metadata" style={{width:'100%'}} aria-label={t('Вокал')} onPlaying={()=>setHeard(true)} onTimeUpdate={e=>setTime(Math.floor(e.currentTarget.currentTime*1000))} onSeeked={e=>setTime(Math.floor(e.currentTarget.currentTime*1000))}/>:!error?<LoadingState>{t('Загрузка вокала…')}</LoadingState>:null}
-  {detail&&<div aria-label={t('Таймкоды')} style={{minHeight:'5em'}}><p className="metadata">{rows[at-1]?.text??''}</p><p><strong>{rows[at]?.text??t('До первой строки')}</strong></p><p className="metadata">{rows[at+1]?.text??''}</p></div>}
+  {audio?<audio src={audio} controls playsInline preload="metadata" className="am-lyrics-review__audio" aria-label={t('Вокал')} onPlaying={()=>setHeard(true)} onTimeUpdate={e=>setTime(Math.floor(e.currentTarget.currentTime*1000))} onSeeked={e=>setTime(Math.floor(e.currentTarget.currentTime*1000))}/>:!error?<LoadingState>{t('Загрузка вокала…')}</LoadingState>:null}
+  {detail&&<div aria-label={t('Таймкоды')} className="am-lyrics-review__lines"><p className="metadata">{rows[at-1]?.text??''}</p><p><strong>{rows[at]?.text??t('До первой строки')}</strong></p><p className="metadata">{rows[at+1]?.text??''}</p></div>}
   {item.phase==='pilot'&&<p className="metadata">{t('Тестовый фрагмент. Не заменяет таймкоды песни.')}</p>}
   {detail&&(detail.canPublish||detail.canRework)&&<div>
    {detail.canPublish&&<Button variant="primary" disabled={!heard||busy} onClick={()=>setPrompt('publish')}>{t('Опубликовать для всех')}</Button>}
@@ -39,17 +40,17 @@ export function LyricsReviewView(props:Props){
  const {list,status,filter,setFilter,select,selected,detail,audio,error,busy,reload,next,decide,notice}=props;
  const item=list?.items.find(x=>x.id===selected);
  if(status==='denied')return <ErrorState>{t('Раздел доступен только главному администратору.')}</ErrorState>;
- return <section className="ds-profile">
+ return <section className="ds-profile am-lyrics-review">
   <p className="metadata">{t('Черновики видны только тебе. Для всех открываются после проверки.')}</p>
   {notice&&<p role="status">{t(notice==='publish'?'Версия опубликована':'Версия оставлена на доработку')}</p>}
-  <div role="group" aria-label={t('Фильтр песен')}>
+  <div className="am-lyrics-review__switch" role="group" aria-label={t('Фильтр песен')}>
    <Button variant={filter==='all'?'primary':'secondary'} aria-pressed={filter==='all'} onClick={()=>setFilter('all')}>{t('Все')}</Button>
    <Button variant={filter==='favorites'?'primary':'secondary'} aria-pressed={filter==='favorites'} onClick={()=>setFilter('favorites')}>{t('Любимое')}</Button>
   </div>
   {status==='loading'&&<LoadingState>{t('Загрузка…')}</LoadingState>}
   {(status==='error'||error)&&<><ErrorState>{t('Не удалось загрузить данные. При конфликте открой актуальную версию заново.')}</ErrorState><Button variant="secondary" onClick={reload}>{t('Повторить')}</Button></>}
-  {item?<><Button variant="secondary" onClick={()=>select(null)}>{t('К списку песен')}</Button><ReviewPlayer key={item.id} item={item} detail={detail} audio={audio} error={error} busy={busy} decide={decide}/></>:<>
-   {list?.items.map(x=><article className="lyric-notice-row" key={x.id}><div><strong>{x.title}</strong><p className="metadata">{x.artist} · {t(names[x.phase])}</p></div>{playable.has(x.phase)&&<Button variant="secondary" onClick={()=>select(x.id)}>{t('Послушать')}</Button>}</article>)}
+  {item?<><Button className="am-lyrics-review__back" variant="secondary" onClick={()=>select(null)}>{t('К списку песен')}</Button><ReviewPlayer key={item.id} item={item} detail={detail} audio={audio} error={error} busy={busy} decide={decide}/></>:<>
+   {list?.items.map(x=><article className="am-lyrics-review__row" key={x.id}><div className="am-lyrics-review__identity"><strong>{x.title}</strong>{x.artist&&<p className="metadata">{x.artist}</p>}<p className="metadata">{t(names[x.phase])}</p></div>{playable.has(x.phase)&&<Button className="am-lyrics-review__listen" variant="secondary" onClick={()=>select(x.id)}>{t('Послушать')}</Button>}</article>)}
    {status==='ready'&&!list?.items.length&&<p>{t('Пока нет песен на проверку')}</p>}
    {list?.next&&<Button variant="secondary" onClick={next}>{t('Показать ещё')}</Button>}
   </>}

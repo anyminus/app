@@ -6,6 +6,8 @@
 
 ## Unreleased
 
+- Keep song titles and status clear of the Listen button in narrow owner review windows; place the filters side by side.
+
 - Add an owner-only karaoke review entry in Profile, including private comparison of pilot lyric timing when the backend enables it. Existing public playback is unchanged.
 
 - Return from consecutive karaoke players to the last non-player page, preserving the original route and tab; cold song links fall back to Home. Supersedes the 2026-12-06 forced Search behavior. CI and device acceptance pending.
