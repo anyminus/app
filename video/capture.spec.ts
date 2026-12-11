@@ -1,0 +1,27 @@
+import {test,expect} from '@playwright/test';
+import {mockApi,songs} from '../tests/e2e/fixture';
+import {mkdirSync,writeFileSync} from 'node:fs';
+test('capture real application with isolated demo data',async({page})=>{
+ const out='video/captures';mkdirSync(out,{recursive:true});
+ const title='Музыка внутри';songs[0].title=title;songs[0].artist='AnyMinus Demo';songs[1].title='Музыка рядом';songs[2].title='Новый день';
+ await page.setViewportSize({width:390,height:844});
+ await page.addInitScript(()=>localStorage.setItem('anyminus:bright-player-background','false'));
+ await mockApi(page);
+ const lines=['Свет зажигается внутри','Музыка ведёт меня','Этот миг звучит для нас','Я пою, и мир поёт'];
+ await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/lyrics(?:\?|$)/,r=>r.fulfill({json:{state:'available',format:'LRC',timing:'line',lines:lines.map((text,i)=>({text,startMs:i*2000,endMs:(i+1)*2000,startOrigin:'source'}))},headers:{'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true'}}));
+ const save=async(name:string)=>{await page.screenshot({path:out+'/'+name+'.png',animations:'disabled'});};
+ await page.goto('/');await expect(page.getByRole('button',{name:title,exact:true})).toBeVisible();await save('home');
+ await page.goto('/#/search');const input=page.getByRole('textbox',{name:'Поиск песни'});await input.fill('Музыка');await expect(page.getByRole('button',{name:title,exact:true})).toBeVisible();await input.blur();await save('search');
+ await page.goto('/');await page.getByRole('button',{name:title,exact:true}).click();
+ await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();await page.getByRole('button',{name:'Пауза',exact:true}).click();
+ await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled();await page.getByRole('slider',{name:'Позиция песни'}).fill('2');
+ await expect(page.getByRole('slider',{name:'Музыка',exact:true})).toBeVisible();await save('mixer');
+ await page.getByRole('slider',{name:'Голос артиста',exact:true}).fill('0');await save('mixer-off');
+ await page.getByRole('button',{name:'Свернуть микшер',exact:true}).click();await save('lyrics');
+ await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('dialog',{name:'Вы в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();
+ await expect(page.getByLabel('Предпросмотр камеры')).toBeVisible();await save('camera');
+ await page.getByRole('button',{name:'Настройки звука',exact:true}).click();await expect(page.getByRole('checkbox',{name:'Текст на видео'})).toBeVisible();await save('settings');await page.getByRole('button',{name:'Закрыть настройки звука'}).click();
+ const start=page.getByRole('button',{name:'Начать запись',exact:true});await expect(start).toBeEnabled();await start.click();await expect(page.getByRole('timer').filter({hasText:/^REC \d+:\d{2}$/})).toBeVisible({timeout:20000});await save('record');
+ await page.waitForTimeout(1300);await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('heading',{name:'Видео готово!'})).toBeVisible();await save('result');
+ writeFileSync(out+'/provenance.json',JSON.stringify({revision:process.env.GITHUB_SHA||'local',ui:'actual app build',data:'existing mocked E2E API, original synthetic lyrics, fake camera; no live account',screens:['home','search','mixer','mixer-off','lyrics','camera','settings','record','result']},null,2));
+});

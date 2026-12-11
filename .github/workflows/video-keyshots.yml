@@ -1,0 +1,39 @@
+name: AnyMinus video lab / keyshots
+on:
+  push:
+    branches: [video]
+    paths: ['video/**', '.github/workflows/video-keyshots.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: video-lab-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  keyshots:
+    if: github.ref == 'refs/heads/video'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npx playwright test --config video/playwright.config.ts
+      - run: node video/render.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: anyminus-video-keyshots
+          path: |
+            video/out/
+            video/captures/
+            test-results/
+          if-no-files-found: warn
+          retention-days: 7
