@@ -94,7 +94,7 @@
  }
  .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-heading .artist-link,
  .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-heading .artist-credits{
-  font-size:clamp(15px,1.55vw,20px);color:var(--text);opacity:.75;
+  font-size:clamp(15px,1.55vw,20px);
  }
  .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-header>.karaoke-video-trigger-host{
   grid-column:2;grid-row:1;position:static;transform:none;max-width:100%;justify-self:end;
@@ -112,42 +112,36 @@
  .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode)>.karaoke-lyrics.timed:after{height:72%}
  .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-lyrics .lyric{
   font-size:clamp(32px,calc(var(--lyric-size,32px) * 1.48),62px);
-  color:var(--text);line-height:1.18;text-align:start;padding:clamp(12px,2.2dvh,23px) 0;
-  letter-spacing:-.025em;font-weight:740;opacity:.29;
+  line-height:1.18;text-align:start;padding:clamp(12px,2.2dvh,23px) 0;
+  letter-spacing:-.025em;font-weight:740;
  }
  .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-lyrics .lyric-text{
   font-size:1em;line-height:1.18;letter-spacing:inherit;
- }
- .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-lyrics .lyric.adjacent{opacity:.52}
- .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-lyrics .lyric.past:not(.adjacent){opacity:.22}
- .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-lyrics .lyric.current{
-  opacity:1;color:var(--text);
  }
  .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode)>.karaoke-dock{
   grid-column:1;grid-row:2;align-self:end;min-height:0;max-height:48dvh;
   overflow:auto;overscroll-behavior:contain;border:0;padding:4px 0 0;gap:8px;scrollbar-width:thin;
  }
  .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-timeline .time-label{
-  color:var(--text);opacity:.78;font-size:12px;
+  font-size:12px;
  }
  .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-transport{padding-inline:0;gap:8px}
  .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-transport .play-main{
-  width:56px;height:56px;background:var(--text);color:var(--base);
+  width:56px;height:56px;
  }
  .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-mix-tools{
   grid-template-columns:minmax(0,1fr) minmax(68px,.38fr) minmax(68px,.38fr);gap:8px;
  }
  .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-mix-tools>.mixer{padding-inline:0}
- .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-cover-background img{
-  filter:blur(clamp(38px,5vw,80px));transform:scale(1.25);opacity:.95;
+ /* Keep artwork on one viewport-sized layer independent of grid tracks.
+    Restore default artwork blur, contrast scrim and theme tokens. */
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode)>.karaoke-cover-background{
+  grid-area:auto;position:fixed;inset:0;width:100vw;height:100dvh;pointer-events:none;
  }
- .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-cover-background:after{
-  background:linear-gradient(120deg,color-mix(in srgb,var(--base) 45%,transparent),color-mix(in srgb,var(--base) 28%,transparent));
+ .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode)>.karaoke-cover-background img{
+  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;
  }
  @media(prefers-contrast:more){
   .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode)>.karaoke-lyrics.timed{mask-image:none}
-  .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-lyrics .lyric{opacity:.9}
-  .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-lyrics .lyric.current{opacity:1}
-  .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-cover-background:after{background:var(--am-cover-strong-scrim)}
  }
 }
