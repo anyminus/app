@@ -1,6 +1,85 @@
 import {test,expect} from '@playwright/test';import {mockApi} from './fixture';
+const popularSong=(id:number)=>({providerTrackId:String(id),title:'Popular '+id,artist:'Artist',durationMs:180000,coverUrl:null,providerLyricsFormat:'LRC'});
+const popularPage=(offset:number)=>Array.from({length:20},(_,i)=>popularSong(offset+i+1));
+
+test('popular songs load once per visible button and stop at the last page',async({page})=>{
+ await mockApi(page);
+ const cursors:(string|null)[]=[];
+ let release!:()=>void;
+ const gate=new Promise<void>(resolve=>{release=resolve});
+ await page.route(/^https:\/\/[^/]+\/demo\/artists\/popular(?:\?|$)/,async r=>{
+  const q=new URL(r.request().url()).searchParams,cursor=q.get('cursor');
+  cursors.push(cursor);
+  expect(q.get('artistId')).toBe('42');
+  if(cursor==='20')await gate;
+  const items=cursor==='40'?[popularSong(40),popularSong(41)]:popularPage(Number(cursor));
+  const nextCursor=cursor===null?'20':cursor==='20'?'40':null;
+  await r.fulfill({json:{artistId:'42',name:'Artist',items,nextCursor},headers:{'Access-Control-Allow-Origin':'*'}});
+ });
+ await page.goto('/#/artist/Artist?author_id=42');
+ const rows=page.locator('.track-row'),more=page.getByRole('button',{name:'Загрузить ещё',exact:true});
+ await expect(rows).toHaveCount(20);
+ await expect(more).toBeEnabled();
+ await expect(more).not.toBeInViewport();
+ expect(cursors).toEqual([null]);
+ const reachEnd=()=>page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+ try{
+  await reachEnd();
+  await expect(page.getByRole('button',{name:'Загрузка…',exact:true})).toBeDisabled();
+  await expect.poll(()=>cursors).toEqual([null,'20']);
+  await expect(rows).toHaveCount(20);
+  await page.evaluate(()=>window.scrollTo(0,0));
+  await reachEnd();
+ }finally{release()}
+ await expect(rows).toHaveCount(40);
+ await expect(more).not.toBeInViewport();
+ expect(await page.evaluate(()=>window.scrollY)).toBeGreaterThan(0);
+ expect(cursors).toEqual([null,'20']);
+ await reachEnd();
+ await expect(rows.locator('.track-title')).toHaveText(Array.from({length:41},(_,i)=>'Popular '+(i+1)));
+ await expect(more).toHaveCount(0);
+ expect(cursors).toEqual([null,'20','40']);
+});
+
+test('artist scroll fallback waits for the visible document and stops on failure',async({page})=>{
+ await mockApi(page);
+ await page.addInitScript(()=>Object.defineProperty(window,'IntersectionObserver',{value:undefined}));
+ let attempts=0;
+ await page.route(/^https:\/\/[^/]+\/demo\/artists\/popular(?:\?|$)/,r=>{
+  const headers={'Access-Control-Allow-Origin':'*'};
+  if(new URL(r.request().url()).searchParams.has('cursor')){
+   attempts++;
+   return r.fulfill({status:503,headers});
+  }
+  return r.fulfill({json:{artistId:'42',name:'Artist',items:popularPage(0),nextCursor:'20'},headers});
+ });
+ await page.goto('/#/artist/Artist');
+ await expect(page.getByRole('button',{name:'Загрузить ещё'})).toBeEnabled();
+ await page.evaluate(()=>{
+  Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});
+  window.scrollTo(0,document.documentElement.scrollHeight);
+  window.dispatchEvent(new Event('scroll'));
+ });
+ await expect(page.getByRole('button',{name:'Загрузить ещё'})).toBeInViewport();
+ expect(attempts).toBe(0);
+ await page.evaluate(()=>{
+  Reflect.deleteProperty(document,'visibilityState');
+  document.dispatchEvent(new Event('visibilitychange'));
+ });
+ await expect(page.getByRole('button',{name:'Повторить запрос'})).toBeVisible();
+ await page.evaluate(()=>window.dispatchEvent(new Event('scroll')));
+ await expect(page.locator('.track-row')).toHaveCount(20);
+ expect(attempts).toBe(1);
+});
+
 test('popular pages preserve provider order, deduplicate and retry without clearing',async({page})=>{
  await mockApi(page);let retries=0;
+ // Simulate a delayed observation so a real click wins the race on a short list.
+ await page.addInitScript(()=>{
+  window.IntersectionObserver=class extends IntersectionObserver{
+   observe(target:Element){if(!(target instanceof HTMLButtonElement))super.observe(target)}
+  };
+ });
  const song=(id:string)=>({providerTrackId:id,title:'Popular '+id,artist:'Artist',durationMs:180000,coverUrl:null,providerLyricsFormat:'LRC'});
  await page.route(/^https:\/\/[^/]+\/demo\/artists\/popular(?:\?|$)/,async r=>{
   const q=new URL(r.request().url()).searchParams;
@@ -18,6 +97,7 @@ test('popular pages preserve provider order, deduplicate and retry without clear
  await expect(page.locator('.track-row .track-title')).toHaveText(['Popular 9','Popular 2']);
  await page.getByRole('button',{name:'Повторить запрос'}).click();await expect(page.locator('.track-row .track-title')).toHaveText(['Popular 9','Popular 2','Popular 3']);
  await expect(page.getByRole('button',{name:'Загрузить ещё'})).toHaveCount(0);
+ expect(retries).toBe(2);
 });
 
 test('ID-qualified artist route uses ID on initial API request',async({page})=>{await mockApi(page);await page.route(/^https:\/\/[^/]+\/demo\/artists\/popular(?:\?|$)/,async r=>{const q=new URL(r.request().url()).searchParams;expect(q.get('artistId')).toBe('42');expect(q.has('name')).toBe(false);return r.fulfill({json:{artistId:'42',name:'Artist',items:[{providerTrackId:'9',title:'Verified song',artist:'Artist',artistCredits:[{author_id:'42',name:'Artist'}],durationMs:180000}],nextCursor:null},headers:{'Access-Control-Allow-Origin':'*'}})});await page.goto('/#/artist/Artist?author_id=42');await page.getByRole('button',{name:'Популярные песни'}).click();await expect(page.getByRole('button',{name:'Verified song',exact:true})).toBeVisible()});

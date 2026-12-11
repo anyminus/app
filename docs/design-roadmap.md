@@ -1,3 +1,7 @@
+## Artist pagination on scroll
+
+0.9.3, 2026-12-12. Implemented the [Popular songs interaction](design-system.md#artist-pagination-on-scroll) for Default and Tablet. Local Chromium checks with mocked responses covered sequential pages, a slow response, duplicate tracks, hidden document recovery, manual activation and retry, and Home regressions. Five viewport and language samples included 320 px, the playing mini player at 402 px and Tablet at 1180 px. CI, deployment and physical Telegram acceptance are separate checks.
+
 ## Karaoke review layout (2026-12-11)
 
 Closed karaoke review: avoid track title/metadata collisions in narrow Telegram windows. Acceptance: two filters on one row, readable title/status and a separate tap target at 320, 453 and 900 px; preserve the owner-only pilot and timing comparison.

@@ -4,7 +4,7 @@ import {tryOpenExternalInMiniApp} from '../../../miniAppLinks.mjs';
 import {Children,isValidElement,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {useNavigationGlass} from '../../../navigationGlass';
 import {useSwipeDismiss} from '../../../swipeDismiss';
-import type {ComponentPropsWithoutRef,CSSProperties,FormEventHandler,KeyboardEvent,ReactNode,Ref} from 'react';
+import type {ComponentPropsWithRef,ComponentPropsWithoutRef,CSSProperties,FormEventHandler,KeyboardEvent,ReactNode,Ref} from 'react';
 import {Search,X,LoaderCircle,Check,UserRound,ChevronRight,ExternalLink,Instagram,Music2,Pencil} from 'lucide-react';
 export function SettingsGroup({title,children}:{title:string;children:ReactNode}){
  return <section className="ds-settings-group"><h2 className="ds-section-label">{keepUiWords(title)}</h2><div className="ds-settings-surface">{children}</div></section>
@@ -18,7 +18,7 @@ export function NavigationItem({active,label,icon,onClick}:NavigationItemProps){
  return <button type="button" className={active?'active':''} aria-current={active?'page':undefined} onClick={onClick}><span className="ds-nav-indicator" aria-hidden="true">{icon}</span><span className="ds-nav-label">{keepUiWords(label)}</span></button>
 }
 
-type ButtonProps=ComponentPropsWithoutRef<'button'>&{variant?:'primary'|'secondary'|'danger';busy?:boolean};
+type ButtonProps=ComponentPropsWithRef<'button'>&{variant?:'primary'|'secondary'|'danger';busy?:boolean};
 export function Button({variant='primary',busy=false,disabled,type='button',className='',children,...props}:ButtonProps){
  return <button {...props} type={type} className={(variant==='danger'?'danger-button':variant)+(className?' '+className:'')} disabled={disabled||busy} aria-busy={busy||undefined}>{children}</button>
 }

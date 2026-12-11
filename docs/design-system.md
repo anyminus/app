@@ -1,3 +1,9 @@
+## Artist pagination on scroll
+
+0.9.3, 2026-12-12. On the artist’s Popular songs tab, reaching the localized “Load more” button requests the next page. Use the actual secondary button with zero extra viewport margin, including when a short list already fits on screen. Keep click and keyboard activation. Both templates use the same control and existing loading status. Disable the button while busy. Pause automatic loading while the document is hidden and recheck on return.
+
+Append each page in provider order without duplicates, focus changes or forced scrolling. On error keep the rows and offer the existing manual retry. At the end remove the button. This replaces the earlier instruction to leave artist pagination unchanged in the 2026-12-04 Home decision. Home retains its 120 px margin and warm-up. Search and Ready karaoke are unchanged. See [verification](design-roadmap.md#artist-pagination-on-scroll).
+
 ## Karaoke review connection states (2026-12-11)
 
 The closed review reports pending checks, slow requests, interruptions and authentication failures separately. The existing foreground recovery loop wakes on online, focus and Telegram resume; browser connectivity alone never grants access. Only the access and queue reads are retried automatically, not playback or decisions. A verified authorization result is held only in memory for the active session; protected data is still guarded by the server. No network telemetry is sent.

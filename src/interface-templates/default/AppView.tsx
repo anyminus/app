@@ -1,7 +1,7 @@
 import {reviewConnectionCopy} from '../../lyricsReviewConnection';
 import {useProfileAvatar} from '../../useProfileAvatar';
 import {PracticeDashboard} from '../../PracticeDashboard';
-import {HomeCatalogEnd} from './components/HomeCatalogEnd';
+import {HomeCatalogEnd,useCatalogEnd} from './components/HomeCatalogEnd';
 import {keepTitleWords} from '../../titleTypography.mjs';
 import {ShareLinkField} from './components/ShareLinkField';
 import {AppShareSheet,ShareInviteActions,SongSpotlightPreview} from '../../AppShareSheet';
@@ -34,6 +34,10 @@ function SortableTrackList(props:React.ComponentProps<typeof LazySortableTrackLi
 function PlaylistManager(props:React.ComponentProps<typeof LazyPlaylistManager>){return <Suspense fallback={<LoadingState>{trUi('Загрузка…')}</LoadingState>}><LazyPlaylistManager {...props}/></Suspense>}
 function ProfileAvatar(props:Parameters<typeof useProfileAvatar>[0]){const {source,onError}=useProfileAvatar(props); return <div className="avatar">{source?<img className="profile-avatar-photo" style={{animation:'anyminus-profile-fade 220ms ease-out'}} src={source} alt="" referrerPolicy="no-referrer" onError={onError}/>:<UserRound size={34}/>}</div>
 }
+function ArtistLoadMore({loading,more}:Pick<AppViewModel['artistPopular'],'loading'|'more'>){
+ const ref=useCatalogEnd<HTMLButtonElement>(loading?undefined:more);
+ return <Button ref={ref} variant="secondary" busy={loading} onClick={more}>{loading?trUi('Загрузка…'):trUi('Загрузить ещё')}</Button>
+}
 // Pure presentation renderer; the controller owns persistent state and actions.
 export function renderDefaultApp(model:AppViewModel){
  const {lyricsReviewToken,lyricsReviewAccess,loadLyricsProposals,openSupport,changeAudioOutput,removeSearchHistory,togglePlaylistFavorite,reorderFavorites,reorderFavoritePlaylists,rememberPerformance,telegram,query,setQuery,generation,guestVisit,storage,outputMode,setOutputMode,languagePreference,chooseLanguage,language,original,release,route,stemCacheInfo,cacheBusy,cacheError,emptyCache,searchInput,setSearchHistory,searchHistory,favorites,setFavorites,history,playlists,setPlaylists,favoritePlaylists,setFavoritePlaylists,cache,lyricsSubscriptions,karaokeNotices,queueBusy,queueErrors,authRequired,setAuthRequired,authPromptCopy,confirmAuthPrompt,verifiedRows,theme,setTheme,setName,font,setFont,autoScroll,setAutoScroll,profileEdit,setProfileEdit,logoutConfirm,setLogoutConfirm,proposalHistory,setProposalHistory,interfaceTemplate,chooseInterfaceTemplate,templatePickerOpen,setTemplatePickerOpen,displayName,diagnosticsEnabled,profileIdentity,canViewArchitecture,editProfile,landscapeBlocked,uiTextScale,setUiTextScale,brightPlayerBackground,setBrightPlayerBackground,rememberSongPlayback,setRememberSongPlayback,editingFavorites,setEditingFavorites,favoriteTab,setFavoriteTab,playlistMode,includePlayback,setIncludePlayback,includeTime,setIncludeTime,promotion,setPromotion,share,setShare,toast,lookupError,setLookupRetry,tabHistory,takeLaunch,managerPage,trackPage,grantedPracticeScope,shortcutAfterExit,catalog,artistTab,setArtistTab,artistPopular,remember,sharedTracks,listFailures,setListRetry,selected,confirmRowReady,orderPhases,karaokePending,karaokeReadyList,karaokeReady,watchKaraoke,dismissKaraoke,readReadyNotices,openReadyList,toggleLyricsSubscription,dismissLyricsNotification,navigate,findSong,back,selectTab,profileTap,hidePlaylists,notify,like,shareTrack,shareArtist,shareUrl,extendedNavigation,plainTracked,copyLink,sendLink,open,openArtist,queueFromRow,savedPlaylists,collection,sharePlaylist,artistReady,artistPortrait,searchArtists,nativeBack,toTrack,appVersion,anyminusChannel,songPlaybackPersistenceEnabled}=model;
@@ -58,7 +62,7 @@ export function renderDefaultApp(model:AppViewModel){
  {artistPopular.items.map(track=>row(track))}
  {artistPopular.loading&&(artistPopular.items.length?<LoadingState>{trUi("Загружаем популярные песни…")}</LoadingState>:<TrackSkeleton label={trUi("Загружаем популярные песни…")}/>)}
  {artistPopular.error&&<><ErrorState>{trUi(artistPopular.error)}</ErrorState><Button variant="secondary" onClick={artistPopular.retry}>{trUi("Повторить запрос")}</Button></>}
- {artistPopular.cursor&&!artistPopular.error&&<Button variant="secondary" disabled={artistPopular.loading} onClick={artistPopular.more}>{artistPopular.loading?trUi('Загрузка…'):trUi('Загрузить ещё')}</Button>}
+ {artistPopular.cursor&&!artistPopular.error&&<ArtistLoadMore loading={artistPopular.loading} more={artistPopular.more}/>}
   {!artistPopular.loading&&!artistPopular.error&&!artistPopular.items.length&&<p className="metadata">{trUi("Популярные песни не найдены.")}</p>}
  </section>}
  </>}
