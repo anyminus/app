@@ -2,7 +2,14 @@ import {test,expect} from '@playwright/test';
 import {mockApi,pair} from './fixture';
 const revision='22222222-2222-4222-8222-222222222222';
 for(const action of ['publish','rework'] as const)test('the standard private player can confirm an exact '+action+' decision',async({page})=>{
- await page.addInitScript(()=>localStorage.setItem('anyminus:karaoke-autoplay-v1','true'));
+ await page.addInitScript((carPlay)=>{
+  localStorage.setItem('anyminus:karaoke-autoplay-v1','true');
+  if(carPlay){
+   localStorage.setItem('anyminus:audio-output-mode','auto');
+   Reflect.set(window,'__reviewCarPlay',false);
+   Object.defineProperty(navigator.mediaDevices,'enumerateDevices',{configurable:true,value:async()=>Reflect.get(window,'__reviewCarPlay')?[{kind:'audiooutput',label:'CarPlay Test Fixture',deviceId:'fixture-output',groupId:'fixture-group'}]:[]});
+  }
+ },action==='publish');
  const demo=await mockApi(page,'accepted');
  let recommendationReads=0;
  await page.route(/\/v1\/karaoke\/recommendations(?:\?|$)/,r=>{recommendationReads++;return r.abort()});
@@ -29,6 +36,18 @@ for(const action of ['publish','rework'] as const)test('the standard private pla
  await expect.poll(()=>demo.media).toBe(2);
  await player.getByRole('button',{name:'Как в приложении'}).click();
  await expect(player.getByText('Прежнее начало',{exact:true})).toBeVisible();
+ if(action==='publish'){
+  // Report a named output only after entering the authenticated full review player and starting ordinary audio.
+  const pause=player.getByRole('button',{name:'Пауза',exact:true});
+  await expect(pause).toBeEnabled();
+  const native=page.locator('audio[data-native-mix]');
+  await expect(native).toHaveCount(0);
+  await page.evaluate(()=>{Reflect.set(window,'__reviewCarPlay',true);navigator.mediaDevices.dispatchEvent(new Event('devicechange'))});
+  await expect(native).toHaveCount(1,{timeout:5000});
+  await expect.poll(()=>native.evaluate(el=>{const a=el as HTMLAudioElement;return !a.paused&&a.currentTime>.2})).toBe(true);
+  await expect(pause).toBeEnabled();
+  expect(decision).toBeUndefined();
+ }
  expect(demo.media).toBe(2);expect(clip).toBe(0);
  await expect(player.getByRole('button',{name:'Поделиться песней'})).toHaveCount(0);
  await expect(player.getByRole('button',{name:'Далее',exact:true})).toHaveCount(0);
