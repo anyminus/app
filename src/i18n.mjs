@@ -141,6 +141,7 @@ const dictionary={
  "Отключить повтор":["Stop looping","Wiederholung beenden","Desactivar repetición","Διακοπή επανάληψης"],
  "Отбросить несохранённые изменения?":["Discard unsaved changes?","Ungespeicherte Änderungen verwerfen?","¿Descartar cambios sin guardar?","Απόρριψη μη αποθηκευμένων αλλαγών;"],
  "Исправить текст и таймкоды":["Correct lyrics and timestamps","Text und Zeitmarken korrigieren","Corregir letra y marcas de tiempo","Διόρθωση στίχων και χρονισμού"],
+ "Я проверил полный черновик":["I reviewed the full draft","Ich habe den vollständigen Entwurf geprüft","He revisado el borrador completo","Έλεγξα ολόκληρο το πρόχειρο"],
  "Черновик":["Draft","Entwurf","Borrador","Πρόχειρο"],
  "Сохраняется на устройстве":["Saved on device","Auf dem Gerät gespeichert","Guardado en el dispositivo","Αποθηκεύεται στη συσκευή"],
  "Черновик доступен только в этой сессии":["Draft available only in this session","Entwurf nur in dieser Sitzung verfügbar","Borrador disponible solo en esta sesión","Πρόχειρο μόνο σε αυτή τη συνεδρία"],
