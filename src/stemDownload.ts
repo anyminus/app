@@ -7,15 +7,17 @@ export type StemProgress={received:number;total:number|null;phase:DownloadPhase;
 export type DownloadProgress={stems:StemProgress[];phase:DownloadPhase};
 type Checkpoint={parts:Uint8Array<ArrayBuffer>[];total:number|null;done:boolean};
 type Stem={pending?:Checkpoint;writing:boolean;parts:Uint8Array<ArrayBuffer>[];received:number;total:number|null;done:boolean;phase:DownloadPhase;cached:number;saved:number;savedAt:number;write:Promise<void>};
-const available=()=>!document.hidden&&navigator.onLine!==false;
+const online=()=>navigator.onLine!==false;
+const available=()=>!document.hidden&&online();
 const check=(signal:AbortSignal)=>{if(signal.aborted)throw signal.reason??new DOMException(trUi('Отменено'),'AbortError')};
 class PermanentError extends Error{}
 function wait(ms:number,signal:AbortSignal){return new Promise<void>((resolve,reject)=>{check(signal);const finish=()=>{clearTimeout(timer);signal.removeEventListener('abort',abort);resolve()};const abort=()=>{clearTimeout(timer);signal.removeEventListener('abort',abort);reject(signal.reason)};const timer=window.setTimeout(finish,ms);signal.addEventListener('abort',abort,{once:true})})}
-export async function waitForForeground(signal:AbortSignal){
- check(signal);if(available())return;
+export async function waitForForeground(signal:AbortSignal,requireNetwork=true){
+ const ready=()=>!document.hidden&&(!requireNetwork||online());
+ check(signal);if(ready())return;
  await new Promise<void>((resolve,reject)=>{
   const cleanup=()=>{document.removeEventListener('visibilitychange',change);window.removeEventListener('online',change);signal.removeEventListener('abort',abort)};
-  const change=()=>{if(available()){cleanup();resolve()}};
+  const change=()=>{if(ready()){cleanup();resolve()}};
   const abort=()=>{cleanup();reject(signal.reason)};
   document.addEventListener('visibilitychange',change);window.addEventListener('online',change);signal.addEventListener('abort',abort,{once:true});change();
  });
@@ -52,6 +54,8 @@ export class StemDownload {
    const outcomes=await Promise.allSettled(tasks);check(signal);
    if(firstError!==undefined)throw firstError;
    if(outcomes.some(o=>o.status==='rejected'))throw Error(trUi('Загрузка прервана'));
+   // Completed media is cached even when minimized; decoding/playback wait for the foreground.
+   await waitForForeground(group.signal,false);
    clearTimeout(timer);publish(this.snapshot('decoding'));
    return this.stems.map(s=>{const bytes=new Uint8Array(s.received);let offset=0;for(const part of s.parts){bytes.set(part,offset);offset+=part.byteLength}return bytes});
   }finally{clearTimeout(timer);signal.removeEventListener('abort',abort);group.abort()}
@@ -66,10 +70,14 @@ export class StemDownload {
    check(signal);
    const attempt=new AbortController();let timer:number|undefined,paused=false;
    const cancel=()=>attempt.abort(signal.reason);
-   const background=()=>{if(!available()){paused=true;attempt.abort()}};
+   // Hiding the page is not a network failure. Keep the active stream running,
+   // checkpoint before possible OS suspension, and abort only on actual offline/cancel/timeout.
+   const checkpointHidden=()=>{if(document.hidden)void this.checkpoint(s,url,true)};
+   const checkpointLeaving=()=>{void this.checkpoint(s,url,true)};
+   const offline=()=>{if(!online()){paused=true;attempt.abort()}};
    const arm=()=>{clearTimeout(timer);timer=window.setTimeout(()=>attempt.abort(),IDLE_MS)};
-   signal.addEventListener('abort',cancel,{once:true});document.addEventListener('visibilitychange',background);window.addEventListener('offline',background);
-   if(signal.aborted)cancel();background();
+   signal.addEventListener('abort',cancel,{once:true});document.addEventListener('visibilitychange',checkpointHidden);window.addEventListener('pagehide',checkpointLeaving);window.addEventListener('anyminus:telegram-deactivated',checkpointLeaving);window.addEventListener('offline',offline);
+   if(signal.aborted)cancel();offline();
    let reader:ReadableStreamDefaultReader<Uint8Array>|undefined;
    try{
     if(needsRenew){await renew();needsRenew=false;check(signal);if(attempt.signal.aborted)throw Error(trUi('Загрузка приостановлена'))}
@@ -107,7 +115,7 @@ export class StemDownload {
     if(paused||!available()){s.phase='waiting';emit(true);continue}
     failures++;if(failures>=4)throw Error(trUi('Связь прервана. Повторите загрузку — полученные данные сохранены.'));
     s.phase='retrying';emit(true);
-   }finally{clearTimeout(timer);attempt.abort();signal.removeEventListener('abort',cancel);document.removeEventListener('visibilitychange',background);window.removeEventListener('offline',background);if(reader){void reader.cancel().catch(()=>{});reader.releaseLock()}}
+   }finally{clearTimeout(timer);attempt.abort();signal.removeEventListener('abort',cancel);document.removeEventListener('visibilitychange',checkpointHidden);window.removeEventListener('pagehide',checkpointLeaving);window.removeEventListener('anyminus:telegram-deactivated',checkpointLeaving);window.removeEventListener('offline',offline);if(reader){void reader.cancel().catch(()=>{});reader.releaseLock()}}
   }
  }
 }
