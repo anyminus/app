@@ -1,4 +1,4 @@
-import {test,expect,type Locator} from '@playwright/test';
+import {test,expect,type Locator,type Page} from '@playwright/test';
 // Drive the real range control by pointer; fill() may be ignored by React's range change tracking.
 async function seekTimeline(slider:Locator,seconds:number){await expect(slider).toBeEnabled();const max=Number(await slider.getAttribute('max'));const box=await slider.boundingBox();if(!box||!Number.isFinite(max)||max<=0)throw Error('Timeline not ready');const inset=8;await slider.click({position:{x:inset+(box.width-2*inset)*Math.max(0,Math.min(1,seconds/max)),y:box.height/2}});}
 
@@ -6,7 +6,22 @@ import {mockApi} from './fixture';
 import {delayedClock,resolveDelay,resolveRecordingDelay,usesCarPlayEstimate,type ClockSample,type AudioDiagnostics} from '../../src/recordingSync';
 test.describe.configure({timeout:60000});
 test.use({launchOptions:{args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']},permissions:['camera','microphone']});
+// Observe actual gradient fills on both real Canvas surfaces, not CSS chrome.
+async function observeVideoCanvasShades(page:Page){
+ await page.addInitScript(()=>{
+  const fill=CanvasRenderingContext2D.prototype.fillRect,counts={display:0,export:0};Reflect.set(window,'__videoCanvasShadeFills',counts);
+  CanvasRenderingContext2D.prototype.fillRect=function(...args:Parameters<CanvasRenderingContext2D['fillRect']>){
+   if(this.fillStyle instanceof CanvasGradient){
+    if(this.canvas.classList.contains('fullscreen-video-display'))counts.display++;
+    if(this.canvas.classList.contains('video-overlay'))counts.export++;
+   }
+   return fill.apply(this,args);
+  };
+ });
+}
+async function expectNoVideoCanvasShades(page:Page){expect(await page.evaluate(()=>Reflect.get(window,'__videoCanvasShadeFills'))).toEqual({display:0,export:0});}
 test('fullscreen video capture keeps controls above camera and exports a file',async({page})=>{
+ await observeVideoCanvasShades(page);
  await page.setViewportSize({width:390,height:844});
  const api=await mockApi(page);
  await page.addInitScript(()=>{const draw=CanvasRenderingContext2D.prototype.fillText;Reflect.set(window,'__screenLyrics',[]);CanvasRenderingContext2D.prototype.fillText=function(...args:Parameters<CanvasRenderingContext2D['fillText']>){if(this.canvas.classList.contains('fullscreen-video-display')&&this.globalAlpha>0){const box=this.canvas.getBoundingClientRect(),dock=document.querySelector('.karaoke-dock')?.getBoundingClientRect();const font=Number(this.font.match(/([0-9.]+)px/)?.[1]??0);const items=Reflect.get(window,'__screenLyrics') as {text:string;bottom:number;dock:number}[];items.push({text:args[0],bottom:box.top+(args[2]+font)*box.height/this.canvas.height,dock:dock?.top??box.bottom});if(items.length>100)items.shift();}return draw.apply(this,args)}});
@@ -29,6 +44,7 @@ test('fullscreen video capture keeps controls above camera and exports a file',a
  await expect(page.getByRole('timer').filter({hasText:/^REC \d+:\d{2}$/})).toBeVisible({timeout:20000});
  await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled();
  await page.waitForTimeout(1300);
+ await expectNoVideoCanvasShades(page);
  await page.getByRole('button',{name:'Остановить',exact:true}).click();
  const save=page.getByRole('link',{name:'Сохранить видео'});
  await expect(save).toBeVisible();
@@ -104,6 +120,7 @@ test('video recording survives timeline and ten-second jumps',async({page})=>{
 });
 
 test('timed lyrics are drawn into the captured video canvas and follow a seek',async({page})=>{
+ await observeVideoCanvasShades(page);
  await page.addInitScript(()=>{
   const draw=CanvasRenderingContext2D.prototype.fillText,capture=HTMLCanvasElement.prototype.captureStream,start=MediaRecorder.prototype.start;
   Object.defineProperty(navigator,'hardwareConcurrency',{configurable:true,value:8});Object.defineProperty(navigator,'deviceMemory',{configurable:true,value:8});
@@ -129,7 +146,7 @@ test('timed lyrics are drawn into the captured video canvas and follow a seek',a
  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__overlayText') as string[])).toEqual(expect.arrayContaining(['Test song one','Test artist','AnyMinus']));
  await seekTimeline(page.getByRole('slider',{name:'Позиция песни'}),3.3);
  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__overlayText') as string[])).toContain('Charlie');
- await page.waitForTimeout(600);await page.getByRole('button',{name:'Остановить',exact:true}).click();const save=page.getByRole('link',{name:'Сохранить видео'});await expect(save).toBeVisible();
+ await page.waitForTimeout(600);await expectNoVideoCanvasShades(page);await page.getByRole('button',{name:'Остановить',exact:true}).click();const save=page.getByRole('link',{name:'Сохранить видео'});await expect(save).toBeVisible();
  expect(await page.evaluate(()=>(Reflect.get(window,'__overlayTrack') as MediaStreamTrack).readyState)).toBe('ended');const href=await save.getAttribute('href');expect(await page.evaluate(async u=>(await (await fetch(u!)).blob()).size,href)).toBeGreaterThan(1000);expect(api.media).toBe(2);
 });
 
@@ -501,6 +518,7 @@ test('missing canvas support prevents unbranded export without requesting camera
  await expect(page.getByRole('button',{name:/Записать видео/})).toBeDisabled();await expect(page.getByText('Браузер не поддерживает запись видео с оформлением.')).toBeVisible();expect(await page.evaluate(()=>Reflect.get(window,'__cameraCalls'))).toBe(0);
 });
 for(const kind of ['pending','missing','disabled'] as const)test('video branding is always captured: '+kind,async({page})=>{
+ await observeVideoCanvasShades(page);
  await page.addInitScript(()=>{const fill=CanvasRenderingContext2D.prototype.fillText,capture=HTMLCanvasElement.prototype.captureStream,start=MediaRecorder.prototype.start;Reflect.set(window,'__brandRows',[]);CanvasRenderingContext2D.prototype.fillText=function(...args:Parameters<CanvasRenderingContext2D['fillText']>){if(this.canvas.classList.contains('video-overlay')&&document.querySelector('.video-karaoke-rec')){const rows=Reflect.get(window,'__brandRows') as string[];rows.push(args[0]);if(rows.length>300)rows.shift();}return fill.apply(this,args)};HTMLCanvasElement.prototype.captureStream=function(rate?:number){const stream=capture.call(this,rate);if(this.classList.contains('video-overlay'))Reflect.set(window,'__brandTrack',stream.getVideoTracks()[0]);return stream};MediaRecorder.prototype.start=function(...args:Parameters<MediaRecorder['start']>){if(this.stream.getVideoTracks().length)Reflect.set(window,'__brandRecorded',this.stream.getVideoTracks()[0]===Reflect.get(window,'__brandTrack'));return start.apply(this,args)}});
  await mockApi(page);
  await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/lyrics(?:\?|$)/,r=>r.fulfill({json:kind==='pending'?{state:'available',format:'TEXT',timing:'none',text:'Plain lyric only',lines:[]}:kind==='missing'?{state:'missing',format:'NONE'}:{state:'available',format:'LRC',timing:'line',lines:[{text:'Timed lyric only',startMs:0,endMs:7900,startOrigin:'source'}]},headers:{'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true'}}));
@@ -510,7 +528,7 @@ for(const kind of ['pending','missing','disabled'] as const)test('video branding
  expect(await page.evaluate(()=>Reflect.get(window,'__brandRecorded'))).toBe(true);
  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__brandRows') as string[])).toEqual(expect.arrayContaining(['Test song one','Test artist','AnyMinus']));
  expect(await page.evaluate(()=>Reflect.get(window,'__brandRows') as string[])).not.toContain('Timed lyric only');expect(await page.evaluate(()=>Reflect.get(window,'__brandRows') as string[])).not.toContain('Plain lyric only');
- await page.waitForTimeout(1100);await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
+ await page.waitForTimeout(1100);await expectNoVideoCanvasShades(page);await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
 });
 
 test('CarPlay auto uses the stored estimate only when output latency is missing or tiny',()=>{

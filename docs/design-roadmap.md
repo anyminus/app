@@ -1,3 +1,7 @@
+## Video Canvas — no background dimming (owner decision 2026-12-12)
+
+Remove the upper title gradient, the lower lyric gradients on both display and recorded Canvas, and the watermark-only gradient when lyrics are unavailable, disabled or not yet visible. Keep camera pixels unobscured except for actual text/logo/PiP; retain lyric glyph shadows and add a local glyph shadow to title, artist and watermark text for legibility (no background rectangle). No changes to lyrics geometry, countdown, camera crop, recording, audio, controls, localization or sharing. Keep DOM control backgrounds separate from the Canvas. The declarative video template no longer exposes unused shade opacity. Acceptance: the existing fullscreen capture, timed capture/seek, and pending/missing/disabled branding E2E cases assert zero gradient fills on both real Canvas surfaces while retaining existing positive text, branding and recording assertions. Storybook pause applies; CI and physical device visual acceptance pending. Current source version 0.9.3; no formal release.
+
 ## Karaoke review layout (2026-12-11)
 
 Closed karaoke review: avoid track title/metadata collisions in narrow Telegram windows. Acceptance: two filters on one row, readable title/status and a separate tap target at 320, 453 and 900 px; preserve the owner-only pilot and timing comparison.
