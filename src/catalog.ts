@@ -13,9 +13,10 @@ export const originalCoverFor=(id:string,artist=false)=>originalArtworkUrl(origi
 export type ArtistCredit={author_id:string;name:string};
 export type LiveTrack={readyObserved?:boolean;karaokeAvailable?:boolean;externalLyricsEligible?:boolean;qualityEditorRevisionId?:string;karaokeUnavailableReason?:'lyrics_generation_pending'|'lyrics_quality_review'|'lyrics_quality_blocked';providerLyricsFormat?:'TEXT'|'LRC'|'NONE';lyricsFormat?:'TEXT'|'LRC'|'NONE'|null;providerTrackId:string;title:string;artist:string;artistCredits?:ArtistCredit[];durationMs:number|null;pairOperationId:string|null;metadataUnavailable?:boolean;coverUrl?:string|null};
 export async function readReadyKaraokeRecommendations(trackId:string,exclude:string[],signal:AbortSignal,token?:string):Promise<LiveTrack[]>{
- const payload=await api.karaokeRecommendations(trackId,exclude,signal,token);
- if(payload?.schemaVersion!==1||payload.nextCursor!==null||!Array.isArray(payload.items)||payload.items.length>20)throw Error('invalid ready recommendation response');
- const items=payload.items.filter(item=>item&&item.karaokeAvailable===true).map(item=>({...item,durationSeconds:Number.isFinite(item.durationSeconds)?item.durationSeconds:Number(item.durationMs)/1000}));
+ const payload:unknown=await api.karaokeRecommendations(trackId,exclude,signal,token);
+ const response=payload&&typeof payload==='object'?payload as {schemaVersion?:unknown;nextCursor?:unknown;items?:unknown}:null;
+ if(response?.schemaVersion!==1||response.nextCursor!==null||!Array.isArray(response.items)||response.items.length>20)throw Error('invalid ready recommendation response');
+ const items=(response.items as unknown[]).filter((item):item is Record<string,unknown>=>!!item&&typeof item==='object'&&'karaokeAvailable' in item&&item.karaokeAvailable===true).map(item=>({...item,durationSeconds:typeof item.durationSeconds==='number'?item.durationSeconds:typeof item.durationMs==='number'?item.durationMs/1000:0}));
  return (normalizeTracks({items},true) as LiveTrack[]).filter(item=>item.pairOperationId);
 }
 export function isTrackId(id:unknown):id is string{return typeof id==='string'&&/^\d{1,20}$/.test(id)}

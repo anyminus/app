@@ -61,7 +61,13 @@ export function createDemoApi(origin,fetcher=fetch){
  trackArtists:(ids,signal)=>{if(!ids.length||ids.length>20||ids.some(id=>!/^\d{1,20}$/.test(id)))throw Error(trUi('Некорректные ID песен'));return call('/demo/track-artists',{query:{ids:ids.join(',')},signal})},
  /** @param {string|null} cursor @param {AbortSignal} [signal] @param {string} [seed] */
  catalog:(cursor,signal,seed=undefined,limit=100)=>call('/demo/catalog',{query:{limit,cursor,seed},signal}),
- karaokeRecommendations:(trackId,exclude,signal,telegramToken=undefined)=>call('/v1/karaoke/recommendations',{query:{trackId,limit:20,exclude:exclude.length?exclude.join(','):undefined},token:telegramToken,signal}),
+ /**
+  * @param {string} trackId
+  * @param {string[]} exclude
+  * @param {AbortSignal} signal
+  * @param {string} [telegramToken]
+  */
+ karaokeRecommendations:(trackId,exclude,signal,telegramToken)=>call('/v1/karaoke/recommendations',{query:{trackId,limit:20,exclude:exclude.length?exclude.join(','):undefined},token:telegramToken,signal}),
  /** @param {string} id @param {AbortSignal} [signal] */
  catalogTrack:(id,signal)=>{if(!/^\d{1,20}$/.test(id))throw Error(trUi('Некорректные ID песен'));return call('/demo/catalog',{query:{providerTrackId:id},signal})},
  auth,
