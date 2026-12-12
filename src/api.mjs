@@ -66,8 +66,9 @@ export function createDemoApi(origin,fetcher=fetch){
   * @param {string[]} exclude
   * @param {AbortSignal} signal
   * @param {string} [telegramToken]
+  * @param {string|null} [cursor]
   */
- karaokeRecommendations:(trackId,exclude,signal,telegramToken)=>call('/v1/karaoke/recommendations',{query:{trackId,limit:20,exclude:exclude.length?exclude.join(','):undefined},token:telegramToken,signal}),
+ karaokeRecommendations:(trackId,exclude,signal,telegramToken,cursor)=>call('/v1/karaoke/recommendations',{query:{trackId,limit:20,exclude:exclude.length?exclude.join(','):undefined,cursor},token:telegramToken,signal}),
  /** @param {string} id @param {AbortSignal} [signal] */
  catalogTrack:(id,signal)=>{if(!/^\d{1,20}$/.test(id))throw Error(trUi('Некорректные ID песен'));return call('/demo/catalog',{query:{providerTrackId:id},signal})},
  auth,

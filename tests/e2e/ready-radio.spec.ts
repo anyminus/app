@@ -1,16 +1,22 @@
 import {test,expect,type Page} from '@playwright/test';
 import {mockApi,songs} from './fixture';
 
-async function setup(page:Page,enabled:boolean,kind:'normal'|'empty'='normal'){
+async function setup(page:Page,enabled:boolean,kind:'normal'|'empty'|'paginated'='normal'){
  if(enabled)await page.addInitScript(()=>localStorage.setItem('anyminus:karaoke-autoplay-v1','true'));
  const api=await mockApi(page,'guest',true);
  const ready=songs.map((item,index)=>({...item,pairOperationId:'00000000-0000-4000-8000-'+String(index+1).padStart(12,'0'),durationMs:8000,karaokeAvailable:true}));
  const calls:URL[]=[];
+ await page.route(/\/demo\/catalog\/media\/[^/]+\/lyrics(?:\?|$)/,r=>{
+  const slot=new URL(r.request().url()).pathname.split('/').at(-2)?.at(-1);
+  return r.fulfill({json:{state:'available',format:'LRC',timing:'line',lines:[{text:'Radio first '+slot,startMs:0,endMs:1100,startOrigin:'source'},{text:'Radio following '+slot,startMs:1200,endMs:7300,startOrigin:'source'}]},headers:{'access-control-allow-origin':r.request().headers().origin||'http://127.0.0.1:4173','access-control-allow-credentials':'true'}});
+ });
  await page.route(/^https:\/\/[^/]+\/v1\/karaoke\/recommendations(?:\?|$)/,async route=>{
   const req=route.request(),headers={'access-control-allow-origin':req.headers().origin||'http://127.0.0.1:4173','access-control-allow-methods':'GET, OPTIONS','access-control-allow-headers':'authorization,content-type'};
   if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
-  calls.push(new URL(req.url()));
-  return route.fulfill({json:{schemaVersion:1,items:kind==='empty'?[]:[ready[0],{...ready[2],karaokeAvailable:false},ready[1]],nextCursor:null},headers});
+  const url=new URL(req.url());calls.push(url);
+  const hasCursor=url.searchParams.has('cursor');
+  const firstPage=kind==='paginated'&&!hasCursor;
+  return route.fulfill({json:{schemaVersion:1,items:kind==='empty'?[]:firstPage?[ready[0],{...ready[2],karaokeAvailable:false}]:[ready[0],{...ready[2],karaokeAvailable:false},ready[1]],nextCursor:firstPage?'page_2':null},headers});
  });
  await page.goto('/');
  await page.getByRole('button',{name:'Test song one',exact:true}).click();
@@ -18,12 +24,16 @@ async function setup(page:Page,enabled:boolean,kind:'normal'|'empty'='normal'){
  return {api,calls};
 }
 test('ready radio advances on natural end once and preserves back to the catalog',async({page})=>{
- const {calls,api}=await setup(page,true);
+ const {calls,api}=await setup(page,true,'paginated');
  await expect(page.getByText('Далее:',{exact:false})).toContainText('Test song two',{timeout:15000});
  await expect(page).toHaveURL(/#\/track\/102$/,{timeout:10000});
  await expect(page.getByRole('heading',{name:'Test song two',exact:true})).toBeVisible();
- expect(calls).toHaveLength(1);
- expect(calls[0].searchParams.get('trackId')).toBe('101');
+ const player=page.getByRole('region',{name:'Плеер караоке'});
+ await expect(player.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
+ await expect(player.locator('.karaoke-lyrics [aria-current="true"]')).toHaveText('Radio following 2',{timeout:7000});
+ expect(calls).toHaveLength(2);
+ expect(calls.map(x=>x.searchParams.get('trackId'))).toEqual(['101','101']);
+ expect(calls.map(x=>x.searchParams.get('cursor'))).toEqual([null,'page_2']);
  expect(api.enqueued).toBe(0);
  await page.getByRole('button',{name:'Назад',exact:true}).click();
  await expect(page).toHaveURL(/#\/home$/);

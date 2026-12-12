@@ -1,6 +1,7 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+"Не нашли новую песню в этой подборке. Нажмите «Далее», чтобы продолжить поиск.":["No new track in this batch. Tap Next to keep looking.","Kein neuer Song in dieser Auswahl. Tippe auf Weiter, um weiterzusuchen.","No hay una canción nueva en este grupo. Pulsa Siguiente para seguir buscando.","Δεν βρέθηκε νέο τραγούδι σε αυτή την ομάδα. Πατήστε Επόμενο για να συνεχίσετε την αναζήτηση."],
 "Что спеть дальше":["What to sing next","Was als Nächstes singen?","Qué cantar después","Τι να τραγουδήσετε μετά"],
 "Непрерывное караоке":["Continuous karaoke","Endlos-Karaoke","Karaoke continuo","Συνεχές καραόκε"],
 "Ищем следующее караоке…":["Finding the next karaoke track…","Nächster Karaokesong wird gesucht…","Buscando la siguiente canción…","Αναζήτηση του επόμενου τραγουδιού…"],

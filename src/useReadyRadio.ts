@@ -1,21 +1,22 @@
 import {useEffect,useRef,useState} from 'react';
-import {nextReadyTrack,radioExclusions,RADIO_DELAY_MS} from './readyRadio.mjs';
+import {nextReadyTrack,radioExclusions,RADIO_DELAY_MS,scanReadyRadio} from './readyRadio.mjs';
 import type {LiveTrack} from './catalog';
 
 type RadioOptions={
  trackId:string;
  enabled:boolean;
- read:(exclude:string[],signal:AbortSignal)=>Promise<LiveTrack[]>;
+ read:(exclude:string[],signal:AbortSignal,cursor:string|null)=>Promise<{items:LiveTrack[];nextCursor:string|null}>;
  visited:()=>Set<string>;
  canAdvance:()=>boolean;
  open:(track:LiveTrack)=>void;
 };
-type State={phase:'idle'|'loading'|'empty'|'offline'|'error'}|{phase:'next';track:LiveTrack};
+type State={phase:'idle'|'loading'|'empty'|'offline'|'error'|'limit'}|{phase:'next';track:LiveTrack};
 type Pending={controller:AbortController;timer?:number};
 
 export function useReadyRadio(options:RadioOptions|null){
  const latest=useRef(options);latest.current=options;
  const pending=useRef<Pending|null>(null);
+ const continuation=useRef<{cursor:string;seenCursors:Set<string>;exclude:string[]}|null>(null);
  const [state,setState]=useState<State>({phase:'idle'});
  function cancel(clear=true){
   const job=pending.current;pending.current=null;
@@ -25,6 +26,7 @@ export function useReadyRadio(options:RadioOptions|null){
  const key=options?.trackId;
  useEffect(()=>{
   if(!key)return;
+  continuation.current=null;
   const visibility=()=>{if(document.hidden)cancel()};
   const offline=()=>{const hadWork=!!pending.current;cancel(false);if(hadWork)setState({phase:'offline'})};
   const pagehide=()=>cancel();
@@ -57,11 +59,14 @@ export function useReadyRadio(options:RadioOptions|null){
   void (async()=>{
    try{
     const signal=AbortSignal.any([job.controller.signal,AbortSignal.timeout(8000)]);
-    const items=await initial.read(radioExclusions(initial.visited(),initial.trackId),signal);
+    const saved=continuation.current,exclude=saved?.exclude??radioExclusions(initial.visited(),initial.trackId);
+    const result=await scanReadyRadio({current:initial.trackId,visited:initial.visited(),signal,
+     startCursor:saved?.cursor??null,seen:saved?.seenCursors,load:(cursor:string|null)=>initial.read(exclude,signal,cursor)});
     const current=valid();
     if(!current){if(pending.current===job)cancel();return}
-    const track=nextReadyTrack(items,current.trackId,current.visited()) as LiveTrack|null;
-    if(!track){pending.current=null;setState({phase:'empty'});return}
+    const track=result.track as LiveTrack|null;
+    continuation.current=result.nextCursor?{cursor:result.nextCursor,seenCursors:result.seenCursors,exclude}:null;
+    if(!track){pending.current=null;setState({phase:result.nextCursor?'limit':'empty'});return}
     const move=()=>{
      const live=valid();
      if(!live||!nextReadyTrack([track],live.trackId,live.visited())){if(pending.current===job)cancel();return}

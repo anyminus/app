@@ -88,7 +88,10 @@ test('video recording recovers after initial audio start fails',async({page})=>{
 
 test('video recording survives timeline and ten-second jumps',async({page})=>{
  await page.addInitScript(()=>{const start=MediaRecorder.prototype.start,stop=MediaRecorder.prototype.stop;Reflect.set(window,'__videoStarts',0);Reflect.set(window,'__videoStops',0);MediaRecorder.prototype.start=function(...args:Parameters<MediaRecorder['start']>){if(this.stream.getVideoTracks().length)Reflect.set(window,'__videoStarts',Number(Reflect.get(window,'__videoStarts'))+1);return start.apply(this,args)};MediaRecorder.prototype.stop=function(){if(this.stream.getVideoTracks().length)Reflect.set(window,'__videoStops',Number(Reflect.get(window,'__videoStops'))+1);return stop.call(this)}});
+ await page.addInitScript(()=>localStorage.setItem('anyminus:karaoke-autoplay-v1','true'));
  await mockApi(page);
+ let recommendationReads=0;
+ await page.route(/\/v1\/karaoke\/recommendations(?:\?|$)/,r=>{recommendationReads++;return r.abort()});
  const pair='00000000-0000-4000-8000-000000000001',duration=30,bytes=duration*48000,wav=Buffer.alloc(44+bytes);
  wav.write('RIFF');wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(24000,24);wav.writeUInt32LE(48000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(bytes,40);
  for(let i=0;i<duration*24000;i++)wav.writeInt16LE(Math.round(8000*Math.sin(2*Math.PI*440*i/24000)),44+i*2);
@@ -102,6 +105,7 @@ test('video recording survives timeline and ten-second jumps',async({page})=>{
  await expect(page.getByLabel('Предпросмотр камеры')).toBeVisible();await seekTimeline(slider,5.2);await expect.poll(async()=>Math.abs(Number(await slider.inputValue())-5.2)).toBeLessThan(.8);
  await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect.poll(async()=>await rec.isVisible()?'recording':(await page.locator('.video-karaoke-error,.karaoke-error').allTextContents()).join(' | ')||'starting',{timeout:20000}).toBe('recording');
  await expect(rec).toHaveText(/^REC 0:0[0-4]$/);
+ await expect(page.getByRole('button',{name:'Далее',exact:true})).toHaveCount(0);
  await expect.poll(async()=>{const box=await rec.boundingBox();return box?Math.abs(box.x+box.width/2-195):100}).toBeLessThan(2);
  await expect.poll(async()=>{const box=await rec.boundingBox();return box?.y??100}).toBeLessThan(45);
  const elapsed=async()=>{const match=(await rec.innerText()).match(/(\d+):(\d{2})$/);return match?Number(match[1])*60+Number(match[2]):-1};
@@ -115,7 +119,7 @@ test('video recording survives timeline and ten-second jumps',async({page})=>{
  await seekTimeline(slider,5.5);await expect.poll(position).toBeGreaterThan(5);await expect(rec).toBeVisible();
  expect(await page.evaluate(()=>[Reflect.get(window,'__videoStarts'),Reflect.get(window,'__videoStops')])).toEqual([1,0]);
  await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
- await expect(rec).toHaveCount(0);expect(await page.evaluate(()=>[Reflect.get(window,'__videoStarts'),Reflect.get(window,'__videoStops')])).toEqual([1,1]);expect(media).toBe(2);
+ await expect(rec).toHaveCount(0);await expect(page.getByRole('button',{name:'Далее',exact:true})).toHaveCount(0);expect(recommendationReads).toBe(0);expect(await page.evaluate(()=>[Reflect.get(window,'__videoStarts'),Reflect.get(window,'__videoStops')])).toEqual([1,1]);expect(media).toBe(2);
  await expect(page.getByRole('button',{name:'Воспроизвести',exact:true})).toBeVisible();
 });
 

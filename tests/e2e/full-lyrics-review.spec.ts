@@ -2,7 +2,10 @@ import {test,expect} from '@playwright/test';
 import {mockApi,pair} from './fixture';
 const revision='22222222-2222-4222-8222-222222222222';
 for(const action of ['publish','rework'] as const)test('the standard private player can confirm an exact '+action+' decision',async({page})=>{
+ await page.addInitScript(()=>localStorage.setItem('anyminus:karaoke-autoplay-v1','true'));
  const demo=await mockApi(page,'accepted');
+ let recommendationReads=0;
+ await page.route(/\/v1\/karaoke\/recommendations(?:\?|$)/,r=>{recommendationReads++;return r.abort()});
  let decision:unknown,clip=0,done=false,prepared=action==='rework',prepareCalls=0;
  await page.route('**/v1/lyrics-review/**',async route=>{
   const request=route.request(),headers={'access-control-allow-origin':request.headers().origin||'http://127.0.0.1:4173','access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'GET,POST,OPTIONS'};
@@ -28,6 +31,9 @@ for(const action of ['publish','rework'] as const)test('the standard private pla
  await expect(player.getByText('Прежнее начало',{exact:true})).toBeVisible();
  expect(demo.media).toBe(2);expect(clip).toBe(0);
  await expect(player.getByRole('button',{name:'Поделиться песней'})).toHaveCount(0);
+ await expect(player.getByRole('button',{name:'Далее',exact:true})).toHaveCount(0);
+ await expect(player.getByRole('switch',{name:'Непрерывное караоке',exact:true})).toHaveCount(0);
+ expect(recommendationReads).toBe(0);
  await player.getByRole('button',{name:action==='publish'?'Опубликовать для всех':'Оставить на доработку'}).click();
  expect(decision).toBeUndefined();
  if(action==='publish'){

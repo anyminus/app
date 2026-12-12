@@ -1,3 +1,4 @@
+import {isRadioCursor} from './readyRadio.mjs';
 import {t as trUi} from './i18n.mjs';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {apiOrigin,createDemoApi,normalizeTracks,normalizeArtistCredits,normalizeJob,ApiError} from './api.mjs';
@@ -12,12 +13,12 @@ export const artistCoverFor=(id:string)=>artistArtworkUrl(origin,id);
 export const originalCoverFor=(id:string,artist=false)=>originalArtworkUrl(origin,id,artist);
 export type ArtistCredit={author_id:string;name:string};
 export type LiveTrack={readyObserved?:boolean;karaokeAvailable?:boolean;externalLyricsEligible?:boolean;qualityEditorRevisionId?:string;karaokeUnavailableReason?:'lyrics_generation_pending'|'lyrics_quality_review'|'lyrics_quality_blocked';providerLyricsFormat?:'TEXT'|'LRC'|'NONE';lyricsFormat?:'TEXT'|'LRC'|'NONE'|null;providerTrackId:string;title:string;artist:string;artistCredits?:ArtistCredit[];durationMs:number|null;pairOperationId:string|null;metadataUnavailable?:boolean;coverUrl?:string|null};
-export async function readReadyKaraokeRecommendations(trackId:string,exclude:string[],signal:AbortSignal,token?:string):Promise<LiveTrack[]>{
- const payload:unknown=await api.karaokeRecommendations(trackId,exclude,signal,token);
+export async function readReadyKaraokeRecommendations(trackId:string,exclude:string[],signal:AbortSignal,token?:string,cursor?:string|null):Promise<{items:LiveTrack[];nextCursor:string|null}>{
+ const payload:unknown=await api.karaokeRecommendations(trackId,exclude,signal,token,cursor);
  const response=payload&&typeof payload==='object'?payload as {schemaVersion?:unknown;nextCursor?:unknown;items?:unknown}:null;
- if(response?.schemaVersion!==1||response.nextCursor!==null||!Array.isArray(response.items)||response.items.length>20)throw Error('invalid ready recommendation response');
+ if(response?.schemaVersion!==1||(response.nextCursor!==null&&!isRadioCursor(response.nextCursor))||!Array.isArray(response.items)||response.items.length>20)throw Error('invalid ready recommendation response');
  const items=(response.items as unknown[]).filter((item):item is Record<string,unknown>=>!!item&&typeof item==='object'&&'karaokeAvailable' in item&&item.karaokeAvailable===true).map(item=>({...item,durationSeconds:typeof item.durationSeconds==='number'?item.durationSeconds:typeof item.durationMs==='number'?item.durationMs/1000:0}));
- return (normalizeTracks({items},true) as LiveTrack[]).filter(item=>item.pairOperationId);
+ return {items:(normalizeTracks({items},true) as LiveTrack[]).filter(item=>item.pairOperationId),nextCursor:typeof response.nextCursor==='string'?response.nextCursor:null};
 }
 export function isTrackId(id:unknown):id is string{return typeof id==='string'&&/^\d{1,20}$/.test(id)}
 export function useCatalog(query:string|null,artist:string|null=null,authorId?:string,onSearchRequest?:(query:string)=>void,getTelegramToken?:()=>string|null){
