@@ -5,11 +5,11 @@ const phases=['pilot','needs_source','processing','ready','rework','published'];
 const strictString=(v,n)=>typeof v==='string'&&v.trim().length>0&&v.length<=n;
 export function isReviewId(id){return typeof id==='string'&&(uuid.test(id)||/^pilot-\d{1,20}$/u.test(id))}
 /** @typedef {{id:string,trackId:string,title:string,artist:string,phase:string,favorite:boolean}} ReviewRow */
-/** @param {any} value @returns {{next:string|null,items:ReviewRow[]}} */
+/** @param {any} value @returns {{next:string|null,items:ReviewRow[],prepareAvailable?:boolean}} */
 export function reviewQueue(value){
  if(!value||!Array.isArray(value.items)||value.items.length>50||(value.next!==null&&!strictString(value.next,350)))throw Error('invalid review queue');
  const seen=new Set();
- return {next:value.next,items:value.items.map(x=>{
+ return {next:value.next,...(value.prepareAvailable===true?{prepareAvailable:true}:{}),items:value.items.map(x=>{
   if(!x||!isReviewId(x.id)||!track.test(x.trackId)||typeof x.trackId!=='string'||!strictString(x.title,400)||typeof x.artist!=='string'||x.artist.length>400||!phases.includes(x.phase)||seen.has(x.id)||typeof x.favorite!=='boolean'||(x.phase==='pilot')!==(x.id==='pilot-'+x.trackId))throw Error('invalid review queue row');
   seen.add(x.id);return {id:x.id,trackId:x.trackId,title:x.title,artist:x.artist,phase:x.phase,favorite:x.favorite};
  })};

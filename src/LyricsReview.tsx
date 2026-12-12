@@ -1,6 +1,9 @@
 import {readReviewWithReconnect,reviewFailure,type ReviewConnection} from './lyricsReviewConnection';
 import {useEffect,useRef,useState} from 'react';
-import {api} from './catalog';
+import {api,type LiveTrack} from './catalog';
+import {normalizeTracks} from './api.mjs';
+import {fullReviewDetail,fullReviewDecision,matchesFullReviewDecisionReceipt} from './fullLyricsReview.mjs';
+import {FullLyricsReviewPlayer} from './FullLyricsReviewPlayer';
 import {reviewDecision,reviewDetail,reviewQueue} from './lyrics-review.mjs';
 import {LyricsReviewView} from './interface-templates/default/LyricsReviewView';
 
@@ -9,6 +12,7 @@ export function LyricsReview({token,recheck}:{token:string;recheck:()=>void}){
  const [selected,setSelected]=useState<string|null>(null);
  const [detail,setDetail]=useState<ReturnType<typeof reviewDetail>|null>(null);
  const [audio,setAudio]=useState('');
+ const [full,setFull]=useState<{detail:ReturnType<typeof fullReviewDetail>;track:LiveTrack}|null>(null);
  const [status,setStatus]=useState<'loading'|'ready'|'error'|ReviewConnection>('loading');
  const [busy,setBusy]=useState(false),[retry,setRetry]=useState(0),[filter,setFilter]=useState<'all'|'favorites'>('all');
  const [error,setError]=useState(false),[notice,setNotice]=useState<'publish'|'rework'|null>(null);
@@ -16,14 +20,39 @@ export function LyricsReview({token,recheck}:{token:string;recheck:()=>void}){
  useEffect(()=>{
   setStatus('loading');setList(null);setSelected(null);setError(false);
   const c=new AbortController();
-  void readReviewWithReconnect(signal=>api.lyricsReviewQueue(filter,null,token,signal),c.signal,state=>{if(!c.signal.aborted)setStatus(state)}).then(value=>{if(c.signal.aborted)return;setList(reviewQueue(value));setStatus('ready')}).catch(e=>{if(!c.signal.aborted)setStatus(reviewFailure(e))});
+  const load=(signal:AbortSignal)=>api.lyricsReviewQueue(filter,null,token,signal);
+  const progress=(state:ReviewConnection)=>{if(!c.signal.aborted)setStatus(state)};
+  void readReviewWithReconnect(load,c.signal,progress).then(async value=>{
+   if(c.signal.aborted)return;
+   let queue=reviewQueue(value);
+   if(queue.prepareAvailable){
+    // User already opened the owner-only review. Admit only the server-pinned
+    // pair of private drafts, never trigger generation or publication here.
+    const receipt=await api.lyricsReviewPrepare(token,c.signal);
+    if(receipt?.prepared!==true||receipt.count!==2)throw Error('draft preparation unconfirmed');
+    if(c.signal.aborted)return;
+    queue=reviewQueue(await readReviewWithReconnect(load,c.signal,progress));
+    if(queue.prepareAvailable)throw Error('draft registration unavailable');
+   }
+   if(!c.signal.aborted){setList(queue);setStatus('ready')}
+  }).catch(e=>{if(!c.signal.aborted)setStatus(reviewFailure(e))});
   return()=>{c.abort();more.current?.abort();more.current=null;action.current?.abort();action.current=null};
  },[token,retry,filter]);
  useEffect(()=>{
-  setDetail(null);setAudio('');setError(false);
+  setDetail(null);setFull(null);setAudio('');setError(false);
   if(!selected)return;
   const c=new AbortController();let object='';
-  void api.lyricsReviewDetail(selected,token,c.signal).then(value=>{
+  const current=list?.items.find(row=>row.id===selected);
+  if(!current)return;
+  void api.lyricsReviewDetail(selected,token,c.signal).then(async value=>{
+   if(current.phase!=='pilot'){
+    const draft=fullReviewDetail(value,selected,current.trackId);
+    const raw=await api.catalogTrack(current.trackId,c.signal);
+    if(c.signal.aborted)return;
+    const track=(normalizeTracks(raw,true) as LiveTrack[]).find(x=>x.providerTrackId===draft.trackId&&x.pairOperationId===draft.pairId&&x.karaokeAvailable!==false&&x.lyricsFormat==='LRC');
+    if(!track)throw Error('review media not available');
+    setFull({detail:draft,track});return;
+   }
    const d=reviewDetail(value,selected);if(c.signal.aborted)return;
    setDetail(d);return api.lyricsReviewAudio(selected,token,c.signal)
   }).then(blob=>{if(!blob||c.signal.aborted)return;object=URL.createObjectURL(blob);setAudio(object)}).catch(()=>{if(!c.signal.aborted)setError(true)});
@@ -41,14 +70,17 @@ export function LyricsReview({token,recheck}:{token:string;recheck:()=>void}){
   }catch{if(!c.signal.aborted)setError(true)}finally{if(more.current===c)more.current=null}
  }
  async function decide(kind:'publish'|'rework',reason:string){
-  if(action.current||!audio)return;
+  if(action.current||(!audio&&full?.detail.id!==selected))return;
   const c=new AbortController();action.current=c;setBusy(true);setError(false);
   try{
-   const cmd=reviewDecision(detail,kind,reason);
+   const fullDetail=full?.detail.id===selected?full.detail:null;
+   const exact=fullDetail?fullReviewDecision(fullDetail,kind,reason):null;
+   const cmd=exact??reviewDecision(detail,kind,reason);
    const v=await api.lyricsReviewDecision(cmd,token,c.signal);
-   if(v?.accepted!==true)throw Error('unconfirmed decision');
+   if(exact?!matchesFullReviewDecisionReceipt(v,exact):v?.accepted!==true)throw Error('unconfirmed decision');
    if(!c.signal.aborted){setNotice(kind);setRetry(v=>v+1)}
   }catch{if(!c.signal.aborted)setError(true)}finally{if(action.current===c){setBusy(false);action.current=null}}
  }
+ if(full&&full.detail.id===selected)return <FullLyricsReviewPlayer key={full.detail.id+':'+full.detail.version} {...full} token={token} busy={busy} error={error} onBack={()=>setSelected(null)} onDecision={decide}/>;
  return <LyricsReviewView list={list} selected={selected} select={id=>{setNotice(null);setSelected(id)}} detail={detail?.id===selected?detail:null} audio={detail?.id===selected?audio:''} status={status} error={error} busy={busy} filter={filter} setFilter={v=>{setNotice(null);setFilter(v)}} reload={()=>{if(status==='session'||status==='denied')recheck();else setRetry(v=>v+1)}} next={next} decide={decide} notice={notice}/>;
 }
