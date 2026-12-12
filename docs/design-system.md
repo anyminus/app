@@ -1,3 +1,7 @@
+## Continuous karaoke controls — 2026-12-12 (0.9.3 candidate)
+
+The default player stage (also inherited by Tablet) adds a native labeled switch and shared secondary Next button to the existing end panel. The switch is initially off; the transport gains a labeled skip control only after opt-in. Pending title, unavailable/empty and offline messages use existing metadata typography and live status, not an overlay that hides the lyrics. Keep recording, export and private review out of this group. All text is localized. See `Player/Continuous Karaoke` stories for manual, queued, loading, empty and offline states. Scope: visual/controller integration and focused interaction tests; production and physical device acceptance not yet verified.
+
 ## Tablet artist portrait — 2026-12-12
 
 Owner requests a fully fitted artist portrait without changing the existing hero height. Within the selected Tablet template at its existing wide viewport breakpoint, use `object-fit: contain` and `object-position: right center` for the artist portrait only. Preserve the existing `clamp(220px,32vw,340px)` hero, image slot, decorative gradient, loading/fallback, default and narrow phone styles, and all shared catalog/media controllers. Source: https://developer.mozilla.org/en-US/docs/Web/CSS/object-fit and https://developer.mozilla.org/en-US/docs/Web/CSS/object-position. Regression: real loaded portrait at landscape and portrait tablet sizes, unchanged height and narrow/default cover fit. CI and physical-device verification remain separate.
