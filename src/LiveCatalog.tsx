@@ -245,7 +245,7 @@ function useLiveCatalogController({creationEnabled=true,creationUnavailable=fals
    lyricFrame.current=requestAnimationFrame(tick);
  }
  useLayoutEffect(()=>{if(playerReady&&autoScroll&&lyrics.length)centerLine(false);else stopLyricMotion()},[playerReady,focus,lyrics,autoScroll,font]);
- useEffect(()=>{if(playerReady&&autoScroll&&lyrics.length)centerLine(true);return stopLyricMotion},[active,inInterlude,introRemaining!==null,playerReady,autoScroll,lyrics.length]);
+ useEffect(()=>{if(playerReady&&autoScroll&&lyrics.length)centerLine(true);return stopLyricMotion},[active,inInterlude,playerReady,autoScroll,lyrics.length]);
  useEffect(()=>{
    const el=lyricRef.current;if(!playerReady||!autoScroll||!lyrics.length||!el)return;
    let width=el.clientWidth,height=el.clientHeight;

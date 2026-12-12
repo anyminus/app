@@ -161,13 +161,16 @@ export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement
    row(first+1,1,550,nextColor,.88),
    row(first+2,.75,550,nextColor,.68)
   ];
-  if(countdown!==null){const item=cached(layouts,JSON.stringify(['screen-countdown',countdown,width,currentPx]),()=>layout(ctx,String(countdown),width,Math.round(currentPx),750,template.fontFamily));visibleRows.unshift({i:-1,item,color:activeColor,alpha:1,space:1});}
+  // Lay out only lyrics. The intro cue is painted independently above the first row.
+  const countdownItem=reserveCountdown&&index<=0?cached(layouts,JSON.stringify(['screen-countdown',width,currentPx]),()=>layout(ctx,'5',width,Math.round(currentPx),750,template.fontFamily)):null;
   let cursor=bottom;
   const rows=visibleRows.filter(row=>row.item.rows.length).reverse().map(row=>{const height=row.item.rows.length*row.item.size*lineSpacing;cursor-=height*row.space;const positioned={...row,y:cursor};cursor-=compactGap*row.space;return positioned;}).reverse();
-  const top=Math.max(headerEnd,(rows[0]?.y??bottom)-compactGap),shadeStart=Math.max(0,top-margin);
+  const firstY=rows[0]?.y??bottom,countdownY=firstY-(countdownItem?countdownItem.size*lineSpacing+compactGap:0);
+  const top=Math.max(headerEnd,countdownY-compactGap),shadeStart=Math.max(0,top-margin);
   const shade=ctx.createLinearGradient(0,shadeStart,0,bottom+margin);shade.addColorStop(0,'rgba(0,0,0,0)');shade.addColorStop(.35,'rgba(0,0,0,.32)');shade.addColorStop(1,'rgba(0,0,0,.6)');ctx.fillStyle=shade;ctx.fillRect(0,shadeStart,w,Math.max(0,h-shadeStart));
   ctx.save();ctx.beginPath();ctx.rect(0,headerEnd,w,Math.max(0,bottom-headerEnd+1));ctx.clip();ctx.textAlign=template.lyrics.align;ctx.textBaseline='top';ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=Math.max(2,unit*.008);
-  for(const row of rows){if(row.alpha<=0)continue;ctx.globalAlpha=row.alpha;ctx.font=font(row.item.weight,row.item.size);ctx.fillStyle=row.color;let y=row.y;for(const text of row.item.rows){if(row.i===-1)paintCountdown(text,row.item.size,y,row.alpha);else ctx.fillText(text,x(template.lyrics.align),y,width);y+=row.item.size*lineSpacing;}}
+  if(countdown!==null&&countdownItem){ctx.font=font(countdownItem.weight,countdownItem.size);ctx.fillStyle=activeColor;paintCountdown(String(countdown),countdownItem.size,countdownY,1);}
+  for(const row of rows){if(row.alpha<=0)continue;ctx.globalAlpha=row.alpha;ctx.font=font(row.item.weight,row.item.size);ctx.fillStyle=row.color;let y=row.y;for(const text of row.item.rows){ctx.fillText(text,x(template.lyrics.align),y,width);y+=row.item.size*lineSpacing;}}
   ctx.restore();return true;
  }
  const height=(item:ReturnType<typeof layout>)=>item.rows.length*item.size*1.24;
@@ -177,7 +180,8 @@ export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement
  const pairStep=(a:ReturnType<typeof layout>,b:ReturnType<typeof layout>)=>Math.max(nominalStep*template.lyrics.spacingScale,minimumStep(a,b));
  const first=Math.max(0,index);
  const currentLine=line(first,activeSize,750),nextLine=line(first+1,nextSize,550);
- const countdownLine=countdown===null?null:cached(layouts,JSON.stringify(['video-intro-countdown',countdown,width,activeSize,template.fontFamily]),()=>layout(ctx,String(countdown),width,activeSize,750,template.fontFamily));
+ // Reserve identical clipping/shade geometry during the intro and first active lyric.
+ const countdownLine=index<=0&&hasIntroCountdown(firstStart,rate)?cached(layouts,JSON.stringify(['video-intro-countdown',width,activeSize,template.fontFamily]),()=>layout(ctx,'5',width,activeSize,750,template.fontFamily)):null;
  const previousLine=line(index-1,activeSize,750),previousNext=line(index,nextSize,550);
  const step=pairStep(currentLine,nextLine),oldStep=pairStep(previousLine,previousNext);
  const nextCenter=bottom-nextSize*1.24,activeCenter=nextCenter-step;
@@ -205,7 +209,7 @@ export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement
   paint(incoming,blendColor(template.lyrics.nextColor,template.lyrics.currentColor,progress),center,lerp(template.lyrics.nextOpacity,1,progress));
   paint(nextLine,template.lyrics.nextColor,nextEnteringCenter,template.lyrics.nextOpacity*progress);
  }else{
-  if(countdownLine){ctx.font=font(countdownLine.weight,countdownLine.size);ctx.fillStyle=template.lyrics.currentColor;const fade=Math.min(1,Math.max(0,(countdownCenter-clipTop)/(activeSize*1.24)),Math.max(0,(clipBottom-countdownCenter)/(nextSize*1.24)));paintCountdown(countdownLine.rows[0],countdownLine.size,countdownCenter-height(countdownLine)/2,fade);}
+  if(countdown!==null&&countdownLine){ctx.font=font(countdownLine.weight,countdownLine.size);ctx.fillStyle=template.lyrics.currentColor;const fade=Math.min(1,Math.max(0,(countdownCenter-clipTop)/(activeSize*1.24)),Math.max(0,(clipBottom-countdownCenter)/(nextSize*1.24)));paintCountdown(String(countdown),countdownLine.size,countdownCenter-height(countdownLine)/2,fade);}
   paint(currentLine,index<0?template.lyrics.nextColor:template.lyrics.currentColor,activeCenter,1);
   paint(nextLine,template.lyrics.nextColor,nextCenter,template.lyrics.nextOpacity);
  }
