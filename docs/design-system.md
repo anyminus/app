@@ -1,3 +1,7 @@
+## Tablet artist portrait — 2026-12-12
+
+Owner requests a fully fitted artist portrait without changing the existing hero height. Within the selected Tablet template at its existing wide viewport breakpoint, use `object-fit: contain` and `object-position: right center` for the artist portrait only. Preserve the existing `clamp(220px,32vw,340px)` hero, image slot, decorative gradient, loading/fallback, default and narrow phone styles, and all shared catalog/media controllers. Source: https://developer.mozilla.org/en-US/docs/Web/CSS/object-fit and https://developer.mozilla.org/en-US/docs/Web/CSS/object-position. Regression: real loaded portrait at landscape and portrait tablet sizes, unchanged height and narrow/default cover fit. CI and physical-device verification remain separate.
+
 ## Karaoke review connection states (2026-12-11)
 
 The closed review reports pending checks, slow requests, interruptions and authentication failures separately. The existing foreground recovery loop wakes on online, focus and Telegram resume; browser connectivity alone never grants access. Only the access and queue reads are retried automatically, not playback or decisions. A verified authorization result is held only in memory for the active session; protected data is still guarded by the server. No network telemetry is sent.
