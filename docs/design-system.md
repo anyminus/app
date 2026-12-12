@@ -1,3 +1,7 @@
+## Video Canvas — no background dimming (owner decision 2026-12-12)
+
+Scoped Cloudflare promotion of [main fix e8605ec](https://github.com/anyminus/app/commit/e8605ec0acc6448404e8e7b36a7d6ce07a85cc0d), verified on GitHub Pages by [run 48959906417](https://github.com/anyminus/app/actions/runs/48959906417). Remove all four background gradients from live and captured Canvas, including absent/disabled lyrics; preserve glyph-only shadows and add local shadows for title, artist and watermark. No change to existing Cloudflare countdown geometry, camera crop, recording, controls, audio or sharing. Remove unused shade opacity from template. Existing fullscreen, timed capture/seek and branding E2E cases assert zero gradient fills. No semantic release; Cloudflare candidate CI and live acceptance separate.
+
 ## Karaoke review connection states (2026-12-11)
 
 The closed review reports pending checks, slow requests, interruptions and authentication failures separately. The existing foreground recovery loop wakes on online, focus and Telegram resume; browser connectivity alone never grants access. Only the access and queue reads are retried automatically, not playback or decisions. A verified authorization result is held only in memory for the active session; protected data is still guarded by the server. No network telemetry is sent.

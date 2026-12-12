@@ -1,3 +1,7 @@
+## Video Canvas — no background dimming (owner decision 2026-12-12)
+
+Scoped Cloudflare promotion of [main fix e8605ec](https://github.com/anyminus/app/commit/e8605ec0acc6448404e8e7b36a7d6ce07a85cc0d), verified on GitHub Pages by [run 48959906417](https://github.com/anyminus/app/actions/runs/48959906417). Remove all four background gradients from live and captured Canvas, including absent/disabled lyrics; preserve glyph-only shadows and add local shadows for title, artist and watermark. No change to existing Cloudflare countdown geometry, camera crop, recording, controls, audio or sharing. Remove unused shade opacity from template. Existing fullscreen, timed capture/seek and branding E2E cases assert zero gradient fills. No semantic release; Cloudflare candidate CI and live acceptance separate.
+
 ## Karaoke review layout (2026-12-11)
 
 Closed karaoke review: avoid track title/metadata collisions in narrow Telegram windows. Acceptance: two filters on one row, readable title/status and a separate tap target at 320, 453 and 900 px; preserve the owner-only pilot and timing comparison.

@@ -92,7 +92,7 @@ export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement
  function singleLine(text:string,size:number,weight:number,color:string,align:CanvasTextAlign,y:number){
   ctx.font=font(weight,size);ctx.textAlign=align;ctx.textBaseline='top';ctx.fillStyle=color;
   const value=cached(labels,JSON.stringify([text,width,ctx.font]),()=>{let value=text.trim().replace(/\s+/gu,' ');if(ctx.measureText(value).width>width){const chars=Array.from(value);while(chars.length&&ctx.measureText(chars.join('')+'…').width>width)chars.pop();value=chars.join('')+'…';}return value;});
-  if(value)ctx.fillText(value,x(align),y,width);
+  if(value){ctx.save();try{ctx.shadowColor='rgba(0,0,0,.85)';ctx.shadowBlur=Math.max(2,unit*.006);ctx.fillText(value,x(align),y,width);}finally{ctx.restore();}}
  }
  const titleSize=Math.max(1,Math.round(unit*template.header.titleSize)),artistSize=Math.max(1,Math.round(unit*template.header.artistSize)),markSize=Math.max(1,Math.round(unit*template.watermark.size));
  function paintWatermark(y:number){
@@ -105,6 +105,7 @@ export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement
    const textW=Math.min(ctx.measureText(mark.text).width,Math.max(1,width-logoW-logoGap)),groupW=logoW+logoGap+textW;
    const left=mark.align==='right'?w-margin-groupW:mark.align==='center'?(w-groupW)/2:margin;
    ctx.drawImage(watermarkLogo,left,y+(markSize-logoH)/2,logoW,logoH);
+   ctx.shadowColor='rgba(0,0,0,.85)';ctx.shadowBlur=Math.max(2,unit*.006);
    ctx.fillText(mark.text,left+logoW+logoGap,y,textW);
   }finally{ctx.restore();}
  }
@@ -112,7 +113,6 @@ export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement
  const headerTop=Math.max(margin,h*template.header.safeTop,margin+topLogoSize+gap);
  const headerEnd=display?Math.max(margin,display.top*h/display.height):headerTop+titleSize*1.25+artistSize*1.25+gap+margin;
  if(!display){
- const headerShade=ctx.createLinearGradient(0,0,0,headerEnd+margin);headerShade.addColorStop(0,'rgba(0,0,0,'+template.header.shadeOpacity+')');headerShade.addColorStop(Math.min(.8,headerTop/(headerEnd+margin)),'rgba(0,0,0,'+template.header.shadeOpacity+')');headerShade.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=headerShade;ctx.fillRect(0,0,w,headerEnd+margin);
  if(watermarkLogo?.naturalWidth&&watermarkLogo.naturalHeight){const ratio=watermarkLogo.naturalWidth/watermarkLogo.naturalHeight,logoW=topLogoSize*Math.min(1,ratio),logoH=topLogoSize/Math.max(1,ratio);ctx.drawImage(watermarkLogo,margin,margin,logoW,logoH);}
  singleLine(metadata.title,titleSize,750,template.header.titleColor,template.header.align,headerTop);
  singleLine(metadata.artist,artistSize,500,template.header.artistColor,template.header.align,headerTop+titleSize*1.25+gap/2);
@@ -120,9 +120,8 @@ export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement
  }
  const markY=display?h-Math.max(0,display.bottom)*h/display.height-margin:h-margin-markSize*1.2,bottom=display?markY-gap:Math.min(markY-gap,h*(1-template.lyrics.safeBottom));
  if(display&&(!showLyrics||bottom<headerEnd+gap))return true;
- // Branding is independent of lyrics. With no timed rows, shade only the
- // watermark area instead of dimming the lower half of the camera image.
- if(!showLyrics){const shade=ctx.createLinearGradient(0,Math.max(0,markY-margin*2),0,h);shade.addColorStop(0,'rgba(0,0,0,0)');shade.addColorStop(1,'rgba(0,0,0,.55)');ctx.fillStyle=shade;ctx.fillRect(0,Math.max(0,markY-margin*2),w,h);paintWatermark(markY);return true;}
+ // Branding remains independent of lyrics; never dim the camera image.
+ if(!showLyrics){paintWatermark(markY);return true;}
  const activeSize=Math.max(1,Math.round(unit*template.lyrics.currentSize)),nextSize=Math.max(1,Math.round(unit*template.lyrics.nextSize));
  const lerp=(a:number,b:number,t:number)=>a+(b-a)*t;
  const line=(i:number,size:number,weight:number)=>{
@@ -164,8 +163,6 @@ export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement
   if(countdown!==null){const item=cached(layouts,JSON.stringify(['screen-countdown',countdown,width,currentPx]),()=>layout(ctx,String(countdown),width,Math.round(currentPx),750,template.fontFamily));visibleRows.unshift({i:-1,item,color:activeColor,alpha:1,space:1});}
   let cursor=bottom;
   const rows=visibleRows.filter(row=>row.item.rows.length).reverse().map(row=>{const height=row.item.rows.length*row.item.size*lineSpacing;cursor-=height*row.space;const positioned={...row,y:cursor};cursor-=compactGap*row.space;return positioned;}).reverse();
-  const top=Math.max(headerEnd,(rows[0]?.y??bottom)-compactGap),shadeStart=Math.max(0,top-margin);
-  const shade=ctx.createLinearGradient(0,shadeStart,0,bottom+margin);shade.addColorStop(0,'rgba(0,0,0,0)');shade.addColorStop(.35,'rgba(0,0,0,.32)');shade.addColorStop(1,'rgba(0,0,0,.6)');ctx.fillStyle=shade;ctx.fillRect(0,shadeStart,w,Math.max(0,h-shadeStart));
   ctx.save();ctx.beginPath();ctx.rect(0,headerEnd,w,Math.max(0,bottom-headerEnd+1));ctx.clip();ctx.textAlign=template.lyrics.align;ctx.textBaseline='top';ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=Math.max(2,unit*.008);
   for(const row of rows){if(row.alpha<=0)continue;ctx.globalAlpha=row.alpha;ctx.font=font(row.item.weight,row.item.size);ctx.fillStyle=row.color;let y=row.y;for(const text of row.item.rows){if(row.i===-1)paintCountdown(text,row.item.size,y,row.alpha);else ctx.fillText(text,x(template.lyrics.align),y,width);y+=row.item.size*lineSpacing;}}
   ctx.restore();return true;
@@ -184,9 +181,6 @@ export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement
  const countdownCenter=countdownLine?activeCenter-minimumStep(countdownLine,currentLine):activeCenter;
  const clipTop=Math.max(headerEnd,Math.min(countdownCenter-activeSize*1.24-gap,nextCenter-Math.max(step,progress<1?oldStep:step)-activeSize*1.24-gap));
  const clipBottom=Math.min(markY-gap,bottom+gap);
- const shadeStart=Math.max(0,clipTop-margin*2);
- const shade=ctx.createLinearGradient(0,shadeStart,0,h);shade.addColorStop(0,'rgba(0,0,0,0)');shade.addColorStop(.4,'rgba(0,0,0,.65)');shade.addColorStop(1,'rgba(0,0,0,'+template.lyrics.shadeOpacity+')');
- ctx.fillStyle=shade;ctx.fillRect(0,shadeStart,w,h);
  ctx.save();ctx.beginPath();ctx.rect(0,clipTop,w,Math.max(0,clipBottom-clipTop));ctx.clip();
  ctx.textAlign=template.lyrics.align;ctx.textBaseline='top';ctx.shadowColor='rgba(0,0,0,.7)';ctx.shadowBlur=Math.max(1,unit*.004);
  function paint(item:ReturnType<typeof layout>,color:string,center:number,alpha:number){
