@@ -111,6 +111,7 @@ export function createDemoApi(origin,fetcher=fetch){
  lyricsReviewQueue:(scope,cursor,token,signal)=>call('/v1/lyrics-review/queue',{query:{scope,cursor},token,signal}),
  lyricsReviewDetail:(id,token,signal)=>call('/v1/lyrics-review/detail',{query:{id},token,signal}),
  lyricsReviewAudio:(id,token,signal)=>call('/v1/lyrics-review/audio',{query:{id},token,signal,responseType:'audio'}),
+ lyricsReviewPrepare:(token,signal)=>call('/v1/lyrics-review/prepare',{method:'POST',token,signal}),
  lyricsReviewDecision:(body,token,signal)=>call('/v1/lyrics-review/decision',{method:'POST',body,token,signal}),
  lyricsQualityEditor:(revision,token,signal)=>call('/demo/lyrics-quality/editor',{query:{revision},token,signal}),
  lyricsQualityEditorAudio:(revision,role,token,signal)=>call('/demo/lyrics-quality/editor-media',{query:{revision,role},token,signal,responseType:'audio'}),

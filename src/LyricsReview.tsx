@@ -20,7 +20,22 @@ export function LyricsReview({token,recheck}:{token:string;recheck:()=>void}){
  useEffect(()=>{
   setStatus('loading');setList(null);setSelected(null);setError(false);
   const c=new AbortController();
-  void readReviewWithReconnect(signal=>api.lyricsReviewQueue(filter,null,token,signal),c.signal,state=>{if(!c.signal.aborted)setStatus(state)}).then(value=>{if(c.signal.aborted)return;setList(reviewQueue(value));setStatus('ready')}).catch(e=>{if(!c.signal.aborted)setStatus(reviewFailure(e))});
+  const load=(signal:AbortSignal)=>api.lyricsReviewQueue(filter,null,token,signal);
+  const progress=(state:ReviewConnection)=>{if(!c.signal.aborted)setStatus(state)};
+  void readReviewWithReconnect(load,c.signal,progress).then(async value=>{
+   if(c.signal.aborted)return;
+   let queue=reviewQueue(value);
+   if(queue.prepareAvailable){
+    // User already opened the owner-only review. Admit only the server-pinned
+    // pair of private drafts, never trigger generation or publication here.
+    const receipt=await api.lyricsReviewPrepare(token,c.signal);
+    if(receipt?.prepared!==true||receipt.count!==2)throw Error('draft preparation unconfirmed');
+    if(c.signal.aborted)return;
+    queue=reviewQueue(await readReviewWithReconnect(load,c.signal,progress));
+    if(queue.prepareAvailable)throw Error('draft registration unavailable');
+   }
+   if(!c.signal.aborted){setList(queue);setStatus('ready')}
+  }).catch(e=>{if(!c.signal.aborted)setStatus(reviewFailure(e))});
   return()=>{c.abort();more.current?.abort();more.current=null;action.current?.abort();action.current=null};
  },[token,retry,filter]);
  useEffect(()=>{
