@@ -1,0 +1,91 @@
+name: AnyMinus video lab / Reaching Out
+on:
+  push:
+    branches: [video]
+    paths: ['.github/workflows/video-stock-music.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  soundtrack:
+    if: github.ref == 'refs/heads/video'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: anyminus-video-final
+          run-id: 48902340977
+          github-token: ${{ github.token }}
+          path: source
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Obtain selected track via official catalog download
+        run: |
+          npm install --no-audit --no-fund playwright@1.58.2
+          npx playwright install --with-deps chromium
+          mkdir -p work output
+          cat > work/fetch.cjs <<'JS'
+          const {chromium}=require('playwright');
+          const fs=require('node:fs');
+          (async()=>{
+            const browser=await chromium.launch({headless:true});
+            try{
+              const context=await browser.newContext({acceptDownloads:true});
+              const page=await context.newPage();
+              const source='https://mixkit.co/free-stock-music/indie-pop/';
+              await page.goto(source,{waitUntil:'domcontentloaded',timeout:45000});
+              const title=page.getByRole('heading',{name:'Reaching Out',exact:true});
+              await title.waitFor({timeout:20000});
+              const card=title.locator('xpath=ancestor::*[.//button[contains(normalize-space(.),"Download Free Music")] or .//a[contains(normalize-space(.),"Download Free Music")]][1]');
+              if(!(await card.innerText()).includes('Michael Ramir C.'))throw Error('Author mismatch');
+              const button=card.getByRole('button',{name:'Download Free Music',exact:true}).or(card.getByRole('link',{name:'Download Free Music',exact:true}));
+              console.log('Selected exact title and author; download control count:',await button.count());
+              const downloadPromise=page.waitForEvent('download',{timeout:45000});
+              await button.click({timeout:15000});
+              const download=await downloadPromise;
+              const url=new URL(download.url());
+              console.log('Official download URL:',url.href,'Filename:',download.suggestedFilename());
+              if(!/(^|\.)mixkit\.co$|(^|\.)envatousercontent\.com$/.test(url.hostname))throw Error('Unexpected download host');
+              await download.saveAs('work/reaching-out.mp3');
+              fs.writeFileSync('work/source.json',JSON.stringify({title:'Reaching Out',author:'Michael Ramir C.',catalog:source,license:'https://mixkit.co/license/',downloadUrl:url.href,filename:download.suggestedFilename(),retrievedAt:new Date().toISOString()},null,2));
+            }finally{await browser.close()}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+          node work/fetch.cjs
+      - name: Replace audio without changing any video frames
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+          ffprobe -v error -show_format -show_streams -of json work/reaching-out.mp3 > work/music-probe.json
+          python - <<'PY'
+          import json
+          p=json.load(open('work/music-probe.json'))
+          assert 100 <= float(p['format']['duration']) <= 108, p
+          assert any(s['codec_type']=='audio' for s in p['streams'])
+          PY
+          test -f source/video/out/anyminus.mp4
+          ffmpeg -hide_banner -y -i source/video/out/anyminus.mp4 -i work/reaching-out.mp3 -map 0:v:0 -map 1:a:0 -c:v copy -af "afade=t=in:st=0:d=0.15,afade=t=out:st=43.5:d=1.5" -c:a aac -b:a 256k -ar 48000 -t 45 -movflags +faststart output/AnyMinus-Reaching-Out.mp4
+          ffprobe -v error -show_format -show_streams -of json output/AnyMinus-Reaching-Out.mp4 > output/ffprobe.json
+          python - <<'PY'
+          import json
+          p=json.load(open('output/ffprobe.json'))
+          v=next(s for s in p['streams'] if s['codec_type']=='video')
+          assert (v['width'],v['height'],v['avg_frame_rate'],v['nb_frames'])==(1920,1080,'60/1','2700'), v
+          assert abs(float(p['format']['duration'])-45)<.05
+          assert any(s['codec_type']=='audio' for s in p['streams'])
+          PY
+          ffmpeg -v error -threads 2 -i output/AnyMinus-Reaching-Out.mp4 -f null -
+          ffmpeg -v error -i source/video/out/anyminus.mp4 -map 0:v:0 -c copy -f hash -hash sha256 work/video-before.sha256
+          ffmpeg -v error -i output/AnyMinus-Reaching-Out.mp4 -map 0:v:0 -c copy -f hash -hash sha256 work/video-after.sha256
+          cmp work/video-before.sha256 work/video-after.sha256
+          cp work/video-before.sha256 output/video.sha256
+          cp work/source.json output/music-source.json
+          sha256sum work/reaching-out.mp3 | cut -d' ' -f1 > output/music-original.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anyminus-reaching-out-final
+          path: output/
+          if-no-files-found: error
+          retention-days: 7
