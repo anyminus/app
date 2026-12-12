@@ -1,4 +1,4 @@
-import json, os, re, subprocess, tempfile, urllib.request, urllib.parse
+import json, os, re, subprocess, tempfile, urllib.request, urllib.parse, sys
 from pathlib import Path
 from bs4 import BeautifulSoup
 from PIL import Image, ImageDraw
@@ -27,6 +27,10 @@ posts=[
 (450,'Rich Text Editor','jul','Rich Text Editor'),
 (448,'AI Admins for Groups','jun','Guardian Bots for Group Chats')]
 blogs={'aug':'https://telegram.org/blog/welcome-messages-buttons-TG-13','jul':'https://telegram.org/blog/communities-editor-invisible-messages','jun':'https://telegram.org/blog/watch-apps-and-more'}
+single='--only-444' in sys.argv
+if single:
+    posts=[(444,'Expanded Emoji and Sticker Search','may','Expanded Emoji and Sticker Search')]
+    blogs={'may':'https://telegram.org/blog/ai-bot-revolution-11-new-features'}
 blogmedia={}
 for key,url in blogs.items():
     try:
@@ -75,7 +79,7 @@ for ident,label,blog,heading in posts:
     report.append(record); print(json.dumps(record),flush=True)
     (OUT/'report.json').write_text(json.dumps(report,indent=2))
 # If a post had no accessible moving image, inspect the next confirmed channel clips as additional references.
-for ident,label in [(447,'Rich Text Formatting for Bots'),(446,'Watch Apps'),(443,'Expanded Emoji and Sticker Search')]:
+for ident,label in ([] if single else [(447,'Rich Text Formatting for Bots'),(446,'Watch Apps'),(444,'Expanded Emoji and Sticker Search'),(443,'Custom AI Styles')]):
     if len([r for r in report if 'sheet' in r])>=10: break
     url=f'https://t.me/telegram/{ident}?embed=1&mode=tme'; record={'post':ident,'title':label,'post_url':f'https://t.me/telegram/{ident}','additional':True}
     try:
