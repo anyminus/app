@@ -1,6 +1,14 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+"Не нашли новую песню в этой подборке. Нажмите «Далее», чтобы продолжить поиск.":["No new track in this batch. Tap Next to keep looking.","Kein neuer Song in dieser Auswahl. Tippe auf Weiter, um weiterzusuchen.","No hay una canción nueva en este grupo. Pulsa Siguiente para seguir buscando.","Δεν βρέθηκε νέο τραγούδι σε αυτή την ομάδα. Πατήστε Επόμενο για να συνεχίσετε την αναζήτηση."],
+"Что спеть дальше":["What to sing next","Was als Nächstes singen?","Qué cantar después","Τι να τραγουδήσετε μετά"],
+"Непрерывное караоке":["Continuous karaoke","Endlos-Karaoke","Karaoke continuo","Συνεχές καραόκε"],
+"Ищем следующее караоке…":["Finding the next karaoke track…","Nächster Karaokesong wird gesucht…","Buscando la siguiente canción…","Αναζήτηση του επόμενου τραγουδιού…"],
+"Больше готовых рекомендаций нет":["No more ready karaoke recommendations","Keine weiteren verfügbaren Karaoke-Empfehlungen","No hay más recomendaciones listas","Δεν υπάρχουν άλλες διαθέσιμες προτάσεις"],
+"Нет соединения. Нажмите «Далее», когда сеть вернётся.":["You're offline. Tap Next when you're back online.","Offline. Tippe auf Weiter, sobald du wieder online bist.","Sin conexión. Pulsa Siguiente cuando vuelva la red.","Εκτός σύνδεσης. Πατήστε Επόμενο όταν επανέλθει το δίκτυο."],
+"Не удалось загрузить рекомендации. Нажмите «Далее» ещё раз.":["Couldn't load recommendations. Tap Next to retry.","Empfehlungen konnten nicht geladen werden. Tippe erneut auf Weiter.","No se pudieron cargar las recomendaciones. Pulsa Siguiente para reintentar.","Δεν ήταν δυνατή η φόρτωση προτάσεων. Πατήστε ξανά Επόμενο."],
+"Отменить автопереход":["Cancel autoplay","Autoplay abbrechen","Cancelar reproducción automática","Ακύρωση αυτόματης μετάβασης"],
 "Шаблоны интерфейса":["Interface templates","Oberflächenvorlagen","Plantillas de interfaz","Πρότυπα διεπαφής"],
 "Добавляет затухающие повторы голоса.":["Adds fading repeats of your voice.","Fügt abklingende Wiederholungen deiner Stimme hinzu.","Añade repeticiones de tu voz que se atenúan.","Προσθέτει επαναλήψεις της φωνής που σβήνουν."],
 "Добавляет ощущение пространства, как при пении в зале.":["Adds a sense of space, like singing in a hall.","Erzeugt Raumklang, als würdest du in einem Saal singen.","Añade sensación de espacio, como cantar en una sala.","Προσθέτει αίσθηση χώρου, σαν να τραγουδάς σε αίθουσα."],

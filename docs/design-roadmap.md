@@ -1,3 +1,7 @@
+## Continuous karaoke — owner request 2026-12-12 (0.9.3 candidate)
+
+The end-of-song screen adds a compact “What to sing next” group with a device-local opt-in switch and manual Next. An enabled ordinary player may skip the current song via Next in the transport. Natural completion briefly previews the ranked next title and allows cancelling before opening it. Existing replay/share/artist routes remain. The ready-catalog-only route and mobile autoplay fallback are described in [architecture](architecture.md#continuous-karaoke-from-the-ready-catalog). Test natural end vs pause and seek, route-chain Back, loaded/empty/error/offline states, and no generation. When the current page only contains earlier songs, follow the server continuation rather than stopping immediately. Chromium checks the next song has started and its active timed lyric advances before testing Back. Explicitly separate candidate CI from Telegram iOS/Android acceptance; no formal version increment or production claim.
+
 ## Karaoke review layout (2026-12-11)
 
 Closed karaoke review: avoid track title/metadata collisions in narrow Telegram windows. Acceptance: two filters on one row, readable title/status and a separate tap target at 320, 453 and 900 px; preserve the owner-only pilot and timing comparison.
