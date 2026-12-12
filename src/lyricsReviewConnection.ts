@@ -29,7 +29,7 @@ export function readReviewWithReconnect<T>(read:(signal:AbortSignal)=>Promise<T>
   timeoutError:()=>new ApiError(408),
   offlineError:()=>new ApiError(0),
   onSlow:()=>report('slow'),
-  onWaiting:()=>report(navigator.onLine===false?'offline':'unreachable'),
+  onWaiting:e=>report((e instanceof ApiError&&e.networkState==='offline')||(!(e instanceof ApiError)||e.networkState==='unknown')&&navigator.onLine===false?'offline':'unreachable'),
  });
 }
 

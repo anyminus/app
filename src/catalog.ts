@@ -1,7 +1,7 @@
 import {isRadioCursor} from './readyRadio.mjs';
 import {t as trUi} from './i18n.mjs';
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {apiOrigin,createDemoApi,normalizeTracks,normalizeArtistCredits,normalizeJob,ApiError} from './api.mjs';
+import {apiOrigin,createDemoApi,normalizeTracks,normalizeArtistCredits,normalizeJob,ApiError,diagnoseNetworkFailure} from './api.mjs';
 import {trackArtworkUrl,artistArtworkUrl,originalArtworkUrl} from './artwork.mjs';
 import {matchesArtist} from './model.mjs';
 import {fetchWithHomeStartup,homeStartupSeed} from './homeStartup.mjs';
@@ -41,7 +41,7 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
   let next:string|null=null;const seen=new Set<string>(),ids=new Set<string>();
   do{
    if(signal.aborted)throw signal.reason;
-   const page=await api.catalog(next,signal);
+   const page=await boundedRead(local=>api.catalog(next,local),signal,12000,'/demo/catalog',true);
    if(signal.aborted)throw signal.reason;
    const matches=(normalizeTracks(page,true) as LiveTrack[]).filter(t=>{
     if(!t.pairOperationId||ids.has(t.providerTrackId)||!(authorId&&t.artistCredits?.length?t.artistCredits.some(a=>a.author_id===authorId):matchesArtist(t.artist,artist)))return false;
@@ -52,7 +52,7 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
     const credits=new Map<string,ArtistCredit[]>();
     for(let i=0;i<missing.length;i+=20){
      const batch=missing.slice(i,i+20).map(t=>t.providerTrackId);
-     const payload=await api.trackArtists(batch,signal);
+     const payload=await boundedRead(local=>api.trackArtists(batch,local),signal,12000,'/demo/track-artists',true);
      if(signal.aborted)throw signal.reason;
      for(const row of Array.isArray(payload?.items)?payload.items:[])if(batch.includes(row?.providerTrackId))credits.set(row.providerTrackId,normalizeArtistCredits(row.artistCredits));
     }
@@ -89,8 +89,8 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
      signal:c.signal,retryable:e=>transient(e)||(e instanceof ApiError&&e.status===429)||e instanceof TypeError,
      timeoutError:()=>new ApiError(408,0,'/demo/catalog'),offlineError:()=>new ApiError(0,0,'/demo/catalog'),
      onSlow:()=>report('Загрузка занимает больше времени. Проверяем соединение…'),
-     onWaiting:()=>report(navigator.onLine===false?'Похоже, интернет недоступен. Продолжаем попытки…':'Не удалось загрузить каталог. Продолжаем попытки…')
-    }):await api.search(query,c.signal,getTelegramToken?.()??undefined);
+     onWaiting:e=>report((e instanceof ApiError&&e.networkState==='offline')||(!(e instanceof ApiError)||e.networkState==='unknown')&&navigator.onLine===false?'Похоже, интернет недоступен. Продолжаем попытки…':'Не удалось загрузить каталог. Продолжаем попытки…')
+    }):await boundedRead(local=>api.search(query,local,getTelegramToken?.()??undefined),c.signal,12000,'/demo/search',true);
     if(c.signal.aborted)return;
     setError('');
     const tracks=normalizeTracks(r,query===null,true) as LiveTrack[];
@@ -109,7 +109,7 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
   moreBusy.current=true;setPaging(true);const seed=homeSeed.current;const c=new AbortController();ctrl.current=c;
   if(!background){setLoading(true);setError('')}
   try{
-   const r=await boundedRead(local=>api.catalog(cursor,local,seed,homePageSize),c.signal,12000,'/demo/catalog');
+   const r=await boundedRead(local=>api.catalog(cursor,local,seed,homePageSize),c.signal,12000,'/demo/catalog',true);
    if(c.signal.aborted)return;
    const prior=homeSnapshot.current;
    if(!prior||prior.seed!==seed)return;
@@ -141,12 +141,13 @@ function transient(e:unknown){return e instanceof ApiError&&(e.status===0||e.sta
 function delay(ms:number,signal:AbortSignal){return new Promise<void>((resolve,reject)=>{if(signal.aborted){reject(signal.reason);return}const abort=()=>{clearTimeout(timer);reject(signal.reason)};const timer=window.setTimeout(()=>{signal.removeEventListener('abort',abort);resolve()},ms);signal.addEventListener('abort',abort,{once:true})})}
 async function retryRead<T>(read:()=>Promise<T>,signal:AbortSignal):Promise<T>{try{return await read()}catch(e){if(signal.aborted||!transient(e))throw e;await delay(700,signal);return read()}}
 // A stalled provider metadata response must not consume the entire song-page deadline.
-async function boundedRead<T>(read:(signal:AbortSignal)=>Promise<T>,parent:AbortSignal,ms:number,path='/demo/track-metadata'):Promise<T>{
+async function boundedRead<T>(read:(signal:AbortSignal)=>Promise<T>,parent:AbortSignal,ms:number,path='/demo/track-metadata',diagnoseTimeout=false):Promise<T>{
  const child=new AbortController();
  const abort=()=>child.abort(parent.reason);
  parent.addEventListener('abort',abort,{once:true});if(parent.aborted)abort();
- const timer=window.setTimeout(()=>child.abort(new ApiError(408,0,path)),ms);
- try{return await read(child.signal)}catch(e){if(parent.aborted)throw parent.reason;if(child.signal.aborted)throw child.signal.reason;throw e}
+ const deadline=new ApiError(408,0,path);let timedOut=false;
+ const timer=window.setTimeout(()=>{timedOut=true;child.abort(deadline)},ms);
+ try{return await read(child.signal)}catch(e){if(parent.aborted)throw parent.reason;if(timedOut&&diagnoseTimeout){const network=await diagnoseNetworkFailure(path,parent);if(network.networkState==='offline')throw network;throw deadline}if(child.signal.aborted)throw child.signal.reason;throw e}
  finally{clearTimeout(timer);parent.removeEventListener('abort',abort)}
 }
 // Cold direct links use one exact ready-catalog lookup; no page traversal.

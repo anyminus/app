@@ -6,6 +6,8 @@
 
 ## Unreleased
 
+- Distinguish suspected offline/VPN failures from API reachability errors; retain retry and bounded catalog reads without changing the release version.
+
 - Fit the full artist portrait inside the existing Tablet artist header without changing its height or the phone layout.
 
 - Recover the closed karaoke review after an interrupted request, distinguish slow and offline reads from authorization failures, and retry safely in the foreground.
