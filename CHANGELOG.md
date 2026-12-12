@@ -6,6 +6,8 @@
 
 ## Unreleased
 
+- Fit the full artist portrait inside the existing Tablet artist header without changing its height or the phone layout.
+
 - Recover the closed karaoke review after an interrupted request, distinguish slow and offline reads from authorization failures, and retry safely in the foreground.
 
 - Keep song titles and status clear of the Listen button in narrow owner review windows; place the filters side by side.
