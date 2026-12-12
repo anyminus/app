@@ -1,0 +1,51 @@
+name: AnyMinus storyboards / authentic UI captures
+on:
+  push:
+    branches: [video]
+    paths: ['storyboards/**', '.github/workflows/storyboard-captures.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  capture:
+    if: github.ref == 'refs/heads/video'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      APP_SOURCE_SHA: dc63056fff482e3bf5c6a360fe8351f6a17ccb7c
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: motion
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: dc63056fff482e3bf5c6a360fe8351f6a17ccb7c
+          path: app
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare isolated capture harness
+        run: |
+          mkdir -p app/storyboards
+          cp motion/storyboards/*.ts app/storyboards/
+          cp motion/video/performer.js app/storyboards/
+          test "$(git -C app rev-parse HEAD)" = "$APP_SOURCE_SHA"
+      - name: Build current source once
+        working-directory: app
+        run: |
+          npm install --prefer-offline --no-audit --no-fund
+          npm run build
+      - name: Capture actual screens (no video rendering)
+        working-directory: app
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test --config storyboards/playwright.config.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: anyminus-storyboard-captures
+          path: app/feature-captures/
+          if-no-files-found: warn
+          retention-days: 7
