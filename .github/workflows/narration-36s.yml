@@ -1,4 +1,4 @@
-name: Narration for 36s film
+name: Narration for sauna film
 on:
   push:
     branches: ['media/narration-36s-dec13']
@@ -17,7 +17,7 @@ jobs:
           import os, json, urllib.request, urllib.error, base64, hashlib, sys
           key=os.environ['TTS_KEY'].strip()
           if not key: sys.exit('Missing TTS configuration')
-          script=["Как работает самогонный аппарат? Проследим путь одной капли.","В перегонном кубе нагревается брага. При кипении в пар переходят и вода, и спирт.","Спирт испаряется легче, поэтому его доля в паре выше, чем в браге.","По трубке пар попадает в змеевик. Снаружи его охлаждает вода. Пар отдаёт тепло и превращается в жидкость.","Капли стекают в приёмник. Получается дистиллят. В нём больше спирта, чем в исходной смеси."]
+          script=["Почему в русской бане становится жарче, стоит плеснуть воды на камни?","Заглянем внутрь печи. Через поддувало воздух проходит под колосниковую решётку. Кислород поддерживает горение дров.","Горячие газы легче наружного воздуха и поднимаются по дымоходу. Так возникает тяга, которая втягивает в топку свежий воздух.","От стенок топки нагреваются камни. Они запасают тепло и отдают его, даже когда огонь погас.","У печи воздух нагревается и поднимается. Остывая, он опускается к полу и возвращается к печи.","А теперь поддадим пару. На горячих камнях вода быстро испаряется. Когда пар конденсируется на коже, он отдаёт ей тепло. Вот откуда эта волна жара!"]
           payload=dict(text=' '.join(script),model_id='eleven_multilingual_v2',voice_settings=dict(stability=0.56,similarity_boost=0.76))
           url='https://api.elevenlabs.io/v1/text-to-speech/JBFqnCBsd6RMkjVDRZzb/with-timestamps?output_format=mp3_44100_128'
           req=urllib.request.Request(url,data=json.dumps(payload).encode(),headers={'xi-api-key':key,'Content-Type':'application/json'})
