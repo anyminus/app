@@ -49,3 +49,12 @@ test('artist keeps already loaded songs when the next ready-catalog page loses t
  failed=false;await page.getByRole('button',{name:'Повторить запрос',exact:true}).click();
  await expect(page.getByRole('button',{name:'Test song two',exact:true})).toBeVisible();
 });
+
+test('search labels catalog-only fallback',async({page})=>{
+ await mockApi(page);
+ await page.route(/\/demo\/search\?/,route=>route.request().method()==='OPTIONS'?route.fallback():route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{catalogOnly:true,items:[{providerTrackId:'101',title:'Test song one',artist:'Test artist',durationMs:8000,karaokeStatus:{state:'ready',pairOperationId:'00000000-0000-4000-8000-000000000001'}}],artists:[],nextCursor:null}}));
+ await page.goto('/#/search');
+ await page.getByRole('textbox',{name:'Поиск песни'}).fill('Test');
+ await expect(page.getByText('Показаны только готовые караоке',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Test song one',exact:true})).toBeVisible();
+});

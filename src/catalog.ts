@@ -24,6 +24,7 @@ export function isTrackId(id:unknown):id is string{return typeof id==='string'&&
 export function useCatalog(query:string|null,artist:string|null=null,authorId?:string,onSearchRequest?:(query:string)=>void,getTelegramToken?:()=>string|null){
  const [items,setItems]=useState<LiveTrack[]>([]),[cursor,setCursor]=useState<string|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(query===null&&artist===null),[retry,setRetry]=useState(0);
  const [artists,setArtists]=useState<ArtistCredit[]>([]);
+ const [catalogOnly,setCatalogOnly]=useState(false);
  const [paging,setPaging]=useState(false);
  const ctrl=useRef<AbortController|null>(null);
  // The server hashes this seed against every ready track before pagination.
@@ -41,7 +42,7 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
   let next:string|null=null;const seen=new Set<string>(),ids=new Set<string>();
   do{
    if(signal.aborted)throw signal.reason;
-   const page=await boundedRead(local=>api.catalog(next,local),signal,12000,'/demo/catalog',true);
+   const page=await boundedRead(local=>api.catalog(next,local,undefined,100,artist??undefined),signal,12000,'/demo/catalog',true);
    if(signal.aborted)throw signal.reason;
    const matches=(normalizeTracks(page,true) as LiveTrack[]).filter(t=>{
     if(!t.pairOperationId||ids.has(t.providerTrackId)||!(authorId&&t.artistCredits?.length?t.artistCredits.some(a=>a.author_id===authorId):matchesArtist(t.artist,artist)))return false;
@@ -67,7 +68,7 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
  }
  useEffect(()=>{
   const c=new AbortController();ctrl.current=c;moreBusy.current=false;setPaging(false);
-  seenHomeCursors.current.clear();setArtists([]);setError('');
+  seenHomeCursors.current.clear();setArtists([]);setCatalogOnly(false);setError('');
   const home=query===null&&artist===null;
   const cached=home?homeSnapshot.current:null;
   if(cached&&Date.now()-cached.loadedAt<60000){
@@ -93,7 +94,8 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
     }):await boundedRead(local=>api.search(query,local,getTelegramToken?.()??undefined),c.signal,12000,'/demo/search',true);
     if(c.signal.aborted)return;
     setError('');
-    const tracks=normalizeTracks(r,query===null,true) as LiveTrack[];
+    setCatalogOnly(query!==null&&r.catalogOnly===true);
+   const tracks=normalizeTracks(r,query===null,true) as LiveTrack[];
     const next=home&&isTrackId(r.nextCursor)?r.nextCursor:null;
     if(home&&seed)homeSnapshot.current={seed,items:tracks,cursor:next,seen:[],loadedAt:Date.now(),pages:1,prefetchStopped:false};
     setItems(tracks);if(query!==null)setArtists(normalizeArtistCredits(r.artists));setCursor(next);
@@ -135,7 +137,7 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
   return()=>{cancel();document.removeEventListener('visibilitychange',schedule)};
  },[query,artist,cursor,loading,error,loadMore]);
  const warmup=!!(query===null&&artist===null&&cursor&&homeSnapshot.current&&homeSnapshot.current.pages<3&&!homeSnapshot.current.prefetchStopped);
- return {items,artists,cursor,error,loading,paging,warmup,retry:()=>{if(query===null&&artist===null){if(cursor&&homeSnapshot.current){void more();return}homeSnapshot.current=null}setRetry(v=>v+1)},more};
+ return {items,artists,catalogOnly,cursor,error,loading,paging,warmup,retry:()=>{if(query===null&&artist===null){if(cursor&&homeSnapshot.current){void more();return}homeSnapshot.current=null}setRetry(v=>v+1)},more};
 }
 function transient(e:unknown){return e instanceof ApiError&&(e.status===0||e.status===408||[500,502,503,504].includes(e.status))}
 function delay(ms:number,signal:AbortSignal){return new Promise<void>((resolve,reject)=>{if(signal.aborted){reject(signal.reason);return}const abort=()=>{clearTimeout(timer);reject(signal.reason)};const timer=window.setTimeout(()=>{signal.removeEventListener('abort',abort);resolve()},ms);signal.addEventListener('abort',abort,{once:true})})}

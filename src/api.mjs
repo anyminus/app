@@ -90,8 +90,8 @@ export function createDemoApi(origin,fetcher=fetch){
  artistPopular:(name,signal,artistId=undefined,cursor=undefined)=>{const text=name.trim();if(!text||text.length>200)throw Error(trUi('Некорректное имя артиста'));if((artistId!==undefined&&!/^\d{1,20}$/.test(artistId))||(cursor!==undefined&&(!/^(20|40|60|80)$/.test(cursor)||!artistId)))throw Error(trUi('Некорректная страница артиста'));return call('/demo/artists/popular',{query:artistId===undefined?{name:text}:{artistId,cursor},signal})},
  /** @param {string[]} ids @param {AbortSignal} [signal] */
  trackArtists:(ids,signal)=>{if(!ids.length||ids.length>20||ids.some(id=>!/^\d{1,20}$/.test(id)))throw Error(trUi('Некорректные ID песен'));return call('/demo/track-artists',{query:{ids:ids.join(',')},signal})},
- /** @param {string|null} cursor @param {AbortSignal} [signal] @param {string} [seed] */
- catalog:(cursor,signal,seed=undefined,limit=100)=>call('/demo/catalog',{query:{limit,cursor,seed},signal}),
+ /** @param {string|null} cursor @param {AbortSignal} [signal] @param {string} [seed] @param {number} [limit] @param {string} [artist] */
+ catalog:(cursor,signal,seed=undefined,limit=100,artist=undefined)=>call('/demo/catalog',{query:{limit,cursor,seed,artist},signal}),
  /**
   * @param {string} trackId
   * @param {string[]} exclude

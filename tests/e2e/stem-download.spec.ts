@@ -164,3 +164,19 @@ test('v1 compressed stems migrate in place, survive age and avoid new media GETs
  await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:20000});expect(api.media).toBe(2);
  await page.getByRole('button',{name:'Назад',exact:true}).click();await page.goto('/#/settings');await page.locator('[data-settings-group="storage"]>summary').click();await expect(page.getByRole('region',{name:'Кеш аудиодорожек'})).toContainText('Сохранено дорожек: 2 / 2');
 });
+
+test('no audio Blob assembly when the cache budget is zero',async({page})=>{
+ await mockApi(page);
+ await page.goto('/');
+ await page.evaluate(()=>{
+  Object.defineProperty(navigator.storage,'estimate',{configurable:true,value:async()=>({quota:100000000,usage:95000000})});
+  Reflect.set(window,'__cacheBlobs',0);
+  window.Blob=new Proxy(window.Blob,{construct(target,args){
+   if(args[0]?.[0] instanceof Uint8Array&&!args[1])Reflect.set(window,'__cacheBlobs',Reflect.get(window,'__cacheBlobs')+1);
+   return Reflect.construct(target,args);
+  }});
+ });
+ await page.getByRole('button',{name:'Test song one',exact:true}).click();
+ await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:15000});
+ expect(await page.evaluate(()=>Reflect.get(window,'__cacheBlobs'))).toBe(0);
+});

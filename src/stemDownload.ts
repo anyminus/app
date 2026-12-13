@@ -35,7 +35,7 @@ export class StemDownload {
  private checkpoint(s:Stem,url:string,force=false){
   if(!s.received||(!force&&s.saved>0&&s.received-s.saved<CHECKPOINT_BYTES&&Date.now()-s.savedAt<CHECKPOINT_MS))return s.write;
   const parts=s.parts.slice(),total=s.total,done=s.done;s.saved=s.received;s.savedAt=Date.now();
-  s.pending={parts,total,done};if(!s.writing){s.writing=true;s.write=(async()=>{try{while(s.pending){const next=s.pending;s.pending=undefined;const saved=await writeStem(url,next.parts,next.total,next.done);if(!saved){s.saved=0;s.savedAt=0}}}catch{}finally{s.writing=false}})()}return s.write;
+  s.pending={parts,total,done};if(!s.writing){s.writing=true;s.write=(async()=>{try{while(s.pending){const next=s.pending;s.pending=undefined;await writeStem(url,next.parts,next.total,next.done);}}catch{}finally{s.writing=false}})()}return s.write;
  }
  private async restore(signal:AbortSignal){if(this.restored)return;await Promise.all(this.stems.map(async(s,i)=>{if(s.received)return;try{const entry=await readStem(this.urls[i]);if(!entry||signal.aborted)return;const bytes=new Uint8Array(await entry.data.arrayBuffer());if(signal.aborted||bytes.byteLength!==entry.data.size)return;s.parts=[bytes];s.received=bytes.byteLength;s.total=entry.total;s.done=entry.done;s.cached=s.received;s.saved=s.received;s.savedAt=Date.now();s.phase=s.done?'done':'loading'}catch{}}));check(signal);this.restored=true;}
  snapshot(phase?:DownloadPhase):DownloadProgress{
