@@ -1,4 +1,4 @@
-import {readFileSync} from 'node:fs';
+import {readFileSync,appendFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
@@ -8,6 +8,47 @@ export function entryAssets(html){
  const assets=[...html.matchAll(/(?:src|href)=["'](\.\/assets\/[a-zA-Z0-9_.-]+\.(?:js|css))["']/g)].map(x=>x[1]);
  if(!assets.some(x=>x.endsWith('.js'))||!assets.some(x=>x.endsWith('.css')))throw Error('Missing compiled JS/CSS');
  return [...new Set(assets)];
+}
+// Read-only live verification, separate from the existing GitHub artifact comparison.
+const cloudflareBase=new URL('https://anyminus.pages.dev/');
+const shaPattern=/^[a-f0-9]{40}$/;
+const versionPattern=/^\d+\.\d+\.\d+(?:\+[1-9]\d*\.[1-9]\d*)?$/;
+export async function fetchPublishedFile(site,path,nonce,fetcher=fetch){
+ const siteBase=site==='github-pages'?base:site==='cloudflare-pages'?cloudflareBase:null;
+ if(!siteBase||!(/^(?:version\.json|index\.html|\.\/assets\/[A-Za-z0-9_.-]+\.(?:js|css))$/.test(path)))throw Error('Invalid production verification path');
+ // Cloudflare Pages canonicalizes .html URLs; request the root entry directly.
+ const url=new URL(site==='cloudflare-pages'&&path==='index.html'?'./':path,siteBase);
+ if(url.origin!==siteBase.origin||!url.pathname.startsWith(siteBase.pathname))throw Error('Invalid production verification URL');
+ url.searchParams.set('_build',nonce);
+ const response=await fetcher(url,{cache:'no-store',headers:{'Cache-Control':'no-cache'},signal:AbortSignal.timeout(10000),redirect:'error'});
+ if(response.status!==200)throw Error(path+' HTTP '+response.status);
+ const type=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
+ const allowed=path.endsWith('.json')?['application/json']:path.endsWith('.html')?['text/html']:path.endsWith('.css')?['text/css']:['application/javascript','text/javascript','application/x-javascript'];
+ if(!allowed.includes(type))throw Error('Unexpected media type: '+path);
+ const bytes=Buffer.from(await response.arrayBuffer());
+ if(!bytes.length)throw Error('Empty production response: '+path);
+ if(path.startsWith('./assets/')&&/^\s*(?:<!doctype\s+html|<html\b)/i.test(bytes.toString('utf8',0,256)))throw Error('HTML fallback for compiled asset: '+path);
+ return bytes;
+}
+export async function verifyCloudflare(remote,expectedSha,sourceVersion){
+ if(!shaPattern.test(expectedSha)||!/^\d+\.\d+\.\d+$/.test(sourceVersion))throw Error('Invalid expected Cloudflare build identity');
+ const manifest=await remote('version.json');
+ let actual;try{actual=JSON.parse(manifest.toString())}catch{throw Error('Invalid Cloudflare version manifest JSON')}
+ if(actual?.schemaVersion!==1||actual.channel!=='production'||actual.originBuild!==expectedSha||typeof actual.version!=='string'||!versionPattern.test(actual.version)||actual.version.split('+')[0]!==sourceVersion)
+  throw Error('Expected Cloudflare SHA '+expectedSha+'; observed '+(typeof actual?.originBuild==='string'&&shaPattern.test(actual.originBuild)?actual.originBuild:'unverified'));
+ const html=await remote('index.html');
+ const assets=await Promise.all(entryAssets(html.toString()).map(async path=>({path,sha256:digest(await remote(path))})));
+ const finalManifest=await remote('version.json'),finalHtml=await remote('index.html');
+ if(digest(manifest)!==digest(finalManifest)||digest(html)!==digest(finalHtml))throw Error('Cloudflare publication changed during verification');
+ return {site:'cloudflare-pages',sha:expectedSha,version:actual.version,mode:'origin-build-and-live-assets',manifestSha256:digest(manifest),htmlSha256:digest(html),assets};
+}
+export function writeProductionReceipt(receipt,env=process.env){
+ if(!shaPattern.test(receipt.sha)||typeof receipt.version!=='string'||!versionPattern.test(receipt.version))throw Error('Invalid production receipt identity');
+ const result={...receipt,verifiedAt:new Date().toISOString()};
+ const line='PRODUCTION_VERIFY '+JSON.stringify(result);
+ console.log(line);
+ if(env.GITHUB_STEP_SUMMARY)appendFileSync(env.GITHUB_STEP_SUMMARY,'### Production verification\n\n'+'Source SHA: '+result.sha+'\n\nVersion: '+result.version+'\n\nSite: '+result.site+'\n\nMethod: '+result.mode+'\n\nVerified at: '+result.verifiedAt+'\n\n');
+ return result;
 }
 export async function verifyProduction(local,remote,run,attempt){
  const expected=JSON.parse(local('version.json').toString());
@@ -91,18 +132,34 @@ export async function announcePublishedBuild(version,token,fetcher=fetch){
  if(result?.published!==true||result.version!==version)throw Error('Release socket did not acknowledge verified build');
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+ if(process.argv[2]==='--cloudflare'){
+  if(process.env.GITHUB_REF!=='refs/heads/cloudflare-pages')throw Error('Cloudflare production verification requires the production branch');
+  const expectedSha=process.env.GITHUB_SHA;
+  const sourceVersion=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')).version;
+  if(!shaPattern.test(expectedSha)||!/^\d+\.\d+\.\d+$/.test(sourceVersion))throw Error('Invalid expected Cloudflare build identity');
+  for(let i=0;i<24;i++){
+   try{
+    const nonce=expectedSha+'-'+process.env.GITHUB_RUN_ID+'-'+process.env.GITHUB_RUN_ATTEMPT+'-'+i+'-'+Date.now();
+    const remote=path=>fetchPublishedFile('cloudflare-pages',path,nonce);
+    const receipt=await verifyCloudflare(remote,expectedSha,sourceVersion);
+    writeProductionReceipt(receipt);break;
+   }catch(error){
+    // Avoid logging arbitrary remote HTML or JSON bodies.
+    const message=error instanceof Error?error.message:'';
+    const safe=/^(?:Expected Cloudflare SHA [a-f0-9]{40}; observed (?:[a-f0-9]{40}|unverified)|Invalid Cloudflare version manifest JSON|Cloudflare publication changed during verification|Missing compiled JS\/CSS|(?:version\.json|index\.html|\.\/assets\/[A-Za-z0-9_.-]+\.(?:js|css)) HTTP \d{3}|(?:Unexpected media type|Empty production response|HTML fallback for compiled asset): (?:version\.json|index\.html|\.\/assets\/[A-Za-z0-9_.-]+\.(?:js|css)))$/.test(message)?message:'Request or verification failed';
+    console.warn('Cloudflare verification attempt '+(i+1)+': '+safe);
+    if(i===23)throw Error('Cloudflare production SHA and entry assets not confirmed');
+    await new Promise(resolve=>setTimeout(resolve,15000));
+   }
+  }
+ }else{
  const dir=resolve(process.argv[2]||'smoke-candidate');
  const local=path=>readFileSync(resolve(dir,path));
  const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
- async function remote(path){
-  const u=new URL(path,base);u.searchParams.set('_build',process.env.GITHUB_RUN_NUMBER+'-'+process.env.GITHUB_RUN_ATTEMPT);
-  if(u.origin!==base.origin||!u.pathname.startsWith(base.pathname))throw Error('Invalid smoke URL');
-  const response=await fetch(u,{cache:'no-store',signal:AbortSignal.timeout(10000),redirect:'error'});
-  if(!response.ok)throw Error(u.pathname+' HTTP '+response.status);
-  return Buffer.from(await response.arrayBuffer());
- }
+ const remote=path=>fetchPublishedFile('github-pages',path,process.env.GITHUB_RUN_NUMBER+'-'+process.env.GITHUB_RUN_ATTEMPT);
  let version;
  for(let i=0;i<6;i++){try{version=await verifyProduction(local,remote,process.env.GITHUB_RUN_NUMBER,process.env.GITHUB_RUN_ATTEMPT);console.log('Verified exact live build and entry bytes: '+version);break}catch(error){console.warn(String(error));if(i===5)throw error;await delay(5000)}}
+ writeProductionReceipt({site:'github-pages',sha:process.env.GITHUB_SHA,version,mode:'artifact-byte-parity'});
  if(process.env.APP_UPDATE_PUBLISH_ENABLED==='true'){
   if(!version)throw Error('Cannot announce an unverified Pages build');
   const opened=await observePublishedBuild(version);
@@ -119,5 +176,6 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
    await reconnected.wait();
    console.log('Reconnected WebSocket replayed live build '+version);
   }finally{reconnected.close()}
+ }
  }
 }

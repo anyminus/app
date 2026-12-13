@@ -1,0 +1,26 @@
+name: Cloudflare Production Verify
+on:
+  push:
+    branches: [cloudflare-pages]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cloudflare-production-verify-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  cloudflare-smoke:
+    name: Cloudflare production smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Require production branch
+        run: test "$GITHUB_REF" = refs/heads/cloudflare-pages
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify published SHA and compiled entry assets
+        run: node scripts/pages-smoke.mjs --cloudflare
