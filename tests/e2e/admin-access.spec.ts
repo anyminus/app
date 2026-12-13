@@ -97,7 +97,9 @@ for(const admin of [false,true]){
    await expect(page.locator('.app')).toHaveAttribute('data-interface-template','liquid');
    await expect(page.locator('head style[data-interface-style="liquid"]')).toHaveCount(1);
    await expect(page.locator('head style[data-interface-style="tablet"]')).toHaveCount(0);
-   await expect(page.locator('.ds-profile-summary[data-glass-host]')).toBeVisible();
+   await expect(page.locator('.ds-profile-summary')).toBeVisible();
+   await expect(page.locator('.ds-profile-summary[data-glass-host]')).toHaveCount(0);
+   await expect(page.locator('.app .icon-button[data-glass-host]')).toHaveCount(0);
    expect(await liquidRoot.evaluate(el=>el.isConnected&&el===document.querySelector('.app'))).toBe(true);
    expect(await page.evaluate(()=>localStorage.getItem('anyminus:interface-template-v1'))).toBe('liquid');
    await page.reload();
@@ -240,4 +242,51 @@ for(const mode of ['unavailable','software'] as const)test('Liquid keeps native 
  await host.getByRole('button',{name:'default',exact:true}).click();
  await expect(page.locator('.app')).toHaveAttribute('data-interface-template','default');
  await expect(page.locator('.app [data-glass-host]')).toHaveCount(0);
+});
+
+test('Liquid uses one quiet card material and no glass on compact actions',async({page})=>{
+ await mockApi(page,'accepted');
+ await page.route('**/v1/recording-story/access',async route=>{
+  const req=route.request(),headers={'Access-Control-Allow-Origin':req.headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'content-type, authorization','Access-Control-Allow-Methods':'GET, OPTIONS'};
+  if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
+  await route.fulfill({json:{admin:true},headers});
+ });
+ await page.addInitScript(()=>localStorage.setItem('anyminus:interface-template-v1','liquid'));
+ await page.setViewportSize({width:390,height:844});
+ await page.goto('/#/profile');
+ const host=page.locator('.app[data-interface-template="liquid"]');
+ await expect(host).toBeVisible();
+ const summary=host.locator('.ds-profile-summary'),progress=host.locator('.ds-practice');
+ await expect(progress).toBeVisible();
+ const material=await summary.evaluate(el=>{const s=getComputedStyle(el);return [s.backgroundColor,s.borderTopColor,s.borderTopWidth,s.borderTopLeftRadius,s.boxShadow]});
+ const consistent=async(selector:string)=>{
+  const el=host.locator(selector).first();
+  await expect(el).toBeVisible();
+  await expect(el).not.toHaveAttribute('data-glass-host',/.*/);
+  expect(await el.evaluate(node=>{const s=getComputedStyle(node);return [s.backgroundColor,s.borderTopColor,s.borderTopWidth,s.borderTopLeftRadius,s.boxShadow]})).toEqual(material);
+ };
+ await consistent('.ds-practice');
+ await expect(host.locator('.icon-button[data-glass-host]')).toHaveCount(0);
+ await host.getByRole('button',{name:'Настройки',exact:true}).click();
+ await consistent('.ds-settings-surface');
+ await consistent('.ds-storage-disclosure');
+ await host.getByRole('navigation').getByRole('button',{name:'Главная',exact:true}).click();
+ await expect(host.getByRole('button',{name:'Test song one',exact:true})).toBeVisible();
+ await consistent('.ds-track-row');
+ await host.getByRole('button',{name:'Поделиться Test song one',exact:true}).click();
+ const sheet=host.getByRole('dialog',{name:'Поделиться песней',exact:true});
+ await expect(sheet).toBeVisible();
+ await expect(sheet).not.toHaveAttribute('data-glass-host',/.*/);
+ await consistent('.song-spotlight');
+ await sheet.getByRole('button',{name:'Закрыть',exact:true}).click();
+ await expect(sheet).toHaveCount(0);
+ await page.route(/^https:\/\/[^/]+\/demo\/artists\/popular(?:\?|$)/,r=>r.fulfill({json:{artistId:'42',name:'Test',items:[{providerTrackId:'102',title:'Plain preview',artist:'Test',durationMs:8000,providerLyricsFormat:'TEXT'}],nextCursor:null},headers:{'Access-Control-Allow-Origin':'*'}}));
+ await page.route(/^https:\/\/[^/]+\/demo\/karaoke\/status(?:\?|$)/,r=>r.fulfill({json:{state:'none'},headers:{'Access-Control-Allow-Origin':'*'}}));
+ await page.goto('/#/artist/Test?author_id=42');
+ await host.getByRole('button',{name:'Популярные песни'}).click();
+ const action=host.locator('.track-row').filter({hasText:'Plain preview'}).getByRole('button',{name:'Создать караоке',exact:true});
+ await expect(action).toBeVisible();
+ await expect(action).toHaveCSS('box-shadow','none');
+ await expect(action).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+ await expect(host.locator('.icon-button[data-glass-host],.track-queue-action[data-glass-host]')).toHaveCount(0);
 });
