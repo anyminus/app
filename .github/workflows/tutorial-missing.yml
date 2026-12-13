@@ -27,7 +27,15 @@ jobs:
           cp video/performer.js tutorial-series/
           npm install --prefer-offline --no-audit --no-fund
           npx playwright install --with-deps chromium
-          npx playwright test --config tutorial-series/playwright.config.ts --grep '01 real search|14 playlist|15 favorite' || true
+          npx playwright test --config tutorial-series/playwright.config.ts --grep '01 real search|14 playlist|15 favorite'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: anyminus-missing-real-captures
+          path: series-raw/
+          if-no-files-found: warn
+          retention-days: 7
+          compression-level: 0
       - name: Prepare tools
         run: |
           sudo apt-get update -qq
@@ -37,6 +45,13 @@ jobs:
         env:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
         run: python tutorial-series/voice-missing.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: anyminus-missing-real-voice
+          path: series-voice/
+          if-no-files-found: warn
+          retention-days: 7
       - name: Render only missing episodes
         run: |
           python tutorial-series/render.py 0

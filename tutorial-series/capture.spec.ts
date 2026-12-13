@@ -77,7 +77,7 @@ async function capture(p:Page,id:string,name:string,category:string,body:(step:(
   });
   await session.send('Page.stopScreencast');frames.sort((a,b)=>a.t-b.t);
   expect(frames.length).toBeGreaterThan(cues.length*2);
-  writeFileSync(dir+'/timeline.json',JSON.stringify({id:id.replace('live-',''),name,category,source,revision:process.env.APP_SOURCE_SHA,track:chosen.get(p)??null,frames,cues},null,2));
+  writeFileSync(dir+'/timeline.json',JSON.stringify({id:id.replace('live-',''),name,category,source,revision:null,captureUrl:app,captureHarnessRevision:process.env.GITHUB_SHA??null,track:chosen.get(p)??null,frames,cues},null,2));
  }finally{await session.send('Page.stopScreencast').catch(()=>{});await session.detach().catch(()=>{})}
 }
 async function playback(p:Page,kind:number){

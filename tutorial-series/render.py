@@ -140,7 +140,7 @@ def render(e):
         print('PASS speech',id,c['voice_start'],c['voice_end'],c['encoded_speech_correlation'],flush=True)
     run(['ffmpeg','-v','error','-threads','2','-i',str(output),'-f','null','-'])
     run(['ffmpeg','-v','error','-y','-ss',str(min(2.5,duration/2)),'-i',str(output),'-frames:v','1','-vf','scale=540:960',str(d/'poster.jpg')])
-    receipt={k:e.get(k) for k in ('id','name','category','source','revision','track')}
+    receipt={k:e.get(k) for k in ('id','name','category','source','revision','track','captureUrl','captureHarnessRevision')}
     receipt.update(status='verified',duration=duration,frames=total_frames,width=W,height=H,fps=FPS,cues=cues,qa='decoded every speech window against exact PCM; full video decode; no accelerated narration',review_only=True)
     (d/'receipt.json').write_text(json.dumps(receipt,ensure_ascii=False,indent=2))
     for f in d.iterdir():

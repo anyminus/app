@@ -41,7 +41,10 @@ if remaining is not None and remaining < characters*2:
 manifest['characters']=characters
 for id,chosen,t in planned:
     d=out/id;d.mkdir(exist_ok=True)
-    episode={k:t[k] for k in ('id','name','category','source','revision','track')}
+    episode={k:t[k] for k in ('id','name','category','source','track')}
+    episode['revision']=t.get('revision')  # Live deployed build SHA may be unknown; never invent it.
+    episode['captureUrl']=t.get('captureUrl')
+    episode['captureHarnessRevision']=t.get('captureHarnessRevision')
     episode.update(capture_dir=chosen.name,status='voice_pending',cues=[])
     try:
         for i,c in enumerate(t['cues']):
