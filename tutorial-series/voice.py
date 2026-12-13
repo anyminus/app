@@ -25,12 +25,14 @@ except RuntimeError as error:
 manifest={'model':'eleven_v4','voice':'George','voice_id':'JBFqnCBsd6RMkjVDRZzb','tier':tier,'commercial_license_verified':False,'review_only':True,'brand':'ЭниМинус','episodes':[]}
 planned=[]
 for n in range(1,17):
-    id=f'{n:02d}'; candidates=[raw/('live-'+id),raw/id]
+    id=f'{n:02d}'; candidates=[raw/id]
     chosen=next((x for x in candidates if (x/'timeline.json').is_file()),None)
     if chosen is None:
         manifest['episodes'].append({'id':id,'status':'capture_missing'}); continue
     timeline=json.loads((chosen/'timeline.json').read_text())
     assert timeline['id']==id and timeline['frames'] and timeline['cues']
+    if timeline.get('source')!='live' or not (timeline.get('track') or {}).get('id'):
+        manifest['episodes'].append({'id':id,'status':'rejected_non_catalog_capture'}); continue
     planned.append((id,chosen,timeline))
 characters=sum(len(c['speech']) for _,_,t in planned for c in t['cues'])
 assert characters<=3000,('Narration cap exceeded',characters)

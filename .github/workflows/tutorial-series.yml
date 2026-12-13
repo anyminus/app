@@ -1,4 +1,4 @@
-name: AnyMinus Tutorials / 16 episode review
+name: AnyMinus Tutorials / real catalog only
 on:
   push:
     branches: [video]
@@ -9,7 +9,7 @@ permissions:
   actions: read
 concurrency:
   group: anyminus-tutorial-series-review
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   capture:
     if: github.ref == 'refs/heads/video'
@@ -20,33 +20,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          path: motion
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          ref: dc63056fff482e3bf5c6a360fe8351f6a17ccb7c
-          path: app
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Build pinned actual app once
+      - name: Record actual public app (no fixture catalog)
         run: |
-          test "$(git -C app rev-parse HEAD)" = "$APP_SOURCE_SHA"
-          cp -r motion/tutorial-series app/
-          cp motion/video/performer.js app/tutorial-series/
-          cd app
+          cp video/performer.js tutorial-series/
           npm install --prefer-offline --no-audit --no-fund
-          npm run build
           npx playwright install --with-deps chromium
       - name: Capture actual screen interactions in browser
-        working-directory: app
         continue-on-error: true
         run: npx playwright test --config tutorial-series/playwright.config.ts
       - uses: actions/upload-artifact@v4
         with:
           name: anyminus-tutorial-series-raw
-          path: app/series-raw/
+          path: series-raw/
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
@@ -136,6 +125,7 @@ jobs:
           import json,pathlib
           p=pathlib.Path('gallery'); m=json.loads((p/'manifest.json').read_text())
           assert len(m['episodes'])==16
+          assert m['ready']==m['live']
           for e in m['episodes']:
               if e['status']=='verified':
                   for key in ('video','voice','poster'): assert (p/e[key]).is_file(),e
@@ -155,6 +145,6 @@ jobs:
           python - <<'PY'
           import json
           m=json.load(open('gallery/manifest.json'))
-          assert m['ready']==16,('Incomplete review batch',m['ready'])
+          assert m['ready']==m['live']==16,('Incomplete real-catalog batch',m['ready'],m['live'])
           print('All sixteen episodes verified. No public deployment; license and live acceptance remain separate.')
           PY

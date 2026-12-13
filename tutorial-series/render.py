@@ -148,6 +148,7 @@ def render(e):
     print('PASS EPISODE',id,duration,flush=True)
 group=int(sys.argv[1]); ids={f'{i:02d}' for i in range(group*4+1,group*4+5)}
 for e in manifest['episodes']:
+    if e.get('source')!='live' or not (e.get('track') or {}).get('id'):continue
     if e['id'] not in ids or e['status']!='voice_ready':continue
     try:render(e)
     except Exception as error:
