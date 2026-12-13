@@ -89,7 +89,8 @@ jobs:
           import array, math, wave, sys
           sr=48000; total=15*sr
           def decode(file, channels=1, speed=1):
-              raw=subprocess.check_output(['ffmpeg','-v','error','-i',str(file),'-map','0:a:0','-af',f'atempo={speed:.6f}','-ac',str(channels),'-ar',str(sr),'-f','f32le','-'])
+              tempo=['-af',f'atempo={speed:.6f}'] if speed>1.00001 else []
+              raw=subprocess.check_output(['ffmpeg','-v','error','-i',str(file),'-map','0:a:0',*tempo,'-ac',str(channels),'-ar',str(sr),'-f','f32le','-'])
               a=array.array('f'); a.frombytes(raw)
               if sys.byteorder!='little': a.byteswap()
               return a
@@ -117,7 +118,7 @@ jobs:
           write_wav(p/'Narration.wav',voice,1)
           # Explicit sample-index placement, not timestamp-dependent adelay/amix.
           verified=decode(p/'Narration.wav')
-          assert len(verified)==total
+          assert len(verified)==total,('PCM length',len(verified),total)
           for first,last in occupied:
               assert db(verified[first:last])>-32
           music=decode(src,2)
@@ -148,6 +149,7 @@ jobs:
           print('PASS: identical video stream, 1080x1920, 60fps, 900 frames, 15 seconds, audio present, full decode')
           PY
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: anyminus-feature-001-elevenlabs-review
           path: |
