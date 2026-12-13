@@ -343,7 +343,9 @@ html,body{overscroll-behavior-y:none}
 .video-sync-settings .video-sync-modes button,.video-sync-settings .video-sync-presets button{min-height:var(--am-touch);padding-inline:var(--am-space-2)}
 .ds-stepper>.pitch-buttons>button,.karaoke-mix-tools .pitch-buttons button{min-height:var(--am-touch)}
 .karaoke-mix-tools .gain-toggle{height:var(--am-touch);width:var(--am-touch);min-width:var(--am-touch)}
-.karaoke-mix-tools .gain-label{flex-wrap:wrap}
+.karaoke-mix-tools .gain-label{display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:start;gap:3px}
+.karaoke-mix-tools .gain-label>span{display:block;min-width:0;overflow-wrap:anywhere}
+.karaoke-mix-tools .gain-label>output{white-space:nowrap;text-align:end}
 .karaoke-header .icon-button{width:var(--am-touch)}
 .karaoke-transport .transport-side .icon-button{min-height:var(--am-touch)}
 .ds-feedback-inline.ds-error{background:transparent;padding:0;border:0;color:var(--am-error)}

@@ -1,6 +1,40 @@
 import {test,expect} from '@playwright/test';import {mockApi} from './fixture';
+import {t,languages} from '../../src/i18n.mjs';
 test('independent mute restores live levels; reload resets disabled per-song persistence',async({page})=>{
  await mockApi(page);await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:15000});
  const music=page.getByRole('slider',{name:'Музыка',exact:true}),vocals=page.getByRole('slider',{name:'Голос артиста',exact:true});
  await expect(music).toHaveValue('100');await expect(vocals).toHaveValue('15');const fraction=(el:typeof music)=>el.evaluate(node=>Number((node as HTMLElement).style.getPropertyValue('--am-slider-fraction')));await expect.poll(()=>fraction(music)).toBe(1);await expect.poll(()=>fraction(vocals)).toBe(.15);await music.fill('60');await expect.poll(()=>fraction(music)).toBe(.6);await page.getByRole('button',{name:'Приглушить: Музыка'}).click();await expect(music).toBeDisabled();await expect(music).toHaveValue('0');await expect.poll(()=>fraction(music)).toBe(0);await expect(vocals).toHaveValue('15');await page.getByRole('button',{name:'Приглушить: Музыка',exact:true}).click();await expect(music).toHaveValue('60');await expect.poll(()=>fraction(music)).toBe(.6);await page.getByRole('button',{name:'Приглушить: Музыка',exact:true}).click();await page.reload();await expect(music).toBeEnabled();await expect(music).toHaveValue('100');await expect(vocals).toHaveValue('15');await expect.poll(()=>fraction(music)).toBe(1);
+});
+
+for(const {code:lang} of languages)test.describe('mixer value alignment '+lang,()=>{
+ test.use({locale:lang});
+ test('gain percentages remain on the first label line at narrow widths',async({page})=>{
+  await mockApi(page);await page.setViewportSize({width:390,height:844});await page.goto('/#/track/101');
+  await expect(page.locator('html')).toHaveAttribute('lang',lang);
+  await expect(page.getByRole('slider',{name:t('Позиция песни',lang)})).toBeEnabled({timeout:15000});
+  await page.getByRole('button',{name:t('Пауза',lang),exact:true}).click();
+  const mixer=page.getByRole('region',{name:t('Микшер',lang),exact:true});
+  await expect(mixer).toBeVisible();
+  for(const width of [320,360,375,390,430,540]){
+   await page.setViewportSize({width,height:844});
+   for(const name of ['Музыка','Голос артиста']){
+    const slider=page.getByRole('slider',{name:t(name,lang),exact:true});
+    const row=mixer.locator('.gain').filter({has:slider}).locator('.gain-label');
+    await expect(row.locator('span')).toHaveText(t(name,lang));
+    for(const value of [99,100]){
+     await slider.fill(String(value));
+     await expect(row.locator('output')).toHaveText(value+'%');
+     const aligned=await row.evaluate(el=>{
+      const textRects=(node:Element)=>{const range=document.createRange();range.selectNodeContents(node);return Array.from(range.getClientRects())};
+      const label=textRects(el.querySelector('span')!),values=textRects(el.querySelector('output')!);
+      const bounds=el.getBoundingClientRect(),valueBox=el.querySelector('output')!.getBoundingClientRect();
+      return label.length>0&&values.length===1&&Math.abs(label[0].top-values[0].top)<=1
+       &&values[0].left>=label[0].right-1&&values[0].left>=bounds.left-1
+       &&values[0].right<=bounds.right+1&&Math.abs(valueBox.right-bounds.right)<=1;
+     });
+     expect(aligned,`${lang} ${name} ${value}% at ${width}px`).toBe(true);
+    }
+   }
+  }
+ });
 });
