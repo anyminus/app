@@ -84,6 +84,7 @@ test('Cloudflare smoke binds live production to the exact source SHA and checks 
  const types={'version.json':'application/json','index.html':'text/html','./assets/index-a.js':'text/javascript','./assets/index-b.css':'text/css'};
  const remote=(overrides={},media={},statuses={})=>path=>fetchPublishedFile('cloudflare-pages',path,'test',async(url,init)=>{
   assert.equal(url.origin,'https://anyminus.pages.dev');assert.equal(url.searchParams.get('_build'),'test');
+  assert.equal(url.pathname,path==='index.html'?'/':new URL(path,'https://anyminus.pages.dev/').pathname);
   assert.equal(init.redirect,'error');assert.equal(init.cache,'no-store');
   assert.equal(init.headers['Cache-Control'],'no-cache');
   return new Response(overrides[path]??fixtures[path],{status:statuses[path]??200,headers:{'content-type':media[path]??types[path]}});
@@ -100,6 +101,8 @@ test('Cloudflare smoke binds live production to the exact source SHA and checks 
  await assert.rejects(verifyCloudflare(remote({'./assets/index-a.js':'<!DOCTYPE html><html>'}),sha,version),/HTML fallback/);
  await assert.rejects(verifyCloudflare(remote({'./assets/index-b.css':''}),sha,version),/Empty production response/);
  await assert.rejects(verifyCloudflare(remote({}, {}, {'./assets/index-b.css':404}),sha,version),/HTTP 404/);
+ await assert.rejects(verifyCloudflare(remote({}, {}, {'./assets/index-b.css':206}),sha,version),/HTTP 206/);
+ await assert.rejects(verifyCloudflare(remote({'version.json':'<html>'}),sha,version),/Invalid Cloudflare version manifest JSON/);
  let manifests=0;
  const stable=remote();
  await assert.rejects(verifyCloudflare(path=>path==='version.json'&&++manifests>1?Buffer.from('changed'):stable(path),sha,version),/publication changed/);

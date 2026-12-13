@@ -16,11 +16,12 @@ const versionPattern=/^\d+\.\d+\.\d+(?:\+[1-9]\d*\.[1-9]\d*)?$/;
 export async function fetchPublishedFile(site,path,nonce,fetcher=fetch){
  const siteBase=site==='github-pages'?base:site==='cloudflare-pages'?cloudflareBase:null;
  if(!siteBase||!(/^(?:version\.json|index\.html|\.\/assets\/[A-Za-z0-9_.-]+\.(?:js|css))$/.test(path)))throw Error('Invalid production verification path');
- const url=new URL(path,siteBase);
+ // Cloudflare Pages canonicalizes .html URLs; request the root entry directly.
+ const url=new URL(site==='cloudflare-pages'&&path==='index.html'?'./':path,siteBase);
  if(url.origin!==siteBase.origin||!url.pathname.startsWith(siteBase.pathname))throw Error('Invalid production verification URL');
  url.searchParams.set('_build',nonce);
  const response=await fetcher(url,{cache:'no-store',headers:{'Cache-Control':'no-cache'},signal:AbortSignal.timeout(10000),redirect:'error'});
- if(!response.ok)throw Error(path+' HTTP '+response.status);
+ if(response.status!==200)throw Error(path+' HTTP '+response.status);
  const type=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
  const allowed=path.endsWith('.json')?['application/json']:path.endsWith('.html')?['text/html']:path.endsWith('.css')?['text/css']:['application/javascript','text/javascript','application/x-javascript'];
  if(!allowed.includes(type))throw Error('Unexpected media type: '+path);
@@ -32,7 +33,7 @@ export async function fetchPublishedFile(site,path,nonce,fetcher=fetch){
 export async function verifyCloudflare(remote,expectedSha,sourceVersion){
  if(!shaPattern.test(expectedSha)||!/^\d+\.\d+\.\d+$/.test(sourceVersion))throw Error('Invalid expected Cloudflare build identity');
  const manifest=await remote('version.json');
- const actual=JSON.parse(manifest.toString());
+ let actual;try{actual=JSON.parse(manifest.toString())}catch{throw Error('Invalid Cloudflare version manifest JSON')}
  if(actual?.schemaVersion!==1||actual.channel!=='production'||actual.originBuild!==expectedSha||typeof actual.version!=='string'||!versionPattern.test(actual.version)||actual.version.split('+')[0]!==sourceVersion)
   throw Error('Expected Cloudflare SHA '+expectedSha+'; observed '+(typeof actual?.originBuild==='string'&&shaPattern.test(actual.originBuild)?actual.originBuild:'unverified'));
  const html=await remote('index.html');
@@ -144,7 +145,9 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
     writeProductionReceipt(receipt);break;
    }catch(error){
     // Avoid logging arbitrary remote HTML or JSON bodies.
-    console.warn('Cloudflare verification attempt '+(i+1)+' did not confirm the expected build');
+    const message=error instanceof Error?error.message:'';
+    const safe=/^(?:Expected Cloudflare SHA [a-f0-9]{40}; observed (?:[a-f0-9]{40}|unverified)|Invalid Cloudflare version manifest JSON|Cloudflare publication changed during verification|Missing compiled JS\/CSS|(?:version\.json|index\.html|\.\/assets\/[A-Za-z0-9_.-]+\.(?:js|css)) HTTP \d{3}|(?:Unexpected media type|Empty production response|HTML fallback for compiled asset): (?:version\.json|index\.html|\.\/assets\/[A-Za-z0-9_.-]+\.(?:js|css)))$/.test(message)?message:'Request or verification failed';
+    console.warn('Cloudflare verification attempt '+(i+1)+': '+safe);
     if(i===23)throw Error('Cloudflare production SHA and entry assets not confirmed');
     await new Promise(resolve=>setTimeout(resolve,15000));
    }
