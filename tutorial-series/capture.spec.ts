@@ -11,7 +11,7 @@ const repertoire=[
  {id:'57702358',title:'Катя-Катерина',artist:'Андрей Державин, Сталкер'},
  {id:'53352489',title:'Красный бархат',artist:'коррупция'}
 ];
-const byEpisode:Record<string,number>={'01':0,'03':1,'04':2,'05':3,'06':1,'07':4,'08':1,'09':6,'11':2,'13':1,'14':4,'15':0,'16':1};
+const byEpisode:Record<string,number>={'01':2,'03':1,'04':2,'05':3,'06':1,'07':4,'08':1,'09':6,'11':2,'13':1,'14':4,'15':0,'16':1};
 const chosen=new WeakMap<Page,typeof repertoire[number]>();
 type Cue={from:number,to:number,duration:number,label:string,speech:string};
 async function setup(p:Page,episode:string,camera=false){
@@ -32,6 +32,9 @@ async function exactSearchRow(p:Page,song:typeof repertoire[number]){
   if(urls.some(url=>new RegExp('(?:^|[^0-9])'+song.id+'(?:[^0-9]|$)').test(String(url))))matches.push(row);
  }
  if(matches.length===1)return matches[0];
+ const artistMatches:Locator[]=[];
+ for(let i=0;i<await rows.count();i++){const row=rows.nth(i),container=row.locator('xpath=ancestor::*[.//button[contains(@class,"cover-button")]][1]');if((await container.innerText()).includes(song.artist))artistMatches.push(row);}
+ if(artistMatches.length===1)return artistMatches[0];
  if(await rows.count()===1)return rows.first();
  throw Error('Cannot distinguish exact real catalog track '+song.id);
 }
@@ -150,7 +153,7 @@ test('13 Stories without real publication',async({page:p})=>{
  });
 });
 test('14 playlist',async({page:p})=>{
- await setup(p,'14');const title=chosen.get(p)!.title;await p.goto(app+'#/playlists');await expect(b(p,'Новый плейлист')).toBeVisible();
+ await setup(p,'14');const title=chosen.get(p)!.title;await p.goto(app);const profile=p.getByRole('navigation').getByRole('button',{name:'Профиль',exact:true});await expect(profile).toBeVisible();for(let i=0;i<5;i++)await profile.click();await p.getByRole('navigation').getByRole('button',{name:'Плейлисты',exact:true}).click();await expect(b(p,'Новый плейлист')).toBeVisible();
  await capture(p,'14','Создать свой плейлист','Коллекция',async step=>{
   await step('Новый плейлист','Открой плейлисты и нажми новый плейлист.',5,async()=>{await b(p,'Новый плейлист').click();await expect(p.getByRole('textbox',{name:'Название плейлиста'})).toBeVisible()});
   await step('Дай название','Введи название и нажми создать.',5,async()=>{await p.getByRole('textbox',{name:'Название плейлиста'}).fill('Мои песни');await b(p,'Создать').click();await expect(p.locator('.ds-playlist-summary')).toBeVisible()});
@@ -161,7 +164,7 @@ test('15 favorite',async({page:p})=>{
  await setup(p,'15');const title=chosen.get(p)!.title;await open(p);
  await capture(p,'15','Добавить песню в избранное','Коллекция',async step=>{
   await step('Добавь в любимое','Нажми сердечко, чтобы сохранить любимую песню.',5,async()=>{await b(p,'В любимое').click()});
-  await step('Твои любимые песни','Открой раздел любимое. Песня будет ждать тебя там.',6,async()=>{await p.getByRole('navigation').getByRole('button',{name:'Любимое',exact:true}).click();await expect(b(p,title)).toBeVisible()});
+  await step('Твои любимые песни','Открой раздел любимое. Песня будет ждать тебя там.',6,async()=>{await expect(b(p,'Убрать из любимого')).toBeVisible();await p.goBack().catch(()=>{});if(!(await p.getByRole('navigation').isVisible()))await p.goto(app);await p.getByRole('navigation').getByRole('button',{name:'Любимое',exact:true}).click();await expect(b(p,title)).toBeVisible({timeout:20000})});
  });
 });
 test('16 appearance and language',async({page:p})=>{
