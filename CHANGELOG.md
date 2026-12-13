@@ -6,6 +6,8 @@
 
 ## Unreleased
 
+- Distinguish suspected offline/VPN failures from API reachability errors; retain retry and bounded catalog reads without changing the release version.
+
 - Verify exact live Cloudflare source SHA and entry assets through GitHub Actions; retain GitHub Pages artifact smoke and record verifiable production receipts.
 
 - Fit the full artist portrait inside the existing Tablet artist header without changing its height or the phone layout.

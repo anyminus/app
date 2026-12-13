@@ -73,6 +73,11 @@ test('slow owner check stays pending and never reads the queue before confirmati
 test('offline hint changes to a successful access check and does not leak data',async({page})=>{
  await mockApi(page,'accepted');
  await page.addInitScript(()=>Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>false}));
+ // This scenario represents actual loss of connectivity, not a stale browser hint.
+ await page.route('**/manifest.webmanifest',async route=>{
+  if(route.request().method()==='HEAD'&&!await page.evaluate(()=>navigator.onLine))return route.abort('internetdisconnected');
+  return route.fallback();
+ });
  let loads=0;
  await page.route(path,async route=>{
   const request=route.request(),headers={'access-control-allow-origin':request.headers().origin||'http://127.0.0.1:4173','access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'GET,POST,OPTIONS'};

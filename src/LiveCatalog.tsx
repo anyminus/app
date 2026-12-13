@@ -13,7 +13,7 @@ import {type ExternalLyricsBetaState,type LyricsCheckPhase} from './LyricsPrepar
 import {AccountProfileStore,useProfileStorage} from './profileStorage';
 import {t as trUi} from './i18n.mjs';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
-import {normalizeJob,mediaUrl,providerLyricsHint,canRetryKaraoke,submitKaraoke} from './api.mjs';
+import {normalizeJob,mediaUrl,providerLyricsHint,canRetryKaraoke,submitKaraoke,ApiError} from './api.mjs';
 import {generationFailureDelay} from './generation-availability.mjs';
 import {api,origin,coverFor,originalCoverFor,type LiveTrack} from './catalog';
 import {RemoteAudio} from './RemoteAudio';
@@ -185,7 +185,7 @@ function useLiveCatalogController({radio,privateReview,creationEnabled=true,crea
  else if(result.state==='absent'){setResolvedFormat('NONE');onLyricsAvailable('NONE',lyricPair);setCanSubscribe(true);setLyricState(trUi('Текст отсутствует в базе'));}
  else if(result.state==='transient_error'){retryable=true;setCanSubscribe(false);setLyricState(trUi('Текст пока не готов'));}
  else {retryable=true;setLyricState(trUi('Текст пока не готов'));}
- }catch(e){if(disposed)return;setQuality(null);const status=e instanceof Error&&'status' in e?Number(e.status):c.signal.aborted?408:0;retryable=retryLyricsStatus(status);const pending=e instanceof Error&&'lyricsProvenance' in e&&e.lyricsProvenance==='pending';setCanSubscribe(false);setLyricState(pending?trUi('Текст пока не готов'):status===401||status===403?trUi('Нет доступа к тексту (HTTP ')+status+trUi('). Откройте караоке заново.'):status===404?trUi('Не удалось найти текст (HTTP 404)'):status===0?trUi('Не удалось загрузить текст: сеть или CORS'):status===408?trUi('Время ожидания текста истекло'):trUi('Не удалось проверить наличие текста (HTTP ')+status+')');}
+ }catch(e){if(disposed)return;setQuality(null);const status=e instanceof Error&&'status' in e?Number(e.status):c.signal.aborted?408:0;retryable=retryLyricsStatus(status);const pending=e instanceof Error&&'lyricsProvenance' in e&&e.lyricsProvenance==='pending';setCanSubscribe(false);setLyricState(pending?trUi('Текст пока не готов'):status===401||status===403?trUi('Нет доступа к тексту (HTTP ')+status+trUi('). Откройте караоке заново.'):status===404?trUi('Не удалось найти текст (HTTP 404)'):status===0?(e instanceof ApiError?e.message:trUi('Не удалось связаться с сервером. Повторите запрос.')):status===408?trUi('Время ожидания текста истекло'):trUi('Не удалось проверить наличие текста (HTTP ')+status+')');}
  finally{clearTimeout(deadline);if(!disposed){setLyricLoading(false);if(retryable&&attempts<10)timer=window.setTimeout(()=>void load(),15000);}}
  }
  setLyricState('');setCanSubscribe(false);void load();
