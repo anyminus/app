@@ -2,7 +2,7 @@ import SwiftUI
 
 @main
 struct AnyMinusApp: App {
-    private let client = CatalogClient(origin: (Bundle.main.object(forInfoDictionaryKey: "AnyMinusAPIOrigin") as? String).flatMap(URL.init(string:)))
+    private let client = CatalogClient(origin: (Bundle.main.object(forInfoDictionaryKey: "AnyMinusAPIOrigin") as? String).flatMap { URL(string: $0) })
     var body: some Scene {
         WindowGroup {
             TabView {
@@ -31,6 +31,7 @@ struct CatalogScreen: View {
     @State private var usedCursors = Set<String>()
     @State private var catalogOnly = false
     @State private var generation = UUID()
+    @State private var displayedQuery = ""
     private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
@@ -39,6 +40,8 @@ struct CatalogScreen: View {
                 ContentUnavailableView("Найдите песню", systemImage: "magnifyingglass", description: Text("Введите название или исполнителя."))
             } else if searching && trimmed.utf16.count > 200 {
                 ContentUnavailableView("Слишком длинный запрос", systemImage: "magnifyingglass", description: Text("Введите не более 200 символов."))
+            } else if searching && displayedQuery != trimmed {
+                ProgressView("Поиск…")
             } else {
                 if catalogOnly { Text("Поиск только по готовому каталогу").font(.footnote).foregroundStyle(.secondary) }
                 if loading && items.isEmpty { ProgressView("Загрузка…") }
@@ -86,6 +89,7 @@ struct CatalogScreen: View {
         let requestedQuery = trimmed
         let requestedCursor = reset ? nil : cursor
         if reset {
+            displayedQuery = requestedQuery
             items = []; cursor = nil; usedCursors = []; catalogOnly = false
             seed = UUID().uuidString.lowercased()
         }

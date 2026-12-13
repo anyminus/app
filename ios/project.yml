@@ -33,7 +33,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: AnyMinus
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_AnyMinusAPIOrigin: "https://anyminus-demo-search-dev.demo-search.workers.dev"
+        INFOPLIST_FILE: Config/AnyMinus-Info.plist
         TARGETED_DEVICE_FAMILY: "1,2"
   AnyMinusTests:
     type: bundle.unit-test
