@@ -287,6 +287,10 @@ test('Liquid uses one quiet card material and no glass on compact actions',async
  const action=host.locator('.track-row').filter({hasText:'Plain preview'}).getByRole('button',{name:'Создать караоке',exact:true});
  await expect(action).toBeVisible();
  await expect(action).toHaveCSS('box-shadow','none');
+ await expect(action).toHaveCSS('border-top-left-radius','0px');
+ await expect(action).toHaveCSS('border-top-width','0px');
+ await expect(action).toHaveCSS('backdrop-filter','none');
+ await expect(action).toHaveCSS('appearance','none');
  await expect(action).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
  await expect(host.locator('.icon-button[data-glass-host],.track-queue-action[data-glass-host]')).toHaveCount(0);
 });

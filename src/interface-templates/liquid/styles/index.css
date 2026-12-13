@@ -215,9 +215,9 @@
  background:var(--am-liquid-raised);border-color:var(--am-liquid-rim);
  box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;
 }
-.app[data-interface-template="liquid"] .track-queue-action{
- background:transparent;border:0;border-radius:0;box-shadow:none;
- -webkit-backdrop-filter:none;backdrop-filter:none;
+.app[data-interface-template="liquid"] button.track-ready.track-queue-action{
+ appearance:none;-webkit-appearance:none;background:transparent;border:0;border-radius:0;box-shadow:none;
+ -webkit-backdrop-filter:none;backdrop-filter:none;filter:none;
 }
 .app[data-interface-template="liquid"] :is(.tab-bar button.active,.chips button.selected,.gain-toggle[aria-pressed="true"]){background:var(--am-nav-selected);color:var(--accent)}
 .app[data-interface-template="liquid"] :is(.name-input,textarea,select,input:not([type="checkbox"]):not([type="range"]):not([type="hidden"]):not(.ds-search-field input)){
@@ -235,4 +235,23 @@
 }
 @media(prefers-reduced-transparency:reduce){
  .app[data-interface-template="liquid"]{--am-liquid-frost:none}
+}
+
+/* Live native backdrop, not a frozen WebGL scene snapshot. */
+.app[data-interface-template="liquid"] .karaoke-ready-notification{
+ background:var(--card);border:1px solid var(--border);
+ border-radius:var(--am-liquid-card-radius);box-shadow:0 4px 18px #0003;
+}
+@supports ((backdrop-filter:blur(1.5px)) or (-webkit-backdrop-filter:blur(1.5px))){
+ @media not (prefers-contrast:more){
+  @media not (prefers-reduced-transparency:reduce){
+   .app[data-interface-template="liquid"] .karaoke-ready-notification{
+    background:color-mix(in srgb,var(--card) 60%,transparent);
+    -webkit-backdrop-filter:blur(1.5px);backdrop-filter:blur(1.5px);
+   }
+   .app[data-interface-template="liquid"].light .karaoke-ready-notification{
+    background:color-mix(in srgb,var(--card) 78%,transparent);
+   }
+  }
+ }
 }

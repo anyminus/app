@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {mockApi,songs,createMockProfileState} from './fixture';
+import {mockApi,songs,createMockProfileState,mockFullAdminAccess} from './fixture';
 test('ready notification header opens the complete list and dismisses grouped popups without removing songs',async({page})=>{
  await mockApi(page);
  await page.addInitScript(items=>{
@@ -92,4 +92,41 @@ test('ready inbox splits legacy collaborative artists into individual navigable 
  await expect(links.nth(1)).toHaveAttribute('href','#/artist/Second%20artist');
  await links.nth(1).click();
  await expect(page).toHaveURL(/#\/artist\/Second%20artist(?:\?|$)/);
+});
+
+test('Liquid ready push uses a live translucent backdrop over the karaoke player',async({page})=>{
+ const profile=createMockProfileState(),key='anyminus:karaoke-notifications';
+ profile.exists=true;profile.revision=1;profile.values[key]='{}';
+ await mockApi(page,'accepted',false,undefined,undefined,profile);
+ await mockFullAdminAccess(page);
+ await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/lyrics(?:\?|$)/,r=>r.fulfill({json:{state:'available',format:'LRC',timing:'line',lines:[{text:'First live lyric',startMs:0,endMs:4000,startOrigin:'source'},{text:'Second live lyric',startMs:4000,endMs:8000,startOrigin:'source'}]},headers:{'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true'}}));
+ await page.addInitScript(()=>localStorage.setItem('anyminus:interface-template-v1','liquid'));
+ await page.setViewportSize({width:390,height:844});
+ await page.goto('/#/profile');
+ await expect(page.locator('.app')).toHaveAttribute('data-interface-template','liquid');
+ await page.getByRole('navigation').getByRole('button',{name:'Главная',exact:true}).click();
+ await page.getByRole('button',{name:'Test song one',exact:true}).click();
+ const play=page.getByRole('button',{name:'Пауза',exact:true});
+ await expect(play).toBeVisible();await play.click();
+ const player=page.getByRole('region',{name:'Плеер караоке'});
+ await expect(player.locator('.karaoke-lyrics').getByRole('button',{name:'First live lyric',exact:true})).toBeAttached();
+ profile.values[key]=JSON.stringify({'102':{track:{...songs[1],durationMs:8000},state:'ready',requestedAt:Date.now()}});
+ profile.revision++;
+ await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+ const push=page.getByRole('complementary',{name:'Уведомление о готовом караоке'});
+ await expect(push).toBeVisible();
+ await expect(push).not.toHaveAttribute('data-glass-host',/.*/);
+ await expect(push.locator('canvas')).toHaveCount(0);
+ await expect(push).toHaveCSS('backdrop-filter','blur(1.5px)');
+ const alpha=()=>push.evaluate(el=>{const ctx=document.createElement('canvas').getContext('2d')!;ctx.fillStyle=getComputedStyle(el).backgroundColor;ctx.fillRect(0,0,1,1);return ctx.getImageData(0,0,1,1).data[3]});
+ expect(await alpha()).toBeLessThan(210);
+ await expect(push).toHaveCSS('opacity','1');
+ await expect(player).toBeVisible();
+ await page.emulateMedia({contrast:'more'});
+ await expect(push).toHaveCSS('backdrop-filter','none');
+ expect(await alpha()).toBe(255);
+ await page.emulateMedia({contrast:'no-preference'});
+ await push.getByRole('button',{name:'Закрыть уведомление о караоке'}).click();
+ await expect(push).toHaveCount(0);
+ await expect(player.getByRole('button',{name:'Воспроизвести',exact:true})).toBeVisible();
 });
