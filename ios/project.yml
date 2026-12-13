@@ -1,4 +1,4 @@
-name: AnyMinusAudioLab
+name: AnyMinus
 options:
   deploymentTarget:
     iOS: "17.0"
@@ -21,3 +21,34 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         TARGETED_DEVICE_FAMILY: "1"
     scheme: {}
+  AnyMinus:
+    type: application
+    platform: iOS
+    sources: [App]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.anyminus.app
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: AnyMinus
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_AnyMinusAPIOrigin: "https://anyminus-demo-search-dev.demo-search.workers.dev"
+        TARGETED_DEVICE_FAMILY: "1,2"
+  AnyMinusTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: AnyMinus
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  AnyMinus:
+    build:
+      targets:
+        AnyMinus: all
+    test:
+      targets:
+        - AnyMinusTests

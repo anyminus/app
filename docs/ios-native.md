@@ -9,6 +9,27 @@ Owner direction, 2026-12-14: one active iOS development branch, `ios-native`, ma
 - The [hybrid prototype](https://github.com/anyminus/app/blob/7b45b59d68c95c2ef4d7badae3f88c303b1aa201/docs/ios-hybrid.md) is historical only. Its [last CI](https://github.com/anyminus/app/actions/runs/46054687963/job/140694205574) failed compilation; no hybrid dependencies, bridge or build script restored.
 - Keep existing web API contracts and authorization requirements in [api-integration.md](api-integration.md); do not assume a browser-specific login or protected playback works natively.
 
+## Current product implementation
+
+The XcodeGen project now has independent `AnyMinus` product and `AnyMinusAudioLab` diagnostic targets plus `AnyMinusTests`. Product implements native SwiftUI catalog/search lists, guest HTTPS API reads with query validation, pagination, bounded responses, no cookies/redirects, cancellation and retry UI. It uses the public default origin from [catalog.ts](../src/catalog.ts) and contract from [api.mjs](../src/api.mjs); the exact production origin and native reachability remain unverified. No media, login, karaoke generation or TestFlight claim. The lab remains a diagnostic target only and is not included in the product binary. No other iOS development branches are active; historical commits stay accessible. Web branches and open web PRs are not part of this cleanup.
+
+## App Review and Apple HIG — mandatory owner decision, 2026-12-14
+
+Check the current [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/), [HIG](https://developer.apple.com/design/human-interface-guidelines/), [Liquid Glass adoption](https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass), [submission requirements](https://developer.apple.com/app-store/submitting/) and [privacy manifest guidance](https://developer.apple.com/documentation/bundleresources/adding-a-privacy-manifest-to-your-app-or-third-party-sdk) before implementing, testing and submitting each feature. Passing compilation is not compliance or approval.
+
+| Gate | Implementation/acceptance requirement | Current evidence |
+| --- | --- | --- |
+| 5.2.1–5.2.3 content rights | Document permission for catalog, cover art, lyrics, streaming, separation, download, conversion, recording and export/sharing for territories and source providers; provide documentation to Apple on request. Do not distribute or enable unlicensed media capabilities. | Rights not verified; distribution blocked. |
+| 2.1, 2.3, 4.2 completeness and metadata | Actual working karaoke experience, no placeholder product screens or hidden modes, reviewer access if needed, accurate screenshots and age rating, real-device tests. | Catalog/search foundation only, not submission-ready. |
+| 4.8, 5.1.1 login and deletion | Guest access where possible; compliant privacy-preserving equivalent login when required (evaluate Sign in with Apple); server-verified identity and in-app account deletion if accounts can be created. | Product guest-only; no account UI or fake login. |
+| 5.1 privacy | Accessible privacy policy in app and metadata, actual data inventory and retention/deletion, consent where required, accurate App Privacy answers, required-reason API/SDK audit and privacy manifest based on actual use; no tracking by default. | No new analytics or auth; actual backend processing and manifest audit pending. |
+| 2.5.1, 2.5.4, 2.5.5, 2.5.14 | Public APIs, legitimate background audio only, IPv6 tests, explicit mic/camera consent and clear recording indication; native interruptions and routes handled. | Product has no camera/mic/background capabilities yet; lab separate. |
+| 1.2 content creation/sharing | Assess exact applicability for karaoke generation and sharing; implement reporting, filtering, blocking and moderation/contact where required; no public UGC without acceptance. | No product posting or media export yet. |
+| 3.1 business | If monetization is added, assess StoreKit and applicable storefront rules; no unauthorized external purchase path. | No purchase flow. |
+| HIG accessibility | Native controls, Dynamic Type, VoiceOver labels, contrast, light/dark, reduced motion/transparency; original AnyMinus branding, not a copy of Apple Music. | Native tabs, navigation, searchable, list and accessibility grouping implemented; device audit pending. |
+
+Before each TestFlight/App Store upload, record applicable policy version/date, signed rights evidence (private, not in this public repository), SDK eligibility, signed archive validation, successful unit/UI tests and device results. TestFlight also requires guideline compliance; no claim that Apple will accept a future submission. [Review evidence](https://developer.apple.com/help/app-review/before-submitting-for-review/complete-review/) · [Upload builds](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds).
+
 ## Target architecture (proposed implementation)
 
 | Layer | Native implementation |
@@ -25,7 +46,7 @@ Use standard frameworks first. Apple sources: [SwiftUI](https://developer.apple.
 ## Implementation and acceptance gates
 
 1. Generate/open the recovered diagnostic project and compile in actual Xcode; test on the physical iPhone, including speaker/headphones, CarPlay audio while stationary, capture interruption, repeated recording and measured sync. No guarantee native routing fixes all OS/hardware limitations.
-2. Build the native product shell and typed client; test guest catalog, search, protected media and secure verified sign-in; keep creation gated. No backend changes or auth bypass as part of restoration.
+2. Native product shell and read-only typed catalog/search client implemented; compile, test real guest catalog/search, then implement protected media and secure verified sign-in; keep creation gated. No backend changes or auth bypass as part of restoration.
 3. Implement synchronized dual-stem transport, lyric timing, gain, pitch/tempo, cancellation, lifecycle, route handling and local caching. Cover deterministic timing/seek and failure paths with native unit tests.
 4. Implement camera and mic permission/lifecycle, separate capture and backing tracks, measured latency correction, lyric overlay, export and native share; verify file integrity and audio/video sync on hardware.
 5. Establish Xcode build, tests, archive/signing, App Store Connect and internal TestFlight acceptance. Existing public runner policy is Linux-only; use the owner's verified Xcode environment until a compliant alternative or explicit exception exists. No signing material in Git, no production distribution without applicable checks.
