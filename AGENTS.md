@@ -367,6 +367,9 @@ Use `src/design-tokens.css`, shared `src/design-system.tsx` components and `src/
 ## Active version series
 Continue incremental development and Pages deployments in `main` at the current owner-approved source version (0.8.8 owner-approved 2026-12-02; publication gated by Actions). Build numbers distinguish ordinary deployments. Design System 2.0 is a design generation, not permission to change semantic versions. A new release or release preparation requires the owner's explicit command.
 
+## Mandatory Mobbin design research — owner decision 2026-12-13
+Before proposing or implementing a new or redesigned application screen, component, layout or UX flow, consult [Mobbin](https://mobbin.com/) for relevant real-product references. Follow the [design research procedure](docs/design-system.md#mobbin-design-research) and document verified references or the access limitation before implementation. This applies to ChatGPT, Harness, Codex and all agents/subagents. References complement, never override, the approved AnyMinus design system and owner decisions; this is not a new runtime dependency or paid-service authorization.
+
 ## Design roadmap is mandatory
 Before any visual or UX change, read `docs/design-roadmap.md` and `docs/design-system.md`. Implement the owner's latest design decision in code and update both documents in the same commit, including acceptance criteria, affected stages, version and verification status. Keep prior decisions and record superseding decisions explicitly. Do not mark an item complete based on code alone: distinguish implementation, CI and physical-device acceptance. Follow ordinary build-numbered deployments at the current approved source version; no new release preparation or publication without owner instruction. Do not modify design_v0. Preserve audio, recording, authorization, caching, API and server behavior unless separately requested.
 
