@@ -193,7 +193,7 @@
 .app[data-interface-template="liquid"] :is(.ds-track-row,.playlist-row){
  border-radius:var(--am-liquid-card-radius);
 }
-.app[data-interface-template="liquid"] :is(.tab-bar,.original-mini,.ds-search-field,.ds-notice,.ds-toast,.karaoke-mix-tools .mixer,.ds-stepper,.recording-story-progress){
+.app[data-interface-template="liquid"] :is(.tab-bar,.original-mini,.ds-search-field,.ds-notice:not(.karaoke-ready-notification),.ds-toast,.karaoke-mix-tools .mixer,.ds-stepper,.recording-story-progress){
  background:var(--am-liquid-surface);border-color:var(--am-liquid-rim);box-shadow:var(--am-liquid-shadow);
 }
 .app[data-interface-template="liquid"] :is(.tab-bar,.original-mini,.ds-toast,.ds-search-field){-webkit-backdrop-filter:var(--am-liquid-frost);backdrop-filter:var(--am-liquid-frost)}
@@ -238,18 +238,18 @@
 }
 
 /* Live native backdrop, not a frozen WebGL scene snapshot. */
-.app[data-interface-template="liquid"] .karaoke-ready-notification{
+.app[data-interface-template="liquid"] .ds-notice.karaoke-ready-notification{
  background:var(--card);border:1px solid var(--border);
  border-radius:var(--am-liquid-card-radius);box-shadow:0 4px 18px #0003;
 }
 @supports ((backdrop-filter:blur(1.5px)) or (-webkit-backdrop-filter:blur(1.5px))){
  @media not (prefers-contrast:more){
   @media not (prefers-reduced-transparency:reduce){
-   .app[data-interface-template="liquid"] .karaoke-ready-notification{
+   .app[data-interface-template="liquid"] .ds-notice.karaoke-ready-notification{
     background:color-mix(in srgb,var(--card) 60%,transparent);
     -webkit-backdrop-filter:blur(1.5px);backdrop-filter:blur(1.5px);
    }
-   .app[data-interface-template="liquid"].light .karaoke-ready-notification{
+   .app[data-interface-template="liquid"].light .ds-notice.karaoke-ready-notification{
     background:color-mix(in srgb,var(--card) 78%,transparent);
    }
   }
