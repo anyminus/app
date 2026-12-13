@@ -133,8 +133,9 @@ function DismissHandle({label,onDismiss}:{label:string;onDismiss:()=>void}){
 }
 export function Notice({kind,label,icon,children,dismiss}:{kind:'release'|'karaoke-ready'|'lyrics';label?:string;icon:ReactNode;children:ReactNode;dismiss?:{label:string;onDismiss:()=>void}}){
  const glass=useLiquidGlassHost();
+ const nativeBackdrop=kind==='karaoke-ready';
  const swipe=useSwipeDismiss('up',dismiss?.onDismiss);
- return <aside className={kind+'-notification ds-notice'+(dismiss?' ds-swipe-dismiss':'')} aria-label={label} role={kind==='lyrics'?'status':undefined} data-no-edge-back={dismiss?true:undefined} {...swipe} {...glass}><LiquidSurface material="clear"/>{icon}{children}{dismiss&&<DismissHandle {...dismiss}/>}</aside>
+ return <aside className={kind+'-notification ds-notice'+(dismiss?' ds-swipe-dismiss':'')} aria-label={label} role={kind==='lyrics'?'status':undefined} data-no-edge-back={dismiss?true:undefined} {...swipe} {...(nativeBackdrop?{}:glass)}>{!nativeBackdrop&&<LiquidSurface material="clear"/>}{icon}{children}{dismiss&&<DismissHandle {...dismiss}/>}</aside>
 }
 export function Toast({children}:{children:ReactNode}){
  const glass=useLiquidGlassHost();
