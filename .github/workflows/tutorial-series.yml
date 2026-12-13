@@ -1,0 +1,160 @@
+name: AnyMinus Tutorials / 16 episode review
+on:
+  push:
+    branches: [video]
+    paths: ['.github/workflows/tutorial-series.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: anyminus-tutorial-series-review
+  cancel-in-progress: false
+jobs:
+  capture:
+    if: github.ref == 'refs/heads/video'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      APP_SOURCE_SHA: dc63056fff482e3bf5c6a360fe8351f6a17ccb7c
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: motion
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: dc63056fff482e3bf5c6a360fe8351f6a17ccb7c
+          path: app
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build pinned actual app once
+        run: |
+          test "$(git -C app rev-parse HEAD)" = "$APP_SOURCE_SHA"
+          cp -r motion/tutorial-series app/
+          cp motion/video/performer.js app/tutorial-series/
+          cd app
+          npm install --prefer-offline --no-audit --no-fund
+          npm run build
+          npx playwright install --with-deps chromium
+      - name: Capture actual screen interactions in browser
+        working-directory: app
+        continue-on-error: true
+        run: npx playwright test --config tutorial-series/playwright.config.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anyminus-tutorial-series-raw
+          path: app/series-raw/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+  narration:
+    needs: capture
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: anyminus-tutorial-series-raw
+          path: series-raw
+      - name: Prepare media tools
+        run: |
+          if ! command -v ffprobe >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; fi
+          ffprobe -version | head -n 1
+      - name: Generate the single reusable narration batch
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+        run: python tutorial-series/voice.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anyminus-tutorial-series-voice
+          path: series-voice/
+          if-no-files-found: error
+          retention-days: 7
+  render:
+    needs: narration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [0,1,2,3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: anyminus-tutorial-series-raw
+          path: series-raw
+      - uses: actions/download-artifact@v4
+        with:
+          name: anyminus-tutorial-series-voice
+          path: series-voice
+      - name: Prepare render tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
+          python -m pip install --quiet numpy pillow
+      - name: Render episodes and verify decoded audio
+        run: python tutorial-series/render.py ${{ matrix.group }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anyminus-tutorial-series-render-${{ matrix.group }}
+          path: series-out/
+          if-no-files-found: warn
+          retention-days: 7
+          compression-level: 0
+  gallery:
+    needs: [narration, render]
+    if: always() && needs.narration.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: anyminus-tutorial-series-voice
+          path: series-voice
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: anyminus-tutorial-series-render-*
+          merge-multiple: true
+          path: series-out
+      - name: Build review gallery with actual verified media
+        run: python tutorial-series/gallery.py
+      - name: Verify the gallery manifest and every media reference
+        run: |
+          python - <<'PY'
+          import json,pathlib
+          p=pathlib.Path('gallery'); m=json.loads((p/'manifest.json').read_text())
+          assert len(m['episodes'])==16
+          for e in m['episodes']:
+              if e['status']=='verified':
+                  for key in ('video','voice','poster'): assert (p/e[key]).is_file(),e
+                  assert all(c['speed']==1 and c['encoded_speech_correlation']>.65 for c in e['cues'])
+          print('VERIFIED',m['ready'],'/16, live',m['live'])
+          with open(__import__('os').environ['GITHUB_STEP_SUMMARY'],'a') as f:f.write((p/'README.md').read_text())
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anyminus-tutorials-review-gallery
+          path: gallery/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Require completeness before claiming final delivery
+        run: |
+          python - <<'PY'
+          import json
+          m=json.load(open('gallery/manifest.json'))
+          assert m['ready']==16,('Incomplete review batch',m['ready'])
+          print('All sixteen episodes verified. No public deployment; license and live acceptance remain separate.')
+          PY
