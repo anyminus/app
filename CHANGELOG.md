@@ -6,6 +6,8 @@
 
 ## Unreleased
 
+- Verify exact live Cloudflare source SHA and entry assets through GitHub Actions; retain GitHub Pages artifact smoke and record verifiable production receipts.
+
 - Fit the full artist portrait inside the existing Tablet artist header without changing its height or the phone layout.
 
 - Recover the closed karaoke review after an interrupted request, distinguish slow and offline reads from authorization failures, and retry safely in the foreground.
