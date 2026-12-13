@@ -1,0 +1,100 @@
+name: AnyMinus Tutorials / verified guest entry and video export
+on:
+  push:
+    branches: [video]
+    paths: ['.github/workflows/tutorial-guest-completion.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: anyminus-tutorial-guest-completion
+  cancel-in-progress: false
+jobs:
+  missing:
+    if: github.ref == 'refs/heads/video'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Capture only missing real episodes
+        run: |
+          cp video/performer.js tutorial-series/
+          npm install --prefer-offline --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          npx playwright test --config tutorial-series/playwright.config.ts --grep '02 real creation entry|12 real browser video download'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: anyminus-missing-real-captures
+          path: series-raw/
+          if-no-files-found: warn
+          retention-days: 7
+          compression-level: 0
+      - name: Prepare tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
+          python -m pip install --quiet numpy pillow
+      - name: Narrate only new verified real captures
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+        run: python tutorial-series/voice-guest-completion.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: anyminus-missing-real-voice
+          path: series-voice/
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Render only missing episodes
+        run: |
+          python tutorial-series/render.py 0
+          python tutorial-series/render.py 2
+      - uses: actions/download-artifact@v4
+        with:
+          name: anyminus-real-tutorials-updated
+          run-id: 49172972509
+          github-token: ${{ github.token }}
+          path: previous-gallery
+      - name: Reuse the thirteen verified original MP4s without re-encoding
+        run: |
+          python - <<'PY'
+          import json, pathlib, shutil
+          base=pathlib.Path('previous-gallery'); m=json.loads((base/'manifest.json').read_text())
+          assert m['ready']==m['live']==13
+          for e in m['episodes']:
+              if e['status']!='verified': continue
+              assert e['source']=='live'
+              d=pathlib.Path('series-out')/e['id']
+              assert not d.exists(),d
+              shutil.copytree(base/'clips'/e['id'],d)
+          PY
+          python tutorial-series/gallery.py
+          python - <<'PY'
+          import json,pathlib,hashlib
+          p=pathlib.Path('gallery');m=json.loads((p/'manifest.json').read_text());old=pathlib.Path('previous-gallery')
+          assert m['ready']==m['live'] and m['ready']>=13
+          for f in old.glob('clips/*/*.mp4'):
+              assert hashlib.sha256(f.read_bytes()).digest()==hashlib.sha256((p/f.relative_to(old)).read_bytes()).digest()
+          print('VERIFIED',m['ready'],'/16, existing thirteen byte-identical')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anyminus-guest-completion-review
+          path: gallery/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Require completeness of accessible missing scenarios
+        run: |
+          python - <<'PY'
+          import json
+          m=json.load(open('gallery/manifest.json'))
+          assert m['ready']==15,('Incomplete accessible batch',m['ready'])
+          PY

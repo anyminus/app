@@ -115,7 +115,18 @@ test('01 real search and play',async({page:p})=>{
   await step('Начни петь','Выбери готовое караоке и начни петь.',5,async()=>{await (await exactSearchRow(p,song)).click();await expect.poll(()=>p.url()).toContain('/track/'+song.id);await expect(p.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:45000});if(await b(p,'Воспроизвести').isVisible())await b(p,'Воспроизвести').click();await expect(b(p,'Пауза')).toBeVisible()});
  });
 });
-test.skip('02 actual creation requires a verified account and authorized real request',()=>{});
+test('02 real creation entry and authentication prerequisite',async({page:p})=>{
+ await setup(p,'02');const song={id:'150371695',title:'Улицам нужен твой огонь',artist:'Баста, GUF'};chosen.set(p,song);
+ await p.goto(app+'#/track/'+song.id,{waitUntil:'domcontentloaded'});
+ await expect(p.getByText(song.title,{exact:true}).first()).toBeVisible({timeout:30000});
+ const cta=p.getByRole('button',{name:/^(Создать караоке|Войти через Telegram)$/}).first();
+ await expect(cta).toBeVisible({timeout:20000});
+ await capture(p,'02','Как начать создание караоке: вход в аккаунт','Начало',async step=>{
+  await step('Выбери песню','Открой песню, для которой ещё нет готового караоке.',6);
+  await step('Создание караоке','Для создания караоке требуется вход через Телеграм.',6,async()=>{if(await b(p,'Создать караоке').isVisible()){await b(p,'Создать караоке').click();await expect(p.getByRole('dialog',{name:'Необходима авторизация'})).toBeVisible()}else{await expect(b(p,'Войти через Telegram')).toBeVisible()}});
+  await step('Войди в аккаунт','Войди в свой аккаунт, чтобы отправить заявку на создание.',6);
+ });
+});
 for(const k of [3,4,5,6])test(String(k).padStart(2,'0')+' real playback',async({page})=>{await setup(page,String(k).padStart(2,'0'));await playback(page,k)});
 test('07 video recording',async({page:p})=>{
  await setup(p,'07',true);await open(p);
@@ -143,7 +154,14 @@ for(const k of [8,9,11])test(String(k).padStart(2,'0')+' recording audio',async(
  });
 });
 test.skip('10 real dual camera requires a compatible physical device',()=>{});
-test.skip('12 real audio export requires verified account permissions',()=>{});
+test('12 real browser video download',async({page:p})=>{
+ await setup(p,'12',true);await open(p);await camera(p);await record(p);
+ await capture(p,'12','Сохранить караоке-видео в браузере','Экспорт',async step=>{
+  await step('Видео готово','После записи открой готовое выступление.',5);
+  await step('Сохранить видео','Нажми сохранить видео, чтобы скачать файл на устройство.',6,async()=>{const link=p.getByRole('link',{name:'Сохранить видео',exact:true});await expect(link).toBeVisible();const [download]=await Promise.all([p.waitForEvent('download',{timeout:15000}),link.click()]);expect(await download.failure()).toBeNull();expect(download.suggestedFilename()).toMatch(/\.(mp4|webm)$/i);});
+  await step('Готово','Сохранившийся файл можно открыть на своём устройстве.',5);
+ });
+});
 test('13 Stories without real publication',async({page:p})=>{
  await setup(p,'13',true);await open(p);await camera(p);await record(p);
  await capture(p,'13','Опубликовать выступление в Stories','Экспорт',async step=>{
