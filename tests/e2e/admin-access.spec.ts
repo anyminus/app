@@ -31,9 +31,9 @@ test('guest admin entry shows existing profile login without transmitting a toke
  await expect(page.getByRole('button',{name:'Войти через Telegram',exact:true})).toBeVisible();
  expect(posts).toBe(0);
 });
-test('architecture profile link is hidden from guests',async({page})=>{
+for(const storedTemplate of ['tablet','liquid'])test('architecture profile link is hidden from guests: '+storedTemplate,async({page})=>{
  await mockApi(page,'guest');
- await page.addInitScript(()=>localStorage.setItem('anyminus:interface-template-v1','tablet'));
+ await page.addInitScript(id=>localStorage.setItem('anyminus:interface-template-v1',id),storedTemplate);
  await page.goto('/#/profile');
  await expect(page.getByRole('button',{name:'Войти через Telegram',exact:true})).toBeVisible();
  await expect(page.getByText('Архитектура проекта',{exact:true})).toHaveCount(0);
@@ -43,7 +43,7 @@ test('architecture profile link is hidden from guests',async({page})=>{
 for(const admin of [false,true]){
  test('architecture profile link follows server admin permission: '+admin,async({page})=>{
   await mockApi(page,'accepted');
-  await page.addInitScript(({admin})=>{if(localStorage.getItem('anyminus:interface-template-v1')===null)localStorage.setItem('anyminus:interface-template-v1',admin?'unregistered-template':'tablet')},{admin});
+  await page.addInitScript(({admin})=>{if(localStorage.getItem('anyminus:interface-template-v1')===null)localStorage.setItem('anyminus:interface-template-v1',admin?'unregistered-template':'liquid')},{admin});
   let checks=0;
   await page.route(/^https:\/\/[^/]+\/v1\/recording-story\/access$/,async route=>{
    const req=route.request();const headers={'Access-Control-Allow-Origin':req.headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'content-type, authorization','Access-Control-Allow-Methods':'GET, OPTIONS'};
@@ -63,7 +63,7 @@ for(const admin of [false,true]){
    const dialog=page.getByRole('dialog',{name:'Шаблоны интерфейса',exact:true});
    const baseline=dialog.getByRole('button',{name:'default',exact:true});
    await expect(dialog).toBeVisible();
-   await expect(dialog.locator('button[aria-pressed]')).toHaveCount(2);
+   await expect(dialog.locator('button[aria-pressed]')).toHaveCount(3);
    await expect(baseline).toHaveAttribute('aria-pressed','true');
    const tablet=dialog.getByRole('button',{name:'Tablet',exact:true});
    const root=await page.locator('.app').elementHandle();
@@ -88,7 +88,26 @@ for(const admin of [false,true]){
    await dialog.getByRole('button',{name:'Закрыть',exact:true}).click();
    await expect(dialog).toHaveCount(0);
    await expect(page.locator('.app')).toHaveAttribute('data-interface-template','tablet');
-   await picker.click();await baseline.click();
+   await picker.click();
+   const liquidRoot=await page.locator('.app').elementHandle();
+   if(!liquidRoot)throw Error('Missing host before Liquid selection');
+   const liquid=dialog.getByRole('button',{name:'Liquid',exact:true});
+   await expect(liquid).toHaveAttribute('aria-pressed','false');
+   await liquid.click();
+   await expect(page.locator('.app')).toHaveAttribute('data-interface-template','liquid');
+   await expect(page.locator('head style[data-interface-style="liquid"]')).toHaveCount(1);
+   await expect(page.locator('head style[data-interface-style="tablet"]')).toHaveCount(0);
+   await expect(page.locator('.ds-profile-summary[data-glass-host]')).toBeVisible();
+   expect(await liquidRoot.evaluate(el=>el.isConnected&&el===document.querySelector('.app'))).toBe(true);
+   expect(await page.evaluate(()=>localStorage.getItem('anyminus:interface-template-v1'))).toBe('liquid');
+   await page.reload();
+   await expect(page.locator('.app')).toHaveAttribute('data-interface-template','liquid');
+   await expect(picker).toBeVisible();
+   await picker.click();
+   await expect(liquid).toHaveAttribute('aria-pressed','true');
+   await baseline.click();
+   await expect(page.locator('head style[data-interface-style="liquid"]')).toHaveCount(0);
+   await expect(page.locator('.app [data-glass-host]')).toHaveCount(0);
    await expect(page.locator('.app')).toHaveAttribute('data-interface-template','default');
    await expect(page.locator('head style[data-interface-style="tablet"]')).toHaveCount(0);
    expect(await page.evaluate(()=>localStorage.getItem('anyminus:interface-template-v1'))).toBe('default');
@@ -99,9 +118,9 @@ for(const admin of [false,true]){
  });
 }
 
-test('template picker fails closed when the server role cannot be verified',async({page})=>{
+for(const storedTemplate of ['tablet','liquid'])test('template picker fails closed when the server role cannot be verified: '+storedTemplate,async({page})=>{
  await mockApi(page,'accepted');
- await page.addInitScript(()=>localStorage.setItem('anyminus:interface-template-v1','tablet'));
+ await page.addInitScript(id=>localStorage.setItem('anyminus:interface-template-v1',id),storedTemplate);
  await page.route('**/v1/recording-story/access',async route=>{
   const req=route.request(),headers={'Access-Control-Allow-Origin':req.headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'content-type, authorization','Access-Control-Allow-Methods':'GET, OPTIONS'};
   if(req.method()==='OPTIONS'){await route.fulfill({status:204,headers});return}
@@ -134,7 +153,7 @@ test('default template keeps the same mounted host and styles across ordinary ro
  await expect(page.getByRole('button',{name:'Шаблоны интерфейса',exact:true})).toHaveCount(0);
 });
 
-test('verified Tablet admin can play in landscape and rotate without replacing the player',async({page})=>{
+for(const templateId of ['tablet','liquid'])test('verified '+templateId+' admin can play in landscape and rotate without replacing the player',async({page})=>{
  await mockApi(page,'accepted');
  // The general fixture intentionally returns a transient lyric error first;
  // this geometry test requires a deterministic timed lyric payload.
@@ -144,14 +163,14 @@ test('verified Tablet admin can play in landscape and rotate without replacing t
   if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
   await route.fulfill({json:{admin:true},headers});
  });
- await page.addInitScript(()=>{
+ await page.addInitScript(id=>{
   Object.defineProperty(navigator,'platform',{configurable:true,value:'MacIntel'});
   Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15'});
   Object.defineProperty(navigator,'maxTouchPoints',{configurable:true,value:5});
-  localStorage.setItem('anyminus:interface-template-v1','tablet');
- });
+  localStorage.setItem('anyminus:interface-template-v1',id);
+ },templateId);
  await page.setViewportSize({width:1180,height:820});await page.goto('/#/profile');
- await expect(page.locator('.app')).toHaveAttribute('data-interface-template','tablet');
+ await expect(page.locator('.app')).toHaveAttribute('data-interface-template',templateId);
  await expect(page.locator('.portrait-notice')).toHaveCount(0);
  const nav=page.getByRole('navigation',{name:'Навигация'}),nb=(await nav.boundingBox())!;
  expect(nb.height).toBeGreaterThan(nb.width);
@@ -173,4 +192,38 @@ test('verified Tablet admin can play in landscape and rotate without replacing t
  await page.setViewportSize({width:1180,height:820});
  await expect(page.locator('.portrait-notice')).toHaveCount(0);
  await expect(player.getByRole('button',{name:'Воспроизвести',exact:true})).toBeVisible();
+});
+
+test('Liquid keeps native accessible controls when WebGL2 is unavailable',async({page})=>{
+ await mockApi(page,'accepted');
+ await page.route('**/v1/recording-story/access',async route=>{
+  const req=route.request(),headers={'Access-Control-Allow-Origin':req.headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'content-type, authorization','Access-Control-Allow-Methods':'GET, OPTIONS'};
+  if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
+  await route.fulfill({json:{admin:true},headers});
+ });
+ await page.addInitScript(()=>{
+  localStorage.setItem('anyminus:interface-template-v1','liquid');
+  const getContext=HTMLCanvasElement.prototype.getContext;
+  Object.defineProperty(HTMLCanvasElement.prototype,'getContext',{configurable:true,value:function(kind:string,...args:unknown[]){
+   if(kind==='webgl2')return null;
+   return Reflect.apply(getContext,this,[kind,...args]);
+  }});
+ });
+ await page.goto('/#/profile');
+ const host=page.locator('.app[data-interface-template="liquid"]');
+ await expect(host).toBeVisible();
+ const nav=host.getByRole('navigation');
+ await expect(nav).toHaveAttribute('data-glass-host','');
+ await expect(nav.locator('canvas[aria-hidden="true"]')).toHaveCount(1);
+ await expect(nav).not.toHaveAttribute('data-glass-ready',/.*/);
+ await nav.getByRole('button',{name:'Поиск',exact:true}).click();
+ const search=host.locator('.ds-search-field input');
+ await expect(search).toBeVisible();
+ await search.fill('Test song');
+ await expect(search).toHaveValue('Test song');
+ await nav.getByRole('button',{name:'Профиль',exact:true}).click();
+ await host.getByRole('button',{name:'Шаблоны интерфейса',exact:true}).click();
+ await host.getByRole('button',{name:'default',exact:true}).click();
+ await expect(page.locator('.app')).toHaveAttribute('data-interface-template','default');
+ await expect(page.locator('.app [data-glass-host]')).toHaveCount(0);
 });

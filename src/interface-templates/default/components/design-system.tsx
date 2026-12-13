@@ -3,16 +3,19 @@ import appIconUrl from '../../../brand/app-icon-v1.3.svg';
 import {tryOpenExternalInMiniApp} from '../../../miniAppLinks.mjs';
 import {Children,isValidElement,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {useNavigationGlass} from '../../../navigationGlass';
+import {LiquidSurface,useLiquidGlassHost} from '../../liquid/LiquidSurface';
 import {useSwipeDismiss} from '../../../swipeDismiss';
 import type {ComponentPropsWithoutRef,CSSProperties,FormEventHandler,KeyboardEvent,ReactNode,Ref} from 'react';
 import {Search,X,LoaderCircle,Check,UserRound,ChevronRight,ExternalLink,Instagram,Music2,Pencil} from 'lucide-react';
 export function SettingsGroup({title,children}:{title:string;children:ReactNode}){
- return <section className="ds-settings-group"><h2 className="ds-section-label">{keepUiWords(title)}</h2><div className="ds-settings-surface">{children}</div></section>
+ const glass=useLiquidGlassHost();
+ return <section className="ds-settings-group"><h2 className="ds-section-label">{keepUiWords(title)}</h2><div className="ds-settings-surface" {...glass}><LiquidSurface material="clear"/>{children}</div></section>
 }
 type NavigationItemProps={active:boolean;label:string;icon:ReactNode;onClick:()=>void};
 export function NavigationBar({activeIndex,count,children,style,className='',...props}:ComponentPropsWithoutRef<'nav'>&{activeIndex:number;count:number}){
  const {nav,pill,fill,glass,glyphs}=useNavigationGlass(activeIndex,count);
- return <nav {...props} ref={nav} data-no-edge-back className={'tab-bar ds-sliding-nav'+(count===5?' five-tabs':'')+(className?' '+className:'')} style={{...style,'--ds-nav-index':Math.max(0,activeIndex),'--ds-nav-count':count} as CSSProperties}>{activeIndex>=0&&<><span ref={pill} className="ds-nav-highlight" aria-hidden="true"><span ref={fill} className="ds-nav-highlight-fill"/></span><span ref={glass} className="ds-nav-glass" aria-hidden="true"/><span ref={glyphs} className="ds-nav-glass-glyphs" aria-hidden="true">{Children.toArray(children).map((child,i)=>isValidElement<NavigationItemProps>(child)&&child.type===NavigationItem?<span key={i} data-lens-glyph="true" className="ds-nav-glass-glyph">{child.props.icon}</span>:null)}</span></>}{children}</nav>
+ const liquid=useLiquidGlassHost();
+ return <nav {...props} {...liquid} ref={nav} data-no-edge-back className={'tab-bar ds-sliding-nav'+(count===5?' five-tabs':'')+(className?' '+className:'')} style={{...style,'--ds-nav-index':Math.max(0,activeIndex),'--ds-nav-count':count} as CSSProperties}><LiquidSurface material="clear"/>{activeIndex>=0&&<><span ref={pill} className="ds-nav-highlight" aria-hidden="true"><span ref={fill} className="ds-nav-highlight-fill"/></span><span ref={glass} className="ds-nav-glass" aria-hidden="true"/><span ref={glyphs} className="ds-nav-glass-glyphs" aria-hidden="true">{Children.toArray(children).map((child,i)=>isValidElement<NavigationItemProps>(child)&&child.type===NavigationItem?<span key={i} data-lens-glyph="true" className="ds-nav-glass-glyph">{child.props.icon}</span>:null)}</span></>}{children}</nav>
 }
 export function NavigationItem({active,label,icon,onClick}:NavigationItemProps){
  return <button type="button" className={active?'active':''} aria-current={active?'page':undefined} onClick={onClick}><span className="ds-nav-indicator" aria-hidden="true">{icon}</span><span className="ds-nav-label">{keepUiWords(label)}</span></button>
@@ -20,18 +23,21 @@ export function NavigationItem({active,label,icon,onClick}:NavigationItemProps){
 
 type ButtonProps=ComponentPropsWithoutRef<'button'>&{variant?:'primary'|'secondary'|'danger';busy?:boolean};
 export function Button({variant='primary',busy=false,disabled,type='button',className='',children,...props}:ButtonProps){
- return <button {...props} type={type} className={(variant==='danger'?'danger-button':variant)+(className?' '+className:'')} disabled={disabled||busy} aria-busy={busy||undefined}>{children}</button>
+ const glass=useLiquidGlassHost();
+ return <button {...props} {...glass} type={type} className={(variant==='danger'?'danger-button':variant)+(className?' '+className:'')} disabled={disabled||busy} aria-busy={busy||undefined}><LiquidSurface interactive/>{children}</button>
 }
-type IconButtonProps=Omit<ComponentPropsWithoutRef<'button'>,'aria-label'>&{label:string;active?:boolean};
-export function IconButton({label,active,type='button',className='',children,...props}:IconButtonProps){
- return <button {...props} type={type} className={'icon-button'+(active?' active':'')+(className?' '+className:'')} aria-label={label} title={label} aria-pressed={active}>{children}</button>
+type IconButtonProps=Omit<ComponentPropsWithoutRef<'button'>,'aria-label'>&{label:string;active?:boolean;liquidGlass?:boolean};
+export function IconButton({label,active,type='button',className='',children,liquidGlass=true,...props}:IconButtonProps){
+ const glass=useLiquidGlassHost();
+ return <button {...props} {...(liquidGlass?glass:{})} type={type} className={'icon-button'+(active?' active':'')+(className?' '+className:'')} aria-label={label} title={label} aria-pressed={active}>{liquidGlass&&<LiquidSurface interactive/>}{children}</button>
 }
 export function ScreenHeader({title,leading,trailing,primary=false}:{title:string;leading?:ReactNode;trailing?:ReactNode;primary?:boolean}){
  if(primary&&!leading&&!trailing)return <h1 className="ds-settings-title">{keepUiWords(title)}</h1>;
  return <header className="screen-header">{leading??<span className="header-space" aria-hidden="true"/>}{title&&(primary?<h1 className="ds-page-header-title">{keepUiWords(title)}</h1>:<strong>{keepUiWords(title)}</strong>)}{trailing??<span className="header-space" aria-hidden="true"/>}</header>
 }
 export function SearchField({inputRef,label,placeholder,value,onChange,onClear,clearLabel,maxLength=200,autoFocus=false}:{inputRef?:Ref<HTMLInputElement>;label:string;placeholder:string;value:string;onChange:(value:string)=>void;onClear:()=>void;clearLabel:string;maxLength?:number;autoFocus?:boolean}){
- return <div className="search-field ds-search-field" data-am-search><Search size={22} aria-hidden="true"/><input ref={inputRef} autoFocus={autoFocus} aria-label={label} placeholder={placeholder} value={value} maxLength={maxLength} onChange={e=>onChange(e.target.value)}/>{value&&<IconButton label={clearLabel} onClick={onClear}><X aria-hidden="true"/></IconButton>}</div>
+ const glass=useLiquidGlassHost();
+ return <div className="search-field ds-search-field" data-am-search {...glass}><LiquidSurface material="clear"/><Search size={22} aria-hidden="true"/><input ref={inputRef} autoFocus={autoFocus} aria-label={label} placeholder={placeholder} value={value} maxLength={maxLength} onChange={e=>onChange(e.target.value)}/>{value&&<IconButton label={clearLabel} onClick={onClear}><X aria-hidden="true"/></IconButton>}</div>
 }
 
 type NativeInputProps=Omit<ComponentPropsWithoutRef<'input'>,'type'>;
@@ -56,6 +62,7 @@ export function SettingsRow({children,className='',...props}:ComponentPropsWitho
  return <label {...props} className={'setting-row'+(className?' '+className:'')}>{children}</label>
 }
 export function BottomSheet({label,onClose,children,role='dialog',onSubmit,dismissLabel}:{label:string;onClose:()=>void;children:ReactNode;role?:'dialog'|'alertdialog';onSubmit?:FormEventHandler<HTMLFormElement>;dismissLabel?:string}){
+ const glass=useLiquidGlassHost();
  const swipe=useSwipeDismiss('down',dismissLabel?onClose:undefined);
  const root=useRef<HTMLDivElement>(null);
  const opener=useRef(typeof document!=='undefined'?document.activeElement:null);
@@ -75,8 +82,8 @@ export function BottomSheet({label,onClose,children,role='dialog',onSubmit,dismi
   if(e.shiftKey&&(current===first||current===panel)){e.preventDefault();last.focus()}
   else if(!e.shiftKey&&current===last){e.preventDefault();first.focus()}
  }
- const common={'data-am-sheet':true,className:'share-sheet ds-bottom-sheet'+(dismissLabel?' ds-swipe-dismiss':''),role,'aria-modal':true as const,'aria-label':label,tabIndex:-1,onKeyDown:keyboard,...swipe};
- const content=<>{dismissLabel?<DismissHandle label={dismissLabel} onDismiss={onClose}/>:<div className="sheet-handle" aria-hidden="true"/>}{children}</>;
+ const common={...glass,'data-am-sheet':true,className:'share-sheet ds-bottom-sheet'+(dismissLabel?' ds-swipe-dismiss':''),role,'aria-modal':true as const,'aria-label':label,tabIndex:-1,onKeyDown:keyboard,...swipe};
+ const content=<><LiquidSurface material="clear"/>{dismissLabel?<DismissHandle label={dismissLabel} onDismiss={onClose}/>:<div className="sheet-handle" aria-hidden="true"/>}{children}</>;
  return <div ref={root} className="modal-backdrop" data-am-edge-block onClick={e=>{if(e.target===e.currentTarget)onClose()}}>{onSubmit?<form {...common} onSubmit={onSubmit}>{content}</form>:<section {...common}>{content}</section>}</div>
 }
 
@@ -84,12 +91,14 @@ export function BottomSheet({label,onClose,children,role='dialog',onSubmit,dismi
 // primitive standardizes native top-layer dismissal and accessible naming.
 type NativeDialogProps=Omit<ComponentPropsWithoutRef<'dialog'>,'onCancel'|'onClick'|'aria-label'>&{dialogRef:Ref<HTMLDialogElement>;label:string;onDismiss:()=>void};
 export function NativeDialog({dialogRef,label,onDismiss,children,...props}:NativeDialogProps){
- return <dialog {...props} ref={dialogRef} aria-label={label} onCancel={e=>{e.preventDefault();onDismiss()}} onClick={e=>{if(e.target===e.currentTarget)onDismiss()}}>{children}</dialog>;
+ const glass=useLiquidGlassHost();
+ return <dialog {...props} {...glass} ref={dialogRef} aria-label={label} onCancel={e=>{e.preventDefault();onDismiss()}} onClick={e=>{if(e.target===e.currentTarget)onDismiss()}}><LiquidSurface/>{children}</dialog>;
 }
 
 type StepperPanelProps={label:string;title:string;value:ReactNode;valueLabel:string;minusLabel:string;plusLabel:string;minusDisabled?:boolean;plusDisabled?:boolean;onMinus:()=>void;onPlus:()=>void;className?:string};
 export function StepperPanel({label,title,value,valueLabel,minusLabel,plusLabel,minusDisabled,plusDisabled,onMinus,onPlus,className=''}:StepperPanelProps){
- return <section className={'karaoke-pitch ds-stepper'+(className?' '+className:'')} aria-label={label}><div className="mixer-title">{keepUiWords(title)}</div><output aria-label={valueLabel}>{value}</output><div className="pitch-buttons"><button type="button" aria-label={minusLabel} disabled={minusDisabled} onClick={onMinus}>−</button><button type="button" aria-label={plusLabel} disabled={plusDisabled} onClick={onPlus}>+</button></div></section>
+ const glass=useLiquidGlassHost();
+ return <section {...glass} className={'karaoke-pitch ds-stepper'+(className?' '+className:'')} aria-label={label}><LiquidSurface material="clear"/><div className="mixer-title">{keepUiWords(title)}</div><output aria-label={valueLabel}>{value}</output><div className="pitch-buttons"><button type="button" aria-label={minusLabel} disabled={minusDisabled} onClick={onMinus}>−</button><button type="button" aria-label={plusLabel} disabled={plusDisabled} onClick={onPlus}>+</button></div></section>
 }
 type CaptureActionProps=ComponentPropsWithoutRef<'button'>&{record?:boolean};
 export function CaptureAction({record=false,type='button',className='',children,...props}:CaptureActionProps){
@@ -125,18 +134,21 @@ function DismissHandle({label,onDismiss}:{label:string;onDismiss:()=>void}){
  return <button type="button" className="ds-dismiss-handle" aria-label={label} onClick={onDismiss}/>;
 }
 export function Notice({kind,label,icon,children,dismiss}:{kind:'release'|'karaoke-ready'|'lyrics';label?:string;icon:ReactNode;children:ReactNode;dismiss?:{label:string;onDismiss:()=>void}}){
+ const glass=useLiquidGlassHost();
  const swipe=useSwipeDismiss('up',dismiss?.onDismiss);
- return <aside className={kind+'-notification ds-notice'+(dismiss?' ds-swipe-dismiss':'')} aria-label={label} role={kind==='lyrics'?'status':undefined} data-no-edge-back={dismiss?true:undefined} {...swipe}>{icon}{children}{dismiss&&<DismissHandle {...dismiss}/>}</aside>
+ return <aside className={kind+'-notification ds-notice'+(dismiss?' ds-swipe-dismiss':'')} aria-label={label} role={kind==='lyrics'?'status':undefined} data-no-edge-back={dismiss?true:undefined} {...swipe} {...glass}><LiquidSurface material="clear"/>{icon}{children}{dismiss&&<DismissHandle {...dismiss}/>}</aside>
 }
 export function Toast({children}:{children:ReactNode}){
- return <div className="toast ds-toast" role="status"><Check size={18} aria-hidden="true"/><span>{typeof children==='string'?keepUiWords(children):children}</span></div>
+ const glass=useLiquidGlassHost();
+ return <div className="toast ds-toast" role="status" {...glass}><LiquidSurface material="clear"/><Check size={18} aria-hidden="true"/><span>{typeof children==='string'?keepUiWords(children):children}</span></div>
 }
 
 export function TrackRowLayout({variant='catalog',artwork,children,actions}:{variant?:'catalog'|'playlist';artwork:ReactNode;children:ReactNode;actions:ReactNode}){
  return <article className={(variant==='catalog'?'track-row':'playlist-track')+' ds-track-row'}>{artwork}<div className="track-info">{children}</div>{actions}</article>
 }
 export function ArtistCard({name,subtitle,label,portrait,onClick,variant='row'}:{name:string;subtitle:string;label:string;portrait?:ReactNode;onClick:()=>void;variant?:'row'|'compact'}){
- return <button type="button" className={'search-artist-result ds-artist-card'+(variant==='compact'?' ds-artist-card-compact':'')} aria-label={label} title={variant==='compact'?name:undefined} onClick={onClick}><span className="search-artist-icon" aria-hidden="true"><UserRound size={25} strokeWidth={1.7}/>{portrait}</span><span className="search-artist-info"><strong>{keepTitleWords(name)}</strong>{variant==='row'&&<small>{keepUiWords(subtitle)}</small>}</span>{variant==='row'&&<ChevronRight size={20} aria-hidden="true"/>}</button>
+ const glass=useLiquidGlassHost();
+ return <button {...glass} type="button" className={'search-artist-result ds-artist-card'+(variant==='compact'?' ds-artist-card-compact':'')} aria-label={label} title={variant==='compact'?name:undefined} onClick={onClick}><LiquidSurface material="tinted" interactive/><span className="search-artist-icon" aria-hidden="true"><UserRound size={25} strokeWidth={1.7}/>{portrait}</span><span className="search-artist-info"><strong>{keepTitleWords(name)}</strong>{variant==='row'&&<small>{keepUiWords(subtitle)}</small>}</span>{variant==='row'&&<ChevronRight size={20} aria-hidden="true"/>}</button>
 }
 export function ArtistRail({label,children}:{label:string;children:ReactNode}){
  return <section className="ds-artist-rail" aria-label={label}><h2 className="ds-section-label">{keepUiWords(label)}</h2><div className="ds-artist-rail-scroll" data-no-edge-back>{children}</div></section>
@@ -154,10 +166,12 @@ export function SettingsLink({icon,label,value,count,onClick}:{icon:ReactNode;la
  return <button type="button" className="setting-row ds-settings-link" aria-label={label} aria-description={[value,count===undefined?undefined:String(count)].filter(Boolean).join(", ")||undefined} onClick={onClick}><span className="ds-settings-icon" aria-hidden="true">{icon}</span><span className="ds-settings-copy">{keepUiWords(label)}</span>{value&&<span className="ds-settings-value" aria-hidden="true">{value}</span>}{count!==undefined&&<span className="ds-settings-count" aria-hidden="true">{count}</span>}<ChevronRight size={18} aria-hidden="true"/></button>
 }
 export function ProfileSummary({avatar,name,username,status,statusVisuallyHidden=false,children,stats,editAction}:{avatar:ReactNode;name:string;username?:string|null;status:string;statusVisuallyHidden?:boolean;children?:ReactNode;editAction?:{label:string;onClick:()=>void;disabled?:boolean};stats:{label:string;value:number;icon:ReactNode;onClick?:()=>void;actionLabel?:string}[]}){
- return <section className="ds-profile-summary"><div className="profile-card">{avatar}<div className="ds-profile-identity"><h2>{name}</h2>{username&&<p className="ds-profile-username">@{username}</p>}<span className={statusVisuallyHidden?"ds-visually-hidden":"metadata"}>{keepUiWords(status)}</span>{editAction&&<button type="button" className="ds-profile-edit-link" disabled={editAction.disabled} onClick={editAction.onClick}><Pencil size={16} aria-hidden="true"/><span>{editAction.label}</span></button>}</div></div>{children&&<div className="ds-profile-account">{children}</div>}<div className="stats">{stats.map(s=>{const content=<><span className="ds-stat-icon" aria-hidden="true">{s.icon}</span><strong>{s.value}</strong><span>{s.label}</span></>;return s.onClick?<button type="button" className="ds-stat-action" aria-label={s.actionLabel??s.label} key={s.label} onClick={s.onClick}>{content}</button>:<div key={s.label}>{content}</div>})}</div></section>
+ const glass=useLiquidGlassHost();
+ return <section className="ds-profile-summary" {...glass}><LiquidSurface material="clear"/><div className="profile-card">{avatar}<div className="ds-profile-identity"><h2>{name}</h2>{username&&<p className="ds-profile-username">@{username}</p>}<span className={statusVisuallyHidden?"ds-visually-hidden":"metadata"}>{keepUiWords(status)}</span>{editAction&&<button type="button" className="ds-profile-edit-link" disabled={editAction.disabled} onClick={editAction.onClick}><Pencil size={16} aria-hidden="true"/><span>{editAction.label}</span></button>}</div></div>{children&&<div className="ds-profile-account">{children}</div>}<div className="stats">{stats.map(s=>{const content=<><span className="ds-stat-icon" aria-hidden="true">{s.icon}</span><strong>{s.value}</strong><span>{s.label}</span></>;return s.onClick?<button type="button" className="ds-stat-action" aria-label={s.actionLabel??s.label} key={s.label} onClick={s.onClick}>{content}</button>:<div key={s.label}>{content}</div>})}</div></section>
 }
 export function PlaylistSummary({title,subtitle,icon,eyebrow,action}:{title:string;subtitle?:string;icon:ReactNode;eyebrow?:string;action?:ReactNode}){
- return <div className="playlist-detail ds-playlist-summary"><div className="playlist-cover big" aria-hidden="true">{icon}</div><div className="ds-playlist-summary-copy">{eyebrow&&<div className="eyebrow">{eyebrow}</div>}<h1>{keepUiWords(title)}</h1>{subtitle&&<p className="metadata">{keepUiWords(subtitle)}</p>}</div>{action}</div>
+ const glass=useLiquidGlassHost();
+ return <div className="playlist-detail ds-playlist-summary" {...glass}><LiquidSurface material="clear"/><div className="playlist-cover big" aria-hidden="true">{icon}</div><div className="ds-playlist-summary-copy">{eyebrow&&<div className="eyebrow">{eyebrow}</div>}<h1>{keepUiWords(title)}</h1>{subtitle&&<p className="metadata">{keepUiWords(subtitle)}</p>}</div>{action}</div>
 }
 
 /** Public documentation link: native anchor preserves normal browser navigation. */
