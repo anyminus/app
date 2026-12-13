@@ -20,6 +20,14 @@ jobs:
           run-id: 49126975808
           github-token: ${{ github.token }}
           path: original
+      - name: Prepare media tools before consuming narration credits
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
       - name: Generate Russian narration with ElevenLabs
         env:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
