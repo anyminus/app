@@ -1,3 +1,7 @@
+## Liquid visual refinement — 2026-12-13
+
+Owner device feedback: remove optical effects from small circular controls and the Create Karaoke text action. Use one theme-aware content material with matching border/radius/shadow for track rows, profile, practice, settings, storage, playlist/artist cards and share preview. Scrolling sheets use solid surface rather than a distorted glass rectangle. Secondary buttons and compact icon actions are flat. Navigation retains tinted upstream glass and large primary actions retain the optical layer. Native focus, touch targets, roles, routes and media behavior are unchanged. Physical device visual acceptance pending.
+
 ## Liquid GPU performance guard — 2026-12-13
 
 After the recorded software-WebGL stalls in [CI 49125861102](https://github.com/anyminus/app/actions/runs/49125861102/job/151117967783), Liquid requests a hardware-capable WebGL2 context and rejects known CPU renderers before shader compilation, using local-only detection and the existing CSS material fallback. Native navigation and playback remain the priority. Hardware effects remain available; no browser flags, timeout changes or test bypass. See [vendor patch](../src/interface-templates/liquid/vendor/UPSTREAM.md). Hardware/device acceptance pending.
