@@ -1,3 +1,4 @@
+import {LiquidSurface,useLiquidGlassHost} from '../liquid/LiquidSurface';
 import {keepTitleWords} from '../../titleTypography.mjs';
 import {Slider} from './components/design-system';
 import {t as trUi} from '../../i18n.mjs';
@@ -7,8 +8,9 @@ import {coverFor,type LiveTrack} from '../../catalog';
 import {formatTime} from '../../model.mjs';
 import type {OriginalPlayer} from '../../OriginalPlayer';
 export function renderDefaultOriginalMiniPlayer({player:p,onOpen,liked,onLike}:{player:OriginalPlayer;onOpen:(track:LiveTrack)=>void;liked:boolean;onLike:(track:LiveTrack)=>void}){
+ const glass=useLiquidGlassHost();
  const t=p.track;if(!t)return null;
- return <section className="original-mini" aria-label={trUi("Плеер оригинала")}>
+ return <section className="original-mini" aria-label={trUi("Плеер оригинала")} {...glass}><LiquidSurface material="clear"/>
   <div className="original-mini-row"><button type="button" className="original-mini-song" onClick={()=>onOpen(t)} aria-label={trUi('Открыть песню: ')+t.title}><Artwork title={t.title} color="#7961bd" src={coverFor(t.providerTrackId,t.coverUrl)} trackId={t.providerTrackId}/><span><strong>{keepTitleWords(t.title)}</strong><small>{keepTitleWords(t.artist)}</small></span></button>
   <button type="button" className="original-mini-favorite" aria-label={trUi(liked?"Убрать из любимого":"В любимое")} aria-pressed={liked} onClick={()=>onLike(t)}><Heart size={21} fill={liked?"currentColor":"none"}/></button>
   <button type="button" className="original-mini-play" aria-label={p.playing||p.waiting?trUi('Пауза оригинала'):trUi('Воспроизвести оригинал')} onClick={()=>p.playing||p.waiting?p.pause():void p.play()}>{p.waiting?<LoaderCircle size={20} className="original-spin"/>:p.playing?<Pause size={21} fill="currentColor"/>:<Play size={21} fill="currentColor"/>}</button>

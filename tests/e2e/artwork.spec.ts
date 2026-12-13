@@ -54,25 +54,25 @@ test('artist page ready tab loads a portrait by canonical artist ID',async({page
  const cover=page.locator('.artist-profile-art .cover-slot');await expect(cover).toHaveAttribute('data-cover-state','loaded');await expect(cover.locator('img')).toHaveAttribute('src',/\/demo\/artist-artwork\/42$/);await expect.poll(()=>cover.locator('img').evaluate((el:HTMLImageElement)=>el.naturalWidth)).toBe(8);await expect(cover.locator('img')).toHaveCSS('object-fit','cover');
 });
 
-test('Tablet artist portrait fits without cropping while hero height and phone layout stay unchanged',async({page})=>{
+for(const templateId of ['tablet','liquid'])test('Tablet artist portrait fits without cropping while hero height and phone layout stay unchanged: '+templateId,async({page})=>{
  await mockApi(page,'accepted');
  await page.route('**/v1/recording-story/access',async route=>{
   const req=route.request(),headers={'Access-Control-Allow-Origin':req.headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'content-type, authorization','Access-Control-Allow-Methods':'GET, OPTIONS'};
   if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
   await route.fulfill({json:{admin:true},headers});
  });
- await page.addInitScript(()=>{
+ await page.addInitScript(id=>{
   Object.defineProperty(navigator,'platform',{configurable:true,value:'MacIntel'});
   Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15'});
   Object.defineProperty(navigator,'maxTouchPoints',{configurable:true,value:5});
-  localStorage.setItem('anyminus:interface-template-v1','tablet');
- });
+  localStorage.setItem('anyminus:interface-template-v1',id);
+ },templateId);
  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAAICAIAAABcT7kVAAAAI0lEQVR4nGM8ISLCwMDAxMDAwMDAwCiScgLBQ6UYRU5oIHgAcnwDQkcjuJUAAAAASUVORK5CYII=','base64');
  await page.route(/^https:\/\/[^/]+\/demo\/artist-artwork\/42$/,r=>r.fulfill({body:png,contentType:'image/png'}));
  await page.setViewportSize({width:1180,height:820});
  await page.goto('/#/artist/Test?author_id=42');
  const app=page.locator('.app'),hero=page.locator('.artist-profile'),slot=hero.locator('.artist-profile-art .cover-slot'),image=slot.locator('img');
- await expect(app).toHaveAttribute('data-interface-template','tablet');
+ await expect(app).toHaveAttribute('data-interface-template',templateId);
  await expect(slot).toHaveAttribute('data-cover-state','loaded');
  expect(await image.evaluate((img:HTMLImageElement)=>[img.naturalWidth,img.naturalHeight])).toEqual([2,8]);
  for(const viewport of [{width:1180,height:820},{width:820,height:1180}]){
