@@ -20,8 +20,8 @@ jobs:
           path: repository
       - uses: actions/download-artifact@v4
         with:
-          name: anyminus-real-tutorials-updated
-          run-id: 49172972509
+          name: anyminus-guest-completion-review
+          run-id: 49175711052
           github-token: ${{ github.token }}
           path: approved
       - name: Validate approved media and exclude private source material
@@ -31,13 +31,15 @@ jobs:
           src=pathlib.Path('approved'); dst=pathlib.Path('public-package')
           (dst/'media').mkdir(parents=True); (dst/'posters').mkdir()
           m=json.loads((src/'manifest.json').read_text())
-          assert (m['ready'],m['live'],m['total'],m['brand'])==(13,13,16,'ЭниМинус')
-          expected={'01','03','04','05','06','07','08','09','11','13','14','15','16'}
+          assert (m['ready'],m['live'],m['total'],m['brand'])==(15,15,16,'ЭниМинус')
+          expected={'01','02','03','04','05','06','07','08','09','11','12','13','14','15','16'}
           assert {e['id'] for e in m['episodes'] if e['status']=='verified'}==expected
           catalog=[]
+          expected_titles={'02':'Как начать создание караоке: вход в аккаунт','12':'Сохранить караоке-видео в браузере'}
           for e in m['episodes']:
               item={k:e[k] for k in ('id','name','category','status')}
               if e['id'] in expected:
+                  if e['id'] in expected_titles: assert e['name']==expected_titles[e['id']],e['name']
                   assert e['source']=='live' and (e['width'],e['height'],e['fps'])==(1080,1920,60)
                   assert all(c['speed']==1 and c['encoded_speech_correlation']>.65 for c in e['cues'])
                   assert e['track']['id'] and e['track']['title']
@@ -49,22 +51,22 @@ jobs:
                       path=folder+'/'+e['id']+'.'+ext;shutil.copyfile(f,dst/path)
                       item[key]=path;item[key+'_sha256']=hashlib.sha256(data).hexdigest();item[key+'_bytes']=len(data)
               catalog.append(item)
-          (dst/'catalog.json').write_text(json.dumps({'source_run':49172972509,'source_artifact':16701081512,'ready':13,'total':16,'narration':'eleven_v4','attribution':'elevenlabs.io','episodes':catalog},ensure_ascii=False,indent=2))
-          (dst/'README.md').write_text('# AnyMinus tutorials public media\n\nApproved non-commercial educational publication. Voice by https://elevenlabs.io. Source run 49172972509, artifact 16701081512. No source stems, accounts or session data.\n')
-          print('Public package: 13 verified MP4s, 13 posters, minimal catalogue. No private source files.')
+          (dst/'catalog.json').write_text(json.dumps({'source_run':49175711052,'source_artifact':16702231309,'ready':15,'total':16,'narration':'eleven_v4','attribution':'elevenlabs.io','episodes':catalog},ensure_ascii=False,indent=2))
+          (dst/'README.md').write_text('# AnyMinus tutorials public media\n\nApproved non-commercial educational publication. Voice by https://elevenlabs.io. Source run 49175711052, artifact 16702231309. No source stems, accounts or session data.\n')
+          print('Public package: 15 verified MP4s, 15 posters, minimal catalogue. No private source files.')
           PY
       - name: Store immutable public media on separate branch
         working-directory: repository
         run: |
           set -euo pipefail
-          if git ls-remote --exit-code --heads origin tutorials-public >/dev/null 2>&1; then
+          if git ls-remote --exit-code --heads origin tutorials-public-v2 >/dev/null 2>&1; then
             echo 'Ref already exists; refuse replacement'; exit 1
           fi
-          git switch --orphan tutorials-public
+          git switch --orphan tutorials-public-v2
           cp -a ../public-package/. .
           git add -- README.md catalog.json media posters
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'Approved noncommercial tutorials media: 13 verified clips'
-          git push origin HEAD:refs/heads/tutorials-public
+          git commit -m 'Approved noncommercial tutorials media: 15 verified clips'
+          git push origin HEAD:refs/heads/tutorials-public-v2
           echo "PUBLIC_MEDIA_SHA=$(git rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
