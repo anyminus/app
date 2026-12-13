@@ -343,9 +343,34 @@ html,body{overscroll-behavior-y:none}
 .video-sync-settings .video-sync-modes button,.video-sync-settings .video-sync-presets button{min-height:var(--am-touch);padding-inline:var(--am-space-2)}
 .ds-stepper>.pitch-buttons>button,.karaoke-mix-tools .pitch-buttons button{min-height:var(--am-touch)}
 .karaoke-mix-tools .gain-toggle{height:var(--am-touch);width:var(--am-touch);min-width:var(--am-touch)}
+/* Keep both mixer labels and values on one line. Adapt to the actual dock,
+   not the viewport: Tablet and Liquid can have a narrow landscape column. */
+.karaoke-dock{container:player-dock / inline-size}
+.karaoke-mix-tools{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.karaoke-mix-tools>.mixer{grid-column:1/-1}
+.karaoke-mix-tools>.karaoke-pitch{grid-template-columns:minmax(0,1fr);align-content:space-between}
+.karaoke-mix-tools>.karaoke-pitch>.mixer-title{grid-column:auto}
+@container player-dock (min-width:330px) and (max-width:409px){
+ .karaoke-mix-tools>.karaoke-pitch{grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:center}
+ .karaoke-mix-tools>.karaoke-pitch>.mixer-title{grid-column:1/-1}
+}
+@container player-dock (min-width:410px){
+ .karaoke-mix-tools{grid-template-columns:minmax(0,1fr) repeat(2,90px);gap:5px}
+ .karaoke-mix-tools>.mixer{grid-column:auto}
+ .karaoke-mix-tools>.karaoke-pitch>.mixer-title{font-size:8px}
+}
+@container player-dock (min-width:440px){
+ .karaoke-mix-tools{grid-template-columns:minmax(0,1fr) repeat(2,106px);gap:8px}
+ .karaoke-mix-tools>.karaoke-pitch>.mixer-title{font-size:9px}
+}
 .karaoke-mix-tools .gain-label{display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:start;gap:3px}
-.karaoke-mix-tools .gain-label>span{display:block;min-width:0;overflow-wrap:anywhere}
+.karaoke-mix-tools .gain-label>span{display:block;min-width:0;white-space:nowrap;overflow-wrap:normal}
 .karaoke-mix-tools .gain-label>output{white-space:nowrap;text-align:end}
+/* Preserve user-selected large text. Only if the physical screen cannot fit
+   the complete label at that scale, allow it to scroll without moving the value. */
+.app:is([data-text-scale="125"],[data-text-scale="150"],[data-text-scale="200"]) .karaoke-mix-tools{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.app:is([data-text-scale="125"],[data-text-scale="150"],[data-text-scale="200"]) .karaoke-mix-tools>.mixer{grid-column:1/-1}
+.app:is([data-text-scale="125"],[data-text-scale="150"],[data-text-scale="200"]) .karaoke-mix-tools .gain-label>span{overflow-x:auto;scrollbar-width:thin}
 .karaoke-header .icon-button{width:var(--am-touch)}
 .karaoke-transport .transport-side .icon-button{min-height:var(--am-touch)}
 .ds-feedback-inline.ds-error{background:transparent;padding:0;border:0;color:var(--am-error)}
