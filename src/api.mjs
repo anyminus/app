@@ -3,7 +3,38 @@ import {t as trUi} from './i18n.mjs';
 export function apiOrigin(value){if(typeof value!=='string'||!value.trim())return null;const u=new URL(value);if(u.protocol!=='https:'||u.origin!==value||u.username||u.password)throw new Error(trUi('Укажите точный HTTPS origin без пути'));return u.origin;}
 export const MEDIA_PROTOCOL='2';
 export const MEDIA_PROTOCOL_HEADER='X-AnyMinus-Media-Protocol';
-export class ApiError extends Error{constructor(status,retryAfter=0,path=''){super(status===429?trUi('Слишком много запросов (HTTP 429). Повторите через ')+Math.max(1,Math.ceil(retryAfter/1000))+trUi(' сек.'):status===0?trUi('Сеть или CORS недоступны'):'API HTTP '+status);this.status=status;this.retryAfter=retryAfter;this.path=path}}
+export class ApiError extends Error{constructor(status,retryAfter=0,path='',networkState='unknown'){super(status===429?trUi('Слишком много запросов (HTTP 429). Повторите через ')+Math.max(1,Math.ceil(retryAfter/1000))+trUi(' сек.'):status===0?trUi(networkState==='offline'?'Похоже, нет подключения к интернету. Проверьте сеть или VPN.':'Не удалось связаться с сервером. Повторите запрос.'):'API HTTP '+status);this.status=status;this.retryAfter=retryAfter;this.path=path;this.networkState=networkState}}
+function manifestProbeUrl(){
+ if(typeof document==='undefined'||typeof location==='undefined')return null;
+ const href=document.querySelector('link[rel="manifest"]')?.getAttribute('href');
+ if(!href)return null;
+ const url=new URL(href,document.baseURI);
+ if(url.origin!==location.origin||url.username||url.password)return null;
+ return url.href;
+}
+// A failed API fetch does not identify CORS or prove that the entire Internet is down.
+// Probe an existing independent, same-origin static resource only on failure; never send API credentials.
+export function createConnectivityProbe(fetcher=globalThis.fetch,readUrl=manifestProbeUrl,online=()=>globalThis.navigator?.onLine,timeoutMs=2500){
+ let pending=null;
+ return ()=>{
+  if(pending)return pending;
+  let url;try{url=readUrl()}catch{}
+  if(!url)return Promise.resolve(online()===false?'offline':'unknown');
+  const controller=new AbortController();let timer;
+  const deadline=new Promise(resolve=>{timer=setTimeout(()=>{controller.abort();resolve('offline')},timeoutMs)});
+  const request=Promise.resolve().then(()=>fetcher(url,{method:'HEAD',mode:'same-origin',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal})).then(response=>response.status>0?'server':'offline',()=> 'offline');
+  pending=Promise.race([request,deadline]).finally(()=>{clearTimeout(timer);pending=null});
+  return pending;
+ };
+}
+const checkConnectivity=createConnectivityProbe();
+/** @param {string} [path] @param {AbortSignal} [signal] @param {()=>Promise<string>} [check] */
+export async function diagnoseNetworkFailure(path='',signal=undefined,check=checkConnectivity){
+ if(signal?.aborted)throw signal.reason;
+ const state=await abortable(check(),signal);
+ if(signal?.aborted)throw signal.reason;
+ return new ApiError(0,0,path,state);
+}
 export function retryAfterMs(value,now=Date.now()){if(value===null||value===undefined||!String(value).trim())return 30000;const raw=String(value).trim();if(/^\d+$/.test(raw)){const n=Number(raw)*1000;return Number.isFinite(n)?Math.max(1000,n):30000}const date=Date.parse(raw);return Number.isFinite(date)?Math.max(1000,date-now):30000}
 function abortable(promise,signal){if(!signal)return promise;if(signal.aborted)return Promise.reject(signal.reason);return new Promise((resolve,reject)=>{const abort=()=>reject(signal.reason);signal.addEventListener('abort',abort,{once:true});promise.then(resolve,reject).finally(()=>signal.removeEventListener('abort',abort))})}
 
@@ -12,8 +43,8 @@ function client(origin,fetcher){
  return async(path,{query,body,token,signal,method='GET',credentials='omit',headers={},responseType='json',onUploadProgress}={})=>{
  if(signal?.aborted)throw signal.reason;const route=method+' '+path;const remaining=(cooldowns.get(route)??0)-Date.now();if(remaining>0)throw new ApiError(429,remaining,path);cooldowns.delete(route);
  const url=new URL(path,base);for(const [key,value] of Object.entries(query??{}))if(value!==null&&value!==undefined)url.searchParams.set(key,String(value));
- let response;try{const init={method,signal,credentials,cache:'no-store',redirect:'error',headers:{...headers,...(token?{Authorization:'Bearer '+token}:{}),...(body!==undefined?{'Content-Type':body instanceof Blob?body.type:'application/json'}:{})},...(body!==undefined?{body:body instanceof Blob?body:JSON.stringify(body)}:{})};response=(path==='/v1/recording-story/upload'||path==='/v1/recording-share/prepare')&&typeof onUploadProgress==='function'?await uploadWithProgress(url.toString(),init,onUploadProgress):await fetcher(url.toString(),init)}catch(e){if(signal?.aborted)throw e;throw new ApiError(0,0,path);}
- if(!response.ok){const retryHeader=response.headers.get('retry-after');const wait=response.status===429||(response.status===503&&retryHeader!==null)?retryAfterMs(retryHeader):0;if(wait&&response.status===429)cooldowns.set(route,Date.now()+wait);const error=new ApiError(response.status,wait,path);error.lyricsProvenance=response.headers.get('x-anyminus-lyrics-provenance');if(/^\/demo\/catalog\/media\/[0-9a-f-]{36}\/lyrics$/i.test(path)&&response.status===503){try{const data=await response.json();if(['failed','review'].includes(data?.preparationState))error.lyricsPreparationState=data.preparationState}catch{}}if(path==='/demo/catalog/playback'||(/^\/demo\/catalog\/media\/[0-9a-f-]{36}\/lyrics$/i.test(path)&&response.status===409)||path==='/v1/auth/telegram/exchange'||path==='/v1/auth/telegram/start'||path==='/demo/karaoke'||path==='/demo/karaoke/status'||path==='/demo/queue/requeue'||path==='/v1/recording-share/prepare'){try{const data=await response.json();const code=data?.error?.code??data?.error;if(typeof code==='string'&&/^[a-z_]{1,64}$/.test(code))error.apiCode=code}catch{}}throw error}if(response.status===204)return null;if(responseType==='audio')return boundedEditorAudio(response);return response.json();
+ let response;try{const init={method,signal,credentials,cache:'no-store',redirect:'error',headers:{...headers,...(token?{Authorization:'Bearer '+token}:{}),...(body!==undefined?{'Content-Type':body instanceof Blob?body.type:'application/json'}:{})},...(body!==undefined?{body:body instanceof Blob?body:JSON.stringify(body)}:{})};response=(path==='/v1/recording-story/upload'||path==='/v1/recording-share/prepare')&&typeof onUploadProgress==='function'?await uploadWithProgress(url.toString(),init,onUploadProgress):await fetcher(url.toString(),init)}catch(e){if(signal?.aborted)throw e;throw await diagnoseNetworkFailure(path,signal);}
+ if(!response.ok){const retryHeader=response.headers.get('retry-after');const wait=response.status===429||(response.status===503&&retryHeader!==null)?retryAfterMs(retryHeader):0;if(wait&&response.status===429)cooldowns.set(route,Date.now()+wait);const error=new ApiError(response.status,wait,path);error.lyricsProvenance=response.headers.get('x-anyminus-lyrics-provenance');if(/^\/demo\/catalog\/media\/[0-9a-f-]{36}\/lyrics$/i.test(path)&&response.status===503){try{const data=await response.json();if(['failed','review'].includes(data?.preparationState))error.lyricsPreparationState=data.preparationState}catch{}}if(path==='/demo/catalog/playback'||(/^\/demo\/catalog\/media\/[0-9a-f-]{36}\/lyrics$/i.test(path)&&response.status===409)||path==='/v1/auth/telegram/exchange'||path==='/v1/auth/telegram/start'||path==='/demo/karaoke'||path==='/demo/karaoke/status'||path==='/demo/queue/requeue'||path==='/v1/recording-share/prepare'){try{const data=await response.json();const code=data?.error?.code??data?.error;if(typeof code==='string'&&/^[a-z_]{1,64}$/.test(code))error.apiCode=code}catch{}}throw error}if(response.status===204)return null;if(responseType==='audio')return boundedEditorAudio(response);try{return await response.json()}catch(e){if(signal?.aborted||!(e instanceof TypeError))throw e;throw await diagnoseNetworkFailure(path,signal)}
  };
 }
 async function boundedEditorAudio(response){
@@ -59,8 +90,8 @@ export function createDemoApi(origin,fetcher=fetch){
  artistPopular:(name,signal,artistId=undefined,cursor=undefined)=>{const text=name.trim();if(!text||text.length>200)throw Error(trUi('Некорректное имя артиста'));if((artistId!==undefined&&!/^\d{1,20}$/.test(artistId))||(cursor!==undefined&&(!/^(20|40|60|80)$/.test(cursor)||!artistId)))throw Error(trUi('Некорректная страница артиста'));return call('/demo/artists/popular',{query:artistId===undefined?{name:text}:{artistId,cursor},signal})},
  /** @param {string[]} ids @param {AbortSignal} [signal] */
  trackArtists:(ids,signal)=>{if(!ids.length||ids.length>20||ids.some(id=>!/^\d{1,20}$/.test(id)))throw Error(trUi('Некорректные ID песен'));return call('/demo/track-artists',{query:{ids:ids.join(',')},signal})},
- /** @param {string|null} cursor @param {AbortSignal} [signal] @param {string} [seed] */
- catalog:(cursor,signal,seed=undefined,limit=100)=>call('/demo/catalog',{query:{limit,cursor,seed},signal}),
+ /** @param {string|null} cursor @param {AbortSignal} [signal] @param {string} [seed] @param {number} [limit] @param {string} [artist] */
+ catalog:(cursor,signal,seed=undefined,limit=100,artist=undefined)=>call('/demo/catalog',{query:{limit,cursor,seed,artist},signal}),
  /**
   * @param {string} trackId
   * @param {string[]} exclude

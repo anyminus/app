@@ -879,3 +879,26 @@ test('native recording download capabilities are origin, lifetime and original-f
   assert.equal(normalizeRecordingStory(value,origin,now),null);
  }
 });
+
+import {createConnectivityProbe,diagnoseNetworkFailure} from '../src/api.mjs';
+test('network diagnosis probes a real static resource even when navigator reports online and shares concurrent checks',async()=>{
+ const calls=[];let fail=true;
+ const probe=createConnectivityProbe(async(url,init)=>{calls.push({url,init});if(fail)throw new TypeError('network');return new Response(null,{status:503})},()=> 'https://app.example.test/app/manifest.webmanifest',()=>true,30);
+ const [first,second]=await Promise.all([diagnoseNetworkFailure('/demo/catalog',undefined,probe),diagnoseNetworkFailure('/demo/search',undefined,probe)]);
+ assert.equal(first.status,0);assert.equal(first.networkState,'offline');assert.equal(second.networkState,'offline');assert.match(first.message,/интернету/);assert.equal(calls.length,1);
+ assert.equal(calls[0].init.method,'HEAD');assert.equal(calls[0].init.cache,'no-store');assert.equal(calls[0].init.credentials,'omit');assert.equal(calls[0].init.mode,'same-origin');assert.equal(calls[0].init.referrerPolicy,'no-referrer');
+ fail=false;const recovered=await diagnoseNetworkFailure('/demo/catalog',undefined,probe);assert.equal(recovered.networkState,'server');assert.match(recovered.message,/сервером/);assert.equal(calls.length,2);
+});
+test('network diagnosis has a deadline, preserves cancellation and does not infer a cause without a probe',async()=>{
+ const stalled=createConnectivityProbe(()=>new Promise(()=>{}),()=> 'https://app.example.test/manifest.webmanifest',()=>true,10);
+ assert.equal(await stalled(),'offline');
+ const c=new AbortController();const reason=new DOMException('navigation','AbortError');c.abort(reason);
+ let called=false;await assert.rejects(diagnoseNetworkFailure('/demo/catalog',c.signal,()=>{called=true;return Promise.resolve('offline')}),e=>e===reason);assert.equal(called,false);
+ const missing=createConnectivityProbe(()=>{throw Error('must not fetch')},()=>null,()=>true);assert.equal(await missing(),'unknown');
+ const hinted=createConnectivityProbe(()=>{throw Error('must not fetch')},()=>null,()=>false);assert.equal(await hinted(),'offline');
+ const staleHint=createConnectivityProbe(async()=>new Response(null,{status:200}),()=> 'https://app.example.test/manifest.webmanifest',()=>false);assert.equal(await staleHint(),'server');
+});
+test('API transport failure preserves status, route and single mutation attempt',async()=>{
+ let calls=0;const api=createDemoApi('https://api.example.test',async()=>{calls++;throw new TypeError('network')});
+ await assert.rejects(api.enqueue({providerTrackId:'123',title:'Test',artist:'Artist',durationMs:8000},'synthetic-token'),e=>e.status===0&&e.path==='/demo/karaoke');assert.equal(calls,1);
+});

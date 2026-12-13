@@ -77,10 +77,13 @@ export async function readStem(key:string):Promise<Entry|null>{
 }
 export async function writeStem(key:string,parts:Uint8Array<ArrayBuffer>[],total:number|null,done:boolean):Promise<boolean>{
  if(!validKey(key)||!parts.length)return false;
+ const size=parts.reduce((sum,part)=>sum+part.byteLength,0);
+ if(!Number.isSafeInteger(size)||size<=0||size>STEM_LIMIT)return false;
+ const limit=await readCacheLimit();
+ if(size>limit)return false;
  let data:Blob;try{data=new Blob(parts)}catch{return false}
  const entry:Entry={key,data,total,done,used:Date.now()};if(!valid(entry,entry.used))return false;
- const limit=await readCacheLimit();
- if(data.size>limit)return false;
+ if(data.size!==size)return false;
  // Trim using metadata only, before writing the payload. A quota error can
  // retry once after freeing least-recently-used entries, keeping the new stem.
  let quotaExceeded=false;
