@@ -372,6 +372,8 @@ Before proposing or implementing a new or redesigned application screen, compone
 
 Also consult [Recent](https://recent.design/) as a complementary visual inspiration source before relevant UI, illustration, icon, motion or other graphic-design work. Follow the [Recent visual inspiration procedure](docs/design-system.md#recent-visual-inspiration); the existing brand asset policy remains binding.
 
+Also consult [CSS Design Awards](https://www.cssdesignawards.com/) for relevant web design, promotional sites and creative interaction/motion research. Follow the [CSS Design Awards research procedure](docs/design-system.md#css-design-awards-web-inspiration); awards never replace AnyMinus product requirements or verification.
+
 ## Design roadmap is mandatory
 Before any visual or UX change, read `docs/design-roadmap.md` and `docs/design-system.md`. Implement the owner's latest design decision in code and update both documents in the same commit, including acceptance criteria, affected stages, version and verification status. Keep prior decisions and record superseding decisions explicitly. Do not mark an item complete based on code alone: distinguish implementation, CI and physical-device acceptance. Follow ordinary build-numbered deployments at the current approved source version; no new release preparation or publication without owner instruction. Do not modify design_v0. Preserve audio, recording, authorization, caching, API and server behavior unless separately requested.
 

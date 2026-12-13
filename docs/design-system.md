@@ -166,6 +166,15 @@ Owner decision 2026-12-13: [Mobbin](https://mobbin.com/) is a mandatory design-r
 - Adapt the direction to the AnyMinus design system and the binding [brand asset policy](brand-assets.md). Brandbook and Media Kit remain the only approved sources for official brand assets; never redraw or replace the official logo based on external references. Retain owner approval requirements for new brand variants and all applicable accessibility, performance and acceptance rules.
 - If access or relevant examples are unavailable, record the limitation and consult other verified sources. Do not invent references or introduce a paid service, dependency or integration without authorization.
 
+## CSS Design Awards web inspiration
+
+[CSS Design Awards](https://www.cssdesignawards.com/) is an additional design-research source for relevant web projects. Its official site showcases nominees and award-winning websites with UI, UX and innovation assessments.
+
+- Consult relevant nominees and winners when designing or redesigning promotional sites, landing pages, web experiences and creative interface interactions, including typography, layouts, scroll choreography, transitions, motion and immersive graphics where appropriate.
+- Inspect the actual reference site when accessible; record source links, transferable principles and the rationale for their use. Treat award scores as inspiration, not proof of accessibility, performance or fitness for AnyMinus.
+- Adapt ideas to approved brand assets, semantic tokens, supported devices, accessibility, reduced-motion preferences and performance constraints. Preserve product usability; do not introduce decorative effects that interfere with karaoke, audio, recording or navigation. Do not copy third-party assets without verified rights.
+- Complement Mobbin's product UX research and Recent's visual research; report unavailable references honestly. No new runtime dependency, paid service or integration is authorized by this rule. Existing CI and acceptance rules remain unchanged.
+
 ## Profile identity presentation (0.8.5 Unreleased, 2026-12-02)
 
 Owner decision: the account card heading is the saved `@username`, not the display name. No duplicate username line. Keep the existing avatar, edit action and all profile data and synchronization. Owner clarification after successful #514: visually hide routine signed-in and cloud sync success/saving/loading messages without removing accessible status text or error/retry controls. The avatar and username form a single centered row; edit button follows with the existing 16px card padding and no extra top margin. Use localized neutral headings for a missing/loading username and the existing guest state. Preserve shared heading typography and tokens; update ProfileScreen, ProfileCompactLight, ProfileTablet and ProfileWithoutUsername. E2E checks the heading, missing username and existing identity persistence in the editor. CI and device acceptance pending.
