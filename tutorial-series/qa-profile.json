@@ -1,0 +1,12 @@
+{
+  "profileKey": "tutorial-agent",
+  "displayName": "AnyMinus QA",
+  "locale": "ru",
+  "favoriteTrackIds": [
+    "47615319",
+    "39089632",
+    "108591168"
+  ],
+  "history": [],
+  "authentication": "isolated_browser_simulation"
+}

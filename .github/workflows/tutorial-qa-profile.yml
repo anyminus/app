@@ -1,0 +1,42 @@
+name: AnyMinus isolated QA profile
+on:
+  push:
+    branches: [video]
+    paths: ['.github/workflows/tutorial-qa-profile.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/video'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: motion
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: dc63056fff482e3bf5c6a360fe8351f6a17ccb7c
+          path: app
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build isolated actual app and test simulated profile
+        working-directory: app
+        run: |
+          mkdir -p tutorial-series
+          cp ../motion/tutorial-series/qa-profile* tutorial-series/
+          npm install --prefer-offline --no-audit --no-fund
+          npm run build
+          npx playwright install --with-deps chromium
+          npx playwright test --config tutorial-series/qa-profile.config.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-qa-profile-evidence
+          path: app/qa-profile-evidence/
+          if-no-files-found: warn
+          retention-days: 7
