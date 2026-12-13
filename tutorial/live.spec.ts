@@ -1,0 +1,24 @@
+import {test,expect} from '@playwright/test';
+import {mockApi,songs} from '../tests/e2e/fixture';
+import {mkdirSync,writeFileSync} from 'node:fs';
+test('one continuous real app tutorial',async({page})=>{
+ const out='tutorial-raw';mkdirSync(out,{recursive:true});
+ songs[0].title='Музыка внутри';songs[0].artist='AnyMinus Demo';songs[1].title='Музыка рядом';songs[2].title='Новый день';
+ await page.setViewportSize({width:390,height:844});await page.addInitScript(()=>localStorage.setItem('anyminus:bright-player-background','false'));
+ await mockApi(page);
+ const lines=['Свет зажигается внутри','Музыка ведёт меня','Этот миг звучит для нас','Я пою, и мир поёт'];
+ await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/lyrics(?:\?|$)/,r=>r.fulfill({json:{state:'available',format:'LRC',timing:'line',lines:lines.map((text,i)=>({text,startMs:i*2000,endMs:(i+1)*2000,startOrigin:'source'}))},headers:{'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true'}}));
+ await page.goto('/');const row=page.getByRole('button',{name:'Музыка внутри',exact:true});await expect(row).toBeVisible();
+ await page.screenshot({path:out+'/000000.jpg',type:'jpeg',quality:98});
+ const session=await page.context().newCDPSession(page);const frames=[{file:'000000.jpg',t:0}],events:Array<{t:number,x:number,y:number,label:string}>=[];let start=Date.now(),id=1;
+ session.on('Page.screencastFrame',async e=>{const t=Date.now()-start;try{if(t<=15100){const file=String(id++).padStart(6,'0')+'.jpg';writeFileSync(out+'/'+file,Buffer.from(e.data,'base64'));frames.push({file,t:t/1000});}}finally{await session.send('Page.screencastFrameAck',{sessionId:e.sessionId}).catch(()=>{});}});
+ await session.send('Page.startScreencast',{format:'jpeg',quality:96,maxWidth:780,maxHeight:1688,everyNthFrame:1});start=Date.now();
+ const at=async(ms:number)=>{const wait=ms-(Date.now()-start);if(wait>0)await page.waitForTimeout(wait);};
+ const tap=async(locator:typeof row,label:string)=>{await expect(locator).toBeVisible();const b=await locator.boundingBox();if(!b)throw Error('Missing target '+label);events.push({t:(Date.now()-start)/1000,x:(b.x+b.width/2)/390,y:(b.y+b.height/2)/844,label});await locator.click();};
+ await at(2600);await tap(row,'Выбор готового караоке');const pause=page.getByRole('button',{name:'Пауза',exact:true});await expect(pause).toBeVisible({timeout:6000});const seek=page.getByRole('slider',{name:'Позиция песни'});await expect(seek).toBeEnabled();await expect.poll(async()=>Number(await seek.inputValue()),{timeout:5000}).toBeGreaterThan(.1);
+ await at(6500);await tap(pause,'Пауза');const play=page.getByRole('button',{name:'Воспроизвести',exact:true});await expect(play).toBeVisible();await at(8200);await tap(play,'Продолжить');await expect(pause).toBeVisible();await expect.poll(async()=>Number(await seek.inputValue()),{timeout:4000}).toBeGreaterThan(4.4);
+ await at(14900);await session.send('Page.stopScreencast');await page.screenshot({path:out+'/last.jpg',type:'jpeg',quality:98});frames.push({file:'last.jpg',t:14.95});
+ frames.sort((a,b)=>a.t-b.t);expect(frames.length).toBeGreaterThan(30);expect(events).toHaveLength(3);
+ writeFileSync(out+'/timeline.json',JSON.stringify({duration:15,sourceRevision:process.env.APP_SOURCE_SHA,screen:{width:390,height:844},frames,events,data:'actual React app, isolated synthetic E2E catalog and timed lyrics, no production account',capture:'Chromium CDP screencast of live user interactions; variable capture cadence'},null,2));
+ console.log('Captured '+frames.length+' live frames, '+events.length+' real clicks');
+});

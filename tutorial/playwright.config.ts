@@ -1,0 +1,2 @@
+import {defineConfig,devices} from '@playwright/test';
+export default defineConfig({testDir:'.',testMatch:'live.spec.ts',workers:1,retries:0,timeout:60000,use:{...devices['iPhone 13'],browserName:'chromium',deviceScaleFactor:2,locale:'ru-RU',colorScheme:'dark',baseURL:'http://127.0.0.1:4173'},webServer:{command:'npm run preview -- --host 127.0.0.1',url:'http://127.0.0.1:4173',cwd:process.cwd(),timeout:30000}});
