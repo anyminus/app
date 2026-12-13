@@ -1,0 +1,2 @@
+import {defineConfig,devices} from '@playwright/test';
+export default defineConfig({testDir:'.',testMatch:'real-catalog.spec.ts',workers:1,retries:0,timeout:150000,use:{...devices['iPhone 13'],browserName:'chromium',deviceScaleFactor:2,locale:'ru-RU',colorScheme:'dark',baseURL:'https://anyminus.github.io/app/'}});

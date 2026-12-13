@@ -1,0 +1,55 @@
+name: AnyMinus Feature Demo / real catalog
+on:
+  push:
+    branches: [video]
+    paths: ['.github/workflows/feature-demo-real.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tutorial:
+    if: github.ref == 'refs/heads/video'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Record actual public app with a real catalog song
+        run: |
+          mkdir -p tutorial-real-work
+          cp tutorial/real-catalog.spec.ts tutorial/real-catalog.config.ts tutorial/real-composite.py tutorial-real-work/
+          cd tutorial-real-work
+          npm init -y
+          npm install --no-audit --no-fund @playwright/test@1.51.1
+          npx playwright install --with-deps chromium
+          npx playwright test --config real-catalog.config.ts
+      - name: Compose 15 seconds of verified actual app interaction
+        working-directory: tutorial-real-work
+        run: |
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+          python -m pip install --quiet numpy pillow opencv-python-headless
+          python real-composite.py
+          curl --fail --location --retry 2 --max-time 60 'https://assets.mixkit.co/music/1154/1154.mp3' -o tutorial-raw/reaching-out.mp3
+          ffmpeg -hide_banner -loglevel error -y -i tutorial-output/silent.mp4 -i tutorial-raw/reaching-out.mp3 -map 0:v -map 1:a -c:v copy -af 'afade=t=in:st=0:d=0.15,afade=t=out:st=14.1:d=0.9' -c:a aac -b:a 192k -t 15 -movflags +faststart tutorial-output/AnyMinus-Feature-001-Real.mp4
+          rm tutorial-output/silent.mp4
+          ffprobe -v error -show_format -show_streams -of json tutorial-output/AnyMinus-Feature-001-Real.mp4 > tutorial-output/ffprobe.json
+          python - <<'PY'
+          import json
+          p=json.load(open('tutorial-output/ffprobe.json'));v=next(s for s in p['streams'] if s['codec_type']=='video')
+          assert (v['width'],v['height'],v['avg_frame_rate'],v['nb_frames'])==(1080,1920,'60/1','900'),v
+          assert abs(float(p['format']['duration'])-15)<.05
+          assert any(s['codec_type']=='audio' for s in p['streams'])
+          PY
+          ffmpeg -v error -threads 2 -i tutorial-output/AnyMinus-Feature-001-Real.mp4 -f null -
+          cp tutorial-raw/timeline.json tutorial-output/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: anyminus-feature-001-real
+          path: tutorial-real-work/tutorial-output/
+          if-no-files-found: warn
+          retention-days: 7
