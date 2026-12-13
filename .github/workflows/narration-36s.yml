@@ -1,0 +1,47 @@
+name: Narration for 36s film
+on:
+  push:
+    branches: ['media/narration-36s-dec13']
+    paths: ['.github/workflows/narration-36s.yml']
+permissions: {}
+jobs:
+  narration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Synthesize one fixed Russian script
+        env:
+          TTS_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os, json, urllib.request, urllib.error, base64, hashlib, sys
+          key=os.environ['TTS_KEY'].strip()
+          if not key: sys.exit('Missing TTS configuration')
+          script=["Как работает самогонный аппарат? Проследим путь одной капли.","В перегонном кубе нагревается брага. При кипении в пар переходят и вода, и спирт.","Спирт испаряется легче, поэтому его доля в паре выше, чем в браге.","По трубке пар попадает в змеевик. Снаружи его охлаждает вода. Пар отдаёт тепло и превращается в жидкость.","Капли стекают в приёмник. Получается дистиллят. В нём больше спирта, чем в исходной смеси."]
+          payload=dict(text=' '.join(script),model_id='eleven_multilingual_v2',voice_settings=dict(stability=0.56,similarity_boost=0.76))
+          url='https://api.elevenlabs.io/v1/text-to-speech/JBFqnCBsd6RMkjVDRZzb/with-timestamps?output_format=mp3_44100_128'
+          req=urllib.request.Request(url,data=json.dumps(payload).encode(),headers={'xi-api-key':key,'Content-Type':'application/json'})
+          try:
+              with urllib.request.urlopen(req,timeout=100) as response:
+                  data=json.load(response)
+          except urllib.error.HTTPError as ex:
+              status=json.loads(ex.read()).get('detail',{})
+              print('HTTP',ex.code, status.get('status') if isinstance(status,dict) else 'failed')
+              sys.exit(1)
+          mp3=base64.b64decode(data['audio_base64'],validate=True)
+          assert mp3.startswith(b'ID3') or mp3[0]==255
+          a=data['alignment']
+          spans=[]
+          i=0
+          for line in script:
+              spans.append([a['character_start_times_seconds'][i],a['character_end_times_seconds'][i+len(line)-1]])
+              i+=len(line)+1
+          print('MARKERS',json.dumps(spans))
+          print('DIGEST',hashlib.sha256(mp3).hexdigest())
+          open("speech.mp3","wb").write(mp3)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: narration
+          path: speech.mp3
+          retention-days: 1
