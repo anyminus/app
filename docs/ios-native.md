@@ -19,7 +19,7 @@ Check the current [App Review Guidelines](https://developer.apple.com/app-store/
 
 | Gate | Implementation/acceptance requirement | Current evidence |
 | --- | --- | --- |
-| 5.2.1–5.2.3 content rights | Document permission for catalog, cover art, lyrics, streaming, separation, download, conversion, recording and export/sharing for territories and source providers; provide documentation to Apple on request. Do not distribute or enable unlicensed media capabilities. | Rights not verified; distribution blocked. |
+| 5.2.1–5.2.3 content rights | Owner-managed; owner confirmed resolution on 2026-12-14. No recurring engineering checks, questions to the owner, or development/release blocker solely for this item. Any actual formal Apple request is handled by the owner through the appropriate review channel. | Resolved per owner statement; supporting records are not independently audited by the agent. |
 | 2.1, 2.3, 4.2 completeness and metadata | Actual working karaoke experience, no placeholder product screens or hidden modes, reviewer access if needed, accurate screenshots and age rating, real-device tests. | Catalog/search foundation only, not submission-ready. |
 | 4.8, 5.1.1 login and deletion | Guest access where possible; compliant privacy-preserving equivalent login when required (evaluate Sign in with Apple); server-verified identity and in-app account deletion if accounts can be created. | Product guest-only; no account UI or fake login. |
 | 5.1 privacy | Accessible privacy policy in app and metadata, actual data inventory and retention/deletion, consent where required, accurate App Privacy answers, required-reason API/SDK audit and privacy manifest based on actual use; no tracking by default. | No new analytics or auth; actual backend processing and manifest audit pending. |
@@ -28,7 +28,7 @@ Check the current [App Review Guidelines](https://developer.apple.com/app-store/
 | 3.1 business | If monetization is added, assess StoreKit and applicable storefront rules; no unauthorized external purchase path. | No purchase flow. |
 | HIG accessibility | Native controls, Dynamic Type, VoiceOver labels, contrast, light/dark, reduced motion/transparency; original AnyMinus branding, not a copy of Apple Music. | Native tabs, navigation, searchable, list and accessibility grouping implemented; device audit pending. |
 
-Before each TestFlight/App Store upload, record applicable policy version/date, signed rights evidence (private, not in this public repository), SDK eligibility, signed archive validation, successful unit/UI tests and device results. TestFlight also requires guideline compliance; no claim that Apple will accept a future submission. [Review evidence](https://developer.apple.com/help/app-review/before-submitting-for-review/complete-review/) · [Upload builds](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds).
+Before each TestFlight/App Store upload, record applicable policy version/date, SDK eligibility, signed archive validation, successful unit/UI tests and device results. TestFlight also requires guideline compliance; no claim that Apple will accept a future submission. [Review evidence](https://developer.apple.com/help/app-review/before-submitting-for-review/complete-review/) · [Upload builds](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds).
 
 ## Target architecture (proposed implementation)
 
