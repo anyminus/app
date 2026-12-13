@@ -194,27 +194,41 @@ for(const templateId of ['tablet','liquid'])test('verified '+templateId+' admin 
  await expect(player.getByRole('button',{name:'Воспроизвести',exact:true})).toBeVisible();
 });
 
-test('Liquid keeps native accessible controls when WebGL2 is unavailable',async({page})=>{
+for(const mode of ['unavailable','software'] as const)test('Liquid keeps native accessible controls when WebGL2 is '+mode,async({page})=>{
  await mockApi(page,'accepted');
  await page.route('**/v1/recording-story/access',async route=>{
   const req=route.request(),headers={'Access-Control-Allow-Origin':req.headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'content-type, authorization','Access-Control-Allow-Methods':'GET, OPTIONS'};
   if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
   await route.fulfill({json:{admin:true},headers});
  });
- await page.addInitScript(()=>{
+ await page.addInitScript(mode=>{
   localStorage.setItem('anyminus:interface-template-v1','liquid');
   const getContext=HTMLCanvasElement.prototype.getContext;
+  Reflect.set(window,'__liquidContextAttempts',[]);
+  Reflect.set(window,'__liquidSoftwareShaderStarted',false);
   Object.defineProperty(HTMLCanvasElement.prototype,'getContext',{configurable:true,value:function(kind:string,...args:unknown[]){
-   if(kind==='webgl2')return null;
+   if(kind==='webgl2'){
+    Reflect.get(window,'__liquidContextAttempts').push(args[0]);
+    if(mode==='unavailable')return null;
+    // Simulate a browser that returns a software context despite the caveat flag.
+    return {
+     getExtension:(name:string)=>name==='WEBGL_debug_renderer_info'?{UNMASKED_RENDERER_WEBGL:0x9246}:null,
+     getParameter:()=> 'ANGLE (Google, Vulkan, SwiftShader Device (Subzero))',
+     createShader:()=>{Reflect.set(window,'__liquidSoftwareShaderStarted',true);throw Error('Software shader must not start')},
+    };
+   }
    return Reflect.apply(getContext,this,[kind,...args]);
   }});
- });
+ },mode);
  await page.goto('/#/profile');
  const host=page.locator('.app[data-interface-template="liquid"]');
  await expect(host).toBeVisible();
  const nav=host.getByRole('navigation');
  await expect(nav).toHaveAttribute('data-glass-host','');
  await expect(nav.locator('canvas[aria-hidden="true"]')).toHaveCount(1);
+ await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__liquidContextAttempts').length)).toBe(1);
+ expect(await page.evaluate(()=>Reflect.get(window,'__liquidContextAttempts')[0].failIfMajorPerformanceCaveat)).toBe(true);
+ expect(await page.evaluate(()=>Reflect.get(window,'__liquidSoftwareShaderStarted'))).toBe(false);
  await expect(nav).not.toHaveAttribute('data-glass-ready',/.*/);
  await nav.getByRole('button',{name:'Поиск',exact:true}).click();
  const search=host.locator('.ds-search-field input');

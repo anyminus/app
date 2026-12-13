@@ -1693,8 +1693,17 @@ void main() {
 
 function createEngine(): GlassEngine | null {
   const glCanvas = document.createElement('canvas')
-  const gl = glCanvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false })
+  const gl = glCanvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, failIfMajorPerformanceCaveat: true })
   if (!gl) return null
+  // AnyMinus integration: decorative glass must never require CPU rasterization.
+  // Some Chromium configurations ignore the caveat flag for software WebGL.
+  // Inspect the optional renderer string locally only; never store or transmit it.
+  const rendererInfo = gl.getExtension('WEBGL_debug_renderer_info')
+  const renderer = rendererInfo ? gl.getParameter(rendererInfo.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)
+  if (typeof renderer === 'string' && /swiftshader|llvmpipe|softpipe|software rasterizer|software renderer|microsoft basic render driver/i.test(renderer)) {
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    return null
+  }
   const compile = (type: number, src: string) => {
     const s = gl.createShader(type)
     if (!s) return null
