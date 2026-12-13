@@ -1,11 +1,12 @@
 import type {InterfaceTemplateId} from './selection';
 import tabletCss from './tablet/styles/index.css?inline';
+import liquidCss from './liquid/styles/index.css?inline';
 
 // Default CSS remains a normal Vite entry asset, preserving Pages smoke and
 // first-paint loading. Alternative template CSS must be explicitly registered
 // as processed ?inline text; no default feature chunk injects global CSS.
 type StyleDefinition={kind:'entry'}|{kind:'inline'|'overlay';css:string};
-const styleDefinitions:Record<InterfaceTemplateId,StyleDefinition>={default:{kind:'entry'},tablet:{kind:'overlay',css:tabletCss}};
+const styleDefinitions:Record<InterfaceTemplateId,StyleDefinition>={default:{kind:'entry'},tablet:{kind:'overlay',css:tabletCss},liquid:{kind:'overlay',css:liquidCss}};
 let defaultNodes:(HTMLLinkElement|HTMLStyleElement)[]=[];
 let alternative:HTMLStyleElement|null=null;
 export function initializeInterfaceStyles(){
