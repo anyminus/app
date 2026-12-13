@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: cloudflare-production-verify
+  group: cloudflare-production-verify-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   cloudflare-smoke:
