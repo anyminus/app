@@ -50,7 +50,7 @@ for(const action of ['publish','rework'] as const)test('the standard private pla
  }
  expect(demo.media).toBe(2);expect(clip).toBe(0);
  await expect(player.getByRole('button',{name:'Поделиться песней'})).toHaveCount(0);
- await expect(player.getByRole('button',{name:'Далее',exact:true})).toHaveCount(0);
+ await expect(player.getByRole('button',{name:'Далее',exact:true})).toHaveCount(0);await expect(player.getByRole('button',{name:'Следующее караоке',exact:true})).toHaveCount(0);
  await expect(player.getByRole('switch',{name:'Непрерывное караоке',exact:true})).toHaveCount(0);
  expect(recommendationReads).toBe(0);
  await player.getByRole('button',{name:action==='publish'?'Опубликовать для всех':'Оставить на доработку'}).click();

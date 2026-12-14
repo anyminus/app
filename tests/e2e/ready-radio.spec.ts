@@ -78,3 +78,8 @@ test('network loss cancels a visible scheduled transition without losing the com
  expect(calls).toHaveLength(1);
  expect(api.enqueued).toBe(0);
 });
+
+ test('manual next is right of playback and has its own coaching step',async({page})=>{
+ const {calls}=await setup(page,true);const player=page.getByRole('region',{name:'Плеер караоке'});await player.getByRole('button',{name:'Пауза',exact:true}).click();const next=player.getByRole('button',{name:'Следующее караоке',exact:true});await expect(next).toBeVisible();await expect(player.locator('.transport-right > button').first()).toHaveAttribute('aria-label','Следующее караоке');for(const width of [320,390]){await page.setViewportSize({width,height:844});const n=(await next.boundingBox())!,p=(await player.locator('.play-main').boundingBox())!,f=(await player.getByRole('button',{name:'В любимое',exact:true}).boundingBox())!;expect(n.x).toBeGreaterThanOrEqual(p.x+p.width-1);expect(n.x+n.width).toBeLessThanOrEqual(f.x+1)}
+ await player.getByRole('button',{name:'Подсказки плеера',exact:true}).click();const tip=player.locator('.player-coach-panel');await expect(tip).toBeVisible();for(let i=0;i<10&&await tip.getAttribute('data-step')!=='next';i++)await tip.getByRole('button',{name:'Далее',exact:true}).click();await expect(tip).toHaveAttribute('data-step','next');await expect(next).toHaveAttribute('data-player-coach-target','true');await tip.getByRole('button',{name:'Закрыть подсказки',exact:true}).click();expect(calls).toHaveLength(0);await next.click();await expect(page).toHaveURL(/#\/track\/102$/,{timeout:10000});
+ });

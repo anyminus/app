@@ -431,3 +431,11 @@ test('karaoke dock stays hidden while stems and initial lyrics load, then fades 
   await page.emulateMedia({reducedMotion:'reduce'});await expect(dock).toHaveCSS('animation-name','none');await expect(dock).toHaveCSS('opacity','1');
  }finally{releaseStems();releaseLyrics()}
 });
+
+ test('player coach stays above lyrics and highlights both pitch and speed in one outline',async({page})=>{
+ await mockApi(page);await page.setViewportSize({width:390,height:844});await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();await page.getByRole('button',{name:'Пауза',exact:true}).click();
+ await page.getByRole('button',{name:'Подсказки плеера',exact:true}).click();const tip=page.locator('.player-coach-panel');await expect(tip).toBeVisible();
+ for(let i=0;i<10&&await tip.getAttribute('data-step')!=='lyrics';i++)await tip.getByRole('button',{name:'Далее',exact:true}).click();await expect(tip).toHaveAttribute('data-step','lyrics');
+ await expect.poll(()=>tip.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.left+r.width/2,r.top+Math.min(20,r.height/2)))})).toBe(true);
+ for(let i=0;i<10&&await tip.getAttribute('data-step')!=='pitch';i++)await tip.getByRole('button',{name:'Далее',exact:true}).click();await expect(tip).toHaveAttribute('data-step','pitch');const outline=page.locator('.player-coach-group-outline'),panels=page.locator('.karaoke-mix-tools .karaoke-pitch');await expect(outline).toBeVisible();await expect(panels).toHaveCount(2);await expect.poll(async()=>{const o=await outline.boundingBox(),p=await panels.nth(0).boundingBox(),s=await panels.nth(1).boundingBox();return !!o&&!!p&&!!s&&[p,s].every(b=>o.x<=b.x+1&&o.y<=b.y+1&&o.x+o.width>=b.x+b.width-1&&o.y+o.height>=b.y+b.height-1)}).toBe(true);await tip.getByRole('button',{name:'Закрыть подсказки',exact:true}).click();await expect(outline).toHaveCount(0);
+ });

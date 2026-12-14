@@ -370,8 +370,10 @@ html.karaoke-edge-active body::before{opacity:.9}
 .search-track-list>.metadata,.search-track-list>.live-error,.search-track-list>.secondary{margin-top:10px}
 
 /* Shared non-modal karaoke onboarding; overlay never changes the player grid. */
-/* Keep coaching below the header stacking context, including on older WebKit. */
+/* Idle help remains below the header; the active tutorial must cover player text and controls, but not modal sheets. */
 .player-coach-layer{position:absolute;inset:0;z-index:1;pointer-events:none}
+.player-coach-layer.player-coach-active{z-index:5}
+.player-coach-group-outline{position:absolute;outline:2px solid var(--accent);outline-offset:2px;border-radius:8px;pointer-events:none}
 /* Modal surfaces own interaction; hide player coaching while one is open. */
 body:has(.modal-backdrop,dialog[open],[aria-modal="true"]) .player-coach-layer{visibility:hidden}
 .player-coach-panel{position:absolute;overflow:auto;overscroll-behavior:contain;pointer-events:auto;box-sizing:border-box;padding:10px 12px;border-radius:14px;background:var(--raised);color:var(--text);border:1px solid var(--border);box-shadow:0 8px 28px #0005}
@@ -516,7 +518,7 @@ html[data-telegram-fullscreen] .video-settings-dialog{top:calc(var(--am-content-
 .context-help-dialog .context-help-content header button{min-width:30px;min-height:30px;padding:3px}
 .context-help-dialog .context-help-content p{font-size:13px;line-height:1.45}
 .context-help-dialog .context-help-ok{justify-self:end;padding:7px 14px;min-height:32px;border-radius:999px;background:var(--accent);color:var(--on);font-size:12px}
-.player-coach-panel.help-bubble{position:absolute;padding:0;pointer-events:auto}
+.player-coach-panel.help-bubble{position:absolute;padding:0;pointer-events:auto;--bubble-surface:var(--base)}
 .player-coach-panel .help-bubble-body{padding:10px 13px}
 .player-coach-panel .player-coach-dots{display:flex;align-items:center;gap:5px;margin:8px 0 4px}
 .player-coach-dots i{width:5px;height:5px;border-radius:50%;background:var(--muted);opacity:.35}
@@ -812,3 +814,7 @@ html[data-telegram-fullscreen] .karaoke-screen.karaoke-video-mode{padding-top:ca
 #video-sync-settings.audio-settings-v2 .video-sync-compensation>.audio-setting-description{margin:var(--am-space-2) 0}
 #video-sync-settings.audio-settings-v2 .audio-setting-item p{font-size:var(--am-font-caption);line-height:1.4;overflow-wrap:anywhere}
 #video-sync-settings.audio-settings-v2 .audio-disclosure>summary,#video-sync-settings.audio-settings-v2 .audio-advanced>summary{font-size:var(--am-font-secondary);padding-block:var(--am-space-2)}
+
+/* Keep Next immediately after centered playback; preserve the trailing favorite/share pair. */
+.karaoke-transport .transport-right-next{gap:4px}
+.karaoke-transport .transport-right-next .karaoke-next-action{margin-right:auto}
