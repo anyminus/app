@@ -19,6 +19,7 @@ import UIKit
     func delete(_ id: UUID) { data.playlists.removeAll { $0.id == id }; save() }
     func add(_ track: Track, to id: UUID) { guard track.valid, let i = data.playlists.firstIndex(where: { $0.id == id }), !data.playlists[i].tracks.contains(where: { $0.id == track.id }) else { return }; data.playlists[i].tracks.append(track); save() }
     func remove(_ track: Track, from id: UUID) { guard let i = data.playlists.firstIndex(where: { $0.id == id }) else { return }; data.playlists[i].tracks.removeAll { $0.id == track.id }; save() }
+    func record(_ event: NativePerformance) { data.record(event); save() }
     func clear() { data = LibraryData(); save() }
     private func save() { do { guard let file else { throw AppError.configuration }; try JSONEncoder().encode(data).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]); error = nil } catch { self.error = "Не удалось сохранить медиатеку." } }
 }
@@ -197,7 +198,7 @@ struct RootView: View {
             page(.home) { stack(.home) { CatalogScreen(api: api, mode: .home, open: open, findSong: { selectTab(.search) }, showProfile: { selectTab(.profile) }, tabActive: selected == .home && (paths[.home]?.isEmpty ?? true)) } }
             page(.search) { stack(.search) { CatalogScreen(api: api, mode: .search, open: open, searchFocus: searchFocus) } }
             page(.favorites) { stack(.favorites) { LibraryScreen(api: api, open: open) } }
-            page(.profile) { stack(.profile) { ProfileScreen(api: api, openLocal: { showPlayer = true }) } }
+            page(.profile) { stack(.profile) { ProfileScreen(api: api, openLocal: { showPlayer = true }, open: open, showFavorites: { selectTab(.favorites) }) } }
         }.amScreen()
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 6) {
@@ -207,6 +208,7 @@ struct RootView: View {
                 .background(AMPalette.base)
         }
         .task(id: phase) { if phase == .active { await session.restore(api: api) } }
+        .onChange(of: player.performanceEvent) { _, event in if let event { library.record(event) } }
         .fullScreenCover(isPresented: $showPlayer, onDismiss: { if !player.isOriginal { player.close() } }) {
             PlayerScreen(api: api, openArtist: { name in
                 showPlayer = false; push(.artist(name))
@@ -325,8 +327,8 @@ struct AMTrackCard: View {
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
             AMFavoriteButton(track: track)
-            if let url = URL(string: "https://t.me/anyminusbot?startapp=track_\(track.id)") {
-                ShareLink(item: url) { Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .medium)).frame(width: 44, height: 44) }.buttonStyle(.plain).accessibilityLabel("Поделиться \(track.title)")
+            if track.valid {
+                AMShareButton(api: api, payload: { AMSharePayload(subject: .song(track), playback: .defaults) }) { Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .medium)).frame(width: 44, height: 44) }.buttonStyle(.plain).accessibilityLabel("Поделиться \(track.title)")
             }
         }.padding(.vertical, 6).frame(minHeight: 60)
             .overlay(alignment: .bottom) { Rectangle().fill(AMPalette.border).frame(height: 1).allowsHitTesting(false) }
@@ -525,6 +527,7 @@ struct CatalogScreen: View {
             if let first = items.first(where: NativePlayerParity.songOpensPlayer) {
                 Button { open(first, false) } label: { Label("Спеть", systemImage: "waveform").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle())
             } else { Button {} label: { Label("Спеть", systemImage: "waveform").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle()).disabled(true) }
+            AMShareButton(api: api, payload: { AMSharePayload(subject: .artist(name, credit?.id)) }) { Label("Поделиться артистом", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary))
             HStack(spacing: 8) {
                 Button { artistPopularTab = true } label: { Text("Популярные песни").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: artistPopularTab ? .primary : .secondary))
                 Button { artistPopularTab = false } label: { Text("Готовые караоке").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: artistPopularTab ? .secondary : .primary))
@@ -679,7 +682,7 @@ struct TrackDetail: View {
                     if let error = session.error { Text(error).font(.footnote).foregroundStyle(.secondary) }
                 }
                 Button { listPicker = true } label: { Label("Плейлист", systemImage: "text.badge.plus") }.buttonStyle(AMActionStyle(kind: .secondary))
-                ShareLink(item: URL(string: "https://t.me/anyminusbot?startapp=track_\(track.id)")!) { Label("Поделиться песней", systemImage: "square.and.arrow.up") }
+                if track.valid { AMShareButton(api: api, payload: { AMSharePayload(subject: .song(track), playback: .defaults) }) { Label("Поделиться песней", systemImage: "square.and.arrow.up") }.buttonStyle(AMActionStyle(kind: .secondary)) }
             }.padding(16).frame(maxWidth: 540).frame(maxWidth: .infinity)
         }.amScreen().navigationTitle("Песня").navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
         .task(id: session.version) { job = nil; await refresh(force: true) }
@@ -760,42 +763,111 @@ struct PlaylistScreen: View {
 struct ProfileScreen: View {
     let api: API
     let openLocal: () -> Void
-    @EnvironmentObject private var player: Player
+    let open: (Track, Bool) -> Void
+    let showFavorites: () -> Void
     @EnvironmentObject private var library: Library
     @EnvironmentObject private var session: NativeSession
-    @AppStorage("anyminus.native.theme") private var theme = "dark"
-    @AppStorage("anyminus.native.lyricSize") private var lyricSize = 32.0
-    @AppStorage("anyminus.native.autoScroll") private var autoScroll = true
-    @AppStorage("anyminus.native.coverBackground") private var coverBackground = true
+    @State private var logoutConfirm = false
+    @State private var supportLogin = false
+    @Environment(\.openURL) private var openURL
+    private var account: NativeAccess? { session.bearer != nil ? session.access : nil }
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack {
+                    Text("Профиль").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 0)
+                    NavigationLink { AMAppearanceSettings() } label: { Image(systemName: "gearshape").font(.system(size: 22)).frame(width: 44, height: 44) }.buttonStyle(.plain).accessibilityLabel("Настройки")
+                    if account != nil { AMIconButton(symbol: "rectangle.portrait.and.arrow.right", title: "Выйти из аккаунта") { logoutConfirm = true } }
+                }
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 12) {
+                        Image(systemName: "person.crop.circle.fill").font(.system(size: 58, weight: .light)).foregroundStyle(AMPalette.muted).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(account?.name ?? "Гость").font(.title2.bold())
+                            Text(account != nil ? "Telegram · вход подтверждён" : "Гостевой режим · на этом устройстве").font(.caption).foregroundStyle(AMPalette.muted)
+                        }
+                    }
+                    HStack(spacing: 8) {
+                        Button(action: showFavorites) { stat("Любимое", count: library.data.favorites.count, symbol: "heart") }.buttonStyle(.plain)
+                        NavigationLink { AMPerformanceHistory(api: api, open: open) } label: { stat("Спето", count: library.data.performances.count, symbol: "clock.arrow.circlepath") }.buttonStyle(.plain)
+                    }
+                    if account != nil {
+                        Text("Локальные данные этого устройства не объединяются с облачным аккаунтом автоматически.").font(.caption).foregroundStyle(AMPalette.muted)
+                        NavigationLink { CloudLibraryScreen(api: api, open: open, sessionVersion: session.version) } label: { Label("Облачная медиатека", systemImage: "icloud").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary))
+                    } else {
+                        if session.remembered {
+                            Button("Восстановить сохранённую сессию") { Task { await session.restore(api: api, explicit: true) } }.buttonStyle(AMActionStyle(kind: .secondary)).disabled(session.busy)
+                            Button("Забыть сохранённую сессию", role: .destructive) { session.signOut() }.disabled(session.busy)
+                        }
+                        Toggle("Запомнить вход на этом iPhone", isOn: $session.rememberOnLogin).font(.subheadline).disabled(session.busy)
+                        Button { Task { await session.signIn(api: api) } } label: { if session.busy { ProgressView("Вход…").frame(maxWidth: .infinity) } else { Label("Войти через Telegram", systemImage: "paperplane.fill").frame(maxWidth: .infinity) } }.buttonStyle(AMActionStyle()).disabled(session.busy)
+                        Text("Для создания караоке войдите через Telegram.").font(.caption).foregroundStyle(AMPalette.muted)
+                    }
+                    if let error = session.error { Text(error).font(.footnote).foregroundStyle(AMPalette.muted) }
+                }.amCard()
+                VStack(spacing: 0) {
+                    if let url = URL(string: "https://t.me/anyminusbot") {
+                        ShareLink(item: url) { menuRow("Поделиться приложением", symbol: "square.and.arrow.up") }.buttonStyle(.plain)
+                        Divider()
+                    }
+                    NavigationLink { AMPrivacyNotice() } label: { menuRow("Конфиденциальность", symbol: "hand.raised") }.buttonStyle(.plain)
+                    Divider()
+                    Button { if session.bearer != nil { if let url = URL(string: "https://t.me/anyminusbot?start=support") { openURL(url) } } else { supportLogin = true } } label: { menuRow("Написать в поддержку", symbol: "headphones") }.buttonStyle(.plain)
+                    Divider()
+                    NavigationLink { AMNativeTools(api: api, openLocal: openLocal) } label: { menuRow("Локальные инструменты", symbol: "wrench.and.screwdriver") }.buttonStyle(.plain)
+                }.amCard(padding: 12)
+                Text("ANYMINUS \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")").font(.caption).foregroundStyle(AMPalette.muted).frame(maxWidth: .infinity)
+            }.padding(16).frame(maxWidth: 540).frame(maxWidth: .infinity)
+        }.amScreen().navigationTitle("").toolbar(.hidden, for: .navigationBar)
+            .confirmationDialog("Выйти из текущего аккаунта?", isPresented: $logoutConfirm, titleVisibility: .visible) { Button("Выйти", role: .destructive) { session.signOut() }; Button("Отмена", role: .cancel) {} }
+            .alert("Войдите через Telegram", isPresented: $supportLogin) { Button("Войти") { Task { await session.signIn(api: api) } }; Button("Отмена", role: .cancel) {} } message: { Text("Для обращения в поддержку требуется вход.") }
+    }
+    private func stat(_ title: String, count: Int, symbol: String) -> some View {
+        VStack(alignment: .leading, spacing: 5) { Label(title, systemImage: symbol).font(.caption).foregroundStyle(AMPalette.muted); Text("\(count)").font(.title2.bold()).monospacedDigit() }.frame(maxWidth: .infinity, alignment: .leading).amCard(padding: 10)
+    }
+    private func menuRow(_ title: String, symbol: String) -> some View {
+        HStack { Label(title, systemImage: symbol); Spacer(minLength: 4); Image(systemName: "chevron.right").font(.caption).foregroundStyle(AMPalette.muted) }.frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+    }
+}
+
+struct AMPerformanceHistory: View {
+    let api: API
+    let open: (Track, Bool) -> Void
+    @EnvironmentObject private var library: Library
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 4) {
+                Text("История на этом устройстве").font(.caption).foregroundStyle(AMPalette.muted)
+                if library.data.performances.isEmpty { ContentUnavailableView("Спетых песен пока нет", systemImage: "clock.arrow.circlepath") }
+                ForEach(library.data.performances) { event in
+                    VStack(alignment: .leading, spacing: 0) {
+                        AMTrackCard(api: api, track: event.track, open: open)
+                        Text(event.startedAt.formatted(date: .numeric, time: .shortened)).font(.caption).foregroundStyle(AMPalette.muted).padding(.leading, 56).padding(.bottom, 4)
+                    }
+                }
+            }.padding(16).frame(maxWidth: 540).frame(maxWidth: .infinity)
+        }.amScreen().navigationTitle("Спето").navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
+    }
+}
+
+struct AMPrivacyNotice: View {
+    var body: some View {
+        ScrollView { Text("Клиент использует запросы к AnyMinus и Telegram для подтверждения аккаунта. Access token хранится только в памяти приложения. При явном выборе сохранения входа ключ и ограниченная сессия хранятся в Keychain этого устройства. Локальный выход удаляет эти данные; это не удаление аккаунта и не отзыв токенов на других устройствах. Облачная медиатека читается и изменяется отдельно по вашему действию. Локальная медиатека и история воспроизведения хранятся на устройстве; запись и экспорт осуществляются по вашему выбору. Локальную медиатеку и историю можно очистить в локальных инструментах. Это описание клиента, не утверждённая политика сервиса.").frame(maxWidth: .infinity, alignment: .leading).padding(16) }.amScreen().navigationTitle("Конфиденциальность").toolbar(.visible, for: .navigationBar)
+    }
+}
+
+struct AMNativeTools: View {
+    let api: API
+    let openLocal: () -> Void
+    @EnvironmentObject private var player: Player
+    @EnvironmentObject private var library: Library
     @State private var importing = false
     @State private var clearConfirm = false
     @State private var checkingServer = false
     @State private var connectionStatus: String?
     var body: some View {
         List {
-            Section("Аккаунт") {
-                if let account = session.access, session.bearer != nil {
-                    Label(account.name, systemImage: "person.crop.circle.fill").font(.title2.bold()).foregroundStyle(AMPalette.text)
-                    Text(session.remembered ? "Сохранённая сессия: до 30 дней на этом устройстве. Серверный access token обновляется в открытом приложении." : "Вход подтверждён сервером. Без сохранения сессии повторный вход потребуется после истечения 30 минут.").font(.footnote).foregroundStyle(.secondary)
-                    Button("Выйти", role: .destructive) { session.signOut() }
-                } else {
-                    Label("Гостевой режим", systemImage: "person.crop.circle").font(.title2.bold()).foregroundStyle(AMPalette.text)
-                    if session.remembered {
-                        Button("Восстановить сохранённую сессию") { Task { await session.restore(api: api, explicit: true) } }.disabled(session.busy)
-                        Button("Забыть сохранённую сессию", role: .destructive) { session.signOut() }.disabled(session.busy)
-                    }
-                    Toggle("Запомнить вход на этом iPhone", isOn: $session.rememberOnLogin).disabled(session.busy)
-                    Button { Task { await session.signIn(api: api) } } label: { if session.busy { ProgressView("Вход…") } else { Label("Войти через Telegram", systemImage: "person.crop.circle") } }.disabled(session.busy)
-                    Text("Каталог доступен без аккаунта. Для создания караоке требуется подтверждённый вход.").font(.footnote).foregroundStyle(.secondary)
-                }
-                if let error = session.error { Text(error).font(.footnote).foregroundStyle(.secondary) }
-            }
-            Section("Настройки") {
-                Picker("Тема", selection: $theme) { Text("Тёмная").tag("dark"); Text("Светлая").tag("light") }
-                Toggle("Фон из обложки", isOn: $coverBackground)
-                Toggle("Автопрокрутка текста", isOn: $autoScroll)
-                VStack(alignment: .leading) { Text("Размер текста: \(Int(lyricSize))"); Slider(value: $lyricSize, in: 22...40, step: 1).accessibilityLabel("Размер текста") }
-            }
             Section("Сервер AnyMinus") {
                 Button {
                     Task { @MainActor in
@@ -803,16 +875,43 @@ struct ProfileScreen: View {
                         do { let count = try await api.checkConnection(); connectionStatus = "Сервер отвечает. Получено песен в первой странице: \(count)." }
                         catch { connectionStatus = error.localizedDescription }
                     }
-                } label: { if checkingServer { ProgressView("Проверка…") } else { Label("Проверить подключение", systemImage: "network") } }
-                .disabled(checkingServer)
+                } label: { if checkingServer { ProgressView("Проверка…") } else { Label("Проверить подключение", systemImage: "network") } }.disabled(checkingServer)
                 if let connectionStatus { Text(connectionStatus).font(.footnote).foregroundStyle(.secondary) }
             }
             Section("Локальное караоке") { Button { importing = true } label: { Label("Импорт фонограммы, вокала и LRC", systemImage: "folder") }.disabled(player.recording) }
-            Section("Данные") { Button("Очистить локальную медиатеку", role: .destructive) { clearConfirm = true }; NavigationLink("Конфиденциальность") { Text("Тестовая сборка использует серверные запросы к AnyMinus и, при выборе входа, Telegram для подтверждения аккаунта. Access token хранится только в памяти приложения. При явном выборе сохранения входа ключ и ограниченная сессия хранятся в Keychain этого устройства. Локальный выход удаляет эти данные; это не удаление аккаунта и не отзыв токенов на других устройствах. Облачная медиатека читается и изменяется в профиле подтверждённого аккаунта только по вашему действию. Локальная медиатека, импортированные дорожки и записи обрабатываются на устройстве; экспорт осуществляется по вашему выбору. Это описание тестового клиента, не утверждённая политика сервиса.").padding().navigationTitle("Конфиденциальность") } }
-            Section { Text("AnyMinus · тестовая сборка \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")").font(.footnote).foregroundStyle(.secondary) }
-        }.amList().navigationTitle("Профиль")
-        .confirmationDialog("Очистить медиатеку?", isPresented: $clearConfirm, titleVisibility: .visible) { Button("Очистить", role: .destructive) { library.clear() } }
-        .sheet(isPresented: $importing, onDismiss: { }) { ImportScreen { importing = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { openLocal() } }.environmentObject(player) }
+            Section("Данные") { Button("Очистить локальную медиатеку и историю", role: .destructive) { clearConfirm = true } }
+        }.amList().navigationTitle("Локальные инструменты").toolbar(.visible, for: .navigationBar)
+            .confirmationDialog("Очистить медиатеку и историю?", isPresented: $clearConfirm, titleVisibility: .visible) { Button("Очистить", role: .destructive) { library.clear() } }
+            .sheet(isPresented: $importing) { ImportScreen { importing = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { openLocal() } }.environmentObject(player) }
+    }
+}
+
+struct AMAppearanceSettings: View {
+    @AppStorage("anyminus.native.theme") private var theme = "dark"
+    @AppStorage("anyminus.native.lyricSize") private var lyricSize = 32.0
+    @AppStorage("anyminus.native.autoScroll") private var autoScroll = true
+    @AppStorage("anyminus.native.coverBackground") private var coverBackground = true
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Оформление").font(.headline).accessibilityAddTraits(.isHeader)
+                VStack(spacing: 10) {
+                    Toggle("Яркий фон в плеере", isOn: $coverBackground)
+                    Divider()
+                    Button { theme = theme == "dark" ? "light" : "dark" } label: {
+                        HStack { Label("Сменить тему", systemImage: theme == "dark" ? "sun.max" : "moon"); Spacer(); Text(theme == "dark" ? "Тёмная" : "Светлая").foregroundStyle(AMPalette.muted) }.frame(minHeight: 44)
+                    }.buttonStyle(.plain)
+                }.amCard()
+                Text("Текст песни").font(.headline).accessibilityAddTraits(.isHeader)
+                VStack(spacing: 10) {
+                    HStack { Text("Размер текста"); Spacer(); Text("\(Int(lyricSize)) px").monospacedDigit().foregroundStyle(AMPalette.muted) }
+                    Slider(value: $lyricSize, in: 24...40, step: 1).accessibilityLabel("Размер текста")
+                    Divider()
+                    Toggle("Автопрокрутка", isOn: $autoScroll)
+                }.amCard()
+            }.padding(16).frame(maxWidth: 540).frame(maxWidth: .infinity)
+        }.amScreen().navigationTitle("Настройки").navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
+            .onAppear { if !lyricSize.isFinite { lyricSize = 32 }; lyricSize = min(40, max(24, lyricSize)) }
     }
 }
 
@@ -895,7 +994,7 @@ struct AMTimedLyrics: View {
         return NativePlayerParity.interludeCountdown(position: player.position, current: player.lyrics[active], next: next, rate: player.speed)
     }
     private var centerID: Int { countdown == nil ? max(0, active) : -1 }
-    private var size: CGFloat { CGFloat(min(40, max(22, lyricSize)) * scale) }
+    private var size: CGFloat { CGFloat(min(40, max(24, lyricSize)) * scale) }
     var body: some View {
         GeometryReader { geo in
             ScrollViewReader { reader in
@@ -1089,7 +1188,7 @@ struct PlayerScreen: View {
         }.frame(height: CGFloat(NativePlayerParity.playDiameter))
     }
     private func shareIcon(_ track: Track) -> some View {
-        ShareLink(item: URL(string: "https://t.me/anyminusbot?startapp=track_\(track.id)")!) {
+        AMShareButton(api: api, payload: { sharePayload(track, current: true) }) {
             Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .medium)).frame(width: 44, height: 44).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityLabel("Поделиться песней")
     }
@@ -1127,7 +1226,12 @@ struct PlayerScreen: View {
         Button { cancelNext(); player.seek(0); player.play() } label: { Label("Спеть песню заново", systemImage: "play.fill").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle())
     }
     private func shareButton(_ track: Track) -> some View {
-        ShareLink(item: URL(string: "https://t.me/anyminusbot?startapp=track_\(track.id)")!) { Label("Поделиться песней", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary))
+        AMShareButton(api: api, payload: { sharePayload(track, current: false) }) { Label("Поделиться песней", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary))
+    }
+    private func sharePayload(_ track: Track, current: Bool) -> AMSharePayload {
+        // Snapshot at tap, not while the sheet is open. End-of-song share is a plain link.
+        if !current { return AMSharePayload(subject: .song(track)) }
+        return AMSharePayload(subject: .song(track), playback: NativeSharePlayback.snapshot(music: player.music, vocals: player.vocals, musicMuted: player.musicMuted, vocalsMuted: player.vocalsMuted, pitch: player.pitch, speed: player.speed), time: NativeShareLink.time(player.position))
     }
     @MainActor private func seek(_ value: Double) { cancelledFinish = player.naturalFinish; cancelNext(); player.seek(value) }
     @MainActor private func closePlayer() { cancelNext(); player.close(); dismiss() }

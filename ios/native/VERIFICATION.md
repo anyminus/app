@@ -1,3 +1,7 @@
+# Internal profile/share/history regression — 2026-12-14
+
+Exact source Linux Swift 6.2.1 parse of seven Swift files; XCTest 31/31, zero failures; project, Info.plist and PrivacyInfo.xcprivacy lint, bash syntax pass. No Apple SDK typecheck, actual visual comparison, live API or physical device run. No new build or distribution. See [internal parity status](../../docs/ios-native.md#internal-share-profile-and-playback-history-parity--2026-12-14-not-distributed).
+
 # Internal parity changes — 2026-12-14
 
 No intermediate distribution permitted by owner. Linux Swift 6.2.1 parse, 28/28 XCTest contracts, API/Models typecheck using Linux URLSession.bytes adapter, plutil project/config/privacy lint and bash syntax passed. Apple SDK, live service, visual and device acceptance NOT RUN. See [current internal parity status](../../docs/ios-native.md#internal-parity-work--2026-12-14-not-distributed). No package or build version issued.

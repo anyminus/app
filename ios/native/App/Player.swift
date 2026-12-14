@@ -19,6 +19,8 @@ import UIKit
     @Published private(set) var isOriginal = false
     @Published private(set) var playWhenReady = false
     @Published private(set) var naturalFinish: UUID?
+    @Published private(set) var performanceEvent: NativePerformance?
+    private var performanceGate = NativePerformanceGate()
     var effectiveMusic: Double { NativePlayerParity.effectiveVolume(music, muted: musicMuted) }
     var effectiveVocals: Double { NativePlayerParity.effectiveVolume(vocals, muted: vocalsMuted) }
     var playingOrWaiting: Bool { playing || (loading && playWhenReady) }
@@ -109,7 +111,7 @@ import UIKit
         engine.connect(backing, to: mixer, format: m.processingFormat)
         if let v { engine.connect(voice, to: mixer, format: v.processingFormat) }
         musicFile = m; voiceFile = v; bundle = data; self.track = track; duration = d; position = 0; anchor = 0; error = nil
-        musicMuted = false; vocalsMuted = false; music = 100; vocals = NativePlayerParity.defaultVocals; pitch = 0; speed = 1; naturalFinish = nil; publishNowPlaying()
+        musicMuted = false; vocalsMuted = false; music = 100; vocals = NativePlayerParity.defaultVocals; pitch = 0; speed = 1; naturalFinish = nil; performanceGate.reset(); publishNowPlaying()
     }
     func toggle() {
         guard !recording else { return }
@@ -119,7 +121,7 @@ import UIKit
     func play() {
         guard let m = musicFile, !playing, duration > 0 else { return }
         naturalFinish = nil
-        if position >= duration - 0.02 { position = 0 }
+        if position >= duration - 0.02 { position = 0; performanceGate.reset() }
         do {
             let session = AVAudioSession.sharedInstance()
             if !recording { try session.setCategory(.playback, mode: .default); try session.setActive(true) }
@@ -134,10 +136,19 @@ import UIKit
             let time = AVAudioTime(hostTime: mach_absolute_time() + AVAudioTime.hostTime(forSeconds: 0.06))
             backing.play(at: time); if voiceFile != nil { voice.play(at: time) }
             playing = true; error = nil; publishNowPlaying()
+            if let event = performanceGate.start(track: track, original: isOriginal) { performanceEvent = event }
         } catch { playing = false; self.error = error.localizedDescription }
     }
     func pause() { naturalFinish = nil; playWhenReady = false; tick(natural: false); playing = false; backing.stop(); voice.stop(); anchor = position; publishNowPlaying() }
-    func seek(_ value: Double) { guard !recording, value.isFinite else { return }; let was = playing; pause(); position = max(0, min(duration, value)); anchor = position; if was && position < duration { play() }; publishNowPlaying() }
+    func seek(_ value: Double) {
+        guard !recording, value.isFinite else { return }
+        let was = playing, target = max(0, min(duration, value))
+        let restarting = duration > 0 && position >= duration - 0.025 && target < duration - 0.025
+        pause(); position = target; anchor = position
+        if restarting { performanceGate.reset() }
+        if was && position < duration { play() }
+        publishNowPlaying()
+    }
     func beginRecording() throws { guard pitch == 0, abs(speed - 1) < 0.001, bundle != nil else { throw AppError.unsupportedRecording }; pause(); engine.stop(); position = 0; anchor = 0; recording = true }
     func rewindForRecording() { pause(); position = 0; anchor = 0 }
     func endRecording() { pause(); engine.stop(); recording = false; try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }

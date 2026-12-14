@@ -361,7 +361,41 @@ enum AppError: LocalizedError {
     }
 }
 struct Playlist: Codable, Identifiable { var id = UUID(); var name: String; var tracks: [Track] = [] }
-struct LibraryData: Codable { var favorites: [Track] = []; var playlists: [Playlist] = [] }
+struct NativePerformance: Codable, Equatable, Identifiable {
+    var id = UUID()
+    let track: Track
+    let startedAt: Date
+}
+// An occurrence starts on successful karaoke playback, not on catalog selection,
+// pause/resume or a seek within the same occurrence. Original/local audio is excluded.
+struct NativePerformanceGate {
+    private var recorded = false
+    mutating func reset() { recorded = false }
+    mutating func start(track: Track?, original: Bool, now: Date = Date()) -> NativePerformance? {
+        guard !recorded, !original, let track, track.valid, track.pair != nil else { return nil }
+        recorded = true
+        return NativePerformance(track: track, startedAt: now)
+    }
+}
+struct LibraryData: Codable {
+    var favorites: [Track] = []
+    var playlists: [Playlist] = []
+    var performances: [NativePerformance] = []
+    init(favorites: [Track] = [], playlists: [Playlist] = [], performances: [NativePerformance] = []) {
+        self.favorites = favorites; self.playlists = playlists; self.performances = performances
+    }
+    private enum CodingKeys: String, CodingKey { case favorites, playlists, performances }
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        favorites = try values.decode([Track].self, forKey: .favorites)
+        playlists = try values.decode([Playlist].self, forKey: .playlists)
+        performances = try values.decodeIfPresent([NativePerformance].self, forKey: .performances) ?? []
+    }
+    mutating func record(_ performance: NativePerformance) {
+        guard performance.track.valid, performance.track.pair != nil, !performances.contains(where: { $0.id == performance.id }) else { return }
+        performances.insert(performance, at: 0)
+    }
+}
 
 func parseLRC(_ text: String) -> [LyricLine] {
     let regex = try! NSRegularExpression(pattern: #"\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]"#)
@@ -543,5 +577,61 @@ enum NativePlayerParity {
         guard now >= Double(end), now < Double(next.startMs) else { return nil }
         let speed = rate.isFinite && rate > 0 ? rate : 1
         return Int(ceil((Double(next.startMs) - now) / 1000 / speed))
+    }
+}
+
+
+// Public outgoing navigation only; no session, private playlist or account identifiers.
+// Matches sharedPlayback.mjs and miniAppLinks.mjs in the pinned web reference.
+struct NativeSharePlayback: Equatable {
+    let music: Int
+    let vocals: Int
+    let musicMuted: Bool
+    let vocalsMuted: Bool
+    let pitch: Int
+    let speed: Double
+    var valid: Bool {
+        (0...100).contains(music) && (0...100).contains(vocals) && (-6...6).contains(pitch)
+        && speed.isFinite && (0.5...2).contains(speed) && abs(speed * 10 - (speed * 10).rounded()) < 1e-8
+    }
+    static let defaults = Self(music: 100, vocals: 15, musicMuted: false, vocalsMuted: false, pitch: 0, speed: 1)
+    static func snapshot(music: Double, vocals: Double, musicMuted: Bool, vocalsMuted: Bool, pitch: Double, speed: Double) -> Self? {
+        guard let m = Int(exactly: music), let v = Int(exactly: vocals), let p = Int(exactly: pitch) else { return nil }
+        let value = Self(music: m, vocals: v, musicMuted: musicMuted, vocalsMuted: vocalsMuted, pitch: p, speed: speed)
+        return value.valid ? value : nil
+    }
+    fileprivate var publicObject: [String: Any] {
+        ["music": music, "vocals": vocals, "musicMuted": musicMuted, "vocalsMuted": vocalsMuted, "pitch": pitch, "speed": (speed * 10).rounded() / 10]
+    }
+}
+
+enum NativeShareLink {
+    static func time(_ seconds: Double) -> Int? {
+        guard seconds.isFinite, seconds >= 0, let value = Int(exactly: seconds.rounded(.down)), (0...900).contains(value) else { return nil }
+        return value
+    }
+    static func track(_ id: String, playback: NativeSharePlayback? = nil, time: Int? = nil) -> URL? {
+        guard Contract.validID(id), playback?.valid != false, time.map({ (0...900).contains($0) }) != false else { return nil }
+        if playback == nil && time == nil { return telegram("track_" + id) }
+        let value: Any = playback.map { $0.publicObject as Any } ?? NSNull()
+        let position: Any = time.map { $0 as Any } ?? NSNull()
+        return encode(["t", id, value, position])
+    }
+    static func artist(_ name: String, id: String?) -> URL? {
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, name.utf16.count <= 500,
+              name.unicodeScalars.allSatisfy({ $0.value >= 32 && $0.value != 127 }), id.map(Contract.validID) != false else { return nil }
+        return encode(["a", name, id.map { $0 as Any } ?? NSNull()])
+    }
+    private static func encode(_ payload: [Any]) -> URL? {
+        guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys, .withoutEscapingSlashes]) else { return nil }
+        let value = "am1_" + data.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+        // Use the stricter shared-navigation bound (475), also within Telegram's 512.
+        guard value.utf8.count <= 475 else { return nil }
+        return telegram(value)
+    }
+    private static func telegram(_ start: String) -> URL? {
+        var parts = URLComponents(); parts.scheme = "https"; parts.host = "t.me"; parts.path = "/anyminusbot"
+        parts.queryItems = [URLQueryItem(name: "startapp", value: start)]
+        return parts.url
     }
 }

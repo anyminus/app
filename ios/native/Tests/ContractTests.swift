@@ -2,6 +2,48 @@ import XCTest
 @testable import AnyMinus
 
 final class ContractTests: XCTestCase {
+    func testNativePerformanceHistoryMigratesWithoutLosingFavorites() throws {
+        let data = Data(#"{"favorites":[{"providerTrackId":"42","title":"Song","artist":"A"}],"playlists":[]}"#.utf8)
+        var library = try JSONDecoder().decode(LibraryData.self, from: data)
+        XCTAssertEqual(library.favorites.map(\.id), ["42"]); XCTAssertTrue(library.performances.isEmpty)
+        let track = Track(providerTrackId: "42", title: "Song", artist: "A", pairOperationId: "123e4567-e89b-42d3-a456-426614174000", lyricsFormat: "LRC")
+        var gate = NativePerformanceGate()
+        XCTAssertNil(gate.start(track: track, original: true))
+        XCTAssertNil(gate.start(track: library.favorites[0], original: false))
+        let first = try XCTUnwrap(gate.start(track: track, original: false, now: Date(timeIntervalSince1970: 123)))
+        XCTAssertNil(gate.start(track: track, original: false))
+        library.record(first); library.record(first); XCTAssertEqual(library.performances.count, 1)
+        gate.reset()
+        let replay = try XCTUnwrap(gate.start(track: track, original: false, now: Date(timeIntervalSince1970: 456)))
+        library.record(replay)
+        let restored = try JSONDecoder().decode(LibraryData.self, from: JSONEncoder().encode(library))
+        XCTAssertEqual(restored.performances, [replay, first]); XCTAssertEqual(restored.favorites.map(\.id), ["42"])
+    }
+
+    func testNativeShareLinkAllowsOnlyPublicNavigation() throws {
+        XCTAssertEqual(NativeShareLink.track("42")?.absoluteString, "https://t.me/anyminusbot?startapp=track_42")
+        let settings = NativeSharePlayback(music: 100, vocals: 15, musicMuted: false, vocalsMuted: true, pitch: -2, speed: 1.2)
+        let url = try XCTUnwrap(NativeShareLink.track("42", playback: settings, time: 23))
+        let start = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first?.value)
+        let encoded = String(start.dropFirst(4)).replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        let bytes = try XCTUnwrap(Data(base64Encoded: encoded + String(repeating: "=", count: (4 - encoded.count % 4) % 4)))
+        XCTAssertEqual(String(decoding: bytes, as: UTF8.self), #"["t","42",{"music":100,"musicMuted":false,"pitch":-2,"speed":1.2,"vocals":15,"vocalsMuted":true},23]"#)
+        XCTAssertNil(NativeShareLink.track("local:1")); XCTAssertNil(NativeShareLink.track("42", time: 901))
+        XCTAssertNil(NativeShareLink.track("42", playback: .init(music: 101, vocals: 15, musicMuted: false, vocalsMuted: false, pitch: 0, speed: 1)))
+        XCTAssertNil(NativeShareLink.artist("A\nB", id: nil)); XCTAssertNil(NativeShareLink.artist("A", id: "local"))
+        XCTAssertNil(NativeShareLink.artist(String(repeating: "Я", count: 500), id: nil))
+        XCTAssertNotNil(NativeShareLink.artist("Ёлка / A", id: "42"))
+    }
+    func testNativeShareSnapshotTimeAndSettingsBounds() {
+        XCTAssertEqual(NativeShareLink.time(23.99), 23)
+        XCTAssertEqual(NativeShareLink.time(900.9), 900)
+        XCTAssertNil(NativeShareLink.time(-1)); XCTAssertNil(NativeShareLink.time(.infinity)); XCTAssertNil(NativeShareLink.time(.nan))
+        XCTAssertNil(NativeSharePlayback.snapshot(music: 50.5, vocals: 15, musicMuted: false, vocalsMuted: false, pitch: 0, speed: 1))
+        XCTAssertNil(NativeSharePlayback.snapshot(music: .nan, vocals: 15, musicMuted: false, vocalsMuted: false, pitch: 0, speed: 1))
+        XCTAssertNil(NativeSharePlayback.snapshot(music: 100, vocals: 15, musicMuted: false, vocalsMuted: false, pitch: 0, speed: 1.05))
+        XCTAssertEqual(NativeSharePlayback.snapshot(music: 100, vocals: 15, musicMuted: false, vocalsMuted: false, pitch: 0, speed: 1), .defaults)
+    }
+
     func testNativePlayerParityReadinessAndRadio() {
         let pair = "123e4567-e89b-42d3-a456-426614174000"
         let ready = Track(providerTrackId: "42", title: "Song", artist: "Artist", pairOperationId: pair, lyricsFormat: "LRC")

@@ -332,3 +332,83 @@ struct AMStudioMixer: View {
         return image
     }
 }
+
+
+// The original share surface asks whether to include current settings/time;
+// neither option is pre-selected and nothing private is serialized.
+struct AMSharePayload: Identifiable {
+    enum Subject { case song(Track), artist(String, String?) }
+    let id = UUID()
+    let subject: Subject
+    var playback: NativeSharePlayback? = nil
+    var time: Int? = nil
+    var title: String { switch subject { case .song: return "Поделиться песней"; case .artist: return "Поделиться артистом" } }
+    func url(includePlayback: Bool, includeTime: Bool) -> URL? {
+        switch subject {
+        case .song(let track): return NativeShareLink.track(track.id, playback: includePlayback ? playback : nil, time: includeTime ? time : nil)
+        case .artist(let name, let id): return NativeShareLink.artist(name, id: id)
+        }
+    }
+}
+struct AMShareButton<Label: View>: View {
+    let api: API
+    let payload: () -> AMSharePayload
+    let label: () -> Label
+    @State private var presented: AMSharePayload?
+    init(api: API, payload: @escaping () -> AMSharePayload, @ViewBuilder label: @escaping () -> Label) { self.api = api; self.payload = payload; self.label = label }
+    var body: some View {
+        Button { presented = payload() } label: { label() }
+            .sheet(item: $presented) { item in AMShareSheet(api: api, item: item) }
+    }
+}
+struct AMShareSheet: View {
+    let api: API
+    let item: AMSharePayload
+    @Environment(\.dismiss) private var dismiss
+    @State private var includePlayback = false
+    @State private var includeTime = false
+    @State private var copied = false
+    private var url: URL? { item.url(includePlayback: includePlayback, includeTime: includeTime) }
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack { Text(item.title).font(.title2.bold()); Spacer(); AMIconButton(symbol: "xmark", title: "Закрыть") { dismiss() } }
+                preview
+                if let playback = item.playback {
+                    Toggle(isOn: $includePlayback) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Передать настройки воспроизведения").font(.subheadline.weight(.semibold))
+                            Text(includePlayback ? "Музыка \(playback.musicMuted ? 0 : playback.music)% · Голос \(playback.vocalsMuted ? 0 : playback.vocals)% · Тональность \(playback.pitch > 0 ? "+" : "")\(playback.pitch) · \(String(format: "%.1f", playback.speed))×" : "Громкость аудиодорожек, тональность и скорость").font(.caption).foregroundStyle(AMPalette.muted)
+                        }
+                    }.amCard(padding: 10)
+                }
+                if let time = item.time {
+                    Toggle(isOn: $includeTime) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Передать таймкод песни").font(.subheadline.weight(.semibold))
+                            Text("Начать воспроизведение с \(time / 60):\(String(format: "%02d", time % 60))").font(.caption).foregroundStyle(AMPalette.muted)
+                        }
+                    }.amCard(padding: 10)
+                }
+                if let url {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("Ссылка для отправки").font(.caption).foregroundStyle(AMPalette.muted)
+                        Text(url.absoluteString).font(.footnote).lineLimit(3).textSelection(.enabled)
+                    }.frame(maxWidth: .infinity, alignment: .leading).amCard()
+                    Button { UIPasteboard.general.string = url.absoluteString; copied = true } label: { Label(copied ? "Ссылка скопирована" : "Копировать ссылку", systemImage: copied ? "checkmark" : "doc.on.doc").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary))
+                    ShareLink(item: url) { Label("Отправить…", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle())
+                } else { Text("Не удалось сформировать ссылку").font(.footnote).foregroundStyle(AMPalette.muted) }
+            }.padding(16).frame(maxWidth: 540).frame(maxWidth: .infinity)
+        }.amScreen().presentationDragIndicator(.visible)
+            .onChange(of: includePlayback) { _, _ in copied = false }
+            .onChange(of: includeTime) { _, _ in copied = false }
+    }
+    @ViewBuilder private var preview: some View {
+        switch item.subject {
+        case .song(let track):
+            HStack(spacing: 12) { Artwork(api: api, track: track, size: 76); VStack(alignment: .leading, spacing: 4) { Text(track.title).font(.headline); Text(track.artist).font(.subheadline).foregroundStyle(AMPalette.muted) }; Spacer(minLength: 0) }.amCard()
+        case .artist(let name, let id):
+            HStack(spacing: 12) { AMArtistPortrait(api: api, artist: id.map { ArtistCredit(author_id: $0, name: name) }, size: 76); VStack(alignment: .leading, spacing: 4) { Text(name).font(.headline); Text("Артист").font(.subheadline).foregroundStyle(AMPalette.muted) }; Spacer(minLength: 0) }.amCard()
+        }
+    }
+}
