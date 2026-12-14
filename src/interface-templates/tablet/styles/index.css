@@ -156,7 +156,7 @@
   width:56px;height:56px;
  }
  .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-mix-tools{
-  grid-template-columns:minmax(0,1fr) minmax(68px,.38fr) minmax(68px,.38fr);gap:8px;
+  gap:8px;
  }
  .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-mix-tools>.mixer{padding-inline:0}
  /* Keep artwork on one viewport-sized layer independent of grid tracks.

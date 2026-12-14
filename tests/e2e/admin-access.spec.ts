@@ -184,16 +184,27 @@ for(const templateId of ['tablet','liquid'])test('verified '+templateId+' admin 
  await expect(cover).toBeVisible();await expect(lyrics).toBeVisible();
  const a=(await cover.boundingBox())!,b=(await lyrics.boundingBox())!,d=(await dock.boundingBox())!;
  expect(a.x+a.width).toBeLessThan(b.x);expect(d.x+d.width).toBeLessThan(b.x);
+ const vocals=player.getByRole('slider',{name:'Голос артиста',exact:true});await vocals.fill('100');
+ const checkGainLine=async()=>{
+  const row=player.locator('.gain').filter({has:page.getByRole('slider',{name:'Голос артиста',exact:true})}).locator('.gain-label');
+  await expect(row.locator('output')).toHaveText('100%');
+  expect(await row.evaluate(el=>{
+   const range=document.createRange(),label=el.querySelector('span')!,value=el.querySelector('output')!;
+   range.selectNodeContents(label);const lr=Array.from(range.getClientRects());range.selectNodeContents(value);const vr=Array.from(range.getClientRects());const b=el.getBoundingClientRect();
+   return lr.length===1&&vr.length===1&&Math.abs(lr[0].top-vr[0].top)<=1&&lr[0].left>=b.left-1&&lr[0].right<=vr[0].left+1&&vr[0].right<=b.right+1;
+  })).toBe(true);
+ };
+ await checkGainLine();
  const slider=player.getByRole('slider',{name:'Позиция песни'});await slider.press('Home');const pos=await slider.inputValue();
  await expect(lyrics.getByRole('button',{name:'Tablet first timed line',exact:true})).toBeAttached();
  await expect(player.locator(':scope > .lyric-seek-hint-wrap')).toBeVisible();
  await page.setViewportSize({width:820,height:1180});
  await expect(page.locator('.portrait-notice')).toHaveCount(0);await expect(player).toBeVisible();
  expect(await handle.evaluate(el=>el.isConnected&&el===document.querySelector('.karaoke-screen'))).toBe(true);
- await expect(slider).toHaveValue(pos);
+ await expect(slider).toHaveValue(pos);await checkGainLine();
  await page.setViewportSize({width:1180,height:820});
  await expect(page.locator('.portrait-notice')).toHaveCount(0);
- await expect(player.getByRole('button',{name:'Воспроизвести',exact:true})).toBeVisible();
+ await expect(player.getByRole('button',{name:'Воспроизвести',exact:true})).toBeVisible();await checkGainLine();
 });
 
 for(const mode of ['unavailable','software'] as const)test('Liquid keeps native accessible controls when WebGL2 is '+mode,async({page})=>{
