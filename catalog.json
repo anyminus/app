@@ -1,0 +1,597 @@
+{
+  "source_run": 49192389304,
+  "source_artifact": 16709087047,
+  "ready": 16,
+  "total": 16,
+  "narration": "eleven_v4",
+  "attribution": "elevenlabs.io",
+  "episodes": [
+    {
+      "id": "01",
+      "name": "Найти и запустить караоке",
+      "category": "Начало",
+      "status": "verified",
+      "duration": 15.0,
+      "frames": 900,
+      "cues": [
+        {
+          "label": "Найди песню",
+          "speech": "Открой ЭниМинус и нажми поиск.",
+          "start": 0.18,
+          "end": 2.74,
+          "correlation": 0.9965
+        },
+        {
+          "label": "Выбери песню",
+          "speech": "Введи название любимой песни.",
+          "start": 5.18,
+          "end": 7.5,
+          "correlation": 0.9975
+        },
+        {
+          "label": "Начни петь",
+          "speech": "Выбери готовое караоке и начни петь.",
+          "start": 10.18,
+          "end": 12.98,
+          "correlation": 0.9968
+        }
+      ],
+      "video": "media/01.mp4",
+      "video_sha256": "7ff90f9310cb10903f1dc989f6a5afc71c846c7c497dbf45245626bfaa791627",
+      "video_bytes": 1155543,
+      "poster": "posters/01.jpg",
+      "poster_sha256": "6450d3c288a1d4785d757cc51539a501e49de34dda7392f35efe7043332125a6",
+      "poster_bytes": 25650
+    },
+    {
+      "id": "02",
+      "name": "Как начать создание караоке: вход в аккаунт",
+      "category": "Начало",
+      "status": "verified",
+      "duration": 18.0,
+      "frames": 1080,
+      "cues": [
+        {
+          "label": "Выбери песню",
+          "speech": "Открой песню, для которой ещё нет готового караоке.",
+          "start": 0.18,
+          "end": 3.7,
+          "correlation": 0.9967
+        },
+        {
+          "label": "Создание караоке",
+          "speech": "Для создания караоке требуется вход через Телеграм.",
+          "start": 6.18,
+          "end": 9.62,
+          "correlation": 0.9963
+        },
+        {
+          "label": "Войди в аккаунт",
+          "speech": "Войди в свой аккаунт, чтобы отправить заявку на создание.",
+          "start": 12.18,
+          "end": 15.86,
+          "correlation": 0.9954
+        }
+      ],
+      "video": "media/02.mp4",
+      "video_sha256": "13cabcf1b34c3cdbb10cc602a731f9e7dc94eaff1840e73bd5016a14ba4212b5",
+      "video_bytes": 1561117,
+      "poster": "posters/02.jpg",
+      "poster_sha256": "fceb263944c72be1fd2879d34ba62693b1f4a6f98af08e9f576a0ae2e96e0302",
+      "poster_bytes": 34715
+    },
+    {
+      "id": "03",
+      "name": "Убрать голос исполнителя",
+      "category": "Плеер",
+      "status": "verified",
+      "duration": 15.6,
+      "frames": 936,
+      "cues": [
+        {
+          "label": "Открой микшер",
+          "speech": "В микшере музыка и голос артиста регулируются отдельно.",
+          "start": 0.18,
+          "end": 4.5,
+          "correlation": 0.9959
+        },
+        {
+          "label": "Убери вокал",
+          "speech": "Уменьши громкость голоса артиста до нуля.",
+          "start": 5.68,
+          "end": 8.64,
+          "correlation": 0.9976
+        },
+        {
+          "label": "Верни подсказку",
+          "speech": "Верни немного оригинального вокала, если нужна подсказка.",
+          "start": 10.68,
+          "end": 14.6,
+          "correlation": 0.9975
+        }
+      ],
+      "video": "media/03.mp4",
+      "video_sha256": "39f5a05cd50f3d4bac8bc010e4591cf6c5b507e80a3ad000f0adb85624268e76",
+      "video_bytes": 1170345,
+      "poster": "posters/03.jpg",
+      "poster_sha256": "94cd84db4ab8060262a5296d1b4b40927c83d8ba31ec07b367165c1780dee160",
+      "poster_bytes": 35954
+    },
+    {
+      "id": "04",
+      "name": "Изменить тональность",
+      "category": "Плеер",
+      "status": "verified",
+      "duration": 15.0,
+      "frames": 900,
+      "cues": [
+        {
+          "label": "Тональность",
+          "speech": "Подбери тональность под свой голос.",
+          "start": 0.18,
+          "end": 2.5,
+          "correlation": 0.9969
+        },
+        {
+          "label": "На полутон выше",
+          "speech": "Нажми плюс, чтобы поднять тональность.",
+          "start": 5.18,
+          "end": 7.82,
+          "correlation": 0.9953
+        },
+        {
+          "label": "На полутон ниже",
+          "speech": "Нажми минус, чтобы опустить тональность.",
+          "start": 10.18,
+          "end": 12.9,
+          "correlation": 0.9932
+        }
+      ],
+      "video": "media/04.mp4",
+      "video_sha256": "04284c7dd7a79bdda97e6ea51b2cb136aa9eec1cdde625cfd6e0628180c68e17",
+      "video_bytes": 1202060,
+      "poster": "posters/04.jpg",
+      "poster_sha256": "18882a826c1647258b5dab0253180f0b2ccca5e0fdf81d8f112700006f2ed790",
+      "poster_bytes": 36419
+    },
+    {
+      "id": "05",
+      "name": "Изменить темп",
+      "category": "Плеер",
+      "status": "verified",
+      "duration": 15.0,
+      "frames": 900,
+      "cues": [
+        {
+          "label": "Темп песни",
+          "speech": "Изменяй скорость песни независимо от тональности.",
+          "start": 0.18,
+          "end": 3.7,
+          "correlation": 0.9973
+        },
+        {
+          "label": "Медленнее",
+          "speech": "Нажми минус, чтобы петь медленнее.",
+          "start": 5.18,
+          "end": 7.74,
+          "correlation": 0.9934
+        },
+        {
+          "label": "Верни исходный темп",
+          "speech": "Нажми плюс, чтобы вернуться к обычной скорости.",
+          "start": 10.18,
+          "end": 13.379999999999999,
+          "correlation": 0.9945
+        }
+      ],
+      "video": "media/05.mp4",
+      "video_sha256": "ab7a19b4b338e21468d8ca2bd5961fd7ca5e2851e6da1c6f071a0bcf84518d51",
+      "video_bytes": 1253043,
+      "poster": "posters/05.jpg",
+      "poster_sha256": "15399ef010ab5afec8806e179d02d4a476470467395c68e903558377ab37d993",
+      "poster_bytes": 35227
+    },
+    {
+      "id": "06",
+      "name": "Петь по тексту",
+      "category": "Плеер",
+      "status": "verified",
+      "duration": 15.0,
+      "frames": 900,
+      "cues": [
+        {
+          "label": "Следи за строкой",
+          "speech": "Активная строка показывает, когда пора петь.",
+          "start": 0.18,
+          "end": 3.46,
+          "correlation": 0.9958
+        },
+        {
+          "label": "Текст движется в такт",
+          "speech": "Текст переключается автоматически, если есть таймкоды.",
+          "start": 5.18,
+          "end": 8.78,
+          "correlation": 0.995
+        },
+        {
+          "label": "Пой вместе с музыкой",
+          "speech": "Смотри на следующую строку и продолжай петь.",
+          "start": 10.18,
+          "end": 13.3,
+          "correlation": 0.9935
+        }
+      ],
+      "video": "media/06.mp4",
+      "video_sha256": "acc41b99dfff5955e78e107641ef54db0ef3ef1b1724341424f401e45d3152f8",
+      "video_bytes": 1126228,
+      "poster": "posters/06.jpg",
+      "poster_sha256": "3518453bc37f80f3972019c482c5cd4724a9328b585cc4d7541ac67a07f92605",
+      "poster_bytes": 31533
+    },
+    {
+      "id": "07",
+      "name": "Записать караоке-видео",
+      "category": "Запись",
+      "status": "verified",
+      "duration": 23.0,
+      "frames": 1380,
+      "cues": [
+        {
+          "label": "Включи камеру",
+          "speech": "Нажми записать видео. Ответь, в наушниках ли ты.",
+          "start": 0.18,
+          "end": 4.02,
+          "correlation": 0.9938
+        },
+        {
+          "label": "Запусти запись",
+          "speech": "Нажми начало записи и дождись обратного отсчёта.",
+          "start": 6.18,
+          "end": 9.78,
+          "correlation": 0.9954
+        },
+        {
+          "label": "Останови запись",
+          "speech": "Когда закончишь выступление, нажми остановить.",
+          "start": 16.18,
+          "end": 19.38,
+          "correlation": 0.9947
+        }
+      ],
+      "video": "media/07.mp4",
+      "video_sha256": "f0eee4cd25c152ebe4c5c5752c14999c4f7d479d894d4d431017d60a34748f17",
+      "video_bytes": 4444998,
+      "poster": "posters/07.jpg",
+      "poster_sha256": "51905363c4f3e5f23ae3a6831b67cb4fc62fcec5e5f965ae16534c700b034cd0",
+      "poster_bytes": 42480
+    },
+    {
+      "id": "08",
+      "name": "Эхо и реверберация",
+      "category": "Запись",
+      "status": "verified",
+      "duration": 17.0,
+      "frames": 1020,
+      "cues": [
+        {
+          "label": "Настройки звука",
+          "speech": "Открой настройки звука перед записью.",
+          "start": 0.18,
+          "end": 2.74,
+          "correlation": 0.9962
+        },
+        {
+          "label": "Эхо",
+          "speech": "Добавь немного эха к голосу.",
+          "start": 5.18,
+          "end": 7.42,
+          "correlation": 0.9949
+        },
+        {
+          "label": "Реверберация",
+          "speech": "Настрой реверберацию для ощущения пространства.",
+          "start": 11.18,
+          "end": 14.54,
+          "correlation": 0.9956
+        }
+      ],
+      "video": "media/08.mp4",
+      "video_sha256": "195bb13c8961262b9e548858c3c8da8211252cab7aacaf1d8c12eba958392d31",
+      "video_bytes": 1883249,
+      "poster": "posters/08.jpg",
+      "poster_sha256": "8d1ba8e8116433439a47622dfe22461c58786fdb4ee8822c427fe0eb5c93fe96",
+      "poster_bytes": 40259
+    },
+    {
+      "id": "09",
+      "name": "Настроить микрофон",
+      "category": "Запись",
+      "status": "verified",
+      "duration": 17.0,
+      "frames": 1020,
+      "cues": [
+        {
+          "label": "Настройки звука",
+          "speech": "Открой настройки звука перед записью.",
+          "start": 0.18,
+          "end": 2.8200000000000003,
+          "correlation": 0.9959
+        },
+        {
+          "label": "Голос в записи",
+          "speech": "Отрегулируй громкость своего голоса.",
+          "start": 5.18,
+          "end": 7.74,
+          "correlation": 0.9965
+        },
+        {
+          "label": "Готово к записи",
+          "speech": "Закрой настройки и проверь звучание перед записью.",
+          "start": 11.18,
+          "end": 14.86,
+          "correlation": 0.9959
+        }
+      ],
+      "video": "media/09.mp4",
+      "video_sha256": "10b6ba4eb049dabd1c5b1dfd01dc2298917ebe2b49b34c17ec5f625e1b626c4c",
+      "video_bytes": 2333686,
+      "poster": "posters/09.jpg",
+      "poster_sha256": "443db094fab9639d2ac087e71d9a92c7933eb27ac3d1e95f219a1bf8f4f9252e",
+      "poster_bytes": 40768
+    },
+    {
+      "id": "10",
+      "name": "Две камеры",
+      "category": "Запись",
+      "status": "verified",
+      "camera_source": "prerecorded_original_animated_footage",
+      "physical_device_verified": false,
+      "duration": 15.0,
+      "frames": 900,
+      "cues": [
+        {
+          "label": "Две камеры",
+          "speech": "На совместимом устройстве можно включить две камеры.",
+          "start": 0.18,
+          "end": 3.7,
+          "correlation": 0.996
+        },
+        {
+          "label": "Картинка в картинке",
+          "speech": "Нажми картинка в картинке. Появится второй ракурс.",
+          "start": 5.18,
+          "end": 8.86,
+          "correlation": 0.9936
+        },
+        {
+          "label": "Поменяй ракурсы",
+          "speech": "Переключай основной и дополнительный кадр.",
+          "start": 10.18,
+          "end": 13.219999999999999,
+          "correlation": 0.9975
+        }
+      ],
+      "video": "media/10.mp4",
+      "video_sha256": "855b0b16b34d2ede771dd52ed22723a80c8ed119794d75f170c05416c58d9dc7",
+      "video_bytes": 3452238,
+      "poster": "posters/10.jpg",
+      "poster_sha256": "a3670e5a61bfbbfb57aba0693b99f0394f3e216116eb9e60dc63c507d6a0ad4c",
+      "poster_bytes": 38151
+    },
+    {
+      "id": "11",
+      "name": "Слышать себя в наушниках",
+      "category": "Запись",
+      "status": "verified",
+      "duration": 17.0,
+      "frames": 1020,
+      "cues": [
+        {
+          "label": "Настройки звука",
+          "speech": "Подключи наушники и открой настройки звука.",
+          "start": 0.18,
+          "end": 3.3800000000000003,
+          "correlation": 0.9958
+        },
+        {
+          "label": "Слышать себя",
+          "speech": "Включи прослушивание своего голоса в наушниках.",
+          "start": 5.18,
+          "end": 8.3,
+          "correlation": 0.9964
+        },
+        {
+          "label": "Громкость мониторинга",
+          "speech": "Подбери комфортную громкость своего голоса.",
+          "start": 11.18,
+          "end": 14.14,
+          "correlation": 0.9959
+        }
+      ],
+      "video": "media/11.mp4",
+      "video_sha256": "4cd45d1a5249be0b105ee8e6ea90d4b8756471ce99c26761ebf65c82145575c9",
+      "video_bytes": 1977410,
+      "poster": "posters/11.jpg",
+      "poster_sha256": "552a807da64117772a00d9712bcdf6e2b280786f297ec81960b6c03f98a25fa2",
+      "poster_bytes": 40452
+    },
+    {
+      "id": "12",
+      "name": "Сохранить караоке-видео в браузере",
+      "category": "Экспорт",
+      "status": "verified",
+      "duration": 16.0,
+      "frames": 960,
+      "cues": [
+        {
+          "label": "Видео готово",
+          "speech": "После записи открой готовое выступление.",
+          "start": 0.18,
+          "end": 3.14,
+          "correlation": 0.9964
+        },
+        {
+          "label": "Сохранить видео",
+          "speech": "Нажми сохранить видео, чтобы скачать файл на устройство.",
+          "start": 5.18,
+          "end": 8.94,
+          "correlation": 0.9937
+        },
+        {
+          "label": "Готово",
+          "speech": "Сохранившийся файл можно открыть на своём устройстве.",
+          "start": 11.18,
+          "end": 14.62,
+          "correlation": 0.996
+        }
+      ],
+      "video": "media/12.mp4",
+      "video_sha256": "0ecb1de99f5476b6d89f419e794de3408dd42b2fa58f279ed9525fe78aa4d758",
+      "video_bytes": 1330740,
+      "poster": "posters/12.jpg",
+      "poster_sha256": "a9ec04b0d0eab0aa0db3f682530072caea1504b0bf0bd316ac21512431b0238e",
+      "poster_bytes": 36045
+    },
+    {
+      "id": "13",
+      "name": "Опубликовать выступление в Stories",
+      "category": "Экспорт",
+      "status": "verified",
+      "duration": 16.0,
+      "frames": 960,
+      "cues": [
+        {
+          "label": "Видео готово",
+          "speech": "Запиши выступление и открой результат.",
+          "start": 0.18,
+          "end": 2.98,
+          "correlation": 0.9947
+        },
+        {
+          "label": "Telegram Stories",
+          "speech": "Нажми опубликовать в сторис.",
+          "start": 5.18,
+          "end": 7.42,
+          "correlation": 0.9949
+        },
+        {
+          "label": "Условия публикации",
+          "speech": "Для публикации используй актуальный Телеграм с подпиской Премиум.",
+          "start": 10.18,
+          "end": 14.42,
+          "correlation": 0.9953
+        }
+      ],
+      "video": "media/13.mp4",
+      "video_sha256": "0cb9bac658df60f7e6441e7f004048053766638ec52cea335c734d517c0e5add",
+      "video_bytes": 1354298,
+      "poster": "posters/13.jpg",
+      "poster_sha256": "c057e4740801a696fffd8625d16af0770f6339cc6e221db0076ad9f313607235",
+      "poster_bytes": 35411
+    },
+    {
+      "id": "14",
+      "name": "Создать свой плейлист",
+      "category": "Коллекция",
+      "status": "verified",
+      "duration": 17.0,
+      "frames": 1020,
+      "cues": [
+        {
+          "label": "Новый плейлист",
+          "speech": "Открой плейлисты и нажми новый плейлист.",
+          "start": 0.18,
+          "end": 3.46,
+          "correlation": 0.9949
+        },
+        {
+          "label": "Дай название",
+          "speech": "Введи название и нажми создать.",
+          "start": 5.18,
+          "end": 7.74,
+          "correlation": 0.9974
+        },
+        {
+          "label": "Добавь песни",
+          "speech": "Найди нужные песни и добавь их в коллекцию.",
+          "start": 10.18,
+          "end": 13.219999999999999,
+          "correlation": 0.9966
+        }
+      ],
+      "video": "media/14.mp4",
+      "video_sha256": "2bb35ea8566b1c084284d338e717697b8ac532b0e99b3f216d65df49812ec2ca",
+      "video_bytes": 1442411,
+      "poster": "posters/14.jpg",
+      "poster_sha256": "6d78c3acef9e98969013ebfb71452f392ea8c3a3b48f15518c9fe2275a2048be",
+      "poster_bytes": 28192
+    },
+    {
+      "id": "15",
+      "name": "Добавить песню в избранное",
+      "category": "Коллекция",
+      "status": "verified",
+      "duration": 11.0,
+      "frames": 660,
+      "cues": [
+        {
+          "label": "Добавь в любимое",
+          "speech": "Нажми сердечко, чтобы сохранить любимую песню.",
+          "start": 0.18,
+          "end": 3.46,
+          "correlation": 0.9949
+        },
+        {
+          "label": "Твои любимые песни",
+          "speech": "Открой раздел любимое. Песня будет ждать тебя там.",
+          "start": 5.18,
+          "end": 8.86,
+          "correlation": 0.9961
+        }
+      ],
+      "video": "media/15.mp4",
+      "video_sha256": "5dca0efbdcf4003c185c88e7b06831fa5d9eb71c30c1f21b47cf828763a36ab0",
+      "video_bytes": 874198,
+      "poster": "posters/15.jpg",
+      "poster_sha256": "b9b515e4f9928deb946b902df93a690073c6c738108c38b593d0e54a19bedca0",
+      "poster_bytes": 36114
+    },
+    {
+      "id": "16",
+      "name": "Настроить внешний вид",
+      "category": "Коллекция",
+      "status": "verified",
+      "duration": 15.0,
+      "frames": 900,
+      "cues": [
+        {
+          "label": "Оформление",
+          "speech": "В настройках ЭниМинус открой оформление.",
+          "start": 0.18,
+          "end": 3.3000000000000003,
+          "correlation": 0.9957
+        },
+        {
+          "label": "Светлая или тёмная тема",
+          "speech": "Переключи тему на ту, которая тебе удобнее.",
+          "start": 5.18,
+          "end": 8.14,
+          "correlation": 0.9962
+        },
+        {
+          "label": "Язык приложения",
+          "speech": "Выбери язык интерфейса в списке.",
+          "start": 10.18,
+          "end": 12.58,
+          "correlation": 0.997
+        }
+      ],
+      "video": "media/16.mp4",
+      "video_sha256": "2d69f66120606e64dd152656d58f8a8ac09d6dd4e5561bd944e754b0b1003262",
+      "video_bytes": 1252035,
+      "poster": "posters/16.jpg",
+      "poster_sha256": "c9e3151f1f8d2a97daf606b660d176cb014f8a96917824e583020b8025745758",
+      "poster_bytes": 34623
+    }
+  ]
+}
