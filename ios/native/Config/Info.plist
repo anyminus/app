@@ -28,6 +28,8 @@
 	<string>Камера нужна для записи вашего видеокараоке.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Микрофон нужен для записи вашего голоса во время видеокараоке.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Разрешение нужно только для сохранения готового видеокараоке в Фото по вашей команде.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

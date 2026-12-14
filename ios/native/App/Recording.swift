@@ -5,6 +5,7 @@ import QuartzCore
 import UIKit
 import Darwin
 import CoreImage
+import Photos
 
 struct CameraPreview: UIViewRepresentable {
     let session: AVCaptureSession
@@ -1155,8 +1156,11 @@ struct RecordingView: View {
     @State private var confirmDiscard = false
     @State private var fileAction: RecordingFileAction?
     @State private var fileMessage: String?
+    @State private var photoSaving = false
+    @State private var photoSaved: URL?
+    @State private var photoMessage: String?
     init(player: Player) { self.player = player; _recorder = StateObject(wrappedValue: Recorder(player: player)) }
-    private var locked: Bool { closing || recorder.recording || recorder.starting || (confirmed && recorder.busy) }
+    private var locked: Bool { closing || photoSaving || recorder.recording || recorder.starting || (confirmed && recorder.busy) }
     private var editing: Bool { recorder.ready && !locked && recorder.countdown == nil && recorder.raw == nil }
     private var editingSound: Bool { editing || (recorder.raw != nil && !locked && fileAction == nil) }
     var body: some View {
@@ -1281,7 +1285,7 @@ struct RecordingView: View {
     private var resultScreen: some View {
         VStack(spacing: 10) {
             HStack {
-                AMIconButton(symbol: "xmark", title: "Закрыть", action: requestClose)
+                AMIconButton(symbol: "xmark", title: "Закрыть", action: requestClose).disabled(photoSaving)
                 Text(recorder.result != nil ? "Видео готово!" : "Исходник записи").font(.title2.bold()).frame(maxWidth: .infinity)
                 Color.clear.frame(width: 44, height: 44).accessibilityHidden(true)
             }
@@ -1290,9 +1294,15 @@ struct RecordingView: View {
                 VStack(spacing: 10) {
                     if let result = recorder.result {
                         HStack(spacing: 8) {
-                            Button { save([result]) } label: { Label("Сохранить видео", systemImage: "arrow.down.to.line").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary))
-                            ShareLink(item: result) { Label("Поделиться", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle())
+                            Button { save([result]) } label: { Label("Сохранить видео", systemImage: "arrow.down.to.line").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary)).disabled(photoSaving)
+                            ShareLink(item: result) { Label("Поделиться", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle()).disabled(photoSaving)
                         }
+                        Button { savePhoto(result) } label: {
+                            if photoSaving { ProgressView("Сохранение…").frame(maxWidth: .infinity) }
+                            else { Label(photoSaved == result ? "Видео сохранено в Фото" : "Сохранить в Фото", systemImage: photoSaved == result ? "checkmark.circle" : "photo.on.rectangle").frame(maxWidth: .infinity) }
+                        }.buttonStyle(AMActionStyle(kind: .secondary)).disabled(photoSaving || photoSaved == result || fileAction != nil)
+                        Text("Для сторис откройте Telegram и выберите сохранённый ролик из Фото. Прямой вызов редактора сторис из нативного приложения не используется.").font(.caption).foregroundStyle(AMPalette.muted)
+                        if let photoMessage { Text(photoMessage).font(.caption).foregroundStyle(AMPalette.muted) }
                         if let music = recorder.musicFile { fileRow("Музыка в записи", url: music) }
                         if let voice = recorder.voiceFile { fileRow("Голос в записи", url: voice) }
                         if let music = recorder.musicFile, let voice = recorder.voiceFile {
@@ -1310,14 +1320,14 @@ struct RecordingView: View {
                     HStack(spacing: 6) { Image("BrandMark").resizable().frame(width: 24, height: 24).clipShape(RoundedRectangle(cornerRadius: 6)); Text("AnyMinus Karaoke").font(.caption.weight(.medium)) }.foregroundStyle(AMPalette.muted)
                 }.padding(.vertical, 4)
             }.frame(maxHeight: 230)
-        }.padding(12)
+        }.padding(12).onChange(of: recorder.result) { _, _ in photoSaved = nil; photoMessage = nil }
     }
     private func fileRow(_ name: String, url: URL) -> some View {
         HStack(spacing: 6) {
             Text(name).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
             AMIconButton(symbol: "arrow.down.to.line", title: "Сохранить: \(name)") { save([url]) }
             ShareLink(item: url) { Image(systemName: "square.and.arrow.up").frame(minWidth: 44, minHeight: 44) }.buttonStyle(.plain).accessibilityLabel("Поделиться: \(name)")
-        }.amCard(radius: 12, padding: 6)
+        }.amCard(radius: 12, padding: 6).disabled(photoSaving)
     }
     private var soundSettings: some View {
         NavigationStack {
@@ -1402,7 +1412,26 @@ struct RecordingView: View {
         }
     }
     private func latency(_ value: Double?) -> String { value.map { "\(Int($0.rounded())) мс" } ?? "Нет данных" }
-    private func save(_ urls: [URL]) { guard fileAction == nil else { return }; fileAction = .init(urls: urls) }
+    private func savePhoto(_ url: URL) {
+        guard !locked, fileAction == nil, recorder.result == url, url.isFileURL, photoSaved != url else { return }
+        photoSaving = true; photoMessage = nil
+        Task {
+            defer { photoSaving = false }
+            let permission = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+            guard permission == .authorized else { photoMessage = "Разрешите добавление в Фото в настройках iOS или сохраните файл через «Поделиться»."; return }
+            guard recorder.result == url, FileManager.default.fileExists(atPath: url.path) else { photoMessage = "Видео недоступно. Повторите экспорт."; return }
+            do {
+                try await PHPhotoLibrary.shared().performChanges {
+                    let request = PHAssetCreationRequest.forAsset()
+                    let options = PHAssetResourceCreationOptions(); options.shouldMoveFile = false
+                    request.addResource(with: .video, fileURL: url, options: options)
+                }
+                photoSaved = url
+                photoMessage = "Видео сохранено в Фото. Публикацию сторис подтвердите в Telegram."
+            } catch { photoMessage = "Не удалось сохранить в Фото. Исходное видео сохранено в приложении." }
+        }
+    }
+    private func save(_ urls: [URL]) { guard !photoSaving, fileAction == nil else { return }; fileAction = .init(urls: urls) }
     private func time(_ value: Double) -> String { let seconds = Int(max(0, value.isFinite ? value : 0)); return String(format: "%d:%02d", seconds / 60, seconds % 60) }
     private func begin(headphones: Bool) { confirmed = true; Task { await recorder.prepare(headphones: headphones) } }
     private func requestClose() { if recorder.raw != nil { confirmDiscard = true } else { close() } }
