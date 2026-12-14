@@ -2,6 +2,7 @@ import SwiftUI
 import AVFoundation
 import MediaPlayer
 import Darwin
+import UIKit
 
 @MainActor final class Player: ObservableObject {
     @Published private(set) var track: Track?
@@ -11,8 +12,17 @@ import Darwin
     @Published private(set) var playing = false
     @Published private(set) var loading = false
     @Published var error: String?
-    @Published var music: Double = 100 { didSet { backing.volume = Float(music / 100) } }
-    @Published var vocals: Double = 0 { didSet { voice.volume = Float(vocals / 100) } }
+    @Published var music: Double = 100 { didSet { updateVolumes() } }
+    @Published var vocals: Double = 0 { didSet { updateVolumes() } }
+    @Published var musicMuted = false { didSet { updateVolumes() } }
+    @Published var vocalsMuted = false { didSet { updateVolumes() } }
+    @Published private(set) var isOriginal = false
+    @Published private(set) var playWhenReady = false
+    @Published private(set) var naturalFinish: UUID?
+    var effectiveMusic: Double { NativePlayerParity.effectiveVolume(music, muted: musicMuted) }
+    var effectiveVocals: Double { NativePlayerParity.effectiveVolume(vocals, muted: vocalsMuted) }
+    var playingOrWaiting: Bool { playing || (loading && playWhenReady) }
+    private func updateVolumes() { backing.volume = Float(effectiveMusic / 100); voice.volume = Float(effectiveVocals / 100) }
     @Published var pitch: Double = 0 { didSet { effects.pitch = Float(pitch * 100) } }
     @Published var speed: Double = 1 { didSet { effects.rate = Float(speed); publishNowPlaying() } }
     @Published private(set) var recording = false
@@ -52,15 +62,19 @@ import Darwin
         }; remoteTargets.append((commands.changePlaybackPositionCommand, seekTarget))
     }
     func open(_ item: Track, api: API, original: Bool = false) {
-        guard !recording else { return }; close(); track = item; loading = true
+        guard !recording else { return }
+        if original && isOriginal && track?.id == item.id && (loading || bundle != nil) { toggle(); return }
+        close(); track = item; isOriginal = original; playWhenReady = true; loading = true
         let token = generation
         loadTask = Task { [weak self] in
             do {
                 let result = try await api.prepare(item, original: original)
                 guard let self, self.generation == token, !Task.isCancelled else { try? FileManager.default.removeItem(at: result.directory); return }
                 do { try self.install(result, track: item) } catch { try? FileManager.default.removeItem(at: result.directory); throw error }
-                self.loading = false
-            } catch { guard let self, self.generation == token, !Task.isCancelled else { return }; self.loading = false; self.error = error.localizedDescription }
+                let shouldPlay = self.playWhenReady && UIApplication.shared.applicationState == .active
+                self.loading = false; self.playWhenReady = false
+                if shouldPlay { self.play() }
+            } catch { guard let self, self.generation == token, !Task.isCancelled else { return }; self.loading = false; self.playWhenReady = false; self.error = error.localizedDescription }
         }
     }
     func openLocal(music: URL, vocals: URL?, lrc: URL?) throws {
@@ -95,11 +109,16 @@ import Darwin
         engine.connect(backing, to: mixer, format: m.processingFormat)
         if let v { engine.connect(voice, to: mixer, format: v.processingFormat) }
         musicFile = m; voiceFile = v; bundle = data; self.track = track; duration = d; position = 0; anchor = 0; error = nil
-        music = 100; vocals = 0; pitch = 0; speed = 1; publishNowPlaying()
+        musicMuted = false; vocalsMuted = false; music = 100; vocals = 0; pitch = 0; speed = 1; naturalFinish = nil; publishNowPlaying()
     }
-    func toggle() { guard !recording else { return }; playing ? pause() : play() }
+    func toggle() {
+        guard !recording else { return }
+        if loading { playWhenReady.toggle(); return }
+        playing ? pause() : play()
+    }
     func play() {
         guard let m = musicFile, !playing, duration > 0 else { return }
+        naturalFinish = nil
         if position >= duration - 0.02 { position = 0 }
         do {
             let session = AVAudioSession.sharedInstance()
@@ -117,7 +136,7 @@ import Darwin
             playing = true; error = nil; publishNowPlaying()
         } catch { playing = false; self.error = error.localizedDescription }
     }
-    func pause() { tick(); playing = false; backing.stop(); voice.stop(); anchor = position; publishNowPlaying() }
+    func pause() { naturalFinish = nil; playWhenReady = false; tick(natural: false); playing = false; backing.stop(); voice.stop(); anchor = position; publishNowPlaying() }
     func seek(_ value: Double) { guard !recording, value.isFinite else { return }; let was = playing; pause(); position = max(0, min(duration, value)); anchor = position; if was && position < duration { play() }; publishNowPlaying() }
     func beginRecording() throws { guard pitch == 0, abs(speed - 1) < 0.001, bundle != nil else { throw AppError.unsupportedRecording }; pause(); engine.stop(); position = 0; anchor = 0; recording = true }
     func rewindForRecording() { pause(); position = 0; anchor = 0 }
@@ -125,14 +144,14 @@ import Darwin
     func close() {
         guard !recording else { return }; generation = UUID(); loadTask?.cancel(); loadTask = nil; pause(); engine.stop(); musicFile = nil; voiceFile = nil
         if let folder = bundle?.directory { try? FileManager.default.removeItem(at: folder) }
-        bundle = nil; track = nil; duration = 0; position = 0; loading = false; error = nil
+        bundle = nil; track = nil; duration = 0; position = 0; loading = false; isOriginal = false; playWhenReady = false; naturalFinish = nil; error = nil
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
-    private func tick() {
+    private func tick(natural: Bool = true) {
         guard playing, let nodeTime = backing.lastRenderTime, let time = backing.playerTime(forNodeTime: nodeTime), time.sampleRate > 0 else { return }
         position = min(duration, max(anchor, anchor + Double(time.sampleTime) / time.sampleRate))
-        if position >= duration - 0.025 { position = duration; playing = false; backing.stop(); voice.stop(); publishNowPlaying() }
+        if position >= duration - 0.025 { position = duration; playing = false; backing.stop(); voice.stop(); publishNowPlaying(); if natural && !recording && !isOriginal { naturalFinish = UUID() } }
     }
     private func publishNowPlaying() {
         guard let track, duration > 0 else { return }

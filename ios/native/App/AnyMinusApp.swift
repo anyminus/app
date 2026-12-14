@@ -177,8 +177,9 @@ private enum NativeDeviceKeychain {
     @StateObject private var player = Player()
     @StateObject private var library = Library()
     @StateObject private var session = NativeSession()
+    @AppStorage("anyminus.native.theme") private var theme = "dark"
     private let api = API(origin: (Bundle.main.object(forInfoDictionaryKey: "AnyMinusAPIOrigin") as? String).flatMap { URL(string: $0) } ?? URL(string: "https://anyminus-demo-search-dev.demo-search.workers.dev")!)
-    var body: some Scene { WindowGroup { RootView(api: api).environmentObject(player).environmentObject(library).environmentObject(session).tint(AMPalette.accent) } }
+    var body: some Scene { WindowGroup { RootView(api: api).environmentObject(player).environmentObject(library).environmentObject(session).tint(AMPalette.accent).preferredColorScheme(theme == "light" ? .light : .dark) } }
 }
 
 struct RootView: View {
@@ -189,30 +190,64 @@ struct RootView: View {
     @Environment(\.scenePhase) private var phase
     @State private var showPlayer = false
     @State private var selected: AMTab = .home
+    @State private var paths: [AMTab: NavigationPath] = [:]
+    @State private var searchFocus: UUID?
     var body: some View {
         ZStack {
-            page(.home) { NavigationStack { CatalogScreen(api: api, mode: .home, open: open, findSong: { selected = .search }, showProfile: { selected = .profile }) } }
-            page(.search) { NavigationStack { CatalogScreen(api: api, mode: .search, open: open) } }
-            page(.favorites) { NavigationStack { LibraryScreen(api: api, open: open) } }
-            page(.profile) { NavigationStack { ProfileScreen(api: api, openLocal: { showPlayer = true }) } }
+            page(.home) { stack(.home) { CatalogScreen(api: api, mode: .home, open: open, findSong: { selectTab(.search) }, showProfile: { selectTab(.profile) }) } }
+            page(.search) { stack(.search) { CatalogScreen(api: api, mode: .search, open: open, searchFocus: searchFocus) } }
+            page(.favorites) { stack(.favorites) { LibraryScreen(api: api, open: open) } }
+            page(.profile) { stack(.profile) { ProfileScreen(api: api, openLocal: { showPlayer = true }) } }
         }.amScreen()
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 6) {
-                if let track = player.track { AMMiniPlayer(api: api, track: track, player: player) { showPlayer = true } }
-                AMTabBar(selected: $selected)
+                if player.isOriginal, let track = player.track { AMMiniPlayer(api: api, track: track, player: player) { openSong(track) } }
+                AMTabBar(selected: $selected, select: selectTab)
             }.padding(.horizontal, 8).padding(.top, 6).padding(.bottom, 4)
                 .background(AMPalette.base)
         }
-        .onChange(of: selected) { _, _ in UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
         .task(id: phase) { if phase == .active { await session.restore(api: api) } }
-        .fullScreenCover(isPresented: $showPlayer) { PlayerScreen(api: api).environmentObject(player).environmentObject(library) }
+        .fullScreenCover(isPresented: $showPlayer, onDismiss: { if !player.isOriginal { player.close() } }) {
+            PlayerScreen(api: api, openArtist: { name in
+                showPlayer = false; push(.artist(name))
+            }, openSearch: { showPlayer = false; paths[.search] = NavigationPath(); selectTab(.search) })
+            .environmentObject(player).environmentObject(library)
+        }
         .alert("Медиатека", isPresented: Binding(get: { library.error != nil }, set: { if !$0 { library.error = nil } })) { Button("OK") { library.error = nil } } message: { Text(library.error ?? "") }
+    }
+    private func stack<Content: View>(_ tab: AMTab, @ViewBuilder content: () -> Content) -> some View {
+        NavigationStack(path: Binding(get: { paths[tab] ?? NavigationPath() }, set: { paths[tab] = $0 })) {
+            content().navigationDestination(for: AMRoute.self) { route in
+                switch route {
+                case .track(let track): TrackDetail(api: api, track: track, open: open)
+                case .artist(let name): CatalogScreen(api: api, mode: .artist(name), open: open)
+                case .playlist(let id): PlaylistScreen(api: api, id: id, open: open)
+                }
+            }
+        }
     }
     private func page<Content: View>(_ tab: AMTab, @ViewBuilder content: () -> Content) -> some View {
         content().opacity(selected == tab ? 1 : 0).allowsHitTesting(selected == tab)
             .accessibilityHidden(selected != tab).zIndex(selected == tab ? 1 : 0)
     }
-    private func open(_ track: Track, original: Bool) { player.open(track, api: api, original: original); showPlayer = true }
+    private func selectTab(_ tab: AMTab) {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        if selected == tab { paths[tab] = NavigationPath() }
+        selected = tab
+        if tab == .search { searchFocus = UUID() } else { searchFocus = nil }
+    }
+    private func push(_ route: AMRoute) {
+        var path = paths[selected] ?? NavigationPath(); path.append(route); paths[selected] = path
+    }
+    private func openSong(_ track: Track) {
+        if NativePlayerParity.songOpensPlayer(track) { open(track, false) }
+        else { push(.track(track)) }
+    }
+    private func open(_ track: Track, original: Bool) {
+        guard !player.recording else { return }
+        player.open(track, api: api, original: original)
+        if !original { showPlayer = true }
+    }
 }
 
 struct Artwork: View {
@@ -254,13 +289,35 @@ struct TrackRow: View {
 struct AMTrackCard: View {
     let api: API; let track: Track; let open: (Track, Bool) -> Void
     var onOpen: () -> Void = {}
+    @EnvironmentObject private var player: Player
+    private var originalPlaying: Bool { player.isOriginal && player.track?.id == track.id && player.playingOrWaiting }
     var body: some View {
-        HStack(spacing: 4) {
-            NavigationLink { TrackDetail(api: api, track: track, open: open) } label: { TrackRow(api: api, track: track, showFavorite: false) }
-                .buttonStyle(.plain).simultaneousGesture(TapGesture().onEnded { _ in onOpen() })
+        HStack(spacing: 8) {
+            Button { open(track, true) } label: {
+                Artwork(api: api, track: track, size: 48)
+                    .overlay { Image(systemName: originalPlaying ? "pause.fill" : "play.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white).frame(width: 30, height: 30).background(Color.black.opacity(0.7), in: Circle()).allowsHitTesting(false) }
+            }.buttonStyle(.plain).disabled(player.recording).accessibilityLabel((originalPlaying ? "Пауза оригинала: " : "Слушать оригинал: ") + track.title)
+            VStack(alignment: .leading, spacing: 3) {
+                if NativePlayerParity.songOpensPlayer(track) {
+                    Button { onOpen(); open(track, false) } label: { title }.buttonStyle(.plain).disabled(player.recording)
+                } else {
+                    NavigationLink(value: AMRoute.track(track)) { title }.buttonStyle(.plain).simultaneousGesture(TapGesture().onEnded { _ in onOpen() })
+                }
+                NavigationLink(value: AMRoute.artist(track.artist)) { Text(track.artist).font(.subheadline).foregroundStyle(AMPalette.muted).lineLimit(2) }.buttonStyle(.plain)
+                if track.pair == nil {
+                    NavigationLink(value: AMRoute.track(track)) { Text("Создать караоке").font(.caption.weight(.medium)).foregroundStyle(AMPalette.accent) }.buttonStyle(.plain)
+                } else if track.lyricsFormat == "TEXT" || track.lyricsFormat == "NONE" || track.lyricsFormat == nil {
+                    Text(track.lyricsFormat == "NONE" ? "Караоке без текста" : "Синхронизация текста").font(.caption2).foregroundStyle(AMPalette.muted)
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading)
             AMFavoriteButton(track: track)
-        }.amCard(radius: 16, padding: 8)
+            if let url = URL(string: "https://t.me/anyminusbot?startapp=track_\(track.id)") {
+                ShareLink(item: url) { Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .medium)).frame(width: 44, height: 44) }.buttonStyle(.plain).accessibilityLabel("Поделиться \(track.title)")
+            }
+        }.padding(.vertical, 6).frame(minHeight: 60)
+            .overlay(alignment: .bottom) { Rectangle().fill(AMPalette.border).frame(height: 1).allowsHitTesting(false) }
     }
+    private var title: some View { Text(track.title).font(.subheadline.weight(.semibold)).foregroundStyle(AMPalette.text).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }
 }
 
 struct CatalogScreen: View {
@@ -268,6 +325,7 @@ struct CatalogScreen: View {
     let api: API; let mode: Mode; let open: (Track, Bool) -> Void
     var findSong: () -> Void = {}
     var showProfile: () -> Void = {}
+    var searchFocus: UUID? = nil
     @EnvironmentObject private var library: Library
     @State private var history: [String] = []
     @State private var query = ""
@@ -289,7 +347,7 @@ struct CatalogScreen: View {
                 if mode == .home { homeHeader; if !library.data.playlists.isEmpty { localPlaylists } }
                 else if search {
                     Text("Поиск").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-                    AMSearchField(text: $query, submitted: rememberQuery)
+                    AMSearchField(text: $query, submitted: rememberQuery, focusRequest: searchFocus)
                 }
                 if search && !(2...200).contains(trimmed.utf16.count) {
                     if history.isEmpty { ContentUnavailableView("Найдите песню", systemImage: "magnifyingglass", description: Text("Введите от 2 до 200 символов.")) }
@@ -326,7 +384,7 @@ struct CatalogScreen: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
                     ForEach(library.data.playlists.prefix(12)) { list in
-                        NavigationLink { PlaylistScreen(api: api, id: list.id, open: open) } label: {
+                        NavigationLink(value: AMRoute.playlist(list.id)) {
                             VStack(alignment: .leading, spacing: 6) {
                                 if let first = list.tracks.first { Artwork(api: api, track: first, size: 96) }
                                 else { Image(systemName: "music.note.list").font(.title).foregroundStyle(AMPalette.accent).frame(width: 96, height: 96).background(AMPalette.raised, in: RoundedRectangle(cornerRadius: 12)) }
@@ -358,7 +416,7 @@ struct CatalogScreen: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
                     ForEach(Array(artists)) { item in
-                        NavigationLink { CatalogScreen(api: api, mode: .artist(item.artist), open: open) } label: {
+                        NavigationLink(value: AMRoute.artist(item.artist)) {
                             VStack(spacing: 8) {
                                 Image(systemName: "person.crop.circle").font(.largeTitle).foregroundStyle(AMPalette.accent).frame(width: 76, height: 76).background(AMPalette.raised, in: Circle()).accessibilityHidden(true)
                                 Text(item.artist).font(.caption.weight(.semibold)).lineLimit(2).multilineTextAlignment(.center)
@@ -410,20 +468,27 @@ struct TrackDetail: View {
     @State private var submitting = false
     @State private var jobError: String?
     @State private var askCreate = false
-    private var playable: Track? { checked ? ready : (track.pair == nil ? nil : track) }
+    private var playable: Track? { let item = checked ? ready : track; return item.flatMap { NativePlayerParity.songOpensPlayer($0) ? $0 : nil } }
     private var canCreate: Bool { (try? NativeCreateRequest(track: track)) != nil }
     private var shouldPoll: Bool { scenePhase == .active && job?.active == true && session.bearer != nil }
     var body: some View {
         ScrollView {
             VStack(spacing: 18) {
-                Artwork(api: api, track: track, size: 220)
-                Text(track.title).font(.largeTitle.bold()).multilineTextAlignment(.center)
-                NavigationLink { CatalogScreen(api: api, mode: .artist(track.artist), open: open) } label: { Text(track.artist).font(.title3) }
+                Button { open(track, true) } label: {
+                    Artwork(api: api, track: track, size: 220).overlay { Image(systemName: player.isOriginal && player.track?.id == track.id && player.playingOrWaiting ? "pause.fill" : "play.fill").font(.system(size: 28, weight: .semibold)).foregroundStyle(.white).frame(width: 64, height: 64).background(Color.black.opacity(0.7), in: Circle()) }
+                }.buttonStyle(.plain).disabled(player.recording).accessibilityLabel("Слушать оригинал: \(track.title)")
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(track.title).font(.largeTitle.bold())
+                        NavigationLink(value: AMRoute.artist(track.artist)) { Text(track.artist).font(.subheadline).foregroundStyle(AMPalette.accent) }.buttonStyle(.plain)
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                    AMFavoriteButton(track: track)
+                }
                 if let playable {
                     Button { open(playable, false) } label: { Label("Спеть караоке", systemImage: "music.mic").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle()).disabled(player.recording)
                 } else {
                     if let job { Text(job.text).font(.subheadline).foregroundStyle(.secondary); if job.active { ProgressView() } }
-                    else { Text(refreshing ? "Проверяем готовность…" : "Караоке пока не готово").font(.footnote).foregroundStyle(.secondary) }
+                    else { Text(refreshing ? "Проверяем готовность…" : ((ready ?? track).pair != nil ? "Подготавливаем текст песни" : "Караоке пока не готово")).font(.footnote).foregroundStyle(.secondary) }
                     if session.bearer != nil {
                         if (job?.state == NativeJob.State.none && canCreate) || job?.retryID != nil {
                             Button { askCreate = true } label: { Label(job?.retryID == nil ? "Создать караоке" : "Повторить создание", systemImage: "sparkles").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .plain)).disabled(submitting || refreshing)
@@ -435,8 +500,7 @@ struct TrackDetail: View {
                     if let jobError { Text(jobError).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center) }
                     if let error = session.error { Text(error).font(.footnote).foregroundStyle(.secondary) }
                 }
-                Button { open(track, true) } label: { Label("Слушать оригинал", systemImage: "play.circle").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary)).disabled(player.recording)
-                HStack { AMFavoriteButton(track: track); Spacer(); Button { listPicker = true } label: { Label("Плейлист", systemImage: "text.badge.plus") }.buttonStyle(AMActionStyle(kind: .secondary)) }.amCard()
+                Button { listPicker = true } label: { Label("Плейлист", systemImage: "text.badge.plus") }.buttonStyle(AMActionStyle(kind: .secondary))
                 ShareLink(item: URL(string: "https://t.me/anyminusbot?startapp=track_\(track.id)")!) { Label("Поделиться песней", systemImage: "square.and.arrow.up") }
             }.padding(16).frame(maxWidth: 540).frame(maxWidth: .infinity)
         }.amScreen().navigationTitle("Песня").navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
@@ -501,9 +565,9 @@ struct LibraryScreen: View {
             }
             Section("Локальные плейлисты") {
                 Button { newName = ""; creating = true } label: { Label("Создать плейлист", systemImage: "plus") }
-                ForEach(library.data.playlists) { list in NavigationLink { PlaylistScreen(api: api, id: list.id, open: open) } label: { VStack(alignment: .leading) { Text(list.name); Text("Песен: \(list.tracks.count)").font(.caption).foregroundStyle(.secondary) } }.swipeActions { Button(role: .destructive) { library.delete(list.id) } label: { Label("Удалить", systemImage: "trash") } } }
+                ForEach(library.data.playlists) { list in NavigationLink(value: AMRoute.playlist(list.id)) { VStack(alignment: .leading) { Text(list.name); Text("Песен: \(list.tracks.count)").font(.caption).foregroundStyle(.secondary) } }.swipeActions { Button(role: .destructive) { library.delete(list.id) } label: { Label("Удалить", systemImage: "trash") } } }
             }
-            Section("Локальное избранное") { if library.data.favorites.isEmpty { Text("Добавьте любимые песни.").foregroundStyle(.secondary) }; ForEach(library.data.favorites) { track in NavigationLink { TrackDetail(api: api, track: track, open: open) } label: { TrackRow(api: api, track: track) } } }
+            Section("Локальное избранное") { if library.data.favorites.isEmpty { Text("Добавьте любимые песни.").foregroundStyle(.secondary) }; ForEach(library.data.favorites) { track in AMTrackCard(api: api, track: track, open: open) } }
         }.amList().navigationTitle("Любимое").alert("Новый плейлист", isPresented: $creating) { TextField("Название", text: $newName); Button("Создать") { library.create(newName) }; Button("Отмена", role: .cancel) {} }
     }
 }
@@ -511,7 +575,7 @@ struct PlaylistScreen: View {
     let api: API; let id: UUID; let open: (Track, Bool) -> Void
     @EnvironmentObject private var library: Library
     var body: some View {
-        List { if let list = library.data.playlists.first(where: { $0.id == id }) { ForEach(list.tracks) { track in NavigationLink { TrackDetail(api: api, track: track, open: open) } label: { TrackRow(api: api, track: track) }.swipeActions { Button(role: .destructive) { library.remove(track, from: id) } label: { Label("Удалить", systemImage: "trash") } } } } }.amList().navigationTitle(library.data.playlists.first(where: { $0.id == id })?.name ?? "Плейлист").toolbar(.visible, for: .navigationBar)
+        List { if let list = library.data.playlists.first(where: { $0.id == id }) { ForEach(list.tracks) { track in AMTrackCard(api: api, track: track, open: open).swipeActions { Button(role: .destructive) { library.remove(track, from: id) } label: { Label("Удалить", systemImage: "trash") } } } } }.amList().navigationTitle(library.data.playlists.first(where: { $0.id == id })?.name ?? "Плейлист").toolbar(.visible, for: .navigationBar)
     }
 }
 
@@ -521,6 +585,10 @@ struct ProfileScreen: View {
     @EnvironmentObject private var player: Player
     @EnvironmentObject private var library: Library
     @EnvironmentObject private var session: NativeSession
+    @AppStorage("anyminus.native.theme") private var theme = "dark"
+    @AppStorage("anyminus.native.lyricSize") private var lyricSize = 32.0
+    @AppStorage("anyminus.native.autoScroll") private var autoScroll = true
+    @AppStorage("anyminus.native.coverBackground") private var coverBackground = true
     @State private var importing = false
     @State private var clearConfirm = false
     @State private var checkingServer = false
@@ -543,6 +611,12 @@ struct ProfileScreen: View {
                     Text("Каталог доступен без аккаунта. Для создания караоке требуется подтверждённый вход.").font(.footnote).foregroundStyle(.secondary)
                 }
                 if let error = session.error { Text(error).font(.footnote).foregroundStyle(.secondary) }
+            }
+            Section("Настройки") {
+                Picker("Тема", selection: $theme) { Text("Тёмная").tag("dark"); Text("Светлая").tag("light") }
+                Toggle("Фон из обложки", isOn: $coverBackground)
+                Toggle("Автопрокрутка текста", isOn: $autoScroll)
+                VStack(alignment: .leading) { Text("Размер текста: \(Int(lyricSize))"); Slider(value: $lyricSize, in: 22...40, step: 1).accessibilityLabel("Размер текста") }
             }
             Section("Сервер AnyMinus") {
                 Button {
@@ -625,11 +699,80 @@ struct LyricsPanel: View {
     }
 }
 
+// The web player keeps the lyric viewport independent of the fixed header/dock.
+// This view uses the same geometry and line-seek behavior; RecordingView keeps its
+// separate noninteractive lyric overlay so recording cannot seek accidentally.
+struct AMTimedLyrics: View {
+    @ObservedObject var player: Player
+    @AppStorage("anyminus.native.lyricSize") private var lyricSize = 32.0
+    @AppStorage("anyminus.native.autoScroll") private var autoScroll = true
+    @Environment(\.accessibilityReduceMotion) private var reducedMotion
+    @ScaledMetric(relativeTo: .title) private var scale = 1.0
+    private var active: Int { player.activeLine ?? -1 }
+    private var countdown: Int? {
+        guard player.lyrics.indices.contains(active + 1) else { return nil }
+        let next = player.lyrics[active + 1]
+        if active < 0 { return NativePlayerParity.introCountdown(position: player.position, firstStartMs: next.startMs, rate: player.speed) }
+        return NativePlayerParity.interludeCountdown(position: player.position, current: player.lyrics[active], next: next, rate: player.speed)
+    }
+    private var centerID: Int { countdown == nil ? max(0, active) : -1 }
+    private var size: CGFloat { CGFloat(min(40, max(22, lyricSize)) * scale) }
+    var body: some View {
+        GeometryReader { geo in
+            ScrollViewReader { reader in
+                ScrollView(showsIndicators: false) {
+                    LazyVStack(spacing: 0) {
+                        if active < 0, let countdown { countdownRow(countdown) }
+                        ForEach(player.lyrics.indices, id: \.self) { i in
+                            let line = player.lyrics[i]
+                            let current = i == active && countdown == nil
+                            let adjacent = (active >= 0 && abs(i-active) <= 1) || (active < 0 && i == 0)
+                            Button { player.seek(Double(line.startMs) / 1000) } label: {
+                                Text(line.text)
+                                    .font(.system(size: (current || adjacent) ? size : size * 0.75, weight: current ? .bold : .semibold))
+                                    .tracking(-0.02 * size).multilineTextAlignment(.center)
+                                    .foregroundStyle(current ? AMPalette.text : AMPalette.muted)
+                                    .opacity(current ? 1 : adjacent ? 0.83 : 0.62)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, minHeight: 44).padding(.vertical, 7).contentShape(Rectangle())
+                            }.buttonStyle(.plain).disabled(player.recording).id(i)
+                                .accessibilityAddTraits(current ? .isSelected : [])
+                            if i == active, let countdown { countdownRow(countdown) }
+                        }
+                    }.padding(.vertical, max(0, geo.size.height * 0.42))
+                }
+                .onChange(of: centerID, initial: true) { _, target in
+                    guard autoScroll, !player.lyrics.isEmpty else { return }
+                    if reducedMotion { reader.scrollTo(target, anchor: .center) }
+                    else { withAnimation(.easeInOut(duration: 0.35)) { reader.scrollTo(target, anchor: .center) } }
+                }
+                .onChange(of: autoScroll) { _, enabled in if enabled { reader.scrollTo(centerID, anchor: .center) } }
+                .onChange(of: player.lyrics.count) { _, count in if count > 0 && autoScroll { reader.scrollTo(centerID, anchor: .center) } }
+            }
+        }.accessibilityElement(children: .contain).accessibilityLabel("Текст песни")
+    }
+    private func countdownRow(_ value: Int) -> some View {
+        Text("\(value)").font(.system(size: size, weight: .bold)).monospacedDigit().foregroundStyle(AMPalette.accent)
+            .frame(maxWidth: .infinity, minHeight: 44).padding(.vertical, 7).id(-1).accessibilityLabel("До следующей строки: \(value)")
+    }
+}
+
 struct PlayerScreen: View {
     let api: API
+    var openArtist: (String) -> Void = { _ in }
+    var openSearch: () -> Void = {}
     @EnvironmentObject private var player: Player
     @EnvironmentObject private var library: Library
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reducedTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @AppStorage("anyminus.native.mixerCollapsed") private var mixerCollapsed = false
+    @AppStorage("anyminus.native.continuous") private var continuous = false
+    @AppStorage("anyminus.native.coverBackground") private var coverBackground = true
+    @State private var backgroundBitmap: UIImage?
     @State private var recording = false
     @State private var dragging = false
     @State private var sliderPosition = 0.0
@@ -638,114 +781,193 @@ struct PlayerScreen: View {
     @State private var nextMessage: String?
     @State private var nextEpoch = UUID()
     @State private var visited: [String] = []
-    private var canRecommend: Bool { player.hasVocals && player.track?.pair != nil && player.track.map { Contract.validRecommendationID($0.id) } == true && !player.recording }
+    @State private var cancelledFinish: UUID?
+    private var canRecommend: Bool { player.bundle != nil && player.hasVocals && player.track?.pair != nil && player.track.map { Contract.validRecommendationID($0.id) } == true && !player.recording && !recording && !player.isOriginal }
     private var finished: Bool { player.bundle != nil && player.duration > 0 && player.position >= player.duration - 0.025 && !player.playing }
+    private var autoTrigger: UUID? {
+        guard canRecommend, finished, let finish = player.naturalFinish, finish != cancelledFinish,
+              NativePlayerParity.canAdvance(enabled: continuous, natural: true, foreground: phase == .active, recording: recording || player.recording, original: player.isOriginal) else { return nil }
+        return finish
+    }
+    private var mixerExpanded: Binding<Bool> { Binding(get: { !mixerCollapsed }, set: { mixerCollapsed = !$0 }) }
+    private var ready: Bool { player.bundle != nil && !player.loading }
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    if let track = player.track { trackHeader(track) }
-                    if player.loading { ProgressView("Загрузка дорожек…"); Button("Отменить") { player.close(); dismiss() }.buttonStyle(AMActionStyle(kind: .secondary)) }
-                    if let error = player.error { Text(error).foregroundStyle(AMPalette.muted).multilineTextAlignment(.center) }
-                    if player.bundle != nil {
-                        LyricsPanel(player: player).frame(minHeight: 170).padding(.vertical, 12)
-                        timeline
-                        transport
-                        if !finished, let nextMessage { Text(nextMessage).font(.footnote).foregroundStyle(AMPalette.muted) }
-                        AMStudioMixer(player: player)
-                        if finished { endActions }
-                        Button { recording = true } label: { Label("Записать видеокараоке", systemImage: "video.fill").frame(maxWidth: .infinity) }
-                            .buttonStyle(AMActionStyle(kind: .record)).disabled(player.pitch != 0 || abs(player.speed - 1) > 0.001)
-                        if player.pitch != 0 || abs(player.speed - 1) > 0.001 { Text("Для записи верните тональность 0 и скорость 1×.").font(.footnote).foregroundStyle(AMPalette.muted) }
-                    }
-                }.padding(16).frame(maxWidth: 540).frame(maxWidth: .infinity)
-            }.background { LinearGradient(colors: [AMPalette.raised, AMPalette.base, AMPalette.base], startPoint: .top, endPoint: .bottom).ignoresSafeArea() }
-                .foregroundStyle(AMPalette.text).tint(AMPalette.accent)
-                .navigationTitle("Караоке").navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { AMIconButton(symbol: "chevron.down", title: "Свернуть плеер") { dismiss() } } }
-        }.fullScreenCover(isPresented: $recording) { RecordingView(player: player) }
+        GeometryReader { geo in
+            VStack(spacing: 0) {
+                if let track = player.track { trackHeader(track) }
+                Rectangle().fill(AMPalette.border).frame(height: 1)
+                stage.frame(maxWidth: .infinity, maxHeight: .infinity)
+                Rectangle().fill(AMPalette.border).frame(height: 1)
+                if geo.size.height < 500 || typeSize.isAccessibilitySize {
+                    ScrollView { dock }.frame(maxHeight: geo.size.height * 0.48)
+                } else { dock }
+            }.padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 8).frame(maxWidth: 540).frame(maxWidth: .infinity)
+        }.background { backgroundView.ignoresSafeArea() }
+        .foregroundStyle(AMPalette.text).tint(AMPalette.accent)
+        .fullScreenCover(isPresented: $recording) { RecordingView(player: player) }
+        .interactiveDismissDisabled(player.recording || recording)
         .onChange(of: player.track?.id, initial: true) { _, id in
-            nextEpoch = UUID(); nextTrack = nil; nextMessage = nil; nextLoading = false
+            cancelNext(); cancelledFinish = nil
             if let id, Contract.validRecommendationID(id) { visited.removeAll { $0 == id }; visited.append(id); if visited.count > 30 { visited.removeFirst(visited.count - 30) } }
         }
-        .task(id: finished && canRecommend ? player.track?.id : nil) {
-            if finished && canRecommend { await fetchNext(open: false) }
+        .onChange(of: phase) { _, value in if value != .active { cancelNext(); cancelledFinish = player.naturalFinish } }
+        .onChange(of: recording) { _, value in if value { cancelNext(); cancelledFinish = player.naturalFinish } }
+        .onChange(of: continuous) { _, enabled in if !enabled { cancelNext(); cancelledFinish = player.naturalFinish } }
+        .task(id: autoTrigger) {
+            guard let finish = autoTrigger else { return }
+            await fetchNext(open: false)
+            guard autoTrigger == finish, let nextTrack, !Task.isCancelled else { return }
+            do { try await Task.sleep(nanoseconds: NativePlayerParity.radioDelayNanoseconds) } catch { return }
+            guard autoTrigger == finish, !Task.isCancelled else { return }
+            openRecommendation(nextTrack)
         }
-        .onDisappear { nextEpoch = UUID(); nextLoading = false }
+        .task(id: player.track?.id) {
+            backgroundBitmap = nil
+            if let track = player.track, track.valid {
+                let image = try? await AMArtworkCache.shared.thumbnail(api: api, track: track, pixels: 1024)
+                if !Task.isCancelled && player.track?.id == track.id { backgroundBitmap = image }
+            }
+        }
+        .onDisappear { cancelNext() }
+    }
+    @ViewBuilder private var stage: some View {
+        if player.loading {
+            VStack(spacing: 10) { ProgressView("Загружаем дорожки…"); Button("Отменить", action: closePlayer).buttonStyle(AMActionStyle(kind: .secondary)) }.frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if let error = player.error, !ready {
+            VStack(spacing: 12) {
+                Text(error).font(.subheadline).foregroundStyle(AMPalette.muted).multilineTextAlignment(.center)
+                if let track = player.track, track.valid { Button("Повторить загрузку дорожек") { player.open(track, api: api) }.buttonStyle(AMActionStyle(kind: .secondary)) }
+            }.frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if finished {
+            ScrollView { endActions.frame(maxWidth: 360).padding(.vertical, 16).frame(maxWidth: .infinity) }.defaultScrollAnchor(.center)
+        } else if !player.lyrics.isEmpty {
+            AMTimedLyrics(player: player)
+        } else {
+            Text(player.bundle?.lyricsMessage ?? "Нет синхронизированного текста").font(.subheadline).foregroundStyle(AMPalette.muted).multilineTextAlignment(.center).frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+    private var dock: some View {
+        VStack(spacing: 5) {
+            timeline
+            transport
+            AMStudioMixer(player: player, expanded: mixerExpanded)
+            if player.effectiveMusic == 0 && player.effectiveVocals == 0 {
+                Button("Звук выключен · Включить музыку") { player.music = 100; player.musicMuted = false }.buttonStyle(AMActionStyle(kind: .plain))
+            }
+            if !finished, let nextMessage { Text(nextMessage).font(.caption).foregroundStyle(AMPalette.muted) }
+            if ready, let error = player.error { Text(error).font(.caption).foregroundStyle(AMPalette.muted) }
+            if ready && (player.pitch != 0 || abs(player.speed - 1) > 0.001) { Text("Для записи верните тональность 0 и скорость 1×.").font(.caption2).foregroundStyle(AMPalette.muted) }
+        }.padding(.top, 8).disabled(!ready || player.recording).opacity(ready ? 1 : 0).accessibilityHidden(!ready)
+    }
+    private var backgroundView: some View {
+        GeometryReader { geo in
+            ZStack {
+                AMPalette.base
+                if coverBackground && ready && !reducedTransparency && contrast != .increased, let backgroundBitmap {
+                    Image(uiImage: backgroundBitmap).resizable().scaledToFill().frame(width: geo.size.width, height: geo.size.height).clipped().blur(radius: 12).scaleEffect(1.08).opacity(0.9)
+                    AMPalette.base.opacity(colorScheme == .dark ? 0.43 : 0.58)
+                }
+            }.clipped()
+        }.accessibilityHidden(true).allowsHitTesting(false)
     }
     private func trackHeader(_ track: Track) -> some View {
-        HStack(spacing: 12) {
-            Artwork(api: api, track: track, size: 60)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(track.title).font(.headline.weight(.bold)).lineLimit(2)
-                Text(track.artist).font(.subheadline).foregroundStyle(AMPalette.muted).lineLimit(2)
+        HStack(spacing: 2) {
+            AMIconButton(symbol: "arrow.left", title: "Назад", action: closePlayer)
+            Button { coverBackground.toggle() } label: { Artwork(api: api, track: track, size: 37) }.buttonStyle(.plain).frame(minWidth: 44, minHeight: 44).accessibilityLabel("Фон из обложки").accessibilityAddTraits(coverBackground ? .isSelected : [])
+            VStack(alignment: .leading, spacing: 3) {
+                Text(track.title).font(.body.weight(.semibold)).lineLimit(1)
+                Button { cancelNext(); player.close(); openArtist(track.artist) } label: { Text(track.artist).font(.caption).foregroundStyle(AMPalette.muted).lineLimit(1) }.buttonStyle(.plain).accessibilityLabel("Открыть артиста: \(track.artist)")
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            if ready && !finished {
+                AMIconButton(symbol: "video", title: "Записать видеокараоке") { cancelNext(); cancelledFinish = player.naturalFinish; recording = true }.disabled(player.pitch != 0 || abs(player.speed - 1) > 0.001 || player.recording)
             }
-            Spacer(minLength: 0)
-            if track.valid { AMFavoriteButton(track: track) }
-        }.frame(maxWidth: .infinity, alignment: .leading)
+        }.padding(.bottom, 8)
     }
     private var timeline: some View {
-        VStack(spacing: 2) {
-            Slider(value: Binding(get: { dragging ? sliderPosition : player.position }, set: { if dragging { sliderPosition = $0 } else { player.seek($0) } }), in: 0...max(0.01, player.duration), onEditingChanged: { editing in if editing { sliderPosition = player.position; dragging = true } else { player.seek(sliderPosition); dragging = false } }).tint(AMPalette.accent).accessibilityLabel("Позиция песни")
+        VStack(spacing: 0) {
             HStack { Text(time(dragging ? sliderPosition : player.position)); Spacer(); Text(time(player.duration)) }.font(.caption.monospacedDigit()).foregroundStyle(AMPalette.muted)
+            Slider(value: Binding(get: { dragging ? sliderPosition : player.position }, set: { if dragging { sliderPosition = $0 } else { seek($0) } }), in: 0...max(0.01, player.duration), onEditingChanged: { editing in if editing { cancelNext(); cancelledFinish = player.naturalFinish; sliderPosition = player.position; dragging = true } else { seek(sliderPosition); dragging = false } }).tint(AMPalette.accent).accessibilityLabel("Позиция песни")
         }
     }
     private var transport: some View {
-        // Equal side frames keep the 72-point transport circle geometrically centered.
-        HStack(spacing: 0) {
-            AMIconButton(symbol: "gobackward.10", title: "Назад 10 секунд") { player.seek(player.position - 10) }.frame(maxWidth: .infinity)
-            Button { player.toggle() } label: {
-                Image(systemName: player.playing ? "pause.fill" : "play.fill").font(.system(size: 28, weight: .semibold))
-                    .foregroundStyle(AMPalette.onAccent).frame(width: 72, height: 72).background(AMPalette.accent, in: Circle())
-            }.buttonStyle(.plain).accessibilityLabel(player.playing ? "Пауза" : "Воспроизвести").accessibilityIdentifier("am.player.play")
-            HStack(spacing: 0) {
-                if canRecommend { AMIconButton(symbol: "forward.end.fill", title: "Следующее караоке") { Task { await fetchNext(open: true) } }.disabled(nextLoading) }
-                AMIconButton(symbol: "goforward.10", title: "Вперёд 10 секунд") { player.seek(player.position + 10) }
-            }.frame(maxWidth: .infinity)
-        }.disabled(player.recording)
+        GeometryReader { geo in
+            let diameter = CGFloat(NativePlayerParity.playDiameter)
+            let side = max(0, (geo.size.width - diameter - 8) / 2)
+            let nextVisible = canRecommend && continuous && !finished
+            let moveShare = nextVisible && side < 132
+            HStack(spacing: 4) {
+                HStack(spacing: 0) { AMIconButton(symbol: "mic", title: mixerCollapsed ? "Показать микшер" : "Свернуть микшер", selected: !mixerCollapsed) { mixerCollapsed.toggle() }; if moveShare, let track = player.track, track.valid { shareIcon(track) }; Spacer(minLength: 0) }.frame(width: side)
+                Button { cancelNext(); cancelledFinish = player.naturalFinish; player.toggle() } label: {
+                    Image(systemName: player.playing ? "pause.fill" : "play.fill").font(.system(size: 22, weight: .semibold)).foregroundStyle(AMPalette.onAccent).frame(width: diameter, height: diameter).background(AMPalette.accent, in: Circle())
+                }.buttonStyle(.plain).accessibilityLabel(player.playing ? "Пауза" : "Воспроизвести").accessibilityIdentifier("am.player.play")
+                HStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    if nextVisible { AMIconButton(symbol: "forward.end.fill", title: "Следующее караоке") { Task { await fetchNext(open: true) } }.disabled(nextLoading && nextTrack == nil) }
+                    if let track = player.track, track.valid { AMFavoriteButton(track: track); if !moveShare { shareIcon(track) } }
+                }.frame(width: side)
+            }
+        }.frame(height: CGFloat(NativePlayerParity.playDiameter))
+    }
+    private func shareIcon(_ track: Track) -> some View {
+        ShareLink(item: URL(string: "https://t.me/anyminusbot?startapp=track_\(track.id)")!) {
+            Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .medium)).frame(width: 44, height: 44).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityLabel("Поделиться песней")
     }
     private var endActions: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Песня завершена").font(.headline).accessibilityAddTraits(.isHeader)
+        VStack(spacing: 10) {
+            Text("Песня закончилась").font(.subheadline).foregroundStyle(AMPalette.muted)
             if canRecommend {
-                if let nextTrack {
-                    HStack(spacing: 10) {
-                        Artwork(api: api, track: nextTrack, size: 48)
+                VStack(spacing: 8) {
+                    HStack(spacing: 8) {
                         VStack(alignment: .leading, spacing: 3) {
                             Text("Следующее караоке").font(.caption).foregroundStyle(AMPalette.muted)
-                            Text(nextTrack.title).font(.subheadline.weight(.semibold)).lineLimit(2)
-                            Text(nextTrack.artist).font(.caption).foregroundStyle(AMPalette.muted).lineLimit(1)
+                            Text(nextTrack?.title ?? "Выбрать следующую песню").font(.subheadline.weight(.semibold)).lineLimit(2)
                         }
                         Spacer(minLength: 0)
-                        AMIconButton(symbol: "forward.end.fill", title: "Открыть следующее караоке") { openRecommendation(nextTrack) }
-                    }.amCard(padding: 8)
-                } else if nextLoading { ProgressView("Подбираем следующее караоке…") }
-                else {
-                    if let nextMessage { Text(nextMessage).font(.footnote).foregroundStyle(AMPalette.muted) }
-                    Button { Task { await fetchNext(open: true) } } label: { Label("Найти следующее караоке", systemImage: "forward.end.fill").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary))
-                }
+                        AMIconButton(symbol: "forward.end.fill", title: "Далее") { if let nextTrack { openRecommendation(nextTrack) } else { Task { await fetchNext(open: true) } } }.disabled(nextLoading && nextTrack == nil).background(AMPalette.raised, in: RoundedRectangle(cornerRadius: 10))
+                    }
+                    Toggle("Непрерывное караоке", isOn: $continuous).font(.subheadline)
+                    if nextLoading { ProgressView("Ищем следующее караоке…").font(.caption) }
+                    if let nextMessage { Text(nextMessage).font(.caption).foregroundStyle(AMPalette.muted) }
+                    if nextTrack != nil && autoTrigger != nil { Button("Отменить автопереход") { cancelledFinish = player.naturalFinish; cancelNext() }.buttonStyle(AMActionStyle(kind: .plain)) }
+                }.amCard(padding: 10)
             }
-            Button { player.seek(0); player.toggle() } label: { Label("Спеть ещё раз", systemImage: "arrow.counterclockwise").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle())
-            if let track = player.track, Contract.validID(track.id), let url = URL(string: "https://t.me/anyminusbot?startapp=track_\(track.id)") { ShareLink(item: url) { Label("Поделиться песней", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary)) }
-            Button("Свернуть плеер") { dismiss() }.buttonStyle(AMActionStyle(kind: .plain))
-        }.amCard()
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { replayButton; if let track = player.track, track.valid { shareButton(track) } }
+                VStack(spacing: 8) { replayButton; if let track = player.track, track.valid { shareButton(track) } }
+            }
+            if let track = player.track, track.valid {
+                Text("Выбрать другую песню исполнителя").font(.headline).multilineTextAlignment(.center)
+                Button { cancelNext(); player.close(); openArtist(track.artist) } label: { HStack { Text(track.artist); Spacer(); Image(systemName: "arrow.right") }.frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary))
+            }
+            Button { cancelNext(); player.close(); openSearch() } label: { Label("Перейти в глобальный поиск", systemImage: "magnifyingglass").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary))
+        }
     }
+    private var replayButton: some View {
+        Button { cancelNext(); player.seek(0); player.play() } label: { Label("Спеть песню заново", systemImage: "play.fill").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle())
+    }
+    private func shareButton(_ track: Track) -> some View {
+        ShareLink(item: URL(string: "https://t.me/anyminusbot?startapp=track_\(track.id)")!) { Label("Поделиться песней", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary))
+    }
+    @MainActor private func seek(_ value: Double) { cancelledFinish = player.naturalFinish; cancelNext(); player.seek(value) }
+    @MainActor private func closePlayer() { cancelNext(); player.close(); dismiss() }
+    @MainActor private func cancelNext() { nextEpoch = UUID(); nextLoading = false; nextTrack = nil; nextMessage = nil }
     @MainActor private func fetchNext(open: Bool) async {
-        guard canRecommend, let track = player.track, !nextLoading else { return }
+        guard canRecommend, phase == .active, let track = player.track, !nextLoading else { return }
         if let nextTrack { if open { openRecommendation(nextTrack) }; return }
         let epoch = UUID(); nextEpoch = epoch; nextLoading = true; nextMessage = nil
         defer { if nextEpoch == epoch { nextLoading = false } }
         do {
             let item = try await api.recommendation(after: track.id, excluding: visited)
-            guard nextEpoch == epoch, player.track?.id == track.id, !Task.isCancelled, !player.recording else { return }
+            guard nextEpoch == epoch, player.track?.id == track.id, !Task.isCancelled, !player.recording, phase == .active, !recording else { return }
             nextTrack = item
             if let item { if open { openRecommendation(item) } }
-            else { nextMessage = "Готовых рекомендаций пока нет." }
+            else { nextMessage = "Больше готовых рекомендаций нет" }
         } catch { if nextEpoch == epoch && !Task.isCancelled { nextMessage = error.localizedDescription } }
     }
     @MainActor private func openRecommendation(_ track: Track) {
-        guard canRecommend, track.pair != nil, track.lyricsFormat == "LRC", track.id != player.track?.id else { return }
-        player.open(track, api: api); nextTrack = nil; nextMessage = nil
+        guard canRecommend, phase == .active, track.pair != nil, track.lyricsFormat == "LRC", track.id != player.track?.id else { return }
+        cancelNext(); player.open(track, api: api)
     }
     private func time(_ t: Double) -> String { let seconds = Int(max(0, t.isFinite ? t : 0)); return String(format: "%d:%02d", seconds / 60, seconds % 60) }
 }

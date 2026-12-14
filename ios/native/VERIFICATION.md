@@ -1,3 +1,28 @@
+# Build 7 — parity candidate (2026-12-14)
+
+Owner rejected Build 6: visual and behavioral parity is not accepted. The canonical reference for this delta is `anyminus/app:cloudflare-pages` at `c631ad0eadd5db446038da00e7a9ded693c7d6be`, notably `src/App.tsx`, `src/LiveCatalog.tsx`, `src/lyrics.mjs`, `src/readyRadio.mjs`, `src/tabHistory.mjs`, `src/interface-templates/default/LiveCatalogView.tsx`, `components/components.tsx`, `OriginalMiniPlayerView.tsx` and default `styles/styles.css`. Source-based comparison only; no captured side-by-side screenshots.
+
+- Dark default, light preference, separate original playback on cover tap, original-only mini player with favorite/seek/times, ready title opens karaoke, incomplete/unknown lyrics stay in detail. Artist and share actions separated. Four tab paths retained; repeated tab resets to root, search requests focus.
+- Fixed header, lyric viewport and bottom dock; 37pt cover, 50pt centered Play, mic mixer toggle left, Next only during enabled continuous mode and before finish, favorite/share right. At narrow widths where three 44pt controls cannot fit on the right, share moves left; this is a deliberate accessibility difference. Header recording action and cover-background switch. Timed text is scrollable and tappable; intro/interlude rules taken from web (explicit end required for interlude).
+- Independent mute and retained level, slider disabled and effective 0% when muted; speed 0.5–2.0× with 0.1 step. Recording mix uses effective volumes; no change to capture/export algorithm. Playback starts after explicit foreground selection; no delayed start in background.
+- End actions include next, continuous switch, cancel, replay, artist and search. Auto-advance only after natural finish, opt-in and 3500ms delay with guards for pause/seek/exit/background/recording. Existing recommendation query is still a bounded first page, not full web cursor traversal.
+- Build-IPA.command writes archive/log/IPA to `$HOME/Library/Developer/AnyMinusBuilds`, avoiding the previously observed shared Windows archive destination failure. Xcode actual run remains unverified. Bundle ID and marketing version unchanged; build number 7.
+
+## Actual checks
+
+- Swift 6.2.1 Linux `swiftc -frontend -parse` all seven Swift source/test files: PASS.
+- Swift Package using exact Models.swift and ContractTests.swift: PASS, 25 tests, 0 failures. New tests cover readiness, effective mute, radio gating, countdown timing. No UIKit/SwiftUI/AVFoundation typecheck or UI/device acceptance.
+- `plutil -lint` project and two config manifests: PASS. `bash -n Build-IPA.command`: PASS.
+- No backend mutation, no new dependencies, no GPU requests or real account writes.
+
+## Remaining acceptance / gaps
+
+Compare identical actual tracks in the two products on 320/375/390/430pt and enlarged text, dark/light, portrait/tablet as applicable. Verify original cover taps do not enter karaoke, title ready opens and plays after download, unready detail is correct, artist links, share, all tabs and return from a chain of recommended tracks. Verify scroll/seek, intro/interlude, collapsed mixer, mute and 99/100%, transport center, speed, natural vs seek-to-end, next cancellation and recording interruption. Inspect actual audio timing, recording/export and CarPlay before accepting. No screenshot comparison or Xcode validation has been run here.
+
+Not yet equivalent: service-curated playlists, real artist portraits and credits, direct authenticated row generation/notifications and alignment progress, full profile/appearance settings and synchronized per-song preferences, actual share sheet with playback/time options, provider untimed lyric mode and feedback, full recommendation cursor traversal, exact video capture/results/onboarding, general-account activation, and native OS-specific controls. Do not mark the product as visually or functionally equivalent until complete and verified.
+
+---
+
 # Проверки исходников — 0.1.0 (6), UI-кандидат
 
 База — Build 5, импортированный в GitHub; контрольные Git SHA исходников AnyMinusApp, Recording, Models, Player и очищенного project.pbxproj совпали перед изменениями. Swift 6.2.1 Linux, без Xcode/iOS SDK.

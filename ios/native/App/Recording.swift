@@ -72,7 +72,7 @@ struct CameraPreview: UIViewRepresentable {
         do {
             if let folder { try? FileManager.default.removeItem(at: folder) }
             let dir = try makeTempFolder(); folder = dir; raw = nil; result = nil
-            player.rewindForRecording(); savedLevels = (Float(player.music / 100), Float(player.vocals / 100)); playbackOffset = 0; busy = true
+            player.rewindForRecording(); savedLevels = (Float(player.effectiveMusic / 100), Float(player.effectiveVocals / 100)); playbackOffset = 0; busy = true
             status = "Запуск записи…"
             movie.startRecording(to: dir.appendingPathComponent("recording.mov"), recordingDelegate: self)
         } catch { status = error.localizedDescription }

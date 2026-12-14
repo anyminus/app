@@ -1,3 +1,5 @@
+> Build 7 is a targeted parity candidate after owner rejection of Build 6; see [VERIFICATION.md](VERIFICATION.md). Run `bash Build-IPA.command` on Mac. Unsigned IPA, archive and log are written to `~/Library/Developer/AnyMinusBuilds` (local home), not the source folder. Apple SDK and side-by-side device acceptance remain mandatory.
+
 # AnyMinus iOS — исходники для Xcode
 
 **0.1.0, сборка 6 (UI-кандидат), 14 декабря 2026 г.** Нативный SwiftUI/AVFoundation-клиент, без WebView, CocoaPods и npm. Минимальный iOS target 17.0, Swift 5 language mode, iPhone/iPad. Сборка предназначена для локальной разработки, не для внешнего TestFlight или App Store.

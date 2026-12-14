@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 PROJECT="$PWD/AnyMinus.xcodeproj"
-OUT="$PWD/build"
+OUT="$HOME/Library/Developer/AnyMinusBuilds"
 mkdir -p "$OUT"
 STAMP="$(date +%Y%m%d-%H%M%S)-$$"
 ARCHIVE="$OUT/AnyMinus-$STAMP.xcarchive"

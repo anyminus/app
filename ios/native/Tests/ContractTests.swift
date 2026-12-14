@@ -2,6 +2,38 @@ import XCTest
 @testable import AnyMinus
 
 final class ContractTests: XCTestCase {
+    func testNativePlayerParityReadinessAndRadio() {
+        let pair = "123e4567-e89b-42d3-a456-426614174000"
+        let ready = Track(providerTrackId: "42", title: "Song", artist: "Artist", pairOperationId: pair, lyricsFormat: "LRC")
+        XCTAssertTrue(NativePlayerParity.songOpensPlayer(ready))
+        var pending = ready; pending.lyricsFormat = "TEXT"
+        XCTAssertFalse(NativePlayerParity.songOpensPlayer(pending))
+        pending.lyricsFormat = nil; XCTAssertFalse(NativePlayerParity.songOpensPlayer(pending))
+        pending.lyricsFormat = "NONE"; XCTAssertTrue(NativePlayerParity.songOpensPlayer(pending))
+        pending.karaokeAvailable = false; XCTAssertFalse(NativePlayerParity.songOpensPlayer(pending))
+        XCTAssertEqual(NativePlayerParity.playDiameter, 50)
+        XCTAssertEqual(NativePlayerParity.radioDelayNanoseconds, 3_500_000_000)
+        XCTAssertTrue(NativePlayerParity.canAdvance(enabled: true, natural: true, foreground: true, recording: false, original: false))
+        XCTAssertFalse(NativePlayerParity.canAdvance(enabled: false, natural: true, foreground: true, recording: false, original: false))
+        XCTAssertFalse(NativePlayerParity.canAdvance(enabled: true, natural: false, foreground: true, recording: false, original: false))
+        XCTAssertFalse(NativePlayerParity.canAdvance(enabled: true, natural: true, foreground: false, recording: false, original: false))
+        XCTAssertFalse(NativePlayerParity.canAdvance(enabled: true, natural: true, foreground: true, recording: true, original: false))
+        XCTAssertFalse(NativePlayerParity.canAdvance(enabled: true, natural: true, foreground: true, recording: false, original: true))
+    }
+    func testNativeMixerMuteAndLyricsCountdownMatchWebContract() {
+        XCTAssertEqual(NativePlayerParity.effectiveVolume(73, muted: true), 0)
+        XCTAssertEqual(NativePlayerParity.effectiveVolume(73, muted: false), 73)
+        XCTAssertEqual(NativePlayerParity.effectiveVolume(101, muted: false), 100)
+        XCTAssertEqual(NativePlayerParity.effectiveVolume(.nan, muted: false), 0)
+        XCTAssertNil(NativePlayerParity.introCountdown(position: 0, firstStartMs: 4000, rate: 1))
+        XCTAssertNil(NativePlayerParity.introCountdown(position: 0, firstStartMs: 10000, rate: 1))
+        XCTAssertEqual(NativePlayerParity.introCountdown(position: 6, firstStartMs: 10000, rate: 1), 4)
+        XCTAssertEqual(NativePlayerParity.introCountdown(position: 6, firstStartMs: 12000, rate: 2), 3)
+        let next = LyricLine(text: "Next", startMs: 20000)
+        XCTAssertNil(NativePlayerParity.interludeCountdown(position: 10, current: LyricLine(text: "Now", startMs: 1000), next: next, rate: 1))
+        XCTAssertEqual(NativePlayerParity.interludeCountdown(position: 10, current: LyricLine(text: "Now", startMs: 1000, endMs: 5000), next: next, rate: 1), 10)
+        XCTAssertNil(NativePlayerParity.interludeCountdown(position: 10, current: LyricLine(text: "Now", startMs: 1000, endMs: 10000), next: next, rate: 1))
+    }
     let origin = URL(string: "https://example.test")!
     func testRecommendationQueryIsBoundedAndNative() throws {
         let url = try Contract.recommendation(origin, trackID: "42", excluding: ["1", "1", "0", "02", "42", "x"] + (100...150).map(String.init))

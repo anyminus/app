@@ -426,3 +426,35 @@ struct CloudLibraryMutation: Encodable, Equatable {
     }
 }
 
+
+
+// Contract distilled from the deployed-source default renderer and readyRadio.mjs.
+enum NativePlayerParity {
+    static let playDiameter: Double = 50
+    static let radioDelayNanoseconds: UInt64 = 3_500_000_000
+    static func effectiveVolume(_ level: Double, muted: Bool) -> Double {
+        muted || !level.isFinite ? 0 : min(100, max(0, level))
+    }
+    static func canAdvance(enabled: Bool, natural: Bool, foreground: Bool, recording: Bool, original: Bool) -> Bool {
+        enabled && natural && foreground && !recording && !original
+    }
+    static func songOpensPlayer(_ track: Track) -> Bool {
+        track.valid && track.pair != nil && (track.lyricsFormat == "LRC" || track.lyricsFormat == "NONE")
+    }
+    static func introCountdown(position: Double, firstStartMs: Int, rate: Double) -> Int? {
+        guard position.isFinite else { return nil }
+        let speed = rate.isFinite && rate > 0 ? rate : 1
+        let start = Double(firstStartMs) / 1000
+        let remaining = (start - max(0, position)) / speed
+        guard start / speed >= 5, remaining > 0, remaining <= 5 else { return nil }
+        return Int(ceil(remaining))
+    }
+    static func interludeCountdown(position: Double, current: LyricLine, next: LyricLine, rate: Double) -> Int? {
+        guard position.isFinite, let end = current.endMs, end > current.startMs,
+              Double(next.startMs) - Double(end) > 10_000 else { return nil }
+        let now = position * 1000
+        guard now >= Double(end), now < Double(next.startMs) else { return nil }
+        let speed = rate.isFinite && rate > 0 ? rate : 1
+        return Int(ceil((Double(next.startMs) - now) / 1000 / speed))
+    }
+}

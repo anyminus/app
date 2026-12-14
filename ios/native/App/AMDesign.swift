@@ -102,6 +102,10 @@ struct AMIconButton: View {
     }
 }
 
+enum AMRoute: Hashable {
+    case track(Track), artist(String), playlist(UUID)
+}
+
 enum AMTab: String, CaseIterable, Identifiable {
     case home, search, favorites, profile
     var id: String { rawValue }
@@ -115,11 +119,12 @@ enum AMTab: String, CaseIterable, Identifiable {
 
 struct AMTabBar: View {
     @Binding var selected: AMTab
+    var select: ((AMTab) -> Void)? = nil
     @Environment(\.dynamicTypeSize) private var textSize
     var body: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: textSize.isAccessibilitySize ? 2 : 4), spacing: 4) {
             ForEach(AMTab.allCases) { tab in
-                Button { selected = tab } label: {
+                Button { if let select { select(tab) } else { selected = tab } } label: {
                     VStack(spacing: 3) {
                         Image(systemName: tab.symbol).font(.system(size: 20, weight: selected == tab ? .semibold : .regular))
                         Text(tab.title).font(.caption2.weight(.medium)).multilineTextAlignment(.center)
@@ -156,14 +161,17 @@ struct AMBrandHeader: View {
 struct AMSearchField: View {
     @Binding var text: String
     var submitted: () -> Void
+    var focusRequest: UUID? = nil
+    @FocusState private var focused: Bool
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(AMPalette.muted).accessibilityHidden(true)
             TextField("Название песни или артист", text: $text).font(.body)
-                .submitLabel(.search).onSubmit(submitted).autocorrectionDisabled()
+                .submitLabel(.search).onSubmit(submitted).autocorrectionDisabled().focused($focused)
                 .accessibilityIdentifier("am.search.field")
             if !text.isEmpty { AMIconButton(symbol: "xmark.circle.fill", title: "Очистить поиск") { text = "" } }
         }.padding(.leading, 14).padding(.trailing, 4).frame(minHeight: 48).amCard(radius: 12, padding: 0)
+            .onChange(of: focusRequest) { _, value in if value != nil { focused = true } }
     }
 }
 
@@ -184,36 +192,41 @@ struct AMMiniPlayer: View {
     @ObservedObject var player: Player
     let open: () -> Void
     var body: some View {
-        VStack(spacing: 5) {
-            HStack(spacing: 10) {
+        VStack(spacing: 3) {
+            HStack(spacing: 4) {
                 Button(action: open) {
-                    HStack(spacing: 10) {
-                        Artwork(api: api, track: track, size: 44)
-                        VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 8) {
+                        Artwork(api: api, track: track, size: 40)
+                        VStack(alignment: .leading, spacing: 2) {
                             Text(track.title).font(.subheadline.weight(.semibold)).lineLimit(1)
                             Text(track.artist).font(.caption).foregroundStyle(AMPalette.muted).lineLimit(1)
                         }
                         Spacer(minLength: 0)
                     }.contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityLabel("Открыть плеер: \(track.title)")
-                AMIconButton(symbol: player.playing ? "pause.fill" : "play.fill", title: player.playing ? "Пауза" : "Воспроизвести") { player.toggle() }.disabled(player.bundle == nil || player.recording)
-                AMIconButton(symbol: "xmark", title: "Закрыть плеер") { player.close() }.disabled(player.recording)
+                }.buttonStyle(.plain).accessibilityLabel("Открыть песню: \(track.title)")
+                AMFavoriteButton(track: track)
+                AMIconButton(symbol: player.playingOrWaiting ? "pause.fill" : "play.fill", title: player.playingOrWaiting ? "Пауза оригинала" : "Воспроизвести оригинал") { player.toggle() }.disabled((player.bundle == nil && !player.loading) || player.recording)
+                AMIconButton(symbol: "xmark", title: "Закрыть плеер оригинала") { player.close() }.disabled(player.recording)
             }
-            if player.duration > 0 { ProgressView(value: min(max(player.position, 0), player.duration), total: player.duration).tint(AMPalette.accent).accessibilityHidden(true) }
-        }.padding(10).amCard(radius: 18, padding: 0)
+            HStack(spacing: 8) {
+                Text(time(player.position)).fixedSize()
+                Slider(value: Binding(get: { min(player.position, max(0.01, player.duration)) }, set: { player.seek($0) }), in: 0...max(0.01, player.duration)).tint(AMPalette.accent).disabled(player.duration <= 0).accessibilityLabel("Позиция оригинала")
+                Text(time(player.duration)).fixedSize()
+            }.font(.caption2.monospacedDigit()).foregroundStyle(AMPalette.muted)
+            if let error = player.error { Text(error).font(.caption).foregroundStyle(AMPalette.muted) }
+        }.padding(.horizontal, 12).padding(.vertical, 4).background(AMPalette.card)
     }
+    private func time(_ t: Double) -> String { let seconds = Int(max(0, t.isFinite ? t : 0)); return String(format: "%d:%02d", seconds / 60, seconds % 60) }
 }
 
 struct AMGainRow: View {
     let title: String
     let symbol: String
     @Binding var value: Double
-    @State private var previous: Double = 100
+    @Binding var muted: Bool
     var body: some View {
         HStack(spacing: 2) {
-            AMIconButton(symbol: value == 0 ? "speaker.slash" : symbol, title: value == 0 ? "Включить: \(title)" : "Выключить: \(title)", selected: value > 0) {
-                if value > 0 { previous = value; value = 0 } else { value = previous > 0 ? previous : 100 }
-            }
+            AMIconButton(symbol: muted ? "speaker.slash" : symbol, title: muted ? "Включить: \(title)" : "Выключить: \(title)", selected: !muted) { muted.toggle() }
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 6) {
                     ViewThatFits(in: .horizontal) {
@@ -221,10 +234,10 @@ struct AMGainRow: View {
                         ScrollView(.horizontal, showsIndicators: false) { Text(title).lineLimit(1).fixedSize(horizontal: true, vertical: false) }
                     }
                     Spacer(minLength: 0)
-                    Text("\(Int(value))%").monospacedDigit().fixedSize()
-                }.font(.subheadline.weight(.medium)).foregroundStyle(AMPalette.text).accessibilityHidden(true)
-                Slider(value: $value, in: 0...100, step: 1).tint(AMPalette.accent)
-                    .accessibilityLabel(title).accessibilityValue("\(Int(value))%")
+                    Text("\(Int(NativePlayerParity.effectiveVolume(value, muted: muted)))%").monospacedDigit().fixedSize()
+                }.font(.caption.weight(.medium)).foregroundStyle(AMPalette.text).accessibilityHidden(true)
+                Slider(value: Binding(get: { NativePlayerParity.effectiveVolume(value, muted: muted) }, set: { if !muted { value = $0 } }), in: 0...100, step: 1).tint(AMPalette.accent).disabled(muted)
+                    .accessibilityLabel(title).accessibilityValue("\(Int(NativePlayerParity.effectiveVolume(value, muted: muted)))%")
             }
         }
     }
@@ -251,33 +264,32 @@ struct AMParameterStepper: View {
 struct AMStudioMixer: View {
     @ObservedObject var player: Player
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var expanded = true
+    @Binding var expanded: Bool
     private func pitch(_ value: Double) -> String { value > 0 ? "+\(Int(value))" : "\(Int(value))" }
-    private func speed(_ value: Double) -> String { String(format: "%.2f×", value) }
+    private func speed(_ value: Double) -> String { String(format: "%.1f×", value) }
     var body: some View {
         VStack(spacing: 8) {
             if expanded {
-                AMGainRow(title: "Музыка", symbol: "speaker.wave.2", value: $player.music)
-                if player.hasVocals { AMGainRow(title: "Голос артиста", symbol: "mic", value: $player.vocals) }
+                AMGainRow(title: "Музыка", symbol: "speaker.wave.2", value: $player.music, muted: $player.musicMuted)
+                if player.hasVocals { AMGainRow(title: "Голос артиста", symbol: "mic", value: $player.vocals, muted: $player.vocalsMuted) }
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) { pitchControl; speedControl }
                     VStack(spacing: 8) { pitchControl; speedControl }
                 }
-                Button("Сбросить настройки") { player.music = 100; player.vocals = 0; player.pitch = 0; player.speed = 1 }
-                    .buttonStyle(AMActionStyle(kind: .plain)).frame(maxWidth: .infinity, alignment: .trailing)
+                // No extra reset button: the original keeps the mixer compact.
             }
             HStack(spacing: 6) {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: typeSize.isAccessibilitySize ? 2 : 4), spacing: 4) {
-                    summary("Музыка", "\(Int(player.music))%")
-                    summary("Вокал", player.hasVocals ? "\(Int(player.vocals))%" : "—")
+                    summary("Музыка", "\(Int(player.effectiveMusic))%")
+                    summary("Голос артиста", player.hasVocals ? "\(Int(player.effectiveVocals))%" : "—")
                     summary("Тон", pitch(player.pitch)); summary("Скорость", speed(player.speed))
                 }
-                AMIconButton(symbol: expanded ? "chevron.up" : "slider.horizontal.3", title: expanded ? "Свернуть микшер" : "Развернуть микшер") { expanded.toggle() }
+
             }
         }.amCard().accessibilityElement(children: .contain).accessibilityLabel("Микшер")
     }
     private var pitchControl: some View { AMParameterStepper(title: "Тональность", value: $player.pitch, bounds: -6...6, step: 1, format: pitch) }
-    private var speedControl: some View { AMParameterStepper(title: "Скорость", value: $player.speed, bounds: 0.5...1.5, step: 0.05, format: speed) }
+    private var speedControl: some View { AMParameterStepper(title: "Скорость", value: $player.speed, bounds: 0.5...2.0, step: 0.1, format: speed) }
     private func summary(_ name: String, _ value: String) -> some View {
         VStack(spacing: 3) {
             Text(name).font(.caption2).foregroundStyle(AMPalette.muted)
