@@ -3,6 +3,7 @@ import SwiftUI
 import AVKit
 import QuartzCore
 import UIKit
+import Darwin
 
 struct CameraPreview: UIViewRepresentable {
     let session: AVCaptureSession
@@ -20,6 +21,45 @@ struct CameraPreview: UIViewRepresentable {
                 if connection.isVideoMirrored != front { connection.isVideoMirrored = front }
             }
         }
+    }
+}
+
+// Input tap writes only into bounded in-memory bins; no monitoring, disk or upload.
+private final class NativeProbeCapture: @unchecked Sendable {
+    private let lock = NSLock()
+    private var start: Double?
+    private var sums: [Double]
+    private var counts: [Int]
+    private var invalid = false
+    init(count: Int) {
+        sums = .init(repeating: 0, count: count); counts = .init(repeating: 0, count: count)
+    }
+    func arm(host: UInt64) { lock.lock(); defer { lock.unlock() }; start = AVAudioTime.seconds(forHostTime: host) }
+    func push(_ buffer: AVAudioPCMBuffer, time: AVAudioTime) {
+        lock.lock(); defer { lock.unlock() }
+        guard let start else { return }
+        let format = buffer.format, rate = format.sampleRate, channels = Int(format.channelCount)
+        guard time.isHostTimeValid, (8_000...192_000).contains(rate), (1...8).contains(channels),
+              !format.isInterleaved, let planes = buffer.floatChannelData else { invalid = true; return }
+        let base = AVAudioTime.seconds(forHostTime: time.hostTime) - start
+        guard base.isFinite, abs(base) < 60 else { invalid = true; return }
+        for i in 0..<Int(buffer.frameLength) {
+            let bin = Int(floor((base + Double(i) / rate) * Double(NativeAcousticProbe.rate)))
+            guard sums.indices.contains(bin) else { continue }
+            var value = 0.0
+            for c in 0..<channels {
+                let x = Double(planes[c][i])
+                guard x.isFinite, abs(x) < 0.99 else { invalid = true; return }
+                value += x / Double(channels)
+            }
+            sums[bin] += value; counts[bin] += 1
+        }
+    }
+    func samples() -> [Float]? {
+        lock.lock(); defer { lock.unlock() }
+        // Reject incomplete capture, rather than silently filling a discontinuity.
+        guard !invalid, counts.allSatisfy({ $0 > 0 }) else { return nil }
+        return sums.indices.map { Float(sums[$0] / Double(counts[$0])) }
     }
 }
 
@@ -49,7 +89,14 @@ struct CameraPreview: UIViewRepresentable {
     @Published private(set) var smart = NativeSmartAudio()
     @Published private(set) var reduceBleed = false
     @Published var overlay = true
-    var correction: NativeRecordingSync.Resolution { sync.resolve(takeRoute ?? route) }
+    @Published private(set) var calibrating = false
+    @Published private(set) var acousticReading: NativeAcousticProbe.Reading?
+    @Published private(set) var calibrationMessage: String?
+    private var takeAcoustic: Double?
+    private var calibrationTask: Task<Void, Never>?
+    private var headphones = true
+    var correction: NativeRecordingSync.Resolution { sync.resolve(takeRoute ?? route, acoustic: takeRoute == nil ? acousticReading?.milliseconds : takeAcoustic) }
+    var canCalibrate: Bool { ready && !busy && !headphones && !recording && !starting && raw == nil && countdown == nil && sync.mode == .auto }
     private var takeRoute: NativeRecordingRoute?
     private var takeTransport: NativeTakeTransport?
     private var routeSignature = ""
@@ -85,6 +132,7 @@ struct CameraPreview: UIViewRepresentable {
         do {
             guard UIApplication.shared.applicationState != .background, let player else { throw AppError.invalidResponse }
             try player.beginRecording(); ownsPlayer = true
+            self.headphones = headphones
             sourceStart = player.position; musicLevel = NativeRecordingTimeline.musicLevel(headphones: headphones)
             effects = NativeVoiceEffects.preset(headphones: headphones, previous: NativeVoiceEffects.decode(UserDefaults.standard.data(forKey: "anyminus.native.recording.effects")))
             smart = NativeSmartAudio.decode(UserDefaults.standard.data(forKey: "anyminus.native.recording.smart"))
@@ -151,7 +199,11 @@ struct CameraPreview: UIViewRepresentable {
         let audio = AVAudioSession.sharedInstance()
         let current = audio.currentRoute
         let signature = currentRouteSignature()
-        let changed = !initial && signature != routeSignature
+        let changed = !initial && (signature != routeSignature || route.sampleRate != audio.sampleRate)
+        if changed && takeRoute == nil {
+            acousticReading = nil; calibrationMessage = "Аудиомаршрут изменился. Нужна новая калибровка."
+            calibrationTask?.cancel()
+        }
         if changed && (recording || starting || countdown != nil) {
             routeWarning = "Аудиовыход изменился. Запись остановлена: прежняя компенсация может быть неточной."
             if starting { cancelStart = true }
@@ -167,6 +219,73 @@ struct CameraPreview: UIViewRepresentable {
         outputName = current.outputs.map(\.portName).joined(separator: ", ")
         if outputName.isEmpty { outputName = "Не определён" }
         routeSignature = signature
+    }
+    func calibrate() {
+        guard canCalibrate, active, UIApplication.shared.applicationState == .active else { return }
+        acousticReading = nil; calibrating = true; busy = true
+        calibrationMessage = "Измерение…"; status = "Smart Latency…"
+        let signature = currentRouteSignature(), sampleRate = AVAudioSession.sharedInstance().sampleRate
+        let extended = route.kind == .carAudio
+        calibrationTask = Task { [weak self] in
+            guard let self else { return }
+            await self.stopSession()
+            var reading: NativeAcousticProbe.Reading?
+            if self.active, !Task.isCancelled, UIApplication.shared.applicationState == .active,
+               self.currentRouteSignature() == signature {
+                reading = try? await self.measureProbe(extended: extended, signature: signature)
+            }
+            let cancelled = Task.isCancelled
+            if self.active, UIApplication.shared.applicationState == .active {
+                let session = self.capture
+                await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in self.queue.async { session.startRunning(); c.resume() } }
+                if UIApplication.shared.applicationState == .active && self.active {
+                    self.ready = session.isRunning
+                    self.refreshRoute(initial: false)
+                } else { await self.stopSession(); self.ready = false }
+            } else { self.ready = false }
+            let current = AVAudioSession.sharedInstance()
+            if !cancelled, !Task.isCancelled, self.ready, self.currentRouteSignature() == signature,
+               current.sampleRate == sampleRate, self.active, UIApplication.shared.applicationState == .active {
+                self.acousticReading = reading
+            }
+            if let reading = self.acousticReading { self.calibrationMessage = "Акустический тест: \(Int(reading.milliseconds.rounded())) мс" }
+            else { self.calibrationMessage = "Сигнал не подтверждён. Используется обычная компенсация." }
+            self.status = self.ready ? "Камера готова" : "Камера остановлена. Откройте запись заново."
+            if !self.ready { try? current.setActive(false, options: .notifyOthersOnDeactivation) }
+            self.calibrationTask = nil; self.calibrating = false; self.busy = false
+        }
+    }
+    func cancelCalibration() { calibrationTask?.cancel() }
+    private func measureProbe(extended: Bool, signature: String) async throws -> NativeAcousticProbe.Reading? {
+        let plan = NativeAcousticProbe(extended: extended)
+        let engine = AVAudioEngine(), node = AVAudioPlayerNode(), input = engine.inputNode
+        let format = input.outputFormat(forBus: 0)
+        let outputRate = engine.outputNode.inputFormat(forBus: 0).sampleRate
+        guard (8_000...192_000).contains(format.sampleRate), format.channelCount > 0,
+              (8_000...192_000).contains(outputRate),
+              let playbackFormat = AVAudioFormat(standardFormatWithSampleRate: outputRate, channels: 1) else { throw AppError.incompatibleAudio }
+        let frames = AVAudioFrameCount(ceil(Double(plan.count) / Double(NativeAcousticProbe.rate) * outputRate))
+        guard let probe = AVAudioPCMBuffer(pcmFormat: playbackFormat, frameCapacity: frames), let plane = probe.floatChannelData?[0] else { throw AppError.incompatibleAudio }
+        probe.frameLength = frames
+        for i in 0..<Int(frames) { plane[i] = plan.signal(at: Double(i) / outputRate) }
+        let captured = NativeProbeCapture(count: plan.count)
+        engine.attach(node); engine.connect(node, to: engine.mainMixerNode, format: playbackFormat)
+        input.installTap(onBus: 0, bufferSize: 1024, format: nil) { buffer, time in captured.push(buffer, time: time) }
+        defer { node.stop(); engine.stop(); input.removeTap(onBus: 0) }
+        try engine.start()
+        let host = mach_absolute_time() + AVAudioTime.hostTime(forSeconds: 2.3)
+        captured.arm(host: host)
+        node.scheduleBuffer(probe, at: nil, options: [])
+        node.play(at: AVAudioTime(hostTime: host))
+        let deadline = AVAudioTime.seconds(forHostTime: host) + Double(plan.count) / Double(NativeAcousticProbe.rate) + 0.4
+        while AVAudioTime.seconds(forHostTime: mach_absolute_time()) < deadline {
+            try Task.checkCancellation()
+            guard active, UIApplication.shared.applicationState == .active, currentRouteSignature() == signature, engine.isRunning else { throw AppError.invalidResponse }
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        node.stop(); engine.stop()
+        guard let samples = captured.samples() else { return nil }
+        return await Task.detached(priority: .utility) { plan.analyze(samples) }.value
     }
     private func snapshotSettings() -> TakeSettings {
         TakeSettings(music: min(1, max(0, musicLevel)), voice: min(1, max(0, micLevel)), compensation: correction.milliseconds, overlay: overlay, effects: effects, smart: smart, reduceBleed: reduceBleed)
@@ -227,6 +346,7 @@ struct CameraPreview: UIViewRepresentable {
             savedLevels = (Float(player.effectiveMusic / 100), Float(player.effectiveVocals / 100))
             guard let transport = NativeTakeTransport(pitch: player.pitch, rate: player.speed) else { throw AppError.unsupportedRecording }
             takeTransport = transport
+            takeAcoustic = acousticReading?.milliseconds
             takeRoute = route; routeWarning = nil
             audioSettings = snapshotSettings()
             playbackOffset = 0; busy = true; starting = true; cancelStart = false; stopping = false
@@ -236,6 +356,7 @@ struct CameraPreview: UIViewRepresentable {
         } catch { status = error.localizedDescription; starting = false; busy = false }
     }
     func stop() {
+        if calibrating { cancelCalibration(); return }
         if countdown != nil { cancelCountdown(); return }
         if starting { cancelStart = true }
         if movie.isRecording && !stopping { stopping = true; busy = true; player?.pause(); movie.stopRecording(); status = "Сохранение…" }
@@ -672,7 +793,7 @@ struct CameraPreview: UIViewRepresentable {
     }
     private func stopSession() async { let s = capture; await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in queue.async { if s.isRunning { s.stopRunning() }; c.resume() } } }
     func shutdown() async {
-        active = false; countdownTask?.cancel(); countdownTask = nil; if movie.isRecording { movie.stopRecording() }; await stopSession(); if ownsPlayer { player?.endRecording(); ownsPlayer = false }
+        active = false; calibrationTask?.cancel(); countdownTask?.cancel(); countdownTask = nil; if movie.isRecording { movie.stopRecording() }; await stopSession(); if ownsPlayer { player?.endRecording(); ownsPlayer = false }
         if let interruption { NotificationCenter.default.removeObserver(interruption) }
         if let routeObserver { NotificationCenter.default.removeObserver(routeObserver) }
         if let folder { try? FileManager.default.removeItem(at: folder) }
@@ -920,6 +1041,11 @@ struct RecordingView: View {
                             HStack { ForEach([0, 100, 150, 300, 500], id: \.self) { ms in Button("\(ms)") { recorder.updateSync(manualMs: Double(ms)) }.buttonStyle(AMActionStyle(kind: .plain)) } }
                         }
                         Text(syncDescription).font(.caption).foregroundStyle(AMPalette.muted)
+                        if recorder.raw == nil && recorder.sync.mode == .auto {
+                            Button("Измерить задержку Smart Latency") { recorder.calibrate() }.buttonStyle(AMActionStyle(kind: .secondary)).disabled(!recorder.canCalibrate)
+                            Text("Без наушников, в тишине, с комфортной невысокой громкостью. Прозвучат два сигнала; тест не попадёт в видео.").font(.caption).foregroundStyle(AMPalette.muted)
+                            if let message = recorder.calibrationMessage { Text(message).font(.caption).foregroundStyle(AMPalette.muted) }
+                        }
                         DisclosureGroup("Параметры аудиоустройств") {
                             VStack(alignment: .leading, spacing: 6) {
                                 Text("Аудиовыход: \(recorder.outputName)")
@@ -932,6 +1058,7 @@ struct RecordingView: View {
                         if recorder.raw != nil { Text("После изменения настроек нажмите «Повторить экспорт».").font(.caption).foregroundStyle(AMPalette.muted) }
                     }.amCard()
                 }.padding(16).disabled(!editingSound)
+                if recorder.calibrating { Button("Отменить измерение") { recorder.cancelCalibration() }.buttonStyle(AMActionStyle(kind: .secondary)).padding() }
             }.amScreen().navigationTitle("Настройки звука").navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Готово") { settings = false } } }
         }
@@ -940,6 +1067,7 @@ struct RecordingView: View {
         switch recorder.correction.source {
         case .off: return "Дополнительная задержка отключена. Служебный интервал запуска записи сохраняется."
         case .manual: return "Если голос отстаёт, увеличьте задержку музыки. Настройка запоминается отдельно для автомобильного аудиовыхода."
+        case .acoustic: return "Измерено двумя тестовыми сигналами на текущем аудиомаршруте. Проверьте синхронизацию итоговой записи."
         case .routeEstimate: return "Оценка по данным AVAudioSession, не акустическая калибровка. Проверьте результат записи."
         case .carAudioEstimate: return "Автомобильный аудиовыход: используется сохранённая оценка. Это не измерение CarPlay."
         case .unavailable: return "Система не сообщает задержку выхода. Уточните вручную."

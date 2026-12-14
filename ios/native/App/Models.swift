@@ -1142,17 +1142,18 @@ struct NativeRecordingSync: Codable, Equatable {
         var id: String { rawValue }
         var title: String { switch self { case .auto: return "Авто"; case .manual: return "Вручную"; case .off: return "Выкл." } }
     }
-    enum Source: String, Equatable { case off, manual, routeEstimate, carAudioEstimate, unavailable }
+    enum Source: String, Equatable { case off, manual, acoustic, routeEstimate, carAudioEstimate, unavailable }
     struct Resolution: Equatable { let milliseconds: Double; let source: Source }
     var mode: Mode = .auto
     var manualMs: Double
     static func defaults(for kind: NativeRecordingRoute.Kind) -> Self { .init(manualMs: kind == .carAudio ? 300 : 150) }
     static func bounded(_ value: Double) -> Double { value.isFinite ? min(500, max(-500, (value / 5).rounded() * 5)) : 0 }
-    func resolve(_ route: NativeRecordingRoute) -> Resolution {
+    func resolve(_ route: NativeRecordingRoute, acoustic: Double? = nil) -> Resolution {
         switch mode {
         case .off: return .init(milliseconds: 0, source: .off)
         case .manual: return .init(milliseconds: Self.bounded(manualMs), source: .manual)
         case .auto:
+            if let acoustic, acoustic.isFinite, (0...2000).contains(acoustic) { return .init(milliseconds: acoustic, source: .acoustic) }
             if route.kind == .carAudio && (route.outputMs ?? 0) < 40 {
                 return .init(milliseconds: Self.bounded(manualMs), source: .carAudioEstimate)
             }
@@ -1428,5 +1429,71 @@ struct NativeBleedReduction {
         let wanted = Float(max(-1.5, min(1.5, xy/xx))) * 0.7
         gain = old + 0.25 * (wanted - old)
         return (old, gain)
+    }
+}
+
+// Two isolated chirps, normalized correlation, ambiguity rejection and agreement.
+// The algorithm uses the render host clock and never estimates from a song.
+struct NativeAcousticProbe: Sendable {
+    static let rate = 4_000
+    let reference: [Float]
+    let offsets: [Int]
+    let maxLag: Int
+    let count: Int
+    struct Reading: Equatable, Sendable {
+        let milliseconds: Double
+        let confidence: Double
+    }
+    init(extended: Bool) {
+        let n = 480
+        reference = (0..<n).map { j in
+            let t = Double(j) / Double(Self.rate)
+            let phase = 450 * t + 540 * t * t / 0.12
+            let window = sin(Double.pi * Double(j) / Double(n - 1))
+            return Float(0.13 * sin(2 * Double.pi * phase) * window * window)
+        }
+        let lag = extended ? 8_000 : 2_400
+        maxLag = lag
+        let spacing = max(3_600, lag + n + 520)
+        offsets = [600, 600 + spacing]
+        count = 600 + spacing + lag + n + 32
+    }
+    func signal(at seconds: Double) -> Float {
+        guard seconds.isFinite, seconds >= 0, seconds < Double(count) / Double(Self.rate) else { return 0 }
+        let sample = seconds * Double(Self.rate)
+        for offset in offsets {
+            let at = sample - Double(offset)
+            guard at >= 0, at < Double(reference.count) else { continue }
+            let i = Int(at), fraction = Float(at - Double(i))
+            let next = i + 1 < reference.count ? reference[i + 1] : 0
+            return reference[i] * (1 - fraction) + next * fraction
+        }
+        return 0
+    }
+    private func detect(_ samples: [Float], at offset: Int) -> (lag: Int, score: Double)? {
+        let energy = reference.reduce(0.0) { $0 + Double($1) * Double($1) }
+        guard energy > 0 else { return nil }
+        var best = 0.0, bestLag = 0
+        var scores = [Double](repeating: 0, count: maxLag + 1)
+        for lag in 0...maxLag {
+            var dot = 0.0, power = 0.0
+            for j in reference.indices {
+                let x = Double(samples[offset + lag + j])
+                dot += x * Double(reference[j]); power += x * x
+            }
+            guard power / Double(reference.count) >= 1e-8 else { continue }
+            let score = abs(dot) / sqrt(power * energy)
+            scores[lag] = score
+            if score > best { best = score; bestLag = lag }
+        }
+        let second = scores.enumerated().filter { abs($0.offset - bestLag) > reference.count / 4 }.map(\.element).max() ?? 0
+        guard best >= 0.38, best >= second * 1.18 else { return nil }
+        return (bestLag, best)
+    }
+    func analyze(_ samples: [Float]) -> Reading? {
+        guard samples.count == count, samples.allSatisfy({ $0.isFinite && abs($0) < 0.99 }),
+              let a = detect(samples, at: offsets[0]), let b = detect(samples, at: offsets[1]),
+              abs(a.lag - b.lag) * 1000 <= 10 * Self.rate else { return nil }
+        return .init(milliseconds: Double(a.lag + b.lag) * 500 / Double(Self.rate), confidence: min(a.score, b.score))
     }
 }

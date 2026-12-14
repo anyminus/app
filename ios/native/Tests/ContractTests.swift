@@ -809,3 +809,31 @@ extension ContractTests {
         XCTAssertEqual(filter.step(reference: reference, microphone: []).to, 0)
     }
 }
+
+extension ContractTests {
+
+    func testNativeAcousticProbePairAndFallback() throws {
+        let plan = NativeAcousticProbe(extended: false)
+        func sample(_ delays: [Int]) -> [Float] {
+            var output = [Float](repeating: 0, count: plan.count)
+            for (index, offset) in plan.offsets.enumerated() {
+                for j in plan.reference.indices { output[offset + delays[index] + j] = plan.reference[j] * 0.35 }
+            }
+            return output
+        }
+        let result = try XCTUnwrap(plan.analyze(sample([320, 324])))
+        XCTAssertEqual(result.milliseconds, 80.5, accuracy: 0.5)
+        XCTAssertGreaterThan(result.confidence, 0.95)
+        XCTAssertNil(plan.analyze(sample([320, 480])))
+        XCTAssertNil(plan.analyze(Array(repeating: 0, count: plan.count)))
+        XCTAssertNil(plan.analyze([0]))
+        let route = NativeRecordingRoute(kind: .carAudio, outputSeconds: 0.009, inputSeconds: 0.01, bufferSeconds: 0.01, sampleRate: 48_000)
+        var sync = NativeRecordingSync.defaults(for: .carAudio)
+        XCTAssertEqual(sync.resolve(route, acoustic: 80.5), .init(milliseconds: 80.5, source: .acoustic))
+        XCTAssertEqual(sync.resolve(route, acoustic: 2001), sync.resolve(route))
+        sync.mode = .manual
+        XCTAssertEqual(sync.resolve(route, acoustic: 80.5), .init(milliseconds: 300, source: .manual))
+        sync.mode = .off
+        XCTAssertEqual(sync.resolve(route, acoustic: 80.5), .init(milliseconds: 0, source: .off))
+    }
+}
