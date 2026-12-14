@@ -359,10 +359,13 @@ html,body{overscroll-behavior-y:none}
  .karaoke-mix-tools>.mixer{grid-column:auto}
  .karaoke-mix-tools>.karaoke-pitch>.mixer-title{font-size:8px}
 }
-@container player-dock (min-width:440px){
+@container player-dock (min-width:490px){
  .karaoke-mix-tools{grid-template-columns:minmax(0,1fr) repeat(2,106px);gap:8px}
  .karaoke-mix-tools>.karaoke-pitch>.mixer-title{font-size:9px}
 }
+/* Reclaim the horizontal inset while preserving the 44px mute target. */
+.karaoke-mix-tools>.mixer{padding-inline:0}
+.karaoke-mix-tools .gain{gap:0}
 .karaoke-mix-tools .gain-label{display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:start;gap:3px}
 .karaoke-mix-tools .gain-label>span{display:block;min-width:0;white-space:nowrap;overflow-wrap:normal}
 .karaoke-mix-tools .gain-label>output{white-space:nowrap;text-align:end}

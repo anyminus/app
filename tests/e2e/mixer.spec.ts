@@ -15,7 +15,11 @@ for(const {code:lang} of languages)test.describe('mixer value alignment '+lang,(
   await page.getByRole('button',{name:t('Пауза',lang),exact:true}).click();
   const mixer=page.getByRole('region',{name:t('Микшер',lang),exact:true});
   await expect(mixer).toBeVisible();
-  for(const width of [320,360,375,390,430,440,450,460,480,540]){
+  await expect(mixer).toHaveCSS('padding-left','0px');
+  await expect(mixer.locator('.gain').first()).toHaveCSS('gap','0px');
+  const mute=mixer.locator('.gain-toggle').first();
+  expect((await mute.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+  for(const width of [320,360,372,375,390,430,440,450,460,470,480,500,540]){
    await page.setViewportSize({width,height:844});
    for(const name of ['Музыка','Голос артиста']){
     const slider=page.getByRole('slider',{name:t(name,lang),exact:true});

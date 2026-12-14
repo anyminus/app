@@ -186,7 +186,7 @@ for(const templateId of ['tablet','liquid'])test('verified '+templateId+' admin 
  expect(a.x+a.width).toBeLessThan(b.x);expect(d.x+d.width).toBeLessThan(b.x);
  const vocals=player.getByRole('slider',{name:'Голос артиста',exact:true});await vocals.fill('100');
  const checkGainLine=async()=>{
-  const row=player.locator('.gain').filter({has:vocals}).locator('.gain-label');
+  const row=player.locator('.gain').filter({has:page.getByRole('slider',{name:'Голос артиста',exact:true})}).locator('.gain-label');
   await expect(row.locator('output')).toHaveText('100%');
   expect(await row.evaluate(el=>{
    const range=document.createRange(),label=el.querySelector('span')!,value=el.querySelector('output')!;
