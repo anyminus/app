@@ -171,6 +171,11 @@ final class API {
         guard total > 0, response.expectedContentLength < 0 || total == Int(response.expectedContentLength) else { throw AppError.invalidResponse }
         try Task.checkCancellation()
     }
+    func submitFeedback(_ report: NativeFeedbackBody, bearer: String) async throws -> Int {
+        let body = try JSONEncoder().encode(report)
+        let receipt: NativeFeedbackReceipt = try await json(Contract.endpoint(origin, path: "/v1/native/karaoke/feedback"), body: body, bearer: bearer)
+        return try receipt.validated()
+    }
     func cloudLibrary(bearer: String) async throws -> CloudLibrarySnapshot {
         let value: CloudLibrarySnapshot = try await json(Contract.endpoint(origin, path: "/v1/native/profile/account"), bearer: bearer)
         return try value.validatedRead()

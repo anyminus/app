@@ -1497,3 +1497,59 @@ struct NativeAcousticProbe: Sendable {
         return .init(milliseconds: Double(a.lag + b.lag) * 500 / Double(Self.rate), confidence: min(a.score, b.score))
     }
 }
+
+// Native support report is scoped to the exact canonical pair, not the current
+// selection after a network request. No reporter, chat or private media identity.
+enum NativeFeedbackReason: String, CaseIterable, Identifiable, Codable {
+    case wrongWords = "wrong_words", missingLines = "missing_lines", extraLines = "extra_lines"
+    case textAhead = "text_ahead", textBehind = "text_behind", badAudio = "bad_audio", other
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .wrongWords: return "Неверные слова"
+        case .missingLines: return "Пропущенные строки"
+        case .extraLines: return "Лишние строки"
+        case .textAhead: return "Текст опережает музыку"
+        case .textBehind: return "Текст отстаёт от музыки"
+        case .badAudio: return "Проблема со звуком"
+        case .other: return "Другая ошибка"
+        }
+    }
+}
+struct NativeFeedbackBody: Encodable, Equatable {
+    let trackId: String
+    let pairId: String
+    let idempotencyKey: String
+    let rating: Int
+    let reasons: [NativeFeedbackReason]
+    let comment: String
+    let positionMs: Int?
+    init(trackId: String, pairId: String, requestID: UUID = UUID(), rating: Int, reasons: Set<NativeFeedbackReason>, comment: String, positionMs: Int?) throws {
+        let cleaned = comment.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard Contract.validID(trackId), Contract.validPair(pairId), (1...5).contains(rating),
+              cleaned.utf16.count <= 1000, positionMs.map({ (0...900_000).contains($0) }) != false else { throw AppError.invalidResponse }
+        self.trackId = trackId; self.pairId = pairId; idempotencyKey = requestID.uuidString.lowercased()
+        self.rating = rating; self.reasons = rating == 5 ? [] : reasons.sorted { $0.rawValue < $1.rawValue }
+        self.comment = cleaned; self.positionMs = positionMs
+    }
+    private enum CodingKeys: String, CodingKey { case trackId, pairId, idempotencyKey, rating, reasons, comment, positionMs }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(trackId, forKey: .trackId); try c.encode(pairId, forKey: .pairId)
+        try c.encode(idempotencyKey, forKey: .idempotencyKey); try c.encode(rating, forKey: .rating)
+        try c.encode(reasons, forKey: .reasons); try c.encode(comment, forKey: .comment)
+        if let positionMs { try c.encode(positionMs, forKey: .positionMs) } else { try c.encodeNil(forKey: .positionMs) }
+    }
+    static func position(_ seconds: Double, duration: Double) -> Int? {
+        guard seconds.isFinite, duration.isFinite, seconds >= 0, (0...900).contains(duration) else { return nil }
+        return Int((min(seconds, duration) * 1000).rounded())
+    }
+}
+struct NativeFeedbackReceipt: Decodable {
+    let accepted: Bool
+    let number: Int
+    func validated() throws -> Int {
+        guard accepted, (1...9_007_199_254_740_991).contains(number) else { throw AppError.invalidResponse }
+        return number
+    }
+}

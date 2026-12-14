@@ -1494,6 +1494,118 @@ struct AMTimedLyrics: View {
     }
 }
 
+private struct NativeFeedbackContext: Identifiable {
+    let id = UUID()
+    let track: Track
+    let pair: String
+    let position: Int?
+}
+
+private struct AMNativeFeedbackSheet: View {
+    let api: API
+    let context: NativeFeedbackContext
+    @EnvironmentObject private var session: NativeSession
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
+    @State private var rating = 0
+    @State private var reasons: Set<NativeFeedbackReason> = []
+    @State private var comment = ""
+    @State private var includePosition = false
+    @State private var pending: NativeFeedbackBody?
+    @State private var flight: Task<Void, Never>?
+    @State private var operation = UUID()
+    @State private var receipt: Int?
+    @State private var failure: String?
+    private let ratings = ["Непригодно для караоке", "Петь неудобно", "Заметные ошибки", "Незначительные ошибки", "Идеально"]
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack { Artwork(api: api, track: context.track, size: 52); VStack(alignment: .leading) { Text(context.track.title).font(.headline); Text(context.track.artist).foregroundStyle(AMPalette.muted) }; Spacer() }
+                    if let receipt {
+                        Label("Спасибо за обратную связь!", systemImage: "checkmark.circle.fill").font(.headline).foregroundStyle(AMPalette.success)
+                        Text("Обращение №\(receipt) принято службой поддержки.")
+                        Button("Закрыть") { dismiss() }.buttonStyle(AMActionStyle())
+                    } else if session.bearer == nil {
+                        Text("Для отправки оценки войдите через Telegram.")
+                        Button { Task { await session.signIn(api: api) } } label: {
+                            if session.busy { ProgressView("Вход…") } else { Text("Войти через Telegram") }
+                        }.buttonStyle(AMActionStyle()).disabled(session.busy)
+                        if let error = session.error { Text(error).font(.caption).foregroundStyle(AMPalette.muted) }
+                    } else {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Оцените качество караоке").font(.headline)
+                            HStack(spacing: 4) {
+                                ForEach(1...5, id: \.self) { value in
+                                    Button { edited(); rating = value; if value == 5 { reasons.removeAll() } } label: {
+                                        Image(systemName: value <= rating ? "star.fill" : "star").font(.title2).frame(minWidth: 44, minHeight: 44)
+                                    }.buttonStyle(.plain).accessibilityLabel("\(value) из 5").accessibilityAddTraits(value == rating ? .isSelected : [])
+                                }
+                            }
+                            Text(rating > 0 ? ratings[rating - 1] : "Выберите оценку").foregroundStyle(AMPalette.muted)
+                            if (1...4).contains(rating) {
+                                Text("Что нужно исправить?").font(.headline)
+                                ForEach(NativeFeedbackReason.allCases) { reason in
+                                    Toggle(reason.title, isOn: Binding(get: { reasons.contains(reason) }, set: { value in
+                                        edited(); if value { reasons.insert(reason) } else { reasons.remove(reason) }
+                                    }))
+                                }
+                            }
+                            TextField("Добавить комментарий", text: $comment, axis: .vertical).lineLimit(2...5)
+                                .onChange(of: comment) { _, value in
+                                    if value.utf16.count > 1000 { comment = String(decoding: value.utf16.prefix(1000), as: UTF16.self) }
+                                    edited()
+                                }
+                            if let position = context.position {
+                                Toggle("Приложить позицию песни (\(position / 60000):\(String(format: "%02d", position / 1000 % 60)))", isOn: $includePosition)
+                                    .onChange(of: includePosition) { _, _ in edited() }
+                            }
+                        }.amCard().disabled(flight != nil)
+                        if let failure { Text(failure).font(.subheadline).foregroundStyle(AMPalette.muted) }
+                        Button(action: submit) {
+                            if flight != nil { ProgressView("Отправка…").frame(maxWidth: .infinity) }
+                            else { Text("Отправить в поддержку").frame(maxWidth: .infinity) }
+                        }.buttonStyle(AMActionStyle()).disabled(rating == 0 || flight != nil || phase != .active)
+                        Text("Обращение увидят сотрудники поддержки AnyMinus в Telegram.").font(.caption).foregroundStyle(AMPalette.muted)
+                    }
+                }.padding(16)
+            }.amScreen().navigationTitle("Качество караоке").navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() }.disabled(flight != nil) } }
+        }
+        .interactiveDismissDisabled(flight != nil)
+        .onChange(of: session.version) { _, _ in
+            cancel(); rating = 0; reasons = []; comment = ""; includePosition = false; pending = nil; receipt = nil; failure = nil
+        }
+        .onChange(of: phase) { _, value in if value != .active && flight != nil { cancel(); failure = "Отправка не подтверждена. Повторите с теми же данными." } }
+        .onDisappear { cancel() }
+    }
+    private func edited() { guard flight == nil else { return }; pending = nil; failure = nil }
+    private func cancel() { operation = UUID(); flight?.cancel(); flight = nil }
+    private func submit() {
+        guard flight == nil, receipt == nil, phase == .active, let bearer = session.bearer else { return }
+        do {
+            let report: NativeFeedbackBody
+            if let pending { report = pending }
+            else { report = try NativeFeedbackBody(trackId: context.track.id, pairId: context.pair, rating: rating, reasons: reasons, comment: comment, positionMs: includePosition ? context.position : nil) }
+            pending = report; failure = nil
+            let scope = session.version, op = UUID(); operation = op
+            flight = Task {
+                defer { if operation == op { flight = nil } }
+                do {
+                    let number = try await api.submitFeedback(report, bearer: bearer)
+                    guard !Task.isCancelled, operation == op, session.version == scope, session.bearer != nil else { return }
+                    receipt = number; pending = nil
+                } catch {
+                    guard !Task.isCancelled, operation == op, session.version == scope else { return }
+                    if case AppError.http(429) = error { failure = "Слишком много обращений. Попробуйте позже." }
+                    else if case AppError.http(404) = error { failure = "Отправка отзывов из iOS пока недоступна на сервере." }
+                    else { failure = "Не удалось подтвердить отправку. Повторите с теми же данными или обратитесь в бот поддержки." }
+                }
+            }
+        } catch { failure = error.localizedDescription }
+    }
+}
+
 struct PlayerScreen: View {
     let api: API
     var openArtist: (String) -> Void = { _ in }
@@ -1511,6 +1623,7 @@ struct PlayerScreen: View {
     @AppStorage("anyminus.native.coverBackground") private var coverBackground = true
     @State private var backgroundBitmap: UIImage?
     @State private var recording = false
+    @State private var feedback: NativeFeedbackContext?
     @State private var dragging = false
     @State private var sliderPosition = 0.0
     @State private var nextTrack: Track?
@@ -1531,7 +1644,7 @@ struct PlayerScreen: View {
     private var canRecommend: Bool { player.bundle != nil && player.hasVocals && player.track?.pair != nil && player.track.map { Contract.validRecommendationID($0.id) } == true && !player.recording && !recording && !player.isOriginal }
     private var finished: Bool { player.bundle != nil && player.duration > 0 && player.position >= player.duration - 0.025 && !player.playing }
     private var autoTrigger: UUID? {
-        guard canRecommend, finished, let finish = player.naturalFinish, finish != cancelledFinish,
+        guard feedback == nil, canRecommend, finished, let finish = player.naturalFinish, finish != cancelledFinish,
               NativePlayerParity.canAdvance(enabled: continuous, natural: true, foreground: phase == .active, recording: recording || player.recording, original: player.isOriginal) else { return nil }
         return finish
     }
@@ -1550,6 +1663,12 @@ struct PlayerScreen: View {
                                 .background(AMPalette.card.opacity(0.94), in: Circle())
                         }
                     }
+                if ready && !recording && !player.isOriginal, player.bundle?.canonicalTrack?.pair != nil, coachStep == nil {
+                    HStack {
+                        Spacer()
+                        AMIconButton(symbol: "exclamationmark.triangle", title: "Сообщить о проблеме караоке", action: openFeedback)
+                    }
+                }
                 if let step = coachStep {
                     ScrollView {
                         AMPlayerCoachPanel(step: step, index: coachIndex, count: coachSteps.count,
@@ -1565,9 +1684,10 @@ struct PlayerScreen: View {
         }.background { backgroundView.ignoresSafeArea() }
         .foregroundStyle(AMPalette.text).tint(AMPalette.accent)
         .fullScreenCover(isPresented: $recording) { RecordingView(player: player) }
+        .sheet(item: $feedback) { context in AMNativeFeedbackSheet(api: api, context: context) }
         .interactiveDismissDisabled(player.recording || recording)
         .onChange(of: player.track?.id, initial: true) { _, id in
-            closeCoach(); cancelNext(); cancelledFinish = nil; recommendationContinuation = nil
+            feedback = nil; closeCoach(); cancelNext(); cancelledFinish = nil; recommendationContinuation = nil
             if let id, Contract.validRecommendationID(id) { visited.removeAll { $0 == id }; visited.append(id) }
         }
         .onChange(of: phase) { _, value in if value != .active { cancelNext(); cancelledFinish = player.naturalFinish } }
@@ -1724,6 +1844,11 @@ struct PlayerScreen: View {
         // Snapshot at tap, not while the sheet is open. End-of-song share is a plain link.
         if !current { return AMSharePayload(subject: .song(track)) }
         return AMSharePayload(subject: .song(track), playback: NativeSharePlayback.snapshot(music: player.music, vocals: player.vocals, musicMuted: player.musicMuted, vocalsMuted: player.vocalsMuted, pitch: player.pitch, speed: player.speed), time: NativeShareLink.time(player.position))
+    }
+    @MainActor private func openFeedback() {
+        guard ready, !player.recording, !player.isOriginal, let track = player.bundle?.canonicalTrack, let pair = track.pair else { return }
+        cancelNext(); cancelledFinish = player.naturalFinish
+        feedback = NativeFeedbackContext(track: track, pair: pair, position: NativeFeedbackBody.position(player.position, duration: player.duration))
     }
     @MainActor private func seek(_ value: Double) { cancelledFinish = player.naturalFinish; cancelNext(); player.seek(value) }
     @MainActor private func closePlayer() { cancelNext(); player.close(); dismiss() }

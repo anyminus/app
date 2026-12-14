@@ -837,3 +837,27 @@ extension ContractTests {
         XCTAssertEqual(sync.resolve(route, acoustic: 80.5), .init(milliseconds: 0, source: .off))
     }
 }
+
+extension ContractTests {
+    func testNativeFeedbackExactWireAndReceipt() throws {
+        let pair = "123e4567-e89b-42d3-a456-426614174000", request = UUID()
+        let body = try NativeFeedbackBody(trackId: "123", pairId: pair, requestID: request, rating: 3, reasons: [.textAhead, .badAudio], comment: " test ", positionMs: nil)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(body)) as? [String: Any])
+        XCTAssertEqual(Set(json.keys), ["trackId","pairId","idempotencyKey","rating","reasons","comment","positionMs"])
+        XCTAssertEqual(json["trackId"] as? String, "123")
+        XCTAssertEqual(json["pairId"] as? String, pair)
+        XCTAssertEqual(json["idempotencyKey"] as? String, request.uuidString.lowercased())
+        XCTAssertEqual(json["reasons"] as? [String], ["bad_audio","text_ahead"])
+        XCTAssertEqual(json["comment"] as? String, "test")
+        XCTAssertTrue(json["positionMs"] is NSNull)
+        XCTAssertEqual(try NativeFeedbackBody(trackId: "123", pairId: pair, rating: 5, reasons: [.other], comment: "", positionMs: 42).reasons, [])
+        XCTAssertThrowsError(try NativeFeedbackBody(trackId: "local", pairId: pair, rating: 3, reasons: [], comment: "", positionMs: nil))
+        XCTAssertThrowsError(try NativeFeedbackBody(trackId: "123", pairId: pair, rating: 0, reasons: [], comment: "", positionMs: nil))
+        XCTAssertThrowsError(try NativeFeedbackBody(trackId: "123", pairId: pair, rating: 3, reasons: [], comment: String(repeating: "😀", count: 501), positionMs: nil))
+        XCTAssertEqual(NativeFeedbackBody.position(15.7, duration: 10), 10000)
+        XCTAssertNil(NativeFeedbackBody.position(.nan, duration: 10))
+        XCTAssertEqual(try NativeFeedbackReceipt(accepted: true, number: 42).validated(), 42)
+        XCTAssertThrowsError(try NativeFeedbackReceipt(accepted: false, number: 42).validated())
+        XCTAssertThrowsError(try NativeFeedbackReceipt(accepted: true, number: 0).validated())
+    }
+}
