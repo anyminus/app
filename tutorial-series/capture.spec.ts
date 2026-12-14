@@ -153,7 +153,75 @@ for(const k of [8,9,11])test(String(k).padStart(2,'0')+' recording audio',async(
   }
  });
 });
-test.skip('10 real dual camera requires a compatible physical device',()=>{});
+/* Two original, prerecorded animated shots for the illustrated camera tutorial.
+   No physical-camera or compatibility evidence; never intercept catalog or authorization. */
+async function prepareDualFootage(p:Page){
+ await p.goto('about:blank');
+ await p.addScriptTag({path:'tutorial-series/performer.js'});
+ const footage=await p.evaluate(async()=>{
+  const canvas=document.createElement('canvas');canvas.width=540;canvas.height=960;
+  const shot=document.createElement('canvas');shot.width=720;shot.height=1280;
+  const ctx=canvas.getContext('2d')!;
+  const draw=(window as any).anyminusPerformer.draw;
+  const sources:string[]=[];
+  for(const angle of ['user','environment']){
+   const stream=canvas.captureStream(30);
+   const mime='video/webm;codecs=vp8';
+   if(!MediaRecorder.isTypeSupported(mime))throw Error('Footage encoder unavailable');
+   const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:1400000});
+   const chunks:Blob[]=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+   const stop=new Promise<void>((resolve,reject)=>{recorder.onstop=()=>resolve();recorder.onerror=()=>reject(Error('Footage recording failed'))});
+   const start=performance.now();
+   function frame(){const t=(performance.now()-start)/1000;draw(shot,t,0);ctx.fillStyle='#140d26';ctx.fillRect(0,0,540,960);
+    if(angle==='user'){ctx.drawImage(shot,58,100,604,1074,0,0,540,960)}
+    else {ctx.drawImage(shot,0,0,720,1280,0,0,540,960);ctx.fillStyle='#090713';ctx.fillRect(0,884,540,76);ctx.fillStyle='#ccafff';ctx.font='20px sans-serif';ctx.fillText('ОБЩИЙ ПЛАН',25,929)}
+   }
+   frame();recorder.start(250);const timer=setInterval(frame,33);
+   await new Promise(resolve=>setTimeout(resolve,4800));clearInterval(timer);recorder.stop();await stop;stream.getTracks().forEach(x=>x.stop());
+   const blob=new Blob(chunks,{type:'video/webm'});
+   if(blob.size<10000)throw Error('Empty footage');
+   sources.push(await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob)}));
+  }
+  return sources;
+ });
+ await p.addInitScript(({front,rear})=>{
+  Object.defineProperty(navigator,'platform',{configurable:true,value:'Linux armv8l'});
+  Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 (Linux; Android 14) Chrome/134.0.0.0 Mobile Safari/537.36'});
+  Object.defineProperty(navigator,'maxTouchPoints',{configurable:true,value:5});
+  const native=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+  navigator.mediaDevices.enumerateDevices=async()=>['user','environment'].map(facing=>({kind:'videoinput',deviceId:'footage-'+facing,groupId:'footage-'+facing,label:'Illustrative footage '+facing,toJSON(){return {}}} as MediaDeviceInfo));
+  navigator.mediaDevices.getUserMedia=async constraints=>{
+   if(!constraints?.video)return native(constraints);
+   const video=typeof constraints.video==='object'?constraints.video:{};
+   const requested=typeof video.facingMode==='object'?video.facingMode.exact??video.facingMode.ideal:video.facingMode;
+   const facing=(requested==='environment'||JSON.stringify(video.deviceId??'').includes('environment'))?'environment':'user';
+   const clip=document.createElement('video');clip.muted=true;clip.loop=true;clip.playsInline=true;clip.src=facing==='user'?front:rear;
+   await clip.play();
+   const canvas=document.createElement('canvas');canvas.width=540;canvas.height=960;const ctx=canvas.getContext('2d')!;
+   ctx.drawImage(clip,0,0,540,960);
+   const stream=canvas.captureStream(30),track=stream.getVideoTracks()[0],settings=track.getSettings.bind(track);
+   Object.defineProperty(track,'getSettings',{value:()=>({...settings(),facingMode:facing,deviceId:'footage-'+facing})});
+   const timer=setInterval(()=>{if(track.readyState==='ended'){clearInterval(timer);clip.pause();clip.removeAttribute('src');clip.load();return}if(clip.readyState>=2)ctx.drawImage(clip,0,0,540,960)},33);
+   if(constraints.audio){const audio=await native({audio:constraints.audio,video:false});audio.getAudioTracks().forEach(t=>stream.addTrack(t))}
+   return stream;
+  };
+ },{front:footage[0],rear:footage[1]});
+}
+
+test('10 dual camera illustrative prerecorded footage',async({page:p})=>{
+ await setup(p,'10');chosen.set(p,repertoire[1]);await prepareDualFootage(p);await open(p);await camera(p);
+ const dual=b(p,'Картинка в картинке'),flip=b(p,'Сменить камеру'),primary=p.getByLabel('Предпросмотр камеры'),pip=p.locator('.video-pip-window video');
+ await expect(dual).toBeVisible({timeout:15000});
+ await capture(p,'10','Две камеры · демонстрация на футажах','Запись',async step=>{
+  await step('Демонстрация на футажах','На совместимом устройстве можно включить две камеры.',5);
+  await step('Картинка в картинке','Нажми картинка в картинке. Появится второй ракурс.',5,async()=>{await dual.click();await expect(dual).toHaveAttribute('aria-pressed','true');await expect(pip).toBeVisible();await expect(pip).toHaveAttribute('data-camera-facing','environment');await expect.poll(()=>pip.evaluate((v:HTMLVideoElement)=>v.videoWidth)).toBeGreaterThan(0)});
+  await step('Поменяй ракурсы','Переключай основной и дополнительный кадр.',5,async()=>{await flip.click();await expect(primary).toHaveAttribute('data-camera-facing','environment');await expect(pip).toHaveAttribute('data-camera-facing','user');await expect(pip).toBeVisible();await b(p,'Начать запись').click();await expect(p.getByRole('timer').filter({hasText:/^REC \d+:\d{2}$/})).toBeVisible({timeout:25000});await p.waitForTimeout(1000)});
+ });
+ await b(p,'Остановить').click();await expect(p.getByRole('heading',{name:'Видео готово!'})).toBeVisible({timeout:25000});
+ // Completion of the genuine UI recording workflow is required before keeping the timeline.
+ const file=root+'/10/timeline.json';const t=JSON.parse(readFileSync(file,'utf8'));t.cameraSource='prerecorded_original_animated_footage';t.physicalDeviceVerified=false;writeFileSync(file,JSON.stringify(t,null,2));
+});
+
 test('12 real browser video download',async({page:p})=>{
  await setup(p,'12',true);await open(p);await camera(p);await record(p);
  await capture(p,'12','Сохранить караоке-видео в браузере','Экспорт',async step=>{

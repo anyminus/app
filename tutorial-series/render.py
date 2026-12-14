@@ -35,6 +35,7 @@ def bg(e):
     d.text((1008,39),e['id']+' / 16',font=ImageFont.truetype(FONT,25),anchor='ra',fill='#bda8ed')
     d.text((72,84),e['name'],font=fontfit(e['name'],936),fill='#faf7ff')
     label={'live':'Публичный каталог · запись интерфейса','fixture':'Демонстрационная среда · настоящие компоненты','fixture-android':'Совместимое Android-устройство · тест камер','fixture-admin':'Тестовая среда · экспорт дорожек для администратора'}[e['source']]
+    if e.get('cameraSource')=='prerecorded_original_animated_footage':label='Демонстрация на футажах · не тест физических камер'
     d.text((72,1837),label,font=fontfit(label,936,23,False),fill='#c7b9df')
     d.text((72,1871),'Озвучка ElevenLabs · версия для согласования',font=ImageFont.truetype(FONT,20),fill='#a899c4')
     return im.convert('RGB')
@@ -99,7 +100,7 @@ def render(e):
     mix=np.clip(narration+bed,-.9,.9)
     write_wav(d/'mix.wav',mix)
     background=bg(e);background.save(d/'background.png')
-    base,mask=hardware(e['source']=='fixture-android')
+    base,mask=hardware(e['source']=='fixture-android' or e.get('cameraSource')=='prerecorded_original_animated_footage')
     # Captions are external to the phone. Drawtext files avoid shell escaping.
     filters=["[1:v]fps=60[phone]","[0:v][phone]overlay=x='(W-w)/2+11*sin(t*0.55)':y='178+8*sin(t*0.72)':eval=frame:format=auto"]
     for i,c in enumerate(cues):
@@ -140,7 +141,7 @@ def render(e):
         print('PASS speech',id,c['voice_start'],c['voice_end'],c['encoded_speech_correlation'],flush=True)
     run(['ffmpeg','-v','error','-threads','2','-i',str(output),'-f','null','-'])
     run(['ffmpeg','-v','error','-y','-ss',str(min(2.5,duration/2)),'-i',str(output),'-frames:v','1','-vf','scale=540:960',str(d/'poster.jpg')])
-    receipt={k:e.get(k) for k in ('id','name','category','source','revision','track','captureUrl','captureHarnessRevision')}
+    receipt={k:e.get(k) for k in ('id','name','category','source','revision','track','captureUrl','captureHarnessRevision','cameraSource','physicalDeviceVerified')}
     receipt.update(status='verified',duration=duration,frames=total_frames,width=W,height=H,fps=FPS,cues=cues,qa='decoded every speech window against exact PCM; full video decode; no accelerated narration',review_only=True)
     (d/'receipt.json').write_text(json.dumps(receipt,ensure_ascii=False,indent=2))
     for f in d.iterdir():
