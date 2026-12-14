@@ -4,6 +4,9 @@ test('fixed viewport blocks app-level zoom without blocking ordinary gestures',a
  await mockApi(page);await page.goto('/#/home');
  const viewport=page.locator('meta[name="viewport"]');
  await expect(viewport).toHaveAttribute('content',/minimum-scale=1, maximum-scale=1, user-scalable=no/);
+ // The static viewport exists before startup.ts finishes importing main.
+ // Rendering .app follows installZoomLock(), so the handlers are now attached.
+ await expect(page.locator('#root .app').first()).toBeAttached();
  const state=await page.evaluate(()=>{
   const target=document.getElementById('root')!;
   const canceled=(e:Event)=>!target.dispatchEvent(e);
