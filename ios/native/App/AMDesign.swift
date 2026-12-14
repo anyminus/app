@@ -1,0 +1,315 @@
+import SwiftUI
+import UIKit
+import ImageIO
+
+// Semantic palette from the shared AnyMinus DS 2.0 tokens. UIKit resolves the
+// colors in the actual trait environment, including presented sheets.
+enum AMPalette {
+    private static func color(_ rgb: UInt32) -> UIColor {
+        UIColor(red: CGFloat((rgb >> 16) & 255) / 255, green: CGFloat((rgb >> 8) & 255) / 255, blue: CGFloat(rgb & 255) / 255, alpha: 1)
+    }
+    private static func adaptive(_ dark: UInt32, _ light: UInt32) -> Color {
+        Color(uiColor: UIColor { traits in color(traits.userInterfaceStyle == .dark ? dark : light) })
+    }
+    static let base = adaptive(0x101019, 0xf8f7fc)
+    static let card = adaptive(0x191925, 0xffffff)
+    static let raised = adaptive(0x242434, 0xedeaf4)
+    static let text = adaptive(0xf7f6fc, 0x1b1727)
+    static let muted = adaptive(0xa8a6bc, 0x656176)
+    static let accent = adaptive(0xc5b4ff, 0x6241c8)
+    static let onAccent = adaptive(0x171027, 0xffffff)
+    static let border = adaptive(0x333244, 0xdcd7e8)
+    static let success = adaptive(0x79d6aa, 0x176a49)
+    static let record = adaptive(0xa72e4b, 0xa72e4b)
+}
+
+struct AMCard: ViewModifier {
+    var radius: CGFloat = 16
+    var padding: CGFloat = 12
+    func body(content: Content) -> some View {
+        content.padding(padding)
+            .background(AMPalette.card, in: RoundedRectangle(cornerRadius: radius))
+            .overlay { RoundedRectangle(cornerRadius: radius).strokeBorder(AMPalette.border, lineWidth: 1).allowsHitTesting(false) }
+    }
+}
+
+struct AMNavigationSurface: ViewModifier {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+    @ViewBuilder func body(content: Content) -> some View {
+        if reduceTransparency || contrast == .increased {
+            content.background(AMPalette.card, in: RoundedRectangle(cornerRadius: 24))
+                .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(AMPalette.border, lineWidth: 1).allowsHitTesting(false) }
+        } else {
+            // Compiling with an older Xcode must still support the iOS 17 target.
+            #if compiler(>=6.2)
+            if #available(iOS 26.0, *) {
+                content.glassEffect(.regular, in: .rect(cornerRadius: 24))
+            } else {
+                fallback(content)
+            }
+            #else
+            fallback(content)
+            #endif
+        }
+    }
+    private func fallback(_ content: Content) -> some View {
+        content.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24))
+            .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(AMPalette.border, lineWidth: 1).allowsHitTesting(false) }
+    }
+}
+
+extension View {
+    func amCard(radius: CGFloat = 16, padding: CGFloat = 12) -> some View { modifier(AMCard(radius: radius, padding: padding)) }
+    func amNavigationSurface() -> some View { modifier(AMNavigationSurface()) }
+    func amScreen() -> some View { foregroundStyle(AMPalette.text).background(AMPalette.base.ignoresSafeArea()).tint(AMPalette.accent) }
+    func amList() -> some View { scrollContentBackground(.hidden).listStyle(.insetGrouped).amScreen() }
+}
+
+struct AMActionStyle: ButtonStyle {
+    enum Kind { case primary, secondary, plain, record }
+    var kind: Kind = .primary
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var background: Color {
+        switch kind { case .primary: return AMPalette.accent; case .secondary: return AMPalette.raised; case .plain: return .clear; case .record: return AMPalette.record }
+    }
+    private var foreground: Color {
+        switch kind { case .primary: return AMPalette.onAccent; case .record: return .white; case .secondary: return AMPalette.text; case .plain: return AMPalette.accent }
+    }
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.body.weight(.semibold)).multilineTextAlignment(.center)
+            .padding(.horizontal, 12).padding(.vertical, 8).frame(minHeight: 44)
+            .foregroundStyle(foreground)
+            .background(background, in: RoundedRectangle(cornerRadius: 12))
+            .opacity(enabled ? (configuration.isPressed ? 0.76 : 1) : 0.48)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.985 : 1)
+    }
+}
+
+struct AMIconButton: View {
+    let symbol: String
+    let title: String
+    var selected = false
+    var action: () -> Void
+    @Environment(\.isEnabled) private var enabled
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 20, weight: .medium))
+                .foregroundStyle(selected ? AMPalette.accent : AMPalette.text)
+                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+        }.buttonStyle(.plain).opacity(enabled ? 1 : 0.45).accessibilityLabel(title)
+    }
+}
+
+enum AMTab: String, CaseIterable, Identifiable {
+    case home, search, favorites, profile
+    var id: String { rawValue }
+    var title: String {
+        switch self { case .home: return "Главная"; case .search: return "Поиск"; case .favorites: return "Любимое"; case .profile: return "Профиль" }
+    }
+    var symbol: String {
+        switch self { case .home: return "house"; case .search: return "magnifyingglass"; case .favorites: return "heart"; case .profile: return "person.crop.circle" }
+    }
+}
+
+struct AMTabBar: View {
+    @Binding var selected: AMTab
+    @Environment(\.dynamicTypeSize) private var textSize
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: textSize.isAccessibilitySize ? 2 : 4), spacing: 4) {
+            ForEach(AMTab.allCases) { tab in
+                Button { selected = tab } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: tab.symbol).font(.system(size: 20, weight: selected == tab ? .semibold : .regular))
+                        Text(tab.title).font(.caption2.weight(.medium)).multilineTextAlignment(.center)
+                    }.foregroundStyle(selected == tab ? AMPalette.accent : AMPalette.muted)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .padding(.vertical, 2)
+                        .background(selected == tab ? AMPalette.accent.opacity(0.13) : Color.clear, in: RoundedRectangle(cornerRadius: 16))
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityLabel(tab.title)
+                    .accessibilityAddTraits(selected == tab ? .isSelected : [])
+                    .accessibilityIdentifier("am.tab.\(tab.rawValue)")
+            }
+        }.padding(6).amNavigationSurface()
+            .accessibilityElement(children: .contain).accessibilityLabel("Навигация")
+            .sensoryFeedback(.selection, trigger: selected)
+    }
+}
+
+struct AMBrandHeader: View {
+    let profile: () -> Void
+    var body: some View {
+        HStack(spacing: 8) {
+            Image("BrandMark").resizable().scaledToFit().frame(width: 32, height: 32).clipShape(RoundedRectangle(cornerRadius: 8)).accessibilityHidden(true)
+            Text("ANYMINUS").font(.headline.weight(.black)).tracking(1) + Text(".").font(.headline.weight(.black)).foregroundColor(AMPalette.accent)
+            Spacer(minLength: 4)
+            if let url = URL(string: "https://t.me/anyminusbot") {
+                ShareLink(item: url) { Image(systemName: "square.and.arrow.up").font(.system(size: 20, weight: .medium)).frame(minWidth: 44, minHeight: 44) }.buttonStyle(.plain).accessibilityLabel("Поделиться приложением")
+            }
+            AMIconButton(symbol: "person.crop.circle", title: "Профиль", action: profile)
+        }.accessibilityElement(children: .contain)
+    }
+}
+
+struct AMSearchField: View {
+    @Binding var text: String
+    var submitted: () -> Void
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(AMPalette.muted).accessibilityHidden(true)
+            TextField("Название песни или артист", text: $text).font(.body)
+                .submitLabel(.search).onSubmit(submitted).autocorrectionDisabled()
+                .accessibilityIdentifier("am.search.field")
+            if !text.isEmpty { AMIconButton(symbol: "xmark.circle.fill", title: "Очистить поиск") { text = "" } }
+        }.padding(.leading, 14).padding(.trailing, 4).frame(minHeight: 48).amCard(radius: 12, padding: 0)
+    }
+}
+
+struct AMFavoriteButton: View {
+    let track: Track
+    @EnvironmentObject private var library: Library
+    @State private var feedback = 0
+    var body: some View {
+        let liked = library.contains(track)
+        AMIconButton(symbol: liked ? "heart.fill" : "heart", title: liked ? "Убрать из избранного" : "В избранное", selected: liked) { library.toggle(track); feedback += 1 }
+            .sensoryFeedback(.selection, trigger: feedback)
+    }
+}
+
+struct AMMiniPlayer: View {
+    let api: API
+    let track: Track
+    @ObservedObject var player: Player
+    let open: () -> Void
+    var body: some View {
+        VStack(spacing: 5) {
+            HStack(spacing: 10) {
+                Button(action: open) {
+                    HStack(spacing: 10) {
+                        Artwork(api: api, track: track, size: 44)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(track.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                            Text(track.artist).font(.caption).foregroundStyle(AMPalette.muted).lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityLabel("Открыть плеер: \(track.title)")
+                AMIconButton(symbol: player.playing ? "pause.fill" : "play.fill", title: player.playing ? "Пауза" : "Воспроизвести") { player.toggle() }.disabled(player.bundle == nil || player.recording)
+                AMIconButton(symbol: "xmark", title: "Закрыть плеер") { player.close() }.disabled(player.recording)
+            }
+            if player.duration > 0 { ProgressView(value: min(max(player.position, 0), player.duration), total: player.duration).tint(AMPalette.accent).accessibilityHidden(true) }
+        }.padding(10).amCard(radius: 18, padding: 0)
+    }
+}
+
+struct AMGainRow: View {
+    let title: String
+    let symbol: String
+    @Binding var value: Double
+    @State private var previous: Double = 100
+    var body: some View {
+        HStack(spacing: 2) {
+            AMIconButton(symbol: value == 0 ? "speaker.slash" : symbol, title: value == 0 ? "Включить: \(title)" : "Выключить: \(title)", selected: value > 0) {
+                if value > 0 { previous = value; value = 0 } else { value = previous > 0 ? previous : 100 }
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 6) {
+                    ViewThatFits(in: .horizontal) {
+                        Text(title).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                        ScrollView(.horizontal, showsIndicators: false) { Text(title).lineLimit(1).fixedSize(horizontal: true, vertical: false) }
+                    }
+                    Spacer(minLength: 0)
+                    Text("\(Int(value))%").monospacedDigit().fixedSize()
+                }.font(.subheadline.weight(.medium)).foregroundStyle(AMPalette.text).accessibilityHidden(true)
+                Slider(value: $value, in: 0...100, step: 1).tint(AMPalette.accent)
+                    .accessibilityLabel(title).accessibilityValue("\(Int(value))%")
+            }
+        }
+    }
+}
+
+struct AMParameterStepper: View {
+    let title: String
+    @Binding var value: Double
+    let bounds: ClosedRange<Double>
+    let step: Double
+    let format: (Double) -> String
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(title).font(.caption).foregroundStyle(AMPalette.muted)
+            HStack(spacing: 0) {
+                AMIconButton(symbol: "minus", title: "Уменьшить: \(title)") { value = max(bounds.lowerBound, (value / step - 1).rounded() * step) }.disabled(value <= bounds.lowerBound + 0.0001)
+                Text(format(value)).font(.body.weight(.semibold)).monospacedDigit().fixedSize().accessibilityLabel("\(title): \(format(value))")
+                AMIconButton(symbol: "plus", title: "Увеличить: \(title)") { value = min(bounds.upperBound, (value / step + 1).rounded() * step) }.disabled(value >= bounds.upperBound - 0.0001)
+            }.frame(maxWidth: .infinity)
+        }.padding(4).background(AMPalette.raised, in: RoundedRectangle(cornerRadius: 12))
+    }
+}
+
+struct AMStudioMixer: View {
+    @ObservedObject var player: Player
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var expanded = true
+    private func pitch(_ value: Double) -> String { value > 0 ? "+\(Int(value))" : "\(Int(value))" }
+    private func speed(_ value: Double) -> String { String(format: "%.2f×", value) }
+    var body: some View {
+        VStack(spacing: 8) {
+            if expanded {
+                AMGainRow(title: "Музыка", symbol: "speaker.wave.2", value: $player.music)
+                if player.hasVocals { AMGainRow(title: "Голос артиста", symbol: "mic", value: $player.vocals) }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { pitchControl; speedControl }
+                    VStack(spacing: 8) { pitchControl; speedControl }
+                }
+                Button("Сбросить настройки") { player.music = 100; player.vocals = 0; player.pitch = 0; player.speed = 1 }
+                    .buttonStyle(AMActionStyle(kind: .plain)).frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            HStack(spacing: 6) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: typeSize.isAccessibilitySize ? 2 : 4), spacing: 4) {
+                    summary("Музыка", "\(Int(player.music))%")
+                    summary("Вокал", player.hasVocals ? "\(Int(player.vocals))%" : "—")
+                    summary("Тон", pitch(player.pitch)); summary("Скорость", speed(player.speed))
+                }
+                AMIconButton(symbol: expanded ? "chevron.up" : "slider.horizontal.3", title: expanded ? "Свернуть микшер" : "Развернуть микшер") { expanded.toggle() }
+            }
+        }.amCard().accessibilityElement(children: .contain).accessibilityLabel("Микшер")
+    }
+    private var pitchControl: some View { AMParameterStepper(title: "Тональность", value: $player.pitch, bounds: -6...6, step: 1, format: pitch) }
+    private var speedControl: some View { AMParameterStepper(title: "Скорость", value: $player.speed, bounds: 0.5...1.5, step: 0.05, format: speed) }
+    private func summary(_ name: String, _ value: String) -> some View {
+        VStack(spacing: 3) {
+            Text(name).font(.caption2).foregroundStyle(AMPalette.muted)
+            Text(value).font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(AMPalette.text)
+        }.frame(maxWidth: .infinity).accessibilityElement(children: .combine)
+    }
+}
+
+// Public covers only. No account data, media stems or credentials are cached.
+@MainActor final class AMArtworkCache {
+    private final class Entry {
+        let image: UIImage
+        let expires: Date
+        init(_ image: UIImage) { self.image = image; expires = Date().addingTimeInterval(600) }
+    }
+    static let shared = AMArtworkCache()
+    private let cache = NSCache<NSString, Entry>()
+    private init() { cache.totalCostLimit = 16 * 1024 * 1024; cache.countLimit = 128 }
+    func thumbnail(api: API, track: Track, pixels: Int) async throws -> UIImage? {
+        guard let url = api.artwork(track) else { return nil }
+        let bucket = [128, 256, 512, 1024].first { $0 >= pixels } ?? 1024
+        let key = "\(url.absoluteString)|\(bucket)" as NSString
+        if let entry = cache.object(forKey: key), entry.expires > Date() { return entry.image }
+        let bytes = try await api.artworkBytes(track)
+        let cgImage = await Task.detached(priority: .utility) { () -> CGImage? in
+            guard let source = CGImageSourceCreateWithData(bytes as CFData, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+            return CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: bucket, kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
+        }.value
+        try Task.checkCancellation()
+        guard let cgImage else { return nil }
+        let image = UIImage(cgImage: cgImage)
+        cache.setObject(Entry(image), forKey: key, cost: cgImage.bytesPerRow * cgImage.height)
+        return image
+    }
+}

@@ -1,6 +1,6 @@
 # AnyMinus iOS — исходники для Xcode
 
-**0.1.0, сборка 5, 14 декабря 2026 г.** Нативный SwiftUI/AVFoundation-клиент, без WebView, CocoaPods и npm. Минимальный iOS target 17.0, Swift 5 language mode, iPhone/iPad. Сборка предназначена для локальной разработки, не для внешнего TestFlight или App Store.
+**0.1.0, сборка 6 (UI-кандидат), 14 декабря 2026 г.** Нативный SwiftUI/AVFoundation-клиент, без WebView, CocoaPods и npm. Минимальный iOS target 17.0, Swift 5 language mode, iPhone/iPad. Сборка предназначена для локальной разработки, не для внешнего TestFlight или App Store.
 
 ## Сборка в Xcode
 
@@ -21,6 +21,12 @@ xcodebuild -project AnyMinus.xcodeproj -scheme AnyMinus -configuration Debug -de
 
 После установки поддержки iOS в Xcode запустите `Build-IPA.command` (если Finder не разрешает запуск, в Terminal наберите `bash ` и перетащите этот файл в окно Terminal, нажмите Enter). Скрипт собирает Release для `generic/platform=iOS` с отключённой подписью, сохраняет журнал и создаёт `build/AnyMinus-<timestamp>.ipa`. Он не устанавливает приложение, не передаёт данные и не меняет подпись аккаунта. Подписывать и устанавливать IPA нужно через SideStore/Sideloadly. Выполнение скрипта с настоящим Xcode пока не проверено. При ошибке сборки пришлите журнал `build/AnyMinus-<timestamp>.log`.
 
+## Сборка 6 — фирменный интерфейс SwiftUI
+
+Референс — действующие компоненты AnyMinus из ветки `cloudflare-pages` (см. [дизайн-систему](https://github.com/anyminus/app/blob/c631ad0eadd5db446038da00e7a9ded693c7d6be/src/interface-templates/default/styles/design-tokens.css)). Семантические светлая/тёмная палитры, фирменный знак из существующего AppIcon, четыре вкладки с сохранением навигационных стеков, главная с реальным каталогом и локальными плейлистами, поиск с историей текущего сеанса и группировкой артистов по полученным трекам, карточки песен, мини-плеер, полноэкранный плеер с центральной кнопкой 72 pt, трёхстрочный текст, единый Compact Studio с mute, тональностью, скоростью и постоянной сводкой, карточка завершения с реальной рекомендацией и обновлённое оформление записи/профиля/медиатеки. Рекомендации читаются из существующего `/v1/karaoke/recommendations` без создания GPU-задач; переход явный, без autoplay. Публичные обложки ограничены 2 МБ, без cookies/редиректов, downsampling ImageIO и ограниченный кэш в памяти. Сторонних зависимостей нет; нативные Liquid Glass на iOS 26+ при сборке соответствующим SDK, Material/solid fallback, системные haptics iOS 17.
+
+Это не доказанная визуальная копия: сравнение на iPhone, Apple SDK compile и снимки интерфейса ещё не выполнены. Подборки сервиса, реальные фото артистов, непрерывное радио, несинхронизированные тексты, полноценные облачные карточки и запись с изменённой тональностью/темпом не объявляются реализованными. Сессии, AVFoundation transport и экспорт не переделаны. Nuke/SnapshotTesting остаются кандидатами: локальная среда не разрешает SPM-зависимости и не содержит iOS SDK; необязательные Pow/Lottie/Controls не добавлялись без конкретного пробела. См. `VERIFICATION.md`.
+
 ## Исправления сборки 5
 
 По результатам первой фактической компиляции сборки 4 в Xcode: тип декодирования HTTP 409 вынесен из generic-функции в обычную модель, исправлено затенение свойства `error` в `catch` при выходе, заменён устаревший API ориентации камеры (90° с проверкой поддержки), добавлен `@preconcurrency import AVFoundation` для совместимости существующей очереди захвата со Swift 5. Аннотация не доказывает потокобезопасность, ориентация и запись требуют физической приёмки. 21 контрактный тест прошёл на Linux; iOS SDK compile остаётся непроверенным.
@@ -31,7 +37,7 @@ xcodebuild -project AnyMinus.xcodeproj -scheme AnyMinus -configuration Debug -de
 - Защищённые стемы/LRC: отдельный нативный медиаконтракт, короткоживущий медиатокен, ограниченное обновление, проверка пары и адреса. Core media/auth CI: [49192441339](https://github.com/anyminus/core/actions/runs/49192441339), [49193462401](https://github.com/anyminus/core/actions/runs/49193462401) — success для соответствующих предыдущих SHA.
 - Вход Telegram через системную ASWebAuthenticationSession и PKCE; код/состояние проверяются, токен не передаётся в callback URL. После входа создание, статус и повтор генерации используют существующую очередь GPU. Генерация начинается только после явного подтверждения.
 - Для тестового входа владелец добавляет в BotFather Login Widget → Allowed URLs `https://anyminus-demo-search-dev.demo-search.workers.dev/v1/native/auth/telegram/callback`, не удаляя существующие URL. Нативные маршруты должны пройти CI, штатную выкладку и согласованную активацию; регистрация callback сама по себе не активирует API.
-- На данном этапе Core-кандидат [9ad3bde](https://github.com/anyminus/core/commit/9ad3bded3bc02c8f926f10291ba7f422bcef7c08), [CI 49196300206](https://github.com/anyminus/core/actions/runs/49196300206) запущен. Production не изменён и не подтверждён для нового кода.
+- На 14.12.2026 Core production указывает на [db62100](https://github.com/anyminus/core/commit/db6210088b24aeb1fc01ae007afe2e1f8ac7968f); точные production CI и Cloudflare Workers Builds успешны. Включены оба исходных нативных флага; аккаунты ещё ограничены владельцем. Общедоступный кандидат [c0803b8](https://github.com/anyminus/core/commit/c0803b88b0656997a00138e0bbf9d723e52f68db) прошёл [CI 49218784023](https://github.com/anyminus/core/actions/runs/49218784023), но не развёрнут. Регистрация callback подтверждена владельцем, живой вход/медиа не проверены.
 
 ## Сборка 4 — облачная медиатека и сохранение входа
 

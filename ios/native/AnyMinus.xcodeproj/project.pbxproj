@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		AAB8C6D891C2E329ACD00001 /* AMDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAB8C6D891C2E329ACD00002 /* AMDesign.swift */; };
 		1B316C2A61BC07AD2926E500 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 28AAD1477D5182D66D4B03B3 /* Assets.xcassets */; };
 		29551D5891621ACCEADE13D8 /* Player.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDC714941607BA2A557B9CBF /* Player.swift */; };
 		3F6F8452E1948570CB5A31B2 /* ContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52CAE949633CAD013C5774D2 /* ContractTests.swift */; };
@@ -28,6 +29,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		AAB8C6D891C2E329ACD00002 /* AMDesign.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AMDesign.swift; sourceTree = "<group>"; };
 		28AAD1477D5182D66D4B03B3 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		38A007151ABE87CC01A5B6E9 /* AnyMinus.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AnyMinus.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		4462791F4382CCE54192D425 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -92,6 +94,7 @@
 			children = (
 				C47B471900AFF0D212A51CA1 /* API.swift */,
 				764C9053A68D09742F7FBBF8 /* AnyMinusApp.swift */,
+				AAB8C6D891C2E329ACD00002 /* AMDesign.swift */,
 				A18F541CA8BEFB642B478D44 /* Models.swift */,
 				EDC714941607BA2A557B9CBF /* Player.swift */,
 				77F51BBACAD7EFBFF013EB78 /* Recording.swift */,
@@ -219,6 +222,7 @@
 			files = (
 				65331884C193ED73D89849CB /* API.swift in Sources */,
 				6025A8408104A56C8D50B632 /* AnyMinusApp.swift in Sources */,
+				AAB8C6D891C2E329ACD00001 /* AMDesign.swift in Sources */,
 				BCCFF879CF71CF9D30A72AD9 /* Models.swift in Sources */,
 				29551D5891621ACCEADE13D8 /* Player.swift in Sources */,
 				69F003B991DCB07D2FD9CFCB /* Recording.swift in Sources */,
@@ -269,7 +273,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Config/Info.plist;
@@ -318,7 +322,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Config/Info.plist;

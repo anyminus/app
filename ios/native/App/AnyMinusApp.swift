@@ -178,7 +178,7 @@ private enum NativeDeviceKeychain {
     @StateObject private var library = Library()
     @StateObject private var session = NativeSession()
     private let api = API(origin: (Bundle.main.object(forInfoDictionaryKey: "AnyMinusAPIOrigin") as? String).flatMap { URL(string: $0) } ?? URL(string: "https://anyminus-demo-search-dev.demo-search.workers.dev")!)
-    var body: some Scene { WindowGroup { RootView(api: api).environmentObject(player).environmentObject(library).environmentObject(session).tint(Color(red: 0.53, green: 0.39, blue: 0.87)) } }
+    var body: some Scene { WindowGroup { RootView(api: api).environmentObject(player).environmentObject(library).environmentObject(session).tint(AMPalette.accent) } }
 }
 
 struct RootView: View {
@@ -188,59 +188,88 @@ struct RootView: View {
     @EnvironmentObject private var session: NativeSession
     @Environment(\.scenePhase) private var phase
     @State private var showPlayer = false
+    @State private var selected: AMTab = .home
     var body: some View {
-        TabView {
-            NavigationStack { CatalogScreen(api: api, mode: .home, open: open) }.tabItem { Label("Главная", systemImage: "house") }
-            NavigationStack { CatalogScreen(api: api, mode: .search, open: open) }.tabItem { Label("Поиск", systemImage: "magnifyingglass") }
-            NavigationStack { LibraryScreen(api: api, open: open) }.tabItem { Label("Медиатека", systemImage: "music.note.list") }
-            NavigationStack { ProfileScreen(api: api, openLocal: { showPlayer = true }) }.tabItem { Label("Профиль", systemImage: "person.crop.circle") }
-        }
+        ZStack {
+            page(.home) { NavigationStack { CatalogScreen(api: api, mode: .home, open: open, findSong: { selected = .search }, showProfile: { selected = .profile }) } }
+            page(.search) { NavigationStack { CatalogScreen(api: api, mode: .search, open: open) } }
+            page(.favorites) { NavigationStack { LibraryScreen(api: api, open: open) } }
+            page(.profile) { NavigationStack { ProfileScreen(api: api, openLocal: { showPlayer = true }) } }
+        }.amScreen()
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let track = player.track {
-                HStack(spacing: 12) {
-                    Button { showPlayer = true } label: { HStack { Artwork(api: api, track: track, size: 44); VStack(alignment: .leading) { Text(track.title).font(.subheadline.bold()).lineLimit(1); Text(track.artist).font(.caption).foregroundStyle(.secondary).lineLimit(1) }; Spacer() } }.buttonStyle(.plain)
-                    Button { player.toggle() } label: { Image(systemName: player.playing ? "pause.fill" : "play.fill").frame(width: 44, height: 44) }.disabled(player.bundle == nil || player.recording).accessibilityLabel(player.playing ? "Пауза" : "Воспроизвести")
-                    Button { player.close() } label: { Image(systemName: "xmark").frame(width: 32, height: 44) }.disabled(player.recording).accessibilityLabel("Закрыть плеер")
-                }.padding(.horizontal, 12).padding(.vertical, 6).background(.regularMaterial)
-            }
+            VStack(spacing: 6) {
+                if let track = player.track { AMMiniPlayer(api: api, track: track, player: player) { showPlayer = true } }
+                AMTabBar(selected: $selected)
+            }.padding(.horizontal, 8).padding(.top, 6).padding(.bottom, 4)
+                .background(AMPalette.base)
         }
+        .onChange(of: selected) { _, _ in UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
         .task(id: phase) { if phase == .active { await session.restore(api: api) } }
-        .sheet(isPresented: $showPlayer) { PlayerScreen(api: api).environmentObject(player).environmentObject(library) }
+        .fullScreenCover(isPresented: $showPlayer) { PlayerScreen(api: api).environmentObject(player).environmentObject(library) }
         .alert("Медиатека", isPresented: Binding(get: { library.error != nil }, set: { if !$0 { library.error = nil } })) { Button("OK") { library.error = nil } } message: { Text(library.error ?? "") }
+    }
+    private func page<Content: View>(_ tab: AMTab, @ViewBuilder content: () -> Content) -> some View {
+        content().opacity(selected == tab ? 1 : 0).allowsHitTesting(selected == tab)
+            .accessibilityHidden(selected != tab).zIndex(selected == tab ? 1 : 0)
     }
     private func open(_ track: Track, original: Bool) { player.open(track, api: api, original: original); showPlayer = true }
 }
 
 struct Artwork: View {
     let api: API; let track: Track; let size: CGFloat
+    @Environment(\.displayScale) private var displayScale
+    @State private var bitmap: UIImage?
     var body: some View {
-        AsyncImage(url: api.artwork(track)) { phase in
-            if case .success(let image) = phase { image.resizable().scaledToFill() }
-            else { ZStack { Color.secondary.opacity(0.13); Image(systemName: "music.note").foregroundStyle(.secondary) } }
+        Group {
+            if let bitmap { Image(uiImage: bitmap).resizable().scaledToFill() }
+            else { ZStack { AMPalette.raised; Image(systemName: "music.note").foregroundStyle(AMPalette.muted) } }
         }.frame(width: size, height: size).clipped().clipShape(RoundedRectangle(cornerRadius: size * 0.17)).accessibilityHidden(true)
+            .task(id: "\(api.artwork(track)?.absoluteString ?? "")|\(Int(size * displayScale))") {
+                bitmap = nil
+                do {
+                    let image = try await AMArtworkCache.shared.thumbnail(api: api, track: track, pixels: Int(ceil(size * displayScale)))
+                    if !Task.isCancelled { bitmap = image }
+                } catch { }
+            }
     }
 }
 
 struct TrackRow: View {
     let api: API; let track: Track
-    @EnvironmentObject private var library: Library
+    var showFavorite = true
     var body: some View {
         HStack(spacing: 12) {
-            Artwork(api: api, track: track, size: 54)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(track.title).font(.body).foregroundStyle(.primary)
-                Text(track.artist).font(.subheadline).foregroundStyle(.secondary)
-                if track.pair != nil { Label("Караоке готово", systemImage: "checkmark.circle.fill").font(.caption2).foregroundStyle(.green) }
+            Artwork(api: api, track: track, size: 52)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(track.title).font(.body.weight(.semibold)).foregroundStyle(AMPalette.text).lineLimit(2)
+                Text(track.artist).font(.subheadline).foregroundStyle(AMPalette.muted).lineLimit(2)
+                if track.pair != nil { Label("Караоке готово", systemImage: "checkmark.circle.fill").font(.caption2.weight(.medium)).foregroundStyle(AMPalette.success) }
             }
-            Spacer(minLength: 4)
-            Button { library.toggle(track) } label: { Image(systemName: library.contains(track) ? "heart.fill" : "heart").frame(minWidth: 44, minHeight: 44) }.buttonStyle(.borderless).accessibilityLabel(library.contains(track) ? "Убрать из избранного" : "В избранное")
-        }
+            Spacer(minLength: 0)
+            if showFavorite && track.valid { AMFavoriteButton(track: track) }
+        }.frame(minHeight: 52).contentShape(Rectangle())
+    }
+}
+
+struct AMTrackCard: View {
+    let api: API; let track: Track; let open: (Track, Bool) -> Void
+    var onOpen: () -> Void = {}
+    var body: some View {
+        HStack(spacing: 4) {
+            NavigationLink { TrackDetail(api: api, track: track, open: open) } label: { TrackRow(api: api, track: track, showFavorite: false) }
+                .buttonStyle(.plain).simultaneousGesture(TapGesture().onEnded { _ in onOpen() })
+            AMFavoriteButton(track: track)
+        }.amCard(radius: 16, padding: 8)
     }
 }
 
 struct CatalogScreen: View {
     enum Mode: Equatable { case home, search, artist(String) }
     let api: API; let mode: Mode; let open: (Track, Bool) -> Void
+    var findSong: () -> Void = {}
+    var showProfile: () -> Void = {}
+    @EnvironmentObject private var library: Library
+    @State private var history: [String] = []
     @State private var query = ""
     @State private var displayedQuery = ""
     @State private var seed = UUID().uuidString.lowercased()
@@ -255,21 +284,95 @@ struct CatalogScreen: View {
     private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var title: String { switch mode { case .home: return "AnyMinus"; case .search: return "Поиск"; case .artist(let name): return name } }
     var body: some View {
-        List {
-            if search && !(2...200).contains(trimmed.utf16.count) {
-                ContentUnavailableView("Найдите песню", systemImage: "magnifyingglass", description: Text("Введите от 2 до 200 символов."))
-            } else if search && displayedQuery != trimmed { ProgressView("Поиск…") }
-            else {
-                if catalogOnly { Text("Поиск только по готовому каталогу").font(.footnote).foregroundStyle(.secondary) }
-                if loading && items.isEmpty { ProgressView("Загрузка…") }
-                if let error { Section { Text(error).foregroundStyle(.secondary); Button("Повторить") { Task { await load(reset: items.isEmpty) } }.disabled(loading) } }
-                if !loading && error == nil && items.isEmpty { ContentUnavailableView("Песни не найдены", systemImage: "music.note") }
-                ForEach(items) { track in NavigationLink { TrackDetail(api: api, track: track, open: open) } label: { TrackRow(api: api, track: track) } }
-                if !search && cursor != nil { Button { Task { await load(reset: false) } } label: { if loading { ProgressView() } else { Text("Загрузить ещё") } }.disabled(loading) }
-            }
-        }.navigationTitle(title).modifier(SearchModifier(enabled: search, query: $query))
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 10) {
+                if mode == .home { homeHeader; if !library.data.playlists.isEmpty { localPlaylists } }
+                else if search {
+                    Text("Поиск").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+                    AMSearchField(text: $query, submitted: rememberQuery)
+                }
+                if search && !(2...200).contains(trimmed.utf16.count) {
+                    if history.isEmpty { ContentUnavailableView("Найдите песню", systemImage: "magnifyingglass", description: Text("Введите от 2 до 200 символов.")) }
+                    else { historySection }
+                } else if search && displayedQuery != trimmed { ProgressView("Поиск…").frame(maxWidth: .infinity).padding() }
+                else {
+                    if catalogOnly { Text("Показаны только готовые караоке").font(.footnote).foregroundStyle(AMPalette.muted) }
+                    if loading && items.isEmpty { ProgressView("Загрузка…").frame(maxWidth: .infinity).padding() }
+                    if let error { VStack(alignment: .leading, spacing: 8) { Text(error).foregroundStyle(AMPalette.muted); Button("Повторить") { Task { await load(reset: items.isEmpty) } }.buttonStyle(AMActionStyle(kind: .secondary)).disabled(loading) }.amCard() }
+                    if !loading && error == nil && items.isEmpty { ContentUnavailableView("Песни не найдены", systemImage: "music.note") }
+                    if search && !items.isEmpty { artistRail }
+                    if !items.isEmpty { Text(mode == .home ? "Готовые караоке" : "Песни").font(.title2.bold()).accessibilityAddTraits(.isHeader).padding(.top, 8) }
+                    ForEach(items) { track in AMTrackCard(api: api, track: track, open: open, onOpen: rememberQuery) }
+                    if !search && cursor != nil { Button { Task { await load(reset: false) } } label: { if loading { ProgressView().frame(maxWidth: .infinity) } else { Text("Загрузить ещё").frame(maxWidth: .infinity) } }.buttonStyle(AMActionStyle(kind: .secondary)).disabled(loading) }
+                }
+            }.padding(16).frame(maxWidth: 540)
+                .frame(maxWidth: .infinity)
+        }.amScreen().navigationTitle(mode == .home || search ? "" : title).navigationBarTitleDisplayMode(.inline)
+            .toolbar(mode == .home || search ? .hidden : .visible, for: .navigationBar)
             .refreshable { await load(reset: true) }
             .task(id: search ? trimmed : "") { if search { do { try await Task.sleep(nanoseconds: 350_000_000) } catch { return } }; await load(reset: true) }
+    }
+    private var homeHeader: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            AMBrandHeader(profile: showProfile)
+            Text("ТВОЯ МУЗЫКА. ТВОЙ ГОЛОС.").font(.caption.weight(.semibold)).tracking(1).foregroundStyle(AMPalette.muted)
+            Text("Что споём сегодня?").font(.largeTitle.weight(.bold)).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+            Button(action: findSong) { Label("Найти песню", systemImage: "magnifyingglass").frame(maxWidth: .infinity, alignment: .leading) }.buttonStyle(AMActionStyle(kind: .secondary))
+        }.padding(.bottom, 8)
+    }
+    private var localPlaylists: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Мои плейлисты").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(library.data.playlists.prefix(12)) { list in
+                        NavigationLink { PlaylistScreen(api: api, id: list.id, open: open) } label: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                if let first = list.tracks.first { Artwork(api: api, track: first, size: 96) }
+                                else { Image(systemName: "music.note.list").font(.title).foregroundStyle(AMPalette.accent).frame(width: 96, height: 96).background(AMPalette.raised, in: RoundedRectangle(cornerRadius: 12)) }
+                                Text(list.name).font(.subheadline.weight(.semibold)).lineLimit(2)
+                                Text("Песен: \(list.tracks.count)").font(.caption).foregroundStyle(AMPalette.muted)
+                            }.frame(width: 112, alignment: .leading).amCard(padding: 8)
+                        }.buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+    }
+    private var historySection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack { Text("История поиска").font(.headline); Spacer(); Button("Очистить") { history = [] }.buttonStyle(AMActionStyle(kind: .plain)) }
+            ForEach(history, id: \.self) { value in
+                HStack {
+                    Button { query = value } label: { Label(value, systemImage: "clock.arrow.circlepath").frame(maxWidth: .infinity, alignment: .leading) }.buttonStyle(.plain)
+                    AMIconButton(symbol: "xmark", title: "Удалить запрос: \(value)") { history.removeAll { $0 == value } }
+                }.amCard(padding: 6)
+            }
+        }
+    }
+    private var artistRail: some View {
+        var seen = Set<String>()
+        let artists = items.filter { seen.insert($0.artist).inserted }.prefix(8)
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("Артисты").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(Array(artists)) { item in
+                        NavigationLink { CatalogScreen(api: api, mode: .artist(item.artist), open: open) } label: {
+                            VStack(spacing: 8) {
+                                Image(systemName: "person.crop.circle").font(.largeTitle).foregroundStyle(AMPalette.accent).frame(width: 76, height: 76).background(AMPalette.raised, in: Circle()).accessibilityHidden(true)
+                                Text(item.artist).font(.caption.weight(.semibold)).lineLimit(2).multilineTextAlignment(.center)
+                            }.frame(width: 112).padding(.vertical, 8).amCard(padding: 6)
+                        }.buttonStyle(.plain).accessibilityLabel("Открыть артиста: \(item.artist)")
+                    }
+                }
+            }
+        }
+    }
+    private func rememberQuery() {
+        guard search, (2...200).contains(trimmed.utf16.count) else { return }
+        history.removeAll { $0.caseInsensitiveCompare(trimmed) == .orderedSame }; history.insert(trimmed, at: 0)
+        if history.count > 12 { history.removeLast(history.count - 12) }
     }
     @MainActor private func load(reset: Bool) async {
         if !reset && (loading || cursor == nil) { return }
@@ -290,10 +393,7 @@ struct CatalogScreen: View {
         } catch { guard !Task.isCancelled, generation == token, !search || requested == trimmed else { return }; self.error = error.localizedDescription }
     }
 }
-private struct SearchModifier: ViewModifier {
-    let enabled: Bool; @Binding var query: String
-    func body(content: Content) -> some View { if enabled { content.searchable(text: $query, prompt: "Песня или исполнитель") } else { content } }
-}
+
 
 struct TrackDetail: View {
     let api: API; let track: Track; let open: (Track, Bool) -> Void
@@ -316,17 +416,17 @@ struct TrackDetail: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 18) {
-                Artwork(api: api, track: track, size: 240)
-                Text(track.title).font(.title.bold()).multilineTextAlignment(.center)
+                Artwork(api: api, track: track, size: 220)
+                Text(track.title).font(.largeTitle.bold()).multilineTextAlignment(.center)
                 NavigationLink { CatalogScreen(api: api, mode: .artist(track.artist), open: open) } label: { Text(track.artist).font(.title3) }
                 if let playable {
-                    Button { open(playable, false) } label: { Label("Спеть караоке", systemImage: "music.mic").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent).disabled(player.recording)
+                    Button { open(playable, false) } label: { Label("Спеть караоке", systemImage: "music.mic").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle()).disabled(player.recording)
                 } else {
                     if let job { Text(job.text).font(.subheadline).foregroundStyle(.secondary); if job.active { ProgressView() } }
                     else { Text(refreshing ? "Проверяем готовность…" : "Караоке пока не готово").font(.footnote).foregroundStyle(.secondary) }
                     if session.bearer != nil {
                         if (job?.state == NativeJob.State.none && canCreate) || job?.retryID != nil {
-                            Button { askCreate = true } label: { Label(job?.retryID == nil ? "Создать караоке" : "Повторить создание", systemImage: "sparkles").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent).disabled(submitting || refreshing)
+                            Button { askCreate = true } label: { Label(job?.retryID == nil ? "Создать караоке" : "Повторить создание", systemImage: "sparkles").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .plain)).disabled(submitting || refreshing)
                         }
                     } else {
                         Button { Task { await session.signIn(api: api) } } label: { if session.busy { ProgressView("Вход…") } else { Label("Войти через Telegram", systemImage: "person.crop.circle") } }.disabled(session.busy)
@@ -335,11 +435,11 @@ struct TrackDetail: View {
                     if let jobError { Text(jobError).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center) }
                     if let error = session.error { Text(error).font(.footnote).foregroundStyle(.secondary) }
                 }
-                Button { open(track, true) } label: { Label("Слушать оригинал", systemImage: "play.circle").frame(maxWidth: .infinity) }.buttonStyle(.bordered).disabled(player.recording)
-                HStack { Button { library.toggle(track) } label: { Label(library.contains(track) ? "В избранном" : "В избранное", systemImage: library.contains(track) ? "heart.fill" : "heart") }; Spacer(); Button { listPicker = true } label: { Label("Плейлист", systemImage: "text.badge.plus") } }
+                Button { open(track, true) } label: { Label("Слушать оригинал", systemImage: "play.circle").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary)).disabled(player.recording)
+                HStack { AMFavoriteButton(track: track); Spacer(); Button { listPicker = true } label: { Label("Плейлист", systemImage: "text.badge.plus") }.buttonStyle(AMActionStyle(kind: .secondary)) }.amCard()
                 ShareLink(item: URL(string: "https://t.me/anyminusbot?startapp=track_\(track.id)")!) { Label("Поделиться песней", systemImage: "square.and.arrow.up") }
-            }.padding(24)
-        }.navigationTitle("Песня").navigationBarTitleDisplayMode(.inline)
+            }.padding(16).frame(maxWidth: 540).frame(maxWidth: .infinity)
+        }.amScreen().navigationTitle("Песня").navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
         .task(id: session.version) { job = nil; await refresh(force: true) }
         .task(id: shouldPoll) {
             guard shouldPoll else { return }
@@ -404,14 +504,14 @@ struct LibraryScreen: View {
                 ForEach(library.data.playlists) { list in NavigationLink { PlaylistScreen(api: api, id: list.id, open: open) } label: { VStack(alignment: .leading) { Text(list.name); Text("Песен: \(list.tracks.count)").font(.caption).foregroundStyle(.secondary) } }.swipeActions { Button(role: .destructive) { library.delete(list.id) } label: { Label("Удалить", systemImage: "trash") } } }
             }
             Section("Локальное избранное") { if library.data.favorites.isEmpty { Text("Добавьте любимые песни.").foregroundStyle(.secondary) }; ForEach(library.data.favorites) { track in NavigationLink { TrackDetail(api: api, track: track, open: open) } label: { TrackRow(api: api, track: track) } } }
-        }.navigationTitle("Медиатека").alert("Новый плейлист", isPresented: $creating) { TextField("Название", text: $newName); Button("Создать") { library.create(newName) }; Button("Отмена", role: .cancel) {} }
+        }.amList().navigationTitle("Любимое").alert("Новый плейлист", isPresented: $creating) { TextField("Название", text: $newName); Button("Создать") { library.create(newName) }; Button("Отмена", role: .cancel) {} }
     }
 }
 struct PlaylistScreen: View {
     let api: API; let id: UUID; let open: (Track, Bool) -> Void
     @EnvironmentObject private var library: Library
     var body: some View {
-        List { if let list = library.data.playlists.first(where: { $0.id == id }) { ForEach(list.tracks) { track in NavigationLink { TrackDetail(api: api, track: track, open: open) } label: { TrackRow(api: api, track: track) }.swipeActions { Button(role: .destructive) { library.remove(track, from: id) } label: { Label("Удалить", systemImage: "trash") } } } } }.navigationTitle(library.data.playlists.first(where: { $0.id == id })?.name ?? "Плейлист")
+        List { if let list = library.data.playlists.first(where: { $0.id == id }) { ForEach(list.tracks) { track in NavigationLink { TrackDetail(api: api, track: track, open: open) } label: { TrackRow(api: api, track: track) }.swipeActions { Button(role: .destructive) { library.remove(track, from: id) } label: { Label("Удалить", systemImage: "trash") } } } } }.amList().navigationTitle(library.data.playlists.first(where: { $0.id == id })?.name ?? "Плейлист").toolbar(.visible, for: .navigationBar)
     }
 }
 
@@ -429,11 +529,11 @@ struct ProfileScreen: View {
         List {
             Section("Аккаунт") {
                 if let account = session.access, session.bearer != nil {
-                    Label(account.name, systemImage: "person.crop.circle.fill")
+                    Label(account.name, systemImage: "person.crop.circle.fill").font(.title2.bold()).foregroundStyle(AMPalette.text)
                     Text(session.remembered ? "Сохранённая сессия: до 30 дней на этом устройстве. Серверный access token обновляется в открытом приложении." : "Вход подтверждён сервером. Без сохранения сессии повторный вход потребуется после истечения 30 минут.").font(.footnote).foregroundStyle(.secondary)
                     Button("Выйти", role: .destructive) { session.signOut() }
                 } else {
-                    Label("Гостевой режим", systemImage: "person.crop.circle")
+                    Label("Гостевой режим", systemImage: "person.crop.circle").font(.title2.bold()).foregroundStyle(AMPalette.text)
                     if session.remembered {
                         Button("Восстановить сохранённую сессию") { Task { await session.restore(api: api, explicit: true) } }.disabled(session.busy)
                         Button("Забыть сохранённую сессию", role: .destructive) { session.signOut() }.disabled(session.busy)
@@ -458,7 +558,7 @@ struct ProfileScreen: View {
             Section("Локальное караоке") { Button { importing = true } label: { Label("Импорт фонограммы, вокала и LRC", systemImage: "folder") }.disabled(player.recording) }
             Section("Данные") { Button("Очистить локальную медиатеку", role: .destructive) { clearConfirm = true }; NavigationLink("Конфиденциальность") { Text("Тестовая сборка использует серверные запросы к AnyMinus и, при выборе входа, Telegram для подтверждения аккаунта. Access token хранится только в памяти приложения. При явном выборе сохранения входа ключ и ограниченная сессия хранятся в Keychain этого устройства. Локальный выход удаляет эти данные; это не удаление аккаунта и не отзыв токенов на других устройствах. Облачная медиатека читается и изменяется в профиле подтверждённого аккаунта только по вашему действию. Локальная медиатека, импортированные дорожки и записи обрабатываются на устройстве; экспорт осуществляется по вашему выбору. Это описание тестового клиента, не утверждённая политика сервиса.").padding().navigationTitle("Конфиденциальность") } }
             Section { Text("AnyMinus · тестовая сборка \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")").font(.footnote).foregroundStyle(.secondary) }
-        }.navigationTitle("Профиль")
+        }.amList().navigationTitle("Профиль")
         .confirmationDialog("Очистить медиатеку?", isPresented: $clearConfirm, titleVisibility: .visible) { Button("Очистить", role: .destructive) { library.clear() } }
         .sheet(isPresented: $importing, onDismiss: { }) { ImportScreen { importing = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { openLocal() } }.environmentObject(player) }
     }
@@ -487,7 +587,7 @@ struct ImportScreen: View {
                 }
                 if let error { Text(error).foregroundStyle(.red) }
                 Button("Открыть плеер") { guard let music else { return }; do { try player.openLocal(music: music, vocals: voice, lrc: lrc); done() } catch { self.error = error.localizedDescription } }.disabled(music == nil)
-            }.navigationTitle("Импорт файлов").toolbar { ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } } }
+            }.amList().navigationTitle("Импорт файлов").toolbar { ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } } }
         }.fileImporter(isPresented: $picking, allowedContentTypes: pick == 2 ? [.plainText, UTType(filenameExtension: "lrc") ?? .data] : [.audio]) { result in
             do {
                 let selected = try result.get(); let scoped = selected.startAccessingSecurityScopedResource(); defer { if scoped { selected.stopAccessingSecurityScopedResource() } }
@@ -504,18 +604,27 @@ struct ImportScreen: View {
 struct LyricsPanel: View {
     @ObservedObject var player: Player
     var body: some View {
-        VStack(spacing: 9) {
-            if player.lyrics.isEmpty { Text(player.bundle?.lyricsMessage ?? "Нет синхронизированного текста").font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center) }
+        VStack(spacing: 6) {
+            if player.lyrics.isEmpty { Text(player.bundle?.lyricsMessage ?? "Нет синхронизированного текста").font(.subheadline).foregroundStyle(AMPalette.muted).multilineTextAlignment(.center) }
             else {
                 let index = player.activeLine ?? -1
-                if index > 0 { Text(player.lyrics[index - 1].text).font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center) }
-                if index >= 0 { Text(player.lyrics[index].text).font(.title2.bold()).multilineTextAlignment(.center).foregroundStyle(.primary) }
-                else if let first = player.lyrics.first { let remaining = (Double(first.startMs)/1000 - player.position)/player.speed; if remaining > 0 && remaining <= 5 && Double(first.startMs)/1000/player.speed >= 5 { Text("\(Int(ceil(remaining)))").font(.largeTitle.bold()).monospacedDigit() } }
-                if index + 1 < player.lyrics.count { Text(player.lyrics[index + 1].text).font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center) }
+                if index > 0 { lyric(player.lyrics[index - 1].text, active: false) }
+                if index >= 0 { lyric(player.lyrics[index].text, active: true) }
+                else if let first = player.lyrics.first {
+                    let remaining = (Double(first.startMs)/1000 - player.position)/player.speed
+                    if remaining > 0 && remaining <= 5 && Double(first.startMs)/1000/player.speed >= 5 { Text("\(Int(ceil(remaining)))").font(.largeTitle.bold()).monospacedDigit().foregroundStyle(AMPalette.accent) }
+                }
+                if index + 1 < player.lyrics.count { lyric(player.lyrics[index + 1].text, active: false) }
             }
         }.frame(maxWidth: .infinity).accessibilityElement(children: .combine)
     }
+    private func lyric(_ text: String, active: Bool) -> some View {
+        Text(text).font(active ? .title2.weight(.bold) : .body.weight(.medium))
+            .foregroundStyle(active ? AMPalette.text : AMPalette.muted).multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+    }
 }
+
 struct PlayerScreen: View {
     let api: API
     @EnvironmentObject private var player: Player
@@ -524,44 +633,121 @@ struct PlayerScreen: View {
     @State private var recording = false
     @State private var dragging = false
     @State private var sliderPosition = 0.0
+    @State private var nextTrack: Track?
+    @State private var nextLoading = false
+    @State private var nextMessage: String?
+    @State private var nextEpoch = UUID()
+    @State private var visited: [String] = []
+    private var canRecommend: Bool { player.hasVocals && player.track?.pair != nil && player.track.map { Contract.validRecommendationID($0.id) } == true && !player.recording }
+    private var finished: Bool { player.bundle != nil && player.duration > 0 && player.position >= player.duration - 0.025 && !player.playing }
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 22) {
-                    if let track = player.track {
-                        Artwork(api: api, track: track, size: 100)
-                        Text(track.title).font(.title2.bold()).multilineTextAlignment(.center)
-                        Text(track.artist).foregroundStyle(.secondary)
-                    }
-                    if player.loading { ProgressView("Загрузка дорожек…"); Button("Отменить") { player.close(); dismiss() } }
-                    if let error = player.error { Text(error).foregroundStyle(.secondary).multilineTextAlignment(.center) }
+                VStack(spacing: 16) {
+                    if let track = player.track { trackHeader(track) }
+                    if player.loading { ProgressView("Загрузка дорожек…"); Button("Отменить") { player.close(); dismiss() }.buttonStyle(AMActionStyle(kind: .secondary)) }
+                    if let error = player.error { Text(error).foregroundStyle(AMPalette.muted).multilineTextAlignment(.center) }
                     if player.bundle != nil {
-                        LyricsPanel(player: player).frame(minHeight: 120)
-                        VStack(spacing: 2) {
-                            Slider(value: Binding(get: { dragging ? sliderPosition : player.position }, set: { if dragging { sliderPosition = $0 } else { player.seek($0) } }), in: 0...max(0.01, player.duration), onEditingChanged: { editing in if editing { sliderPosition = player.position; dragging = true } else { player.seek(sliderPosition); dragging = false } }).accessibilityLabel("Позиция песни")
-                            HStack { Text(time(dragging ? sliderPosition : player.position)); Spacer(); Text(time(player.duration)) }.font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                        }
-                        HStack(spacing: 34) {
-                            Button { player.seek(player.position - 10) } label: { Image(systemName: "gobackward.10").font(.title2).frame(width: 44, height: 44) }.accessibilityLabel("Назад 10 секунд")
-                            Button { player.toggle() } label: { Image(systemName: player.playing ? "pause.fill" : "play.fill").font(.largeTitle).frame(width: 72, height: 72).background(.thinMaterial, in: Circle()) }.accessibilityLabel(player.playing ? "Пауза" : "Воспроизвести")
-                            Button { player.seek(player.position + 10) } label: { Image(systemName: "goforward.10").font(.title2).frame(width: 44, height: 44) }.accessibilityLabel("Вперёд 10 секунд")
-                        }
-                        GroupBox("Микшер") { VStack(alignment: .leading, spacing: 12) {
-                            level("Музыка", value: $player.music)
-                            if player.hasVocals { level("Голос артиста", value: $player.vocals) }
-                            Stepper("Тональность: \(Int(player.pitch))", value: $player.pitch, in: -6...6, step: 1)
-                            Stepper(String(format: "Темп: %.2f×", player.speed), value: $player.speed, in: 0.5...1.5, step: 0.05)
-                            Button("Сбросить настройки") { player.music = 100; player.vocals = 0; player.pitch = 0; player.speed = 1 }
-                        } }
-                        Button { recording = true } label: { Label("Записать видеокараоке", systemImage: "video.fill").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent).disabled(player.pitch != 0 || abs(player.speed - 1) > 0.001)
-                        if player.pitch != 0 || abs(player.speed - 1) > 0.001 { Text("Для записи верните тональность 0 и темп 1×.").font(.footnote).foregroundStyle(.secondary) }
+                        LyricsPanel(player: player).frame(minHeight: 170).padding(.vertical, 12)
+                        timeline
+                        transport
+                        if !finished, let nextMessage { Text(nextMessage).font(.footnote).foregroundStyle(AMPalette.muted) }
+                        AMStudioMixer(player: player)
+                        if finished { endActions }
+                        Button { recording = true } label: { Label("Записать видеокараоке", systemImage: "video.fill").frame(maxWidth: .infinity) }
+                            .buttonStyle(AMActionStyle(kind: .record)).disabled(player.pitch != 0 || abs(player.speed - 1) > 0.001)
+                        if player.pitch != 0 || abs(player.speed - 1) > 0.001 { Text("Для записи верните тональность 0 и скорость 1×.").font(.footnote).foregroundStyle(AMPalette.muted) }
                     }
-                }.padding(22)
-            }.navigationTitle("Караоке").navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .cancellationAction) { Button("Свернуть") { dismiss() } } }
+                }.padding(16).frame(maxWidth: 540).frame(maxWidth: .infinity)
+            }.background { LinearGradient(colors: [AMPalette.raised, AMPalette.base, AMPalette.base], startPoint: .top, endPoint: .bottom).ignoresSafeArea() }
+                .foregroundStyle(AMPalette.text).tint(AMPalette.accent)
+                .navigationTitle("Караоке").navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { AMIconButton(symbol: "chevron.down", title: "Свернуть плеер") { dismiss() } } }
         }.fullScreenCover(isPresented: $recording) { RecordingView(player: player) }
+        .onChange(of: player.track?.id, initial: true) { _, id in
+            nextEpoch = UUID(); nextTrack = nil; nextMessage = nil; nextLoading = false
+            if let id, Contract.validRecommendationID(id) { visited.removeAll { $0 == id }; visited.append(id); if visited.count > 30 { visited.removeFirst(visited.count - 30) } }
+        }
+        .task(id: finished && canRecommend ? player.track?.id : nil) {
+            if finished && canRecommend { await fetchNext(open: false) }
+        }
+        .onDisappear { nextEpoch = UUID(); nextLoading = false }
+    }
+    private func trackHeader(_ track: Track) -> some View {
+        HStack(spacing: 12) {
+            Artwork(api: api, track: track, size: 60)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(track.title).font(.headline.weight(.bold)).lineLimit(2)
+                Text(track.artist).font(.subheadline).foregroundStyle(AMPalette.muted).lineLimit(2)
+            }
+            Spacer(minLength: 0)
+            if track.valid { AMFavoriteButton(track: track) }
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+    private var timeline: some View {
+        VStack(spacing: 2) {
+            Slider(value: Binding(get: { dragging ? sliderPosition : player.position }, set: { if dragging { sliderPosition = $0 } else { player.seek($0) } }), in: 0...max(0.01, player.duration), onEditingChanged: { editing in if editing { sliderPosition = player.position; dragging = true } else { player.seek(sliderPosition); dragging = false } }).tint(AMPalette.accent).accessibilityLabel("Позиция песни")
+            HStack { Text(time(dragging ? sliderPosition : player.position)); Spacer(); Text(time(player.duration)) }.font(.caption.monospacedDigit()).foregroundStyle(AMPalette.muted)
+        }
+    }
+    private var transport: some View {
+        // Equal side frames keep the 72-point transport circle geometrically centered.
+        HStack(spacing: 0) {
+            AMIconButton(symbol: "gobackward.10", title: "Назад 10 секунд") { player.seek(player.position - 10) }.frame(maxWidth: .infinity)
+            Button { player.toggle() } label: {
+                Image(systemName: player.playing ? "pause.fill" : "play.fill").font(.system(size: 28, weight: .semibold))
+                    .foregroundStyle(AMPalette.onAccent).frame(width: 72, height: 72).background(AMPalette.accent, in: Circle())
+            }.buttonStyle(.plain).accessibilityLabel(player.playing ? "Пауза" : "Воспроизвести").accessibilityIdentifier("am.player.play")
+            HStack(spacing: 0) {
+                if canRecommend { AMIconButton(symbol: "forward.end.fill", title: "Следующее караоке") { Task { await fetchNext(open: true) } }.disabled(nextLoading) }
+                AMIconButton(symbol: "goforward.10", title: "Вперёд 10 секунд") { player.seek(player.position + 10) }
+            }.frame(maxWidth: .infinity)
+        }.disabled(player.recording)
+    }
+    private var endActions: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Песня завершена").font(.headline).accessibilityAddTraits(.isHeader)
+            if canRecommend {
+                if let nextTrack {
+                    HStack(spacing: 10) {
+                        Artwork(api: api, track: nextTrack, size: 48)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Следующее караоке").font(.caption).foregroundStyle(AMPalette.muted)
+                            Text(nextTrack.title).font(.subheadline.weight(.semibold)).lineLimit(2)
+                            Text(nextTrack.artist).font(.caption).foregroundStyle(AMPalette.muted).lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                        AMIconButton(symbol: "forward.end.fill", title: "Открыть следующее караоке") { openRecommendation(nextTrack) }
+                    }.amCard(padding: 8)
+                } else if nextLoading { ProgressView("Подбираем следующее караоке…") }
+                else {
+                    if let nextMessage { Text(nextMessage).font(.footnote).foregroundStyle(AMPalette.muted) }
+                    Button { Task { await fetchNext(open: true) } } label: { Label("Найти следующее караоке", systemImage: "forward.end.fill").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary))
+                }
+            }
+            Button { player.seek(0); player.toggle() } label: { Label("Спеть ещё раз", systemImage: "arrow.counterclockwise").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle())
+            if let track = player.track, Contract.validID(track.id), let url = URL(string: "https://t.me/anyminusbot?startapp=track_\(track.id)") { ShareLink(item: url) { Label("Поделиться песней", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary)) }
+            Button("Свернуть плеер") { dismiss() }.buttonStyle(AMActionStyle(kind: .plain))
+        }.amCard()
+    }
+    @MainActor private func fetchNext(open: Bool) async {
+        guard canRecommend, let track = player.track, !nextLoading else { return }
+        if let nextTrack { if open { openRecommendation(nextTrack) }; return }
+        let epoch = UUID(); nextEpoch = epoch; nextLoading = true; nextMessage = nil
+        defer { if nextEpoch == epoch { nextLoading = false } }
+        do {
+            let item = try await api.recommendation(after: track.id, excluding: visited)
+            guard nextEpoch == epoch, player.track?.id == track.id, !Task.isCancelled, !player.recording else { return }
+            nextTrack = item
+            if let item { if open { openRecommendation(item) } }
+            else { nextMessage = "Готовых рекомендаций пока нет." }
+        } catch { if nextEpoch == epoch && !Task.isCancelled { nextMessage = error.localizedDescription } }
+    }
+    @MainActor private func openRecommendation(_ track: Track) {
+        guard canRecommend, track.pair != nil, track.lyricsFormat == "LRC", track.id != player.track?.id else { return }
+        player.open(track, api: api); nextTrack = nil; nextMessage = nil
     }
     private func time(_ t: Double) -> String { let seconds = Int(max(0, t.isFinite ? t : 0)); return String(format: "%d:%02d", seconds / 60, seconds % 60) }
-    private func level(_ title: String, value: Binding<Double>) -> some View { VStack { HStack { Text(title); Spacer(); Text("\(Int(value.wrappedValue))%").monospacedDigit().fixedSize() }; Slider(value: value, in: 0...100, step: 1).accessibilityLabel(title) } }
 }
 
 // Account data is kept in view memory only, never merged into the guest library.
@@ -611,7 +797,7 @@ struct CloudLibraryScreen: View {
                 }
             }
         }
-        .navigationTitle("Облачная медиатека")
+        .amList().navigationTitle("Облачная медиатека")
         .sheet(isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } })) {
             if let base = editing { CloudLibraryEditor(api: api, base: base, sessionVersion: sessionVersion) { editing = nil; Task { await load() } } }
         }
@@ -648,7 +834,7 @@ private struct CloudPlaylistScreen: View {
                 if playlist.trackIds.isEmpty { Text("Плейлист пуст").foregroundStyle(.secondary) }
                 CloudTrackLinks(api: api, ids: playlist.trackIds, sessionVersion: sessionVersion, open: open)
             } else { Text("Сессия завершена") }
-        }.navigationTitle(active ? playlist.name : "Медиатека")
+        }.amList().navigationTitle(active ? playlist.name : "Медиатека")
     }
 }
 private struct CloudTrackLinks: View {
@@ -747,7 +933,7 @@ private struct CloudLibraryEditor: View {
                     }.disabled(saving || conflict)
                 }
             }
-            .navigationTitle("Облачная медиатека")
+            .amList().navigationTitle("Облачная медиатека")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { if changed && active { confirmDiscard = true } else { dismiss() } }.disabled(saving) }
                 ToolbarItem(placement: .confirmationAction) { Button(saving ? "Сохранение…" : "Сохранить") { Task { await save() } }.disabled(!active || saving || conflict || !changed || !draft.valid) }

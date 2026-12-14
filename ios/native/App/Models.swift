@@ -109,6 +109,20 @@ enum Contract {
         let expected = try endpoint(origin, path: "\(nativeCatalog)/media/\(pair)/\(role)")
         guard candidate == expected, candidate.user == nil, candidate.password == nil else { throw AppError.invalidResponse }; return expected
     }
+    static func validRecommendationID(_ value: String) -> Bool { validID(value) && value.first != "0" }
+    static func recommendation(_ origin: URL, trackID: String, excluding: [String]) throws -> URL {
+        guard validRecommendationID(trackID) else { throw AppError.invalidQuery }
+        var seen = Set<String>()
+        let excluded = excluding.reversed().filter { validRecommendationID($0) && $0 != trackID && seen.insert($0).inserted }.prefix(30)
+        var query = [URLQueryItem(name: "trackId", value: trackID), URLQueryItem(name: "limit", value: "5")]
+        if !excluded.isEmpty { query.append(.init(name: "exclude", value: excluded.joined(separator: ","))) }
+        return try endpoint(origin, path: "/v1/karaoke/recommendations", query: query)
+    }
+    static func nextReady(_ page: CatalogPage, after trackID: String, excluding: [String]) throws -> Track? {
+        guard page.items.count <= 5 else { throw AppError.invalidResponse }
+        let excluded = Set(excluding + [trackID])
+        return page.validItems.first { validRecommendationID($0.id) && !excluded.contains($0.id) && $0.pair != nil && $0.lyricsFormat == "LRC" }
+    }
     static func search(_ origin: URL, query: String) throws -> URL {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard (2...200).contains(q.utf16.count) else { throw AppError.invalidQuery }

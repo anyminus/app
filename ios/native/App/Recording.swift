@@ -188,12 +188,13 @@ struct RecordingView: View {
                 VStack(spacing: 16) {
                     if confirmed {
                         CameraPreview(session: recorder.capture).aspectRatio(3/4, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 20))
-                            .overlay(alignment: .bottom) { LyricsPanel(player: player).padding(10).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16)).padding(8) }
-                            .overlay(alignment: .topTrailing) { if recorder.recording { Label("REC", systemImage: "circle.fill").foregroundStyle(.white).padding(8).background(.red, in: Capsule()).padding() } }
+                            .overlay(alignment: .bottom) { LyricsPanel(player: player).padding(10).background(AMPalette.card.opacity(0.92), in: RoundedRectangle(cornerRadius: 16)).padding(8) }
+                            .overlay(alignment: .topTrailing) { if recorder.recording { Label("REC", systemImage: "circle.fill").foregroundStyle(.white).padding(8).background(AMPalette.record, in: Capsule()).padding() } }
                         Text(recorder.status).font(.footnote)
                         Button { if recorder.recording { recorder.stop() } else { recorder.start() } } label: { Label(recorder.recording ? "Остановить" : "Записать", systemImage: recorder.recording ? "stop.fill" : "record.circle").frame(maxWidth: .infinity) }
-                            .buttonStyle(.borderedProminent).tint(.red).disabled(!recorder.ready || recorder.busy)
-                        GroupBox("Настройки экспорта") {
+                            .buttonStyle(AMActionStyle(kind: .record)).disabled(!recorder.ready || recorder.busy)
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Настройки экспорта").font(.headline)
                             VStack(alignment: .leading) {
                                 Text("Музыка: \(Int(recorder.musicLevel * 100))%")
                                 Slider(value: $recorder.musicLevel, in: 0...1, step: 0.01).accessibilityLabel("Громкость музыки в видео")
@@ -203,7 +204,7 @@ struct RecordingView: View {
                                 Slider(value: $recorder.compensation, in: -500...500, step: 5).accessibilityLabel("Компенсация задержки музыки")
                                 Toggle("Текст и логотип на видео", isOn: $recorder.overlay)
                             }.disabled(recorder.busy || recorder.recording)
-                        }
+                        }.amCard()
                         if let raw = recorder.raw { ShareLink(item: raw) { Label("Сохранить / поделиться исходником", systemImage: "square.and.arrow.up") } }
                         if let result = recorder.result {
                             Button("Просмотреть MP4") { preview = result }
@@ -213,11 +214,11 @@ struct RecordingView: View {
                         Image(systemName: "headphones").font(.system(size: 56)).padding()
                         Text("Вы в наушниках?").font(.title2.bold())
                         Text("Наушники уменьшают попадание фонограммы в микрофон. При записи через динамик возможен повторный захват музыки.").foregroundStyle(.secondary)
-                        Button("Да") { headphones = true; begin() }.buttonStyle(.borderedProminent)
-                        Button("Нет") { begin() }.buttonStyle(.bordered)
+                        Button { headphones = true; begin() } label: { Text("Да").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle())
+                        Button { begin() } label: { Text("Нет").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary))
                     }
-                }.padding()
-            }.navigationTitle("Видеокараоке").navigationBarTitleDisplayMode(.inline)
+                }.padding(16).frame(maxWidth: 540).frame(maxWidth: .infinity)
+            }.amScreen().navigationTitle("Видеокараоке").navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { closing = true; Task { await recorder.shutdown(); dismiss() } }.disabled(recorder.recording || (confirmed && recorder.busy) || closing) } }
         }.interactiveDismissDisabled(true)
             .onChange(of: scenePhase) { _, phase in if phase != .active { recorder.stop() } }

@@ -3,6 +3,25 @@ import XCTest
 
 final class ContractTests: XCTestCase {
     let origin = URL(string: "https://example.test")!
+    func testRecommendationQueryIsBoundedAndNative() throws {
+        let url = try Contract.recommendation(origin, trackID: "42", excluding: ["1", "1", "0", "02", "42", "x"] + (100...150).map(String.init))
+        let parts = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))
+        XCTAssertEqual(parts.path, "/v1/karaoke/recommendations")
+        let q = Dictionary(uniqueKeysWithValues: (parts.queryItems ?? []).map { ($0.name, $0.value ?? "") })
+        XCTAssertEqual(q["trackId"], "42"); XCTAssertEqual(q["limit"], "5")
+        let excluded = try XCTUnwrap(q["exclude"]).split(separator: ",").map(String.init)
+        XCTAssertEqual(excluded.count, 30); XCTAssertEqual(Set(excluded).count, 30)
+        XCTAssertTrue(excluded.allSatisfy(Contract.validRecommendationID)); XCTAssertFalse(excluded.contains("42"))
+        XCTAssertThrowsError(try Contract.recommendation(origin, trackID: "0", excluding: []))
+    }
+    func testRecommendationRejectsUnreadyUntimedAndVisitedTracks() throws {
+        let pair = "123e4567-e89b-42d3-a456-426614174000"
+        let tracks = [Track(providerTrackId: "42", title: "Current", artist: "A", pairOperationId: pair, lyricsFormat: "LRC"), Track(providerTrackId: "43", title: "Visited", artist: "A", pairOperationId: pair, lyricsFormat: "LRC"), Track(providerTrackId: "44", title: "Untimed", artist: "A", pairOperationId: pair, lyricsFormat: "TEXT"), Track(providerTrackId: "45", title: "Unready", artist: "A", lyricsFormat: "LRC"), Track(providerTrackId: "46", title: "Next", artist: "A", pairOperationId: pair, lyricsFormat: "LRC")]
+        let page = CatalogPage(items: tracks, nextCursor: nil, catalogOnly: nil)
+        XCTAssertEqual(try Contract.nextReady(page, after: "42", excluding: ["43"])?.id, "46")
+        XCTAssertNil(try Contract.nextReady(page, after: "42", excluding: ["43", "46"]))
+        XCTAssertThrowsError(try Contract.nextReady(CatalogPage(items: tracks + tracks, nextCursor: nil, catalogOnly: nil), after: "42", excluding: []))
+    }
     func testConflictResponseErrorMapping() throws {
         let paused = Data(#"{"error":{"code":"karaoke_generation_paused"}}"#.utf8)
         let review = Data(#"{"error":{"code":"lyrics_quality_review"}}"#.utf8)

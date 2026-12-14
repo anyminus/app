@@ -1,3 +1,27 @@
+# Проверки исходников — 0.1.0 (6), UI-кандидат
+
+База — Build 5, импортированный в GitHub; контрольные Git SHA исходников AnyMinusApp, Recording, Models, Player и очищенного project.pbxproj совпали перед изменениями. Swift 6.2.1 Linux, без Xcode/iOS SDK.
+
+| Проверка | Результат |
+|---|---|
+| `swiftc -frontend -parse` всех 7 Swift-файлов (6 файлов App, 1 Tests) | PASS |
+| Swift Package / XCTest на точных копиях Models.swift и ContractTests.swift | PASS: 23/23, 0 failures (включая 2 новых теста query/ready-recommendation) |
+| API.swift + Models.swift typecheck | PASS с локальным Linux-only адаптером сигнатуры URLSession.bytes и FoundationNetworking; не Apple SDK |
+| `plutil -lint` project.pbxproj, Info.plist, PrivacyInfo.xcprivacy | PASS |
+| `bash -n Build-IPA.command` | PASS, только синтаксис |
+| Apple SDK, SwiftUI/AVFoundation typecheck, симулятор, screenshot/snapshot, accessibility, подпись, IPA, физический iPhone | NOT RUN |
+| Live media, рекомендации, авторизация, запись, CarPlay | NOT RUN |
+
+## Визуальная приёмка Build 6
+
+Сравнить одни и те же реальные песни на web и iPhone: главная, поиск и пустые/error/loading состояния, артист, избранное/плейлисты/профиль, мини-плеер, полный плеер, запись/экспорт. На ширинах 320/375/390/430 pt проверить: Play 72 pt строго в центре; Next справа, 44 pt hit targets; значения 99/100% не переносятся; тональность/скорость рядом при наличии ширины; сводка сохраняется после сворачивания микшера. Проверить системные светлую/тёмную темы, увеличенный шрифт, VoiceOver, Reduce Motion, Reduce Transparency и Increase Contrast; при очень крупном тексте проверить двухколоночную навигацию и fallback скролла заголовка gain. Не считать макет утверждённым до снимков и проверки на устройстве. Проверить возврат между вкладками, отмену медиа/поиска/рекомендаций, локальные и облачные границы, запрет генерации без auth. Сравнить память/время прокрутки кэша до добавления SPM-зависимостей. Nuke и SnapshotTesting не установлены; полноценная проверка внешнего вида остаётся на Apple SDK.
+
+## Сервер
+
+Production db621008: точные GitHub CI и Cloudflare Workers Builds success; фактическая рабочая версия/живые сценарии требуют проверки. Общий аккаунт-кандидат c0803b8: CI success, флаг общего доступа false, не в production. Никаких серверных мутаций, реальных аккаунтов или GPU-заданий из UI-тестов. Сессии и App Store gates не завершены.
+
+## История Build 5
+
 # Проверки исходников — 0.1.0 (5)
 
 Swift 6.2.1 Linux, без Xcode/iOS SDK. Swift Package проверял точные копии `App/Models.swift` и `Tests/ContractTests.swift`.

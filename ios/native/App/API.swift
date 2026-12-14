@@ -38,6 +38,10 @@ final class API {
         let page: CatalogPage = try await json(Contract.search(origin, query: text))
         guard page.items.count <= 15 else { throw AppError.invalidResponse }; return page
     }
+    func recommendation(after trackID: String, excluding: [String]) async throws -> Track? {
+        let page: CatalogPage = try await json(Contract.recommendation(origin, trackID: trackID, excluding: excluding))
+        return try Contract.nextReady(page, after: trackID, excluding: excluding)
+    }
     func checkConnection() async throws -> Int {
         struct Health: Decodable { let ok: Bool; let service: String }
         let health: Health = try await json(Contract.endpoint(origin, path: "/health"))
@@ -46,6 +50,17 @@ final class API {
         return page.validItems.count
     }
     func artwork(_ track: Track) -> URL? { guard Contract.validID(track.id) else { return nil }; return try? Contract.endpoint(origin, path: "/demo/artwork/\(track.id)") }
+    func artworkBytes(_ track: Track) async throws -> Data {
+        guard let url = artwork(track) else { throw AppError.invalidResponse }
+        let limit = 2_000_000
+        let (bytes, response) = try await session.bytes(for: request(url))
+        try validate(response, limit: limit, types: ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"])
+        var data = Data()
+        for try await byte in bytes { guard data.count < limit else { throw AppError.tooLarge }; data.append(byte) }
+        try Task.checkCancellation()
+        guard !data.isEmpty, response.expectedContentLength < 0 || data.count == Int(response.expectedContentLength) else { throw AppError.invalidResponse }
+        return data
+    }
     func lookupReady(_ track: Track) async throws -> Track? {
         guard Contract.validID(track.id) else { throw AppError.invalidResponse }
         let page: CatalogPage = try await json(Contract.endpoint(origin, path: "/demo/catalog", query: [.init(name: "providerTrackId", value: track.id)]))
