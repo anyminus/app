@@ -52,3 +52,10 @@ Use standard frameworks first. Apple sources: [SwiftUI](https://developer.apple.
 5. Establish Xcode build, tests, archive/signing, App Store Connect and internal TestFlight acceptance. Existing public runner policy is Linux-only; use the owner's verified Xcode environment until a compliant alternative or explicit exception exists. No signing material in Git, no production distribution without applicable checks.
 
 The original lab README is a hardware test protocol, not the product specification. No web runtime, web deployment, API server, billing, release or account configuration has been changed by the branch restoration.
+
+## 2026-12-14 — Native server integration checkpoint
+
+- Backend candidate [ca11f17](https://github.com/anyminus/core/commit/ca11f176035247ea6dba223d05c6ab8748a319a9): separate native media contract, short-lived media credentials, bounded read budget, regression test source. Candidate commit is not a production deployment; complete dependency/contract audit, CI and activation before claiming live playback. Preserve browser/Mini App behavior and existing content store. No fabricated tracks.
+- An updated local Xcode project archive was delivered to the owner in chat as `AnyMinus-iOS-Native-Integration.zip`. Its client sources have not yet been synchronized to this Git branch. Six local Swift contract tests passed; not evidence of Xcode iOS build, device playback, or App Store acceptance.
+- Remaining: verify live API connectivity, full authenticated playback including both stems and lyrics, native account/session and deletion flows, generation queue/status, favorites/profile synchronization, APNs, recording/export device acceptance, accessibility, signed archive. Owner's Xcode/physical iPhone remains the required iOS build and test environment under the current runner policy.
+- No separate database, paid infrastructure, Apple membership purchase, or production switch is required for the current guest-development stage. Never place service-role credentials, R2 keys or bot tokens inside the iOS app.
