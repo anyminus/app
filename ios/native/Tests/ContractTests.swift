@@ -781,3 +781,31 @@ extension ContractTests {
         XCTAssertNil(NativeMasterMeter(rate: 0, channelCount: 2))
     }
 }
+
+extension ContractTests {
+    func testNativeTakeTransportWallClock() throws {
+        let fast = try XCTUnwrap(NativeTakeTransport(pitch: -3, rate: 2))
+        XCTAssertTrue(fast.modified)
+        XCTAssertEqual(fast.wallDuration(sourceDuration: 100, start: 20), 40)
+        XCTAssertEqual(fast.part(sourceDuration: 100, videoDuration: 10, start: 20, delay: -0.5), .init(sourceOffset: 21, destinationOffset: 0, duration: 10))
+        XCTAssertEqual(fast.lyricTime(startMs: 24000, start: 20, delay: -0.5), 1.5)
+        let slow = try XCTUnwrap(NativeTakeTransport(pitch: 6, rate: 0.5))
+        XCTAssertEqual(slow.part(sourceDuration: 25, videoDuration: 20, start: 20, delay: 0.5), .init(sourceOffset: 20, destinationOffset: 0.5, duration: 10))
+        XCTAssertEqual(slow.lyricTime(startMs: 24000, start: 20, delay: 0.5), 8.5)
+        XCTAssertNil(NativeTakeTransport(pitch: 7, rate: 1))
+        XCTAssertNil(NativeTakeTransport(pitch: 0, rate: .nan))
+        XCTAssertNil(fast.part(sourceDuration: 10, videoDuration: 1, start: 10, delay: 0))
+    }
+    func testNativeBleedReductionRejectsUncorrelatedVoice() {
+        let reference = (0..<200).map { Float(sin(Double($0) * 0.17)) * 0.2 }
+        let leakage = reference.map { $0 * 0.5 }
+        var filter = NativeBleedReduction()
+        for _ in 0..<10 { _ = filter.step(reference: reference, microphone: leakage) }
+        XCTAssertGreaterThan(filter.gain, 0.2)
+        XCTAssertLessThan(filter.gain, 0.35)
+        let voice = (0..<200).map { Float(cos(Double($0) * 0.73)) * 0.2 }
+        XCTAssertEqual(filter.step(reference: reference, microphone: voice).to, 0)
+        XCTAssertEqual(filter.step(reference: reference, microphone: Array(repeating: 1, count: 200)).to, 0)
+        XCTAssertEqual(filter.step(reference: reference, microphone: []).to, 0)
+    }
+}

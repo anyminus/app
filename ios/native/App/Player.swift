@@ -262,8 +262,9 @@ import UIKit
         if was && position < duration { play() }
         publishNowPlaying()
     }
+    var canRecord: Bool { !isOriginal && !recording && !loading && bundle != nil && duration > 0 && NativeTakeTransport(pitch: pitch, rate: speed) != nil }
     func beginRecording() throws {
-        guard !isOriginal, !recording, pitch == 0, abs(speed - 1) < 0.001, bundle != nil, duration > 0 else { throw AppError.unsupportedRecording }
+        guard canRecord else { throw AppError.unsupportedRecording }
         cancelLyrics(); pause(); engine.stop(); position = NativeRecordingTimeline.startingPosition(position, duration: duration); anchor = position; recording = true; publishNowPlaying()
     }
     func positionForRecording(_ value: Double) {

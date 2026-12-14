@@ -1525,7 +1525,7 @@ struct PlayerScreen: View {
     private var coachStep: AMCoachStep? { coachSteps.indices.contains(coachIndex) ? coachSteps[coachIndex] : nil }
     private func startCoach() {
         coachIndex = 0
-        coachSteps = AMCoachStep.steps(hasCover: backgroundBitmap != nil, timed: !player.lyrics.isEmpty, next: canRecommend && continuous, video: player.pitch == 0 && abs(player.speed - 1) <= 0.001 && !player.recording)
+        coachSteps = AMCoachStep.steps(hasCover: backgroundBitmap != nil, timed: !player.lyrics.isEmpty, next: canRecommend && continuous, video: player.canRecord)
     }
     private func closeCoach() { coachSteps = []; coachIndex = 0 }
     private var canRecommend: Bool { player.bundle != nil && player.hasVocals && player.track?.pair != nil && player.track.map { Contract.validRecommendationID($0.id) } == true && !player.recording && !recording && !player.isOriginal }
@@ -1628,7 +1628,6 @@ struct PlayerScreen: View {
             }
             if !finished, let nextMessage { Text(nextMessage).font(.caption).foregroundStyle(AMPalette.muted) }
             if ready, let error = player.error { Text(error).font(.caption).foregroundStyle(AMPalette.muted) }
-            if ready && (player.pitch != 0 || abs(player.speed - 1) > 0.001) { Text("Для записи верните тональность 0 и скорость 1×.").font(.caption2).foregroundStyle(AMPalette.muted) }
         }.padding(.top, 8).disabled(!ready || player.recording).opacity(ready ? 1 : 0).accessibilityHidden(!ready)
     }
     private var backgroundView: some View {
@@ -1651,7 +1650,7 @@ struct PlayerScreen: View {
                 Button { cancelNext(); player.close(); openArtist(track.artist) } label: { Text(track.artist).font(.caption).foregroundStyle(AMPalette.muted).lineLimit(1) }.buttonStyle(.plain).accessibilityLabel("Открыть артиста: \(track.artist)")
             }.frame(maxWidth: .infinity, alignment: .leading).amCoachHighlight(coachStep == .artist)
             if ready && !finished {
-                AMIconButton(symbol: "video", title: "Записать видеокараоке") { cancelNext(); cancelledFinish = player.naturalFinish; player.pause(); recording = true }.disabled(player.pitch != 0 || abs(player.speed - 1) > 0.001 || player.recording).amCoachHighlight(coachStep == .video)
+                AMIconButton(symbol: "video", title: "Записать видеокараоке") { cancelNext(); cancelledFinish = player.naturalFinish; player.pause(); recording = true }.disabled(!player.canRecord).amCoachHighlight(coachStep == .video)
             }
         }.padding(.bottom, 8)
     }

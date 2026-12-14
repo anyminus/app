@@ -47,9 +47,11 @@ struct CameraPreview: UIViewRepresentable {
     @Published private(set) var routeWarning: String?
     @Published private(set) var effects = NativeVoiceEffects.karaoke
     @Published private(set) var smart = NativeSmartAudio()
+    @Published private(set) var reduceBleed = false
     @Published var overlay = true
     var correction: NativeRecordingSync.Resolution { sync.resolve(takeRoute ?? route) }
     private var takeRoute: NativeRecordingRoute?
+    private var takeTransport: NativeTakeTransport?
     private var routeSignature = ""
     private var routeObserver: NSObjectProtocol?
     private weak var player: Player?
@@ -65,7 +67,7 @@ struct CameraPreview: UIViewRepresentable {
     private var ownsPlayer = false
     private var audioSettings: TakeSettings?
     private struct TakeSettings {
-        let music: Double; let voice: Double; let compensation: Double; let overlay: Bool; let effects: NativeVoiceEffects; let smart: NativeSmartAudio
+        let music: Double; let voice: Double; let compensation: Double; let overlay: Bool; let effects: NativeVoiceEffects; let smart: NativeSmartAudio; let reduceBleed: Bool
     }
     private struct ExportedTake {
         let video: URL; let music: URL?; let voice: URL?
@@ -86,6 +88,7 @@ struct CameraPreview: UIViewRepresentable {
             sourceStart = player.position; musicLevel = NativeRecordingTimeline.musicLevel(headphones: headphones)
             effects = NativeVoiceEffects.preset(headphones: headphones, previous: NativeVoiceEffects.decode(UserDefaults.standard.data(forKey: "anyminus.native.recording.effects")))
             smart = NativeSmartAudio.decode(UserDefaults.standard.data(forKey: "anyminus.native.recording.smart"))
+            reduceBleed = UserDefaults.standard.bool(forKey: "anyminus.native.recording.reduceBleed")
             let audio = AVAudioSession.sharedInstance()
             try audio.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothA2DP])
             try audio.setActive(true)
@@ -97,7 +100,7 @@ struct CameraPreview: UIViewRepresentable {
             if capture.canSetSessionPreset(.hd1280x720) { capture.sessionPreset = .hd1280x720 }
             guard capture.canAddInput(videoInput), capture.canAddInput(audioInput), capture.canAddOutput(movie) else { capture.commitConfiguration(); throw AppError.invalidResponse }
             capture.addInput(videoInput); self.videoInput = videoInput; capture.addInput(audioInput); capture.addOutput(movie)
-            movie.maxRecordedDuration = CMTime(seconds: min(900, player.duration + 5), preferredTimescale: 600)
+            movie.maxRecordedDuration = CMTime(seconds: 900, preferredTimescale: 600)
             movie.maxRecordedFileSize = 400 * 1024 * 1024
             // Preserve portrait output using the iOS 17 rotation API.
             configureConnection()
@@ -134,6 +137,11 @@ struct CameraPreview: UIViewRepresentable {
         smart = .init(vocal: vocal ?? smart.vocal, offsetDb: offsetDb ?? smart.offsetDb, mastering: mastering ?? smart.mastering, target: target ?? smart.target)
         if let data = try? JSONEncoder().encode(smart) { UserDefaults.standard.set(data, forKey: "anyminus.native.recording.smart") }
     }
+    func updateBleed(_ value: Bool) {
+        guard !busy, !recording, !starting, countdown == nil else { return }
+        reduceBleed = value
+        UserDefaults.standard.set(value, forKey: "anyminus.native.recording.reduceBleed")
+    }
     private func currentRouteSignature() -> String {
         let current = AVAudioSession.sharedInstance().currentRoute
         return (current.inputs + current.outputs).map { $0.portType.rawValue + ":" + $0.uid }.joined(separator: "|")
@@ -161,7 +169,7 @@ struct CameraPreview: UIViewRepresentable {
         routeSignature = signature
     }
     private func snapshotSettings() -> TakeSettings {
-        TakeSettings(music: min(1, max(0, musicLevel)), voice: min(1, max(0, micLevel)), compensation: correction.milliseconds, overlay: overlay, effects: effects, smart: smart)
+        TakeSettings(music: min(1, max(0, musicLevel)), voice: min(1, max(0, micLevel)), compensation: correction.milliseconds, overlay: overlay, effects: effects, smart: smart, reduceBleed: reduceBleed)
     }
     private func configureConnection() {
         guard let connection = movie.connection(with: .video) else { return }
@@ -217,10 +225,12 @@ struct CameraPreview: UIViewRepresentable {
             let dir = try makeTempFolder(); folder = dir; raw = nil; result = nil; musicFile = nil; voiceFile = nil
             player.positionForRecording(sourceStart); sourceStart = player.position
             savedLevels = (Float(player.effectiveMusic / 100), Float(player.effectiveVocals / 100))
+            guard let transport = NativeTakeTransport(pitch: player.pitch, rate: player.speed) else { throw AppError.unsupportedRecording }
+            takeTransport = transport
             takeRoute = route; routeWarning = nil
             audioSettings = snapshotSettings()
             playbackOffset = 0; busy = true; starting = true; cancelStart = false; stopping = false
-            movie.maxRecordedDuration = CMTime(seconds: min(900, max(1, player.duration - sourceStart + 2)), preferredTimescale: 600)
+            movie.maxRecordedDuration = CMTime(seconds: min(900, max(1, transport.wallDuration(sourceDuration: player.duration, start: sourceStart) + 2)), preferredTimescale: 600)
             status = "Запуск записи…"
             movie.startRecording(to: dir.appendingPathComponent("recording.mov"), recordingDelegate: self)
         } catch { status = error.localizedDescription; starting = false; busy = false }
@@ -289,7 +299,7 @@ struct CameraPreview: UIViewRepresentable {
         } catch { status = (result == nil ? "Исходник сохранён. Экспорт: " : "Предыдущий экспорт сохранён. Повторный экспорт: ") + error.localizedDescription }
     }
     private func export(_ input: URL) async throws -> ExportedTake {
-        guard let player, let media = player.bundle, let folder, let settings = audioSettings else { throw AppError.invalidResponse }
+        guard let player, let media = player.bundle, let folder, let settings = audioSettings, let transport = takeTransport else { throw AppError.invalidResponse }
         let exportFolder = folder.appendingPathComponent("export-" + UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: exportFolder, withIntermediateDirectories: false)
         var committed = false
@@ -311,6 +321,8 @@ struct CameraPreview: UIViewRepresentable {
         destVideo.preferredTransform = transform
         var params: [AVAudioMixInputParameters] = []
         var musicBus: [AudioSegment] = [], voiceBus: [AudioSegment] = []
+        var transformedAssets: [AVURLAsset] = [], transformedFiles: [URL] = []
+        defer { withExtendedLifetime(transformedAssets) {}; for url in transformedFiles { try? FileManager.default.removeItem(at: url) } }
         let denom = max(1, settings.voice + settings.music * Double(savedLevels.0 + savedLevels.1))
         func insert(_ segment: AudioSegment) throws {
             guard let dest = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else { throw AppError.invalidResponse }
@@ -331,24 +343,40 @@ struct CameraPreview: UIViewRepresentable {
             let asset = AVURLAsset(url: url)
             guard let stem = try await asset.loadTracks(withMediaType: .audio).first else { throw AppError.invalidResponse }
             let range = try await stem.load(.timeRange)
-            guard let part = NativeRecordingTimeline.segment(sourceDuration: range.duration.seconds, videoDuration: videoRange.duration.seconds, start: sourceStart, delay: shift) else { continue }
-            let segment = AudioSegment(track: stem, range: CMTimeRange(start: range.start + CMTime(seconds: part.sourceOffset, preferredTimescale: 60000), duration: CMTime(seconds: part.duration, preferredTimescale: 60000)), at: CMTime(seconds: part.destinationOffset, preferredTimescale: 60000), gain: level * Float(settings.music / denom))
-            musicBus.append(segment)
+            guard let part = transport.part(sourceDuration: range.duration.seconds, videoDuration: videoRange.duration.seconds, start: sourceStart, delay: shift) else { continue }
+            let gain = level * Float(settings.music / denom)
+            let at = CMTime(seconds: part.destinationOffset, preferredTimescale: 60000)
+            if transport.modified {
+                status = "Обработка тональности и скорости…"
+                let target = exportFolder.appendingPathComponent("transport-\(transformedFiles.count).caf")
+                transformedFiles.append(target)
+                let offset = part.sourceOffset, length = part.duration
+                try await Task.detached(priority: .utility) {
+                    try Self.renderTransport(input: url, output: target, start: offset, duration: length, transport: transport)
+                }.value
+                let processed = AVURLAsset(url: target); transformedAssets.append(processed)
+                guard let track = try await processed.loadTracks(withMediaType: .audio).first else { throw AppError.incompatibleAudio }
+                let actual = try await track.load(.timeRange)
+                guard actual.duration.seconds.isFinite, abs(actual.duration.seconds - part.duration) <= 0.02 else { throw AppError.incompatibleAudio }
+                musicBus.append(.init(track: track, range: CMTimeRange(start: actual.start, duration: CMTimeMinimum(actual.duration, CMTime(seconds: part.duration, preferredTimescale: 60000))), at: at, gain: gain))
+            } else {
+                musicBus.append(.init(track: stem, range: CMTimeRange(start: range.start + CMTime(seconds: part.sourceOffset, preferredTimescale: 60000), duration: CMTime(seconds: part.duration, preferredTimescale: 60000)), at: at, gain: gain))
+            }
         }
         var analysisBacking: URL?
-        if settings.smart.vocal && settings.voice > 0 && musicBus.contains(where: { $0.gain > 0 }) {
+        if (settings.smart.vocal || settings.reduceBleed) && settings.voice > 0 && musicBus.contains(where: { $0.gain > 0 }) {
             analysisBacking = try await exportBus(musicBus, duration: videoRange.duration, to: backingFile)
         }
         let micSegment: AudioSegment
         // The extra render works only on the captured microphone, never the source stems.
         // Both video and exported voice use the same processed segment and mix gain.
         var processedAsset: AVURLAsset?
-        if (settings.effects.enabled || settings.smart.vocal) && settings.voice > 0 {
+        if (settings.effects.enabled || settings.smart.vocal || settings.reduceBleed) && settings.voice > 0 {
             status = "Обработка голоса…"
             _ = try await exportBus([drySegment], duration: videoRange.duration, to: dryFile)
-            let requestedEffects = settings.effects, requestedSmart = settings.smart, expected = videoRange.duration.seconds, backing = analysisBacking
+            let requestedEffects = settings.effects, requestedSmart = settings.smart, expected = videoRange.duration.seconds, backing = analysisBacking, bleed = settings.reduceBleed
             try await Task.detached(priority: .utility) {
-                try Self.processVoice(input: dryFile, output: processedFile, effects: requestedEffects, smart: requestedSmart, backing: backing, expectedDuration: expected)
+                try Self.processVoice(input: dryFile, output: processedFile, effects: requestedEffects, smart: requestedSmart, backing: backing, reduceBleed: bleed, expectedDuration: expected)
             }.value
             let asset = AVURLAsset(url: processedFile); processedAsset = asset
             guard let track = try await asset.loadTracks(withMediaType: .audio).first else { throw AppError.invalidResponse }
@@ -436,11 +464,11 @@ struct CameraPreview: UIViewRepresentable {
                 }
             }
             if let first = valid.first {
-                let firstTime = NativeRecordingTimeline.lyricTime(startMs: first.startMs, start: sourceStart, delay: shift)
+                let firstTime = transport.lyricTime(startMs: first.startMs, start: sourceStart, delay: shift)
                 let until = min(clipDuration, firstTime)
-                let introStart = max(0, Double(first.startMs) / 1000 >= 5 ? firstTime - 5 : 0)
+                let introStart = max(0, Double(first.startMs) / 1000 / transport.rate >= 5 ? firstTime - 5 : 0)
                 showRows(0, from: introStart, to: until, intro: true)
-                if first.startMs >= 5000 {
+                if Double(first.startMs) / 1000 / transport.rate >= 5 {
                     for n in 1...5 {
                         let from = max(0, firstTime - Double(n)), to = min(clipDuration, firstTime - Double(n - 1))
                         visible(textLayer(String(n), frame: CGRect(x: margin, y: h * 0.34, width: w - margin * 2, height: w * 0.09), fontSize: w * 0.066, color: accent), from: from, to: to)
@@ -448,8 +476,8 @@ struct CameraPreview: UIViewRepresentable {
                 }
             }
             for i in valid.indices {
-                let begin = max(0, NativeRecordingTimeline.lyricTime(startMs: valid[i].startMs, start: sourceStart, delay: shift))
-                let end = i + 1 < valid.count ? min(clipDuration, NativeRecordingTimeline.lyricTime(startMs: valid[i+1].startMs, start: sourceStart, delay: shift)) : clipDuration
+                let begin = max(0, transport.lyricTime(startMs: valid[i].startMs, start: sourceStart, delay: shift))
+                let end = i + 1 < valid.count ? min(clipDuration, transport.lyricTime(startMs: valid[i+1].startMs, start: sourceStart, delay: shift)) : clipDuration
                 showRows(i, from: begin, to: end)
             }
             videoComposition.animationTool = AVVideoCompositionCoreAnimationTool(postProcessingAsVideoLayer: videoLayer, in: parent); exporter.videoComposition = videoComposition
@@ -473,7 +501,42 @@ struct CameraPreview: UIViewRepresentable {
     }
     // AVAudioFile performs bounded sequential Float32 PCM reads and writes.
     // No whole-song allocation, acoustic feedback path, network or live monitor.
-    nonisolated private static func processVoice(input: URL, output: URL, effects: NativeVoiceEffects, smart: NativeSmartAudio, backing: URL?, expectedDuration: Double) throws {
+    nonisolated private static func renderTransport(input: URL, output: URL, start: Double, duration: Double, transport: NativeTakeTransport) throws {
+        let source = try AVAudioFile(forReading: input, commonFormat: .pcmFormatFloat32, interleaved: false)
+        let format = source.processingFormat, rate = format.sampleRate, channels = Int(format.channelCount)
+        guard start.isFinite, start >= 0, duration.isFinite, duration > 0, duration <= 900,
+              (8_000...96_000).contains(rate), (1...2).contains(channels) else { throw AppError.incompatibleAudio }
+        let first = Int64((start * rate).rounded()), outputFrames = Int64((duration * rate).rounded())
+        guard first >= 0, first < source.length, NativeVoiceProcessor.allowedFrames(outputFrames, channels: channels, sampleRate: rate) else { throw AppError.incompatibleAudio }
+        let available = source.length - first
+        let needed = min(available, Int64(ceil(Double(outputFrames) * transport.rate)))
+        guard needed > 0, needed <= Int64(UInt32.max) else { throw AppError.incompatibleAudio }
+        let engine = AVAudioEngine(), node = AVAudioPlayerNode(), effect = AVAudioUnitTimePitch()
+        engine.attach(node); engine.attach(effect)
+        engine.connect(node, to: effect, format: format)
+        engine.connect(effect, to: engine.mainMixerNode, format: format)
+        effect.pitch = Float(transport.pitch * 100); effect.rate = Float(transport.rate)
+        try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 4096)
+        defer { node.stop(); engine.stop(); engine.disableManualRenderingMode() }
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: engine.manualRenderingFormat, frameCapacity: 4096),
+              let diskFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: format.channelCount, interleaved: true) else { throw AppError.incompatibleAudio }
+        let destination = try AVAudioFile(forWriting: output, settings: diskFormat.settings, commonFormat: .pcmFormatFloat32, interleaved: false)
+        node.scheduleSegment(source, startingFrame: first, frameCount: AVAudioFrameCount(needed), at: nil)
+        try engine.start(); node.play()
+        var stalls = 0
+        while destination.framePosition < outputFrames {
+            try Task.checkCancellation()
+            let requested = AVAudioFrameCount(min(4096, outputFrames - destination.framePosition))
+            let status = try engine.renderOffline(requested, to: buffer)
+            if status == .success && buffer.frameLength > 0 && buffer.frameLength <= requested {
+                try destination.write(from: buffer); stalls = 0
+            } else if status == .cannotDoInCurrentContext || status == .insufficientDataFromInputNode {
+                stalls += 1; guard stalls <= 32 else { throw AppError.incompatibleAudio }
+            } else { throw AppError.incompatibleAudio }
+        }
+        guard destination.framePosition == outputFrames else { throw AppError.incompatibleAudio }
+    }
+    nonisolated private static func processVoice(input: URL, output: URL, effects: NativeVoiceEffects, smart: NativeSmartAudio, backing: URL?, reduceBleed: Bool, expectedDuration: Double) throws {
         let source = try AVAudioFile(forReading: input, commonFormat: .pcmFormatFloat32, interleaved: false)
         let format = source.processingFormat, rate = format.sampleRate, channels = Int(format.channelCount)
         let frames = source.length
@@ -490,20 +553,16 @@ struct CameraPreview: UIViewRepresentable {
             guard backingBuffer != nil, NativeVoiceProcessor.allowedFrames(backingReader.length, channels: Int(backingReader.processingFormat.channelCount), sampleRate: backingReader.processingFormat.sampleRate) else { throw AppError.incompatibleAudio }
         }
         var rider = NativeVocalRider()
+        var bleed = NativeBleedReduction()
         var remaining = frames
         while remaining > 0 {
             try Task.checkCancellation()
-            let count = AVAudioFrameCount(min(remaining, smart.vocal ? Int64((rate * 0.05).rounded()) : 4096))
+            let count = AVAudioFrameCount(min(remaining, (smart.vocal || reduceBleed) ? Int64((rate * 0.05).rounded()) : 4096))
             try source.read(into: buffer, frameCount: count)
             guard buffer.frameLength > 0, buffer.frameLength <= count, let samples = buffer.floatChannelData else { throw AppError.incompatibleAudio }
             let n = Int(buffer.frameLength)
             var gain: (from: Float, to: Float) = (1, 1)
-            if smart.vocal {
-                var power = 0.0, peak = 0.0
-                for c in 0..<channels { for i in 0..<n {
-                    let x = Double(samples[c][i]); guard x.isFinite else { throw AppError.incompatibleAudio }
-                    power += x * x; peak = max(peak, abs(x))
-                } }
+            if smart.vocal || reduceBleed {
                 var backingDb: Double?
                 if let reader = backingReader, let scratch = backingBuffer {
                     let backingRate = reader.processingFormat.sampleRate
@@ -519,9 +578,31 @@ struct CameraPreview: UIViewRepresentable {
                             let x = Double(planes[c][i]); guard x.isFinite else { throw AppError.incompatibleAudio }; sum += x * x
                         } }
                         backingDb = NativeSmartAudio.db(sqrt(sum / Double(Int(count) * channels)))
+                        // Use the reconstructed stereo downmix only when frame clocks match.
+                        // Otherwise bypass subtraction instead of guessing at alignment.
+                        if reduceBleed, abs(backingRate - rate) < 0.01, Int(count) == n {
+                            var reference = [Float](repeating: 0, count: n)
+                            var mic = [Float](repeating: 0, count: n)
+                            for i in 0..<n {
+                                for c in 0..<channels { reference[i] += planes[c][i] / Float(channels) }
+                                for c in 0..<Int(format.channelCount) { mic[i] += samples[c][i] / Float(format.channelCount) }
+                            }
+                            let amount = bleed.step(reference: reference, microphone: mic)
+                            for c in 0..<Int(format.channelCount) { for i in 0..<n {
+                                let g = amount.from + (amount.to - amount.from) * Float(i + 1) / Float(n)
+                                samples[c][i] -= g * reference[i]
+                            } }
+                        } else { bleed = NativeBleedReduction() }
                     }
                 }
-                gain = rider.step(voiceDb: NativeSmartAudio.db(sqrt(power / Double(n * channels))), peak: peak, backingDb: backingDb, offsetDb: smart.offsetDb, seconds: Double(n) / rate)
+                if smart.vocal {
+                    var power = 0.0, peak = 0.0
+                    for c in 0..<channels { for i in 0..<n {
+                        let x = Double(samples[c][i]); guard x.isFinite else { throw AppError.incompatibleAudio }
+                        power += x * x; peak = max(peak, abs(x))
+                    } }
+                    gain = rider.step(voiceDb: NativeSmartAudio.db(sqrt(power / Double(n * channels))), peak: peak, backingDb: backingDb, offsetDb: smart.offsetDb, seconds: Double(n) / rate)
+                }
             }
             for channel in 0..<channels {
                 for i in 0..<n {
@@ -803,6 +884,8 @@ struct RecordingView: View {
                     }.amCard()
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Эффекты голоса").font(.headline)
+                        Toggle("Удаление музыки из микрофона", isOn: Binding(get: { recorder.reduceBleed }, set: { recorder.updateBleed($0) }))
+                        Text("Экспериментальная обработка при экспорте: уменьшает только уверенно совпадающий сигнал. Может оставить часть фонограммы.").font(.caption).foregroundStyle(AMPalette.muted)
                         Toggle("Smart Vocal", isOn: Binding(get: { recorder.smart.vocal }, set: { recorder.updateSmart(vocal: $0) }))
                         if recorder.smart.vocal {
                             Text("Баланс голоса: \(recorder.smart.offsetDb) дБ")

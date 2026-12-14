@@ -402,7 +402,7 @@ enum AppError: LocalizedError {
         case .incompatibleAudio: return "Длительности или форматы дорожек не совпадают."
         case .permission: return "Разрешите доступ к камере и микрофону в настройках iPhone."
         case .noPair: return "Для этой песни нет готовых дорожек."
-        case .unsupportedRecording: return "Для записи установите исходную тональность и темп 1×."
+        case .unsupportedRecording: return "Запись недоступна для текущего источника или настроек воспроизведения."
         }
     }
 }
@@ -1369,5 +1369,64 @@ struct NativeMasterMeter {
         guard !gated.isEmpty else { return .init(lufs: nil, gainDb: 0) }
         let lufs = loudness(mean(gated))
         return .init(lufs: lufs, gainDb: min(12, Double(min(-8, max(-24, target))) - lufs, -2 - NativeSmartAudio.db(peak)))
+    }
+}
+
+// The take's immutable source-clock transform. Video and microphone use wall time;
+// only the backing and synchronized lyrics use the selected playback rate.
+struct NativeTakeTransport: Equatable, Sendable {
+    let pitch: Double
+    let rate: Double
+    init?(pitch: Double, rate: Double) {
+        guard pitch.isFinite, rate.isFinite, (-6...6).contains(pitch), (0.5...2).contains(rate) else { return nil }
+        self.pitch = pitch; self.rate = rate
+    }
+    var modified: Bool { pitch != 0 || rate != 1 }
+    func wallDuration(sourceDuration: Double, start: Double) -> Double {
+        guard sourceDuration.isFinite, start.isFinite, start >= 0 else { return 0 }
+        return max(0, sourceDuration - start) / rate
+    }
+    struct Part: Equatable {
+        let sourceOffset: Double
+        let destinationOffset: Double
+        let duration: Double
+    }
+    func part(sourceDuration: Double, videoDuration: Double, start: Double, delay: Double) -> Part? {
+        guard [sourceDuration, videoDuration, start, delay].allSatisfy(\.isFinite), start >= 0, videoDuration > 0 else { return nil }
+        let offset = start + max(0, -delay) * rate
+        let at = max(0, delay)
+        let length = min(wallDuration(sourceDuration: sourceDuration, start: offset), videoDuration - at)
+        guard length > 0 else { return nil }
+        return .init(sourceOffset: offset, destinationOffset: at, duration: length)
+    }
+    func lyricTime(startMs: Int, start: Double, delay: Double) -> Double {
+        (Double(startMs) / 1000 - start) / rate + delay
+    }
+}
+
+// Conservative offline reference subtraction on already time-aligned blocks.
+// No gain is learned in weak correlation, silence or clipped microphone input.
+struct NativeBleedReduction {
+    private(set) var qualified = 0
+    private(set) var gain: Float = 0
+    mutating func step(reference: [Float], microphone: [Float]) -> (from: Float, to: Float) {
+        guard reference.count == microphone.count, reference.count >= 32 else { qualified = 0; gain = 0; return (0, 0) }
+        var xx = 0.0, yy = 0.0, xy = 0.0, sx = 0.0, sy = 0.0
+        for i in reference.indices {
+            let x = Double(reference[i]), y = Double(microphone[i])
+            guard x.isFinite, y.isFinite, abs(y) < 0.944 else { qualified = 0; gain = 0; return (0, 0) }
+            xx += x*x; yy += y*y; xy += x*y; sx += x; sy += y
+        }
+        let n = Double(reference.count)
+        xx -= sx*sx/n; yy -= sy*sy/n; xy -= sx*sy/n
+        guard xx/n > 0.000001, yy/n > 0.000001 else { qualified = 0; gain = 0; return (0, 0) }
+        let correlation = abs(xy)/sqrt(xx*yy)
+        guard correlation >= 0.94 else { qualified = 0; gain = 0; return (0, 0) }
+        qualified = min(3, qualified + 1)
+        guard qualified == 3 else { return (0, 0) }
+        let old = gain
+        let wanted = Float(max(-1.5, min(1.5, xy/xx))) * 0.7
+        gain = old + 0.25 * (wanted - old)
+        return (old, gain)
     }
 }
