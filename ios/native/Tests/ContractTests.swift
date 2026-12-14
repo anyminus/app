@@ -592,3 +592,57 @@ extension ContractTests {
         XCTAssertNil(patch.values["anyminus:real-history"])
     }
 }
+
+extension ContractTests {
+    private func extendedProfile(revision: Int = 1, version: Int? = 1, values: [String: String], exists: Bool = true, conflict: Bool = false) throws -> CloudLibrarySnapshot {
+        var object: [String: Any] = ["exists": exists, "accountId": "12345678-1234-4234-8234-123456789abc", "revision": revision, "values": values, "created": false, "conflict": conflict]
+        if let version { object["nativeProfileWriteVersion"] = version }
+        return try JSONDecoder().decode(CloudLibrarySnapshot.self, from: JSONSerialization.data(withJSONObject: object))
+    }
+    func testNativeHistoryWriteRequiresAdvertisedRevisionedCapability() throws {
+        let history = #"["42",{"trackId":"7","startedAt":"2026-12-14T19:33:00.123Z"}]"#
+        let values = [CloudLibraryMutation.historyKey: history]
+        let track = Track(providerTrackId: "42", title: "Song", artist: "Artist", pairOperationId: "12345678-1234-4234-8234-123456789abc")
+        let event = try CloudPerformance(NativePerformance(track: track, startedAt: Date(timeIntervalSince1970: 1_798_000_000.123)))
+        for version in [nil, 2] as [Int?] {
+            let base = try extendedProfile(version: version, values: values)
+            var draft = CloudLibraryDraft(base); try draft.appendPerformances([event])
+            XCTAssertThrowsError(try CloudLibraryMutation(base: base, draft: draft))
+        }
+        let base = try extendedProfile(values: values)
+        var draft = CloudLibraryDraft(base); try draft.appendPerformances([event, event])
+        let mutation = try CloudLibraryMutation(base: base, draft: draft)
+        XCTAssertEqual(mutation.action, "patch"); XCTAssertEqual(mutation.revision, 1)
+        XCTAssertEqual(Set(mutation.values.keys), [CloudLibraryMutation.historyKey])
+        let wire = try XCTUnwrap(mutation.values[CloudLibraryMutation.historyKey])
+        XCTAssertEqual(CloudPerformance.read(wire)?.map(\.trackId), ["42", "42", "42", "7"])
+        let array = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(wire.utf8)) as? [Any]); XCTAssertEqual(array[2] as? String, "42")
+        XCTAssertTrue(try mutation.accepted(extendedProfile(revision: 2, values: mutation.values), base: base))
+        XCTAssertFalse(try mutation.accepted(extendedProfile(revision: 2, values: values, conflict: true), base: base))
+        XCTAssertThrowsError(try mutation.accepted(extendedProfile(revision: 2, version: nil, values: mutation.values), base: base))
+        XCTAssertThrowsError(try mutation.accepted(extendedProfile(revision: 2, values: values), base: base))
+        let missing = try extendedProfile(revision: 0, values: [:], exists: false)
+        var boot = CloudLibraryDraft(missing); try boot.appendPerformances([event]); XCTAssertThrowsError(try CloudLibraryMutation(base: missing, draft: boot))
+    }
+    func testNativeAppearanceReadsAndWritesOnlyExplicitChangedFields() throws {
+        let values = [CloudAppearance.themeKey: #""dark""#, CloudAppearance.fontKey: "32", CloudAppearance.scrollKey: "true"]
+        let base = try extendedProfile(values: values)
+        XCTAssertEqual(base.appearance, CloudAppearance(theme: "dark", font: 32, autoScroll: true))
+        var draft = CloudLibraryDraft(base)
+        draft.appearance?.theme = "light"; draft.appearance?.autoScroll = false
+        let patch = try CloudLibraryMutation(base: base, draft: draft)
+        XCTAssertEqual(patch.values, [CloudAppearance.themeKey: #""light""#, CloudAppearance.scrollKey: "false"])
+        var result = values; result.merge(patch.values) { _, value in value }
+        XCTAssertTrue(try patch.accepted(extendedProfile(revision: 2, values: result), base: base))
+        XCTAssertThrowsError(try patch.accepted(extendedProfile(revision: 2, values: values), base: base))
+        draft.appearance?.font = 99; XCTAssertThrowsError(try CloudLibraryMutation(base: base, draft: draft))
+        draft = CloudLibraryDraft(base); draft.appearance?.theme = nil; XCTAssertThrowsError(try CloudLibraryMutation(base: base, draft: draft))
+        let old = try extendedProfile(version: nil, values: values)
+        XCTAssertEqual(old.appearance?.font, 32); XCTAssertFalse(old.supportsExtendedWrites)
+        var oldDraft = CloudLibraryDraft(old); oldDraft.appearance?.theme = "light"; XCTAssertThrowsError(try CloudLibraryMutation(base: old, draft: oldDraft))
+        let bad = try extendedProfile(values: [CloudAppearance.fontKey: "999"])
+        XCTAssertNil(bad.appearance); XCTAssertEqual(bad.history, [])
+        var libraryOnly = CloudLibraryDraft(bad); libraryOnly.toggleFavorite("42")
+        XCTAssertEqual(try CloudLibraryMutation(base: bad, draft: libraryOnly).values.keys.sorted(), [CloudLibraryMutation.favoritesKey])
+    }
+}

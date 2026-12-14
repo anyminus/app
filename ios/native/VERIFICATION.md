@@ -1,3 +1,7 @@
+# Internal profile extension checks — 2026-12-14
+
+Swift 6.2.1 Linux: seven-file frontend parse, exact model/test XCTest 48/48 zero failures, project/Info/privacy plist lint, bash syntax pass. No Apple SDK compile, actual account writes, UI or physical acceptance. Core candidate [d4f7a195](https://github.com/anyminus/core/commit/d4f7a195de76386aa6af1a445a3eb9944028f8b3) requires [CI 49363389718](https://github.com/anyminus/core/actions/runs/49363389718) and production acceptance; native extended writes are capability-gated. No intermediate distribution. [Implementation and gaps](../../docs/ios-native.md#internal-history-writes-and-appearance-exchange--2026-12-14-not-distributed).
+
 # Internal recovery and account history checks — 2026-12-14
 
 Swift 6.2.1 Linux: final seven-file frontend parse, exact model/test XCTest 46/46 zero failures, project/Info/privacy plist lint, bash syntax pass. No Apple SDK compile, actual file protection/restart, live account calls, device or visual acceptance. No intermediate distribution. [Implementation and gaps](../../docs/ios-native.md#internal-order-restoration-and-account-history--2026-12-14-not-distributed).

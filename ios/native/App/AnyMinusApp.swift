@@ -298,10 +298,12 @@ private enum NativeDeviceKeychain {
 @MainActor final class NativeCloudLibrary: ObservableObject {
     @Published private(set) var state = NativeCloudState()
     @Published var failure: String?
+    @Published private(set) var historyMessage: String?
+    private var pendingHistory: [CloudPerformance] = []
     var busy: Bool { state.operation != nil }
     func bind(_ session: NativeSession) {
         let next = session.bearer == nil ? nil : session.version
-        if state.scope != next { state.bind(next); failure = nil }
+        if state.scope != next { state.bind(next); failure = nil; pendingHistory = []; historyMessage = nil }
     }
     func snapshot(_ session: NativeSession) -> CloudLibrarySnapshot? {
         guard session.bearer != nil, state.scope == session.version else { return nil }; return state.snapshot
@@ -358,6 +360,32 @@ private enum NativeDeviceKeychain {
                 failure = "Не удалось подтвердить сохранение. Обновите медиатеку перед повтором. " + error.localizedDescription
             }
             throw error
+        }
+    }
+    // Only new occurrences observed while this verified account is active.
+    // Never import device history or replay a rejected/ambiguous batch.
+    func queuePerformance(_ event: NativePerformance, session: NativeSession) {
+        bind(session)
+        guard session.bearer != nil else { return }
+        guard let current = snapshot(session), current.supportsExtendedWrites, current.history != nil,
+              pendingHistory.count < 50, let entry = try? CloudPerformance(event) else {
+            historyMessage = "Облачная запись нового исполнения недоступна. Проверьте историю на устройстве."; return
+        }
+        pendingHistory.append(entry); historyMessage = "История ожидает синхронизации."
+    }
+    func flushHistory(api: API, session: NativeSession, expectedScope: UUID) async {
+        guard session.version == expectedScope, session.bearer != nil, UIApplication.shared.applicationState == .active,
+              state.scope == expectedScope, !pendingHistory.isEmpty, !busy,
+              let base = snapshot(session), base.supportsExtendedWrites, base.history != nil else { return }
+        let batch = pendingHistory; pendingHistory = []
+        do {
+            var draft = CloudLibraryDraft(base); try draft.appendPerformances(batch)
+            let accepted = try await save(draft, base: base, api: api, session: session)
+            guard session.version == expectedScope, state.scope == expectedScope else { return }
+            historyMessage = accepted ? (pendingHistory.isEmpty ? nil : "История ожидает синхронизации.") : "История изменилась на другом устройстве. Проверьте эти исполнения в истории на устройстве."
+        } catch {
+            guard session.version == expectedScope, state.scope == expectedScope else { return }
+            historyMessage = "Облачное сохранение истории не подтверждено. Проверьте историю на устройстве; повторной отправки нет."
         }
     }
     func change(api: API, session: NativeSession, expectedScope: UUID, edit: (inout CloudLibraryDraft) -> Void) async -> Bool {
@@ -423,7 +451,10 @@ struct RootView: View {
         .task(id: "cloud-\(session.version)-\(phase)") {
             guard phase == .active, session.bearer != nil else { return }
             while !Task.isCancelled {
+                let scope = session.version
                 await cloud.reload(api: api, session: session)
+                guard !Task.isCancelled, session.version == scope else { return }
+                await cloud.flushHistory(api: api, session: session, expectedScope: scope)
                 do { try await Task.sleep(nanoseconds: 60_000_000_000) } catch { return }
             }
         }
@@ -434,7 +465,14 @@ struct RootView: View {
                 do { try await Task.sleep(nanoseconds: 10_000_000_000) } catch { return }
             }
         }
-        .onChange(of: player.performanceEvent) { _, event in if let event { library.record(event) } }
+        .onChange(of: player.performanceEvent) { _, event in
+            if let event {
+                library.record(event)
+                cloud.queuePerformance(event, session: session)
+                let scope = session.version
+                Task { await cloud.flushHistory(api: api, session: session, expectedScope: scope) }
+            }
+        }
         .fullScreenCover(isPresented: $showPlayer, onDismiss: { if !player.isOriginal { player.close() } }) {
             PlayerScreen(api: api, openArtist: { name in
                 showPlayer = false; push(.artist(name))
@@ -1109,7 +1147,7 @@ struct ProfileScreen: View {
                 HStack {
                     Text("Профиль").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
                     Spacer(minLength: 0)
-                    NavigationLink { AMAppearanceSettings() } label: { Image(systemName: "gearshape").font(.system(size: 22)).frame(width: 44, height: 44) }.buttonStyle(.plain).accessibilityLabel("Настройки")
+                    NavigationLink { AMAppearanceSettings(api: api) } label: { Image(systemName: "gearshape").font(.system(size: 22)).frame(width: 44, height: 44) }.buttonStyle(.plain).accessibilityLabel("Настройки")
                     if account != nil { AMIconButton(symbol: "rectangle.portrait.and.arrow.right", title: "Выйти из аккаунта") { logoutConfirm = true } }
                 }
                 VStack(alignment: .leading, spacing: 12) {
@@ -1129,7 +1167,8 @@ struct ProfileScreen: View {
                         }
                     }
                     if account != nil {
-                        Text("Избранное и плейлисты синхронизируются. Облачная история доступна для чтения; новые исполнения пока сохраняются локально.").font(.caption).foregroundStyle(AMPalette.muted)
+                        Text(cloud.snapshot(session)?.supportsExtendedWrites == true ? "Новые исполнения синхронизируются при подтверждённом аккаунте и доступной облачной медиатеке." : "Облачная история доступна для чтения; новые исполнения сохраняются локально.").font(.caption).foregroundStyle(AMPalette.muted)
+                        if let message = cloud.historyMessage { Text(message).font(.caption).foregroundStyle(AMPalette.muted) }
                         NavigationLink { AMPerformanceHistory(api: api, open: open) } label: { Label("История на этом устройстве", systemImage: "clock.arrow.circlepath").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary))
                         if let failure = orders.persistenceError { Text(failure).font(.caption).foregroundStyle(AMPalette.muted) }
                         NavigationLink { CloudLibraryScreen(api: api, open: open, sessionVersion: session.version) } label: { Label("Облачная медиатека", systemImage: "icloud").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary))
@@ -1227,7 +1266,7 @@ struct AMPerformanceHistory: View {
 
 struct AMPrivacyNotice: View {
     var body: some View {
-        ScrollView { Text("Клиент использует запросы к AnyMinus и Telegram для подтверждения аккаунта. Access token хранится только в памяти приложения. При явном выборе сохранения входа ключ и ограниченная сессия хранятся в Keychain этого устройства. Локальный выход удаляет эти данные; это не удаление аккаунта и не отзыв токенов на других устройствах. Облачные избранное и плейлисты загружаются в активной сессии и изменяются только по вашему действию. Гостевые данные не объединяются автоматически. Локальная медиатека и история воспроизведения хранятся на устройстве; запись и экспорт осуществляются по вашему выбору. Для восстановления заказов на этом устройстве сохраняются идентификатор подтверждённого аккаунта, публичные названия песен и даты запросов; статус готовности проверяется заново после входа. Архив остаётся на устройстве после выхода и доступен только при повторном подтверждении того же аккаунта. Архив заказов, локальную медиатеку и историю можно удалить в локальных инструментах. Это описание клиента, не утверждённая политика сервиса.").frame(maxWidth: .infinity, alignment: .leading).padding(16) }.amScreen().navigationTitle("Конфиденциальность").toolbar(.visible, for: .navigationBar)
+        ScrollView { Text("Клиент использует запросы к AnyMinus и Telegram для подтверждения аккаунта. Access token хранится только в памяти приложения. При явном выборе сохранения входа ключ и ограниченная сессия хранятся в Keychain этого устройства. Локальный выход удаляет эти данные; это не удаление аккаунта и не отзыв токенов на других устройствах. Облачные избранное и плейлисты загружаются в активной сессии и изменяются только по вашему действию. Гостевые данные не объединяются автоматически. Новые исполнения при подтверждённом аккаунте могут сохраняться в облачной истории, если сервер поддерживает запись; прежняя локальная история не отправляется. Оформление можно явно загрузить из аккаунта или сохранить в нём. Локальная медиатека и история воспроизведения хранятся на устройстве; запись и экспорт осуществляются по вашему выбору. Для восстановления заказов на этом устройстве сохраняются идентификатор подтверждённого аккаунта, публичные названия песен и даты запросов; статус готовности проверяется заново после входа. Архив остаётся на устройстве после выхода и доступен только при повторном подтверждении того же аккаунта. Архив заказов, локальную медиатеку и историю можно удалить в локальных инструментах. Это описание клиента, не утверждённая политика сервиса.").frame(maxWidth: .infinity, alignment: .leading).padding(16) }.amScreen().navigationTitle("Конфиденциальность").toolbar(.visible, for: .navigationBar)
     }
 }
 
@@ -1270,6 +1309,10 @@ struct AMNativeTools: View {
 }
 
 struct AMAppearanceSettings: View {
+    let api: API
+    @EnvironmentObject private var session: NativeSession
+    @EnvironmentObject private var cloud: NativeCloudLibrary
+    @State private var syncMessage: String?
     @AppStorage("anyminus.native.theme") private var theme = "dark"
     @AppStorage("anyminus.native.lyricSize") private var lyricSize = 32.0
     @AppStorage("anyminus.native.autoScroll") private var autoScroll = true
@@ -1292,9 +1335,42 @@ struct AMAppearanceSettings: View {
                     Divider()
                     Toggle("Автопрокрутка", isOn: $autoScroll)
                 }.amCard()
+                if session.bearer != nil {
+                    Text("Облачные настройки").font(.headline).accessibilityAddTraits(.isHeader)
+                    VStack(alignment: .leading, spacing: 10) {
+                        if let base = cloud.snapshot(session), base.exists, let appearance = base.appearance {
+                            Text("Загрузите оформление аккаунта на это устройство или явно сохраните текущие настройки в аккаунт.").font(.footnote).foregroundStyle(AMPalette.muted)
+                            Button("Применить из аккаунта") {
+                                guard cloud.snapshot(session) == base else { syncMessage = "Обновите настройки аккаунта."; return }
+                                if let value = appearance.theme { theme = value }
+                                if let value = appearance.font { lyricSize = value }
+                                if let value = appearance.autoScroll { autoScroll = value }
+                                if let value = appearance.brightBackground { coverBackground = value }
+                                syncMessage = "Настройки аккаунта применены на этом устройстве."
+                            }.buttonStyle(AMActionStyle(kind: .secondary)).disabled(!appearance.hasValues || cloud.busy)
+                            Button("Сохранить в аккаунт") {
+                                let local = CloudAppearance(theme: theme, font: lyricSize, autoScroll: autoScroll, brightBackground: coverBackground)
+                                let scope = session.version
+                                var draft = CloudLibraryDraft(base); draft.appearance = local
+                                Task { @MainActor in
+                                    guard session.version == scope else { return }
+                                    do {
+                                        let accepted = try await cloud.save(draft, base: base, api: api, session: session)
+                                        if session.version == scope { syncMessage = accepted ? "Настройки сохранены в аккаунте." : "Настройки изменились. Обновите и повторите действие." }
+                                    } catch { if session.version == scope { syncMessage = "Сохранение не подтверждено. Обновите настройки перед повтором." } }
+                                }
+                            }.buttonStyle(AMActionStyle()).disabled(!base.supportsExtendedWrites || cloud.busy)
+                            if !base.supportsExtendedWrites { Text("Сервер пока разрешает только чтение этих настроек.").font(.caption).foregroundStyle(AMPalette.muted) }
+                        } else { Text("Нет подтверждённых облачных настроек.").font(.footnote).foregroundStyle(AMPalette.muted) }
+                        Button("Обновить из облака") { Task { await cloud.reload(api: api, session: session) } }.buttonStyle(AMActionStyle(kind: .secondary)).disabled(cloud.busy)
+                        if let syncMessage { Text(syncMessage).font(.caption).foregroundStyle(AMPalette.muted) }
+                        if let failure = cloud.failure { Text(failure).font(.caption).foregroundStyle(AMPalette.muted) }
+                    }.amCard()
+                }
             }.padding(16).frame(maxWidth: 540).frame(maxWidth: .infinity)
         }.amScreen().navigationTitle("Настройки").navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
             .onAppear { if !lyricSize.isFinite { lyricSize = 32 }; lyricSize = min(40, max(24, lyricSize)) }
+            .onChange(of: session.version) { _, _ in syncMessage = nil }
     }
 }
 

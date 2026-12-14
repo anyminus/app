@@ -444,16 +444,33 @@ struct CloudPlaylist: Codable, Equatable, Identifiable {
         trackIds.count <= 20_000 && trackIds.allSatisfy(Contract.validID)
     }
 }
-// Read-only account performance history, including legacy track-ID entries.
-// This is not a native write field until the backend contract authorizes it.
-struct CloudPerformance: Decodable, Equatable {
+// Account performance history preserves legacy track-ID entries and repeated occurrences.
+struct CloudPerformance: Codable, Equatable {
     let trackId: String
     let startedAt: Date?
+    private let legacy: Bool
     private enum CodingKeys: String, CodingKey { case trackId, startedAt }
+    private static func formatter() -> ISO8601DateFormatter {
+        let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f
+    }
+    init(_ event: NativePerformance) throws {
+        guard event.track.valid, event.track.pair != nil, event.startedAt.timeIntervalSince1970.isFinite else { throw AppError.invalidResponse }
+        let f = Self.formatter(), raw = f.string(from: event.startedAt)
+        guard raw.utf8.count == 24, let date = f.date(from: raw) else { throw AppError.invalidResponse }
+        trackId = event.track.id; startedAt = date; legacy = false
+    }
+    func encode(to encoder: Encoder) throws {
+        if legacy { var c = encoder.singleValueContainer(); try c.encode(trackId); return }
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(trackId, forKey: .trackId)
+        if let startedAt { try c.encode(Self.formatter().string(from: startedAt), forKey: .startedAt) }
+        else { try c.encodeNil(forKey: .startedAt) }
+    }
     init(from decoder: Decoder) throws {
         if let legacy = try? decoder.singleValueContainer().decode(String.self) {
-            trackId = legacy; startedAt = nil
+            trackId = legacy; startedAt = nil; self.legacy = true
         } else {
+            legacy = false
             let c = try decoder.container(keyedBy: CodingKeys.self)
             trackId = try c.decode(String.self, forKey: .trackId)
             guard c.contains(.startedAt) else { throw AppError.invalidResponse }
@@ -472,6 +489,32 @@ struct CloudPerformance: Decodable, Equatable {
         return values
     }
 }
+struct CloudAppearance: Equatable {
+    var theme: String? = nil
+    var font: Double? = nil
+    var autoScroll: Bool? = nil
+    var brightBackground: Bool? = nil
+    static let themeKey = "anyminus:theme"
+    static let fontKey = "anyminus:font"
+    static let scrollKey = "anyminus:autoscroll"
+    static let backgroundKey = "anyminus:bright-player-background"
+    var valid: Bool {
+        (theme.map { ["dark", "light"].contains($0) } ?? true) &&
+        (font.map { $0.isFinite && (24...40).contains($0) } ?? true)
+    }
+    var hasValues: Bool { theme != nil || font != nil || autoScroll != nil || brightBackground != nil }
+    static func read(_ values: [String: String]) -> Self? {
+        func decode<T: Decodable>(_ key: String, _ type: T.Type) throws -> T? {
+            guard let raw = values[key] else { return nil }
+            guard raw.utf8.count <= 64 else { throw AppError.invalidResponse }
+            return try JSONDecoder().decode(type, from: Data(raw.utf8))
+        }
+        do {
+            let value = try Self(theme: decode(themeKey, String.self), font: decode(fontKey, Double.self), autoScroll: decode(scrollKey, Bool.self), brightBackground: decode(backgroundKey, Bool.self))
+            return value.valid ? value : nil
+        } catch { return nil }
+    }
+}
 struct CloudLibrarySnapshot: Decodable, Equatable {
     let exists: Bool
     let accountId: String
@@ -480,9 +523,12 @@ struct CloudLibrarySnapshot: Decodable, Equatable {
     let playlists: [CloudPlaylist]
     let favoritePlaylists: [String]
     let history: [CloudPerformance]?
+    let appearance: CloudAppearance?
+    let nativeProfileWriteVersion: Int?
+    var supportsExtendedWrites: Bool { exists && nativeProfileWriteVersion == 1 }
     let created: Bool
     let conflict: Bool
-    private enum CodingKeys: String, CodingKey { case exists, accountId, revision, values, created, conflict }
+    private enum CodingKeys: String, CodingKey { case exists, accountId, revision, values, created, conflict, nativeProfileWriteVersion }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         exists = try c.decode(Bool.self, forKey: .exists)
@@ -498,7 +544,9 @@ struct CloudLibrarySnapshot: Decodable, Equatable {
             guard raw.utf16.count <= 700_000 else { throw AppError.invalidResponse }
             return try JSONDecoder().decode(type, from: Data(raw.utf8))
         }
+        nativeProfileWriteVersion = try? c.decode(Int.self, forKey: .nativeProfileWriteVersion)
         history = CloudPerformance.read(values["anyminus:real-history"])
+        appearance = CloudAppearance.read(values)
         favorites = try decode("anyminus:real-favorites", as: [String].self, fallback: [])
         playlists = try decode("anyminus:real-playlists", as: [CloudPlaylist].self, fallback: [])
         favoritePlaylists = try decode("anyminus:real-favorite-playlists", as: [String].self, fallback: [])
@@ -563,8 +611,15 @@ struct CloudLibraryDraft: Equatable {
     var favorites: [String]
     var playlists: [CloudPlaylist]
     var favoritePlaylists: [String]
+    var history: [CloudPerformance]? = nil
+    var appearance: CloudAppearance? = nil
     init(_ snapshot: CloudLibrarySnapshot) {
         favorites = snapshot.favorites; playlists = snapshot.playlists; favoritePlaylists = snapshot.favoritePlaylists
+        history = snapshot.history; appearance = snapshot.appearance
+    }
+    mutating func appendPerformances(_ events: [CloudPerformance]) throws {
+        guard let old = history, !events.isEmpty, events.count <= 50, old.count + events.count <= 20_000 else { throw AppError.tooLarge }
+        history = Array(events.reversed()) + old
     }
     init(guest: LibraryData) throws {
         favorites = guest.favorites.map(\.id)
@@ -609,6 +664,7 @@ struct CloudLibraryMutation: Encodable, Equatable {
     static let favoritesKey = "anyminus:real-favorites"
     static let playlistsKey = "anyminus:real-playlists"
     static let favoritePlaylistsKey = "anyminus:real-favorite-playlists"
+    static let historyKey = "anyminus:real-history"
     init(base: CloudLibrarySnapshot, draft: CloudLibraryDraft) throws {
         guard draft.valid, !base.conflict, !base.created else { throw AppError.invalidResponse }
         action = base.exists ? "patch" : "bootstrap"; revision = base.exists ? base.revision : nil
@@ -621,6 +677,19 @@ struct CloudLibraryMutation: Encodable, Equatable {
         if !base.exists || draft.favorites != base.favorites { patch[Self.favoritesKey] = try wire(draft.favorites) }
         if !base.exists || draft.playlists != base.playlists { patch[Self.playlistsKey] = try wire(draft.playlists) }
         if !base.exists || draft.favoritePlaylists != base.favoritePlaylists { patch[Self.favoritePlaylistsKey] = try wire(draft.favoritePlaylists) }
+        if base.exists {
+            if draft.history != base.history {
+                guard base.supportsExtendedWrites, let history = draft.history, base.history != nil, history.count <= 20_000 else { throw AppError.invalidResponse }
+                patch[Self.historyKey] = try wire(history)
+            }
+            if draft.appearance != base.appearance {
+                guard base.supportsExtendedWrites, let appearance = draft.appearance, let old = base.appearance, appearance.valid else { throw AppError.invalidResponse }
+                if appearance.theme != old.theme { guard let value = appearance.theme else { throw AppError.invalidResponse }; patch[CloudAppearance.themeKey] = try wire(value) }
+                if appearance.font != old.font { guard let value = appearance.font else { throw AppError.invalidResponse }; patch[CloudAppearance.fontKey] = try wire(value) }
+                if appearance.autoScroll != old.autoScroll { guard let value = appearance.autoScroll else { throw AppError.invalidResponse }; patch[CloudAppearance.scrollKey] = try wire(value) }
+                if appearance.brightBackground != old.brightBackground { guard let value = appearance.brightBackground else { throw AppError.invalidResponse }; patch[CloudAppearance.backgroundKey] = try wire(value) }
+            }
+        } else if draft.history?.isEmpty == false || draft.appearance?.hasValues == true { throw AppError.invalidResponse }
         values = patch
         guard try JSONEncoder().encode(self).count <= 1_048_576 else { throw AppError.tooLarge }
     }
@@ -633,6 +702,17 @@ struct CloudLibraryMutation: Encodable, Equatable {
         if let text = values[Self.favoritesKey], try decoder.decode([String].self, from: Data(text.utf8)) != response.favorites { throw AppError.invalidResponse }
         if let text = values[Self.playlistsKey], try decoder.decode([CloudPlaylist].self, from: Data(text.utf8)) != response.playlists { throw AppError.invalidResponse }
         if let text = values[Self.favoritePlaylistsKey], try decoder.decode([String].self, from: Data(text.utf8)) != response.favoritePlaylists { throw AppError.invalidResponse }
+        if let text = values[Self.historyKey] {
+            guard response.supportsExtendedWrites, let expected = CloudPerformance.read(text), expected == response.history else { throw AppError.invalidResponse }
+        }
+        let appearanceKeys = [CloudAppearance.themeKey, CloudAppearance.fontKey, CloudAppearance.scrollKey, CloudAppearance.backgroundKey]
+        if appearanceKeys.contains(where: { values[$0] != nil }) {
+            guard response.supportsExtendedWrites, let expected = CloudAppearance.read(values), let actual = response.appearance else { throw AppError.invalidResponse }
+            if let value = expected.theme, actual.theme != value { throw AppError.invalidResponse }
+            if let value = expected.font, actual.font != value { throw AppError.invalidResponse }
+            if let value = expected.autoScroll, actual.autoScroll != value { throw AppError.invalidResponse }
+            if let value = expected.brightBackground, actual.brightBackground != value { throw AppError.invalidResponse }
+        }
         return true
     }
 }
