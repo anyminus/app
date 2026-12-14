@@ -174,13 +174,74 @@ private enum NativeDeviceKeychain {
     }
 }
 
+// Foreground, account-scoped status polling. No Telegram acknowledgement is
+// sent: this client cannot prove that the external bot fallback was delivered.
+@MainActor final class NativeOrders: ObservableObject {
+    @Published private(set) var book = NativeOrderBook()
+    private var offset = 0
+    func reset(_ session: NativeSession) { book.bind(session.bearer == nil ? nil : session.version); offset = 0 }
+    func entries(_ session: NativeSession) -> [NativeOrder] {
+        guard session.bearer != nil, book.scope == session.version else { return [] }; return book.entries
+    }
+    func entry(_ track: Track, session: NativeSession) -> NativeOrder? { entries(session).first { $0.id == track.id } }
+    func remove(_ order: NativeOrder, session: NativeSession) { if session.bearer != nil { book.remove(id: order.id, scope: session.version) } }
+    private func live(_ session: NativeSession, scope: UUID) -> Bool { session.version == scope && session.bearer != nil && book.scope == scope }
+    func submit(_ track: Track, api: API, session: NativeSession) async {
+        guard let bearer = session.bearer, UIApplication.shared.applicationState == .active else { return }
+        let scope = session.version; book.bind(scope)
+        guard let requestID = book.begin(track, scope: scope) else { return }
+        do {
+            let current = try await api.job(track, bearer: bearer)
+            guard live(session, scope: scope), !Task.isCancelled, UIApplication.shared.applicationState == .active else { throw CancellationError() }
+            let job: NativeJob
+            if current.state == .none || current.retryID != nil {
+                // A failed/ambiguous POST is not automatically repeated. Poll the
+                // authoritative status before the user can request another retry.
+                job = try await api.create(track, bearer: bearer, retry: current.retryID)
+            } else { job = current }
+            guard live(session, scope: scope) else { return }
+            try await accept(track, job: job, requestID: requestID, scope: scope, api: api, session: session)
+        } catch {
+            guard live(session, scope: scope) else { return }
+            if session.bearer == bearer { session.invalidateIfUnauthorized(error) }
+            book.uncertain(id: track.id, scope: scope, requestID: requestID, message: error.localizedDescription)
+        }
+    }
+    private func accept(_ track: Track, job: NativeJob, requestID: UUID, scope: UUID, api: API, session: NativeSession) async throws {
+        // Record non-playable states immediately, including a ready audio receipt
+        // that is still awaiting alignment. Require an exact catalog lookup for LRC.
+        let receipt = job.state == .ready && job.lyricsFormat == "LRC" && job.karaokeAvailable != false ? try await api.lookupReady(track) : nil
+        try Task.checkCancellation()
+        guard live(session, scope: scope) else { return }
+        book.apply(id: track.id, scope: scope, requestID: requestID, job: job, receipt: receipt)
+    }
+    func poll(api: API, session: NativeSession) async {
+        guard let bearer = session.bearer, UIApplication.shared.applicationState == .active else { return }
+        let scope = session.version; book.bind(scope)
+        let batch = book.batch(scope: scope, offset: offset); offset = (offset + batch.count) % max(1, book.entries.filter(\.pollable).count)
+        for order in batch {
+            guard live(session, scope: scope), !Task.isCancelled, UIApplication.shared.applicationState == .active else { return }
+            do {
+                let job = try await api.job(order.track, bearer: bearer)
+                guard live(session, scope: scope), !Task.isCancelled, UIApplication.shared.applicationState == .active else { return }
+                try await accept(order.track, job: job, requestID: order.requestID, scope: scope, api: api, session: session)
+            } catch {
+                guard live(session, scope: scope), !Task.isCancelled else { return }
+                if session.bearer == bearer { session.invalidateIfUnauthorized(error) }
+                book.uncertain(id: order.id, scope: scope, requestID: order.requestID, message: error.localizedDescription)
+            }
+        }
+    }
+}
+
 @main struct AnyMinusApp: App {
     @StateObject private var player = Player()
     @StateObject private var library = Library()
     @StateObject private var session = NativeSession()
+    @StateObject private var orders = NativeOrders()
     @AppStorage("anyminus.native.theme") private var theme = "dark"
     private let api = API(origin: (Bundle.main.object(forInfoDictionaryKey: "AnyMinusAPIOrigin") as? String).flatMap { URL(string: $0) } ?? URL(string: "https://anyminus-demo-search-dev.demo-search.workers.dev")!)
-    var body: some Scene { WindowGroup { RootView(api: api).environmentObject(player).environmentObject(library).environmentObject(session).tint(AMPalette.accent).preferredColorScheme(theme == "light" ? .light : .dark) } }
+    var body: some Scene { WindowGroup { RootView(api: api).environmentObject(player).environmentObject(library).environmentObject(session).environmentObject(orders).tint(AMPalette.accent).preferredColorScheme(theme == "light" ? .light : .dark) } }
 }
 
 struct RootView: View {
@@ -188,6 +249,7 @@ struct RootView: View {
     @EnvironmentObject private var player: Player
     @EnvironmentObject private var library: Library
     @EnvironmentObject private var session: NativeSession
+    @EnvironmentObject private var orders: NativeOrders
     @Environment(\.scenePhase) private var phase
     @State private var showPlayer = false
     @State private var selected: AMTab = .home
@@ -208,6 +270,14 @@ struct RootView: View {
                 .background(AMPalette.base)
         }
         .task(id: phase) { if phase == .active { await session.restore(api: api) } }
+        .onChange(of: session.version, initial: true) { _, _ in orders.reset(session) }
+        .task(id: "\(session.version)-\(phase)") {
+            guard phase == .active else { return }
+            while !Task.isCancelled {
+                await orders.poll(api: api, session: session)
+                do { try await Task.sleep(nanoseconds: 10_000_000_000) } catch { return }
+            }
+        }
         .onChange(of: player.performanceEvent) { _, event in if let event { library.record(event) } }
         .fullScreenCover(isPresented: $showPlayer, onDismiss: { if !player.isOriginal { player.close() } }) {
             PlayerScreen(api: api, openArtist: { name in
@@ -290,8 +360,16 @@ struct TrackRow: View {
 }
 
 struct AMTrackCard: View {
-    let api: API; let track: Track; let open: (Track, Bool) -> Void
+    let api: API; private let sourceTrack: Track; let open: (Track, Bool) -> Void
     var onOpen: () -> Void = {}
+    init(api: API, track: Track, open: @escaping (Track, Bool) -> Void, onOpen: @escaping () -> Void = {}) { self.api = api; sourceTrack = track; self.open = open; self.onOpen = onOpen }
+    @EnvironmentObject private var session: NativeSession
+    @EnvironmentObject private var orders: NativeOrders
+    @State private var loginRequired = false
+    private var notice: NativeOrder? { orders.entry(sourceTrack, session: session) }
+    private var track: Track { notice?.phase == .ready ? notice?.track ?? sourceTrack : sourceTrack }
+    private var inlineCreation: Bool { ["LRC", "TEXT"].contains(track.providerLyricsFormat ?? "") && (try? NativeCreateRequest(track: track)) != nil }
+
     @EnvironmentObject private var player: Player
     private var originalPlaying: Bool { player.isOriginal && player.track?.id == track.id && player.playingOrWaiting }
     @ViewBuilder private var cover: some View {
@@ -316,11 +394,17 @@ struct AMTrackCard: View {
                     NavigationLink(value: AMRoute.track(track)) { title }.buttonStyle(.plain).simultaneousGesture(TapGesture().onEnded { _ in onOpen() })
                 }
                 AMArtistLinks(track: track)
-                if let reason = track.unavailableReason {
+                if let notice, notice.phase != .ready {
+                    Text(notice.text).font(.caption2).foregroundStyle(AMPalette.muted)
+                    if let message = notice.message { Text(message).font(.caption2).foregroundStyle(AMPalette.muted) }
+                    if notice.phase == .failed { NavigationLink(value: AMRoute.track(track)) { Text("Открыть заказ").font(.caption.weight(.medium)).foregroundStyle(AMPalette.accent) }.buttonStyle(.plain) }
+                } else if let reason = track.unavailableReason {
                     Text(reason == "lyrics_generation_pending" ? "Подготавливаем текст песни" : reason == "lyrics_quality_blocked" ? "Текст требует доработки" : "Текст на проверке").font(.caption2).foregroundStyle(AMPalette.muted)
                 } else if track.pair == nil {
                     if track.providerLyricsFormat != "NONE" || track.externalLyricsAllowed {
-                        NavigationLink(value: AMRoute.track(track)) { Text("Создать караоке").font(.caption.weight(.medium)).foregroundStyle(AMPalette.accent) }.buttonStyle(.plain)
+                        if inlineCreation {
+                            Button { if session.bearer == nil { loginRequired = true } else { Task { await orders.submit(track, api: api, session: session) } } } label: { Text("Создать караоке").font(.caption.weight(.medium)).foregroundStyle(AMPalette.accent) }.buttonStyle(.plain).disabled(session.busy)
+                        } else { NavigationLink(value: AMRoute.track(track)) { Text("Создать караоке").font(.caption.weight(.medium)).foregroundStyle(AMPalette.accent) }.buttonStyle(.plain) }
                     } else { Text("Нет текста песни").font(.caption2).foregroundStyle(AMPalette.muted) }
                 } else if track.lyricsFormat == "TEXT" || track.lyricsFormat == "NONE" || track.lyricsFormat == nil {
                     Text(track.lyricsFormat == "NONE" ? "Караоке без текста" : "Синхронизация текста").font(.caption2).foregroundStyle(AMPalette.muted)
@@ -332,6 +416,7 @@ struct AMTrackCard: View {
             }
         }.padding(.vertical, 6).frame(minHeight: 60)
             .overlay(alignment: .bottom) { Rectangle().fill(AMPalette.border).frame(height: 1).allowsHitTesting(false) }
+            .alert("Войдите через Telegram", isPresented: $loginRequired) { Button("Войти") { Task { await session.signIn(api: api) } }; Button("Отмена", role: .cancel) {} } message: { Text("Для создания караоке требуется вход. После входа повторите запрос.") }
     }
     private var title: some View { Text(track.title).font(.subheadline.weight(.semibold)).foregroundStyle(AMPalette.text).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }
 }
@@ -639,6 +724,7 @@ struct TrackDetail: View {
     @EnvironmentObject private var library: Library
     @EnvironmentObject private var player: Player
     @EnvironmentObject private var session: NativeSession
+    @EnvironmentObject private var orders: NativeOrders
     @Environment(\.scenePhase) private var scenePhase
     @State private var listPicker = false
     @State private var ready: Track?
@@ -651,7 +737,9 @@ struct TrackDetail: View {
     @State private var askCreate = false
     private var playable: Track? { let item = checked ? ready : track; return item.flatMap { NativePlayerParity.songOpensPlayer($0) ? $0 : nil } }
     private var canCreate: Bool { (try? NativeCreateRequest(track: track)) != nil }
-    private var shouldPoll: Bool { scenePhase == .active && job?.active == true && session.bearer != nil }
+    private var notice: NativeOrder? { orders.entry(track, session: session) }
+    private var shouldPoll: Bool { scenePhase == .active && notice == nil && job?.active == true && session.bearer != nil }
+    private var orderBusy: Bool { notice.map { $0.phase != .failed && $0.phase != .ready } ?? false }
     var body: some View {
         ScrollView {
             VStack(spacing: 18) {
@@ -668,16 +756,17 @@ struct TrackDetail: View {
                 if let playable {
                     Button { open(playable, false) } label: { Label("Спеть караоке", systemImage: "music.mic").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle()).disabled(player.recording)
                 } else {
-                    if let job { Text(job.text).font(.subheadline).foregroundStyle(.secondary); if job.active { ProgressView() } }
+                    if let notice { Text(notice.text).font(.subheadline).foregroundStyle(AMPalette.muted); if orderBusy { Label("Не обязательно ждать здесь", systemImage: "bell").font(.subheadline.weight(.semibold)); Text("Вы можете выбрать другую песню. Готовое караоке появится в профиле в открытом приложении.").font(.caption).foregroundStyle(AMPalette.muted) }; if let message = notice.message { Text(message).font(.caption).foregroundStyle(AMPalette.muted) } }
+                    else if let job { Text(job.text).font(.subheadline).foregroundStyle(.secondary); if job.active { ProgressView() } }
                     else { Text(refreshing ? "Проверяем готовность…" : ((ready ?? track).pair != nil ? "Подготавливаем текст песни" : "Караоке пока не готово")).font(.footnote).foregroundStyle(.secondary) }
                     if session.bearer != nil {
                         if (job?.state == NativeJob.State.none && canCreate) || job?.retryID != nil {
-                            Button { askCreate = true } label: { Label(job?.retryID == nil ? "Создать караоке" : "Повторить создание", systemImage: "sparkles").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .plain)).disabled(submitting || refreshing)
+                            Button { askCreate = true } label: { Label(job?.retryID == nil ? "Создать караоке" : "Повторить создание", systemImage: "sparkles").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .plain)).disabled(submitting || refreshing || orderBusy)
                         }
                     } else {
                         Button { Task { await session.signIn(api: api) } } label: { if session.busy { ProgressView("Вход…") } else { Label("Войти через Telegram", systemImage: "person.crop.circle") } }.disabled(session.busy)
                     }
-                    Button("Обновить статус") { Task { await refresh() } }.disabled(refreshing || submitting)
+                    if notice == nil { Button("Обновить статус") { Task { await refresh() } }.disabled(refreshing || submitting) }
                     if let jobError { Text(jobError).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center) }
                     if let error = session.error { Text(error).font(.footnote).foregroundStyle(.secondary) }
                 }
@@ -685,7 +774,11 @@ struct TrackDetail: View {
                 if track.valid { AMShareButton(api: api, payload: { AMSharePayload(subject: .song(track), playback: .defaults) }) { Label("Поделиться песней", systemImage: "square.and.arrow.up") }.buttonStyle(AMActionStyle(kind: .secondary)) }
             }.padding(16).frame(maxWidth: 540).frame(maxWidth: .infinity)
         }.amScreen().navigationTitle("Песня").navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
-        .task(id: session.version) { job = nil; await refresh(force: true) }
+        .task(id: session.version) { job = nil; ready = nil; checked = false; if notice == nil { await refresh(force: true) } }
+        .onChange(of: notice, initial: true) { previous, entry in
+            guard let entry else { if previous != nil { Task { await refresh(force: true) } }; return }; job = entry.job
+            if entry.phase == .ready { ready = entry.track; checked = true }
+        }
         .task(id: shouldPoll) {
             guard shouldPoll else { return }
             while !Task.isCancelled && shouldPoll {
@@ -700,33 +793,28 @@ struct TrackDetail: View {
         .confirmationDialog("Добавить в плейлист", isPresented: $listPicker, titleVisibility: .visible) { ForEach(library.data.playlists) { playlist in Button(playlist.name) { library.add(track, to: playlist.id) } }; Button("Отмена", role: .cancel) {} } message: { if library.data.playlists.isEmpty { Text("Создайте плейлист в медиатеке.") } }
     }
     @MainActor private func refresh(force: Bool = false) async {
-        guard (force || !refreshing), !submitting else { return }
+        guard (force || !refreshing), !submitting, notice == nil else { return }
         let requestID = UUID(); refreshID = requestID; refreshing = true
         defer { if refreshID == requestID { refreshing = false } }; let version = session.version
         do {
             let current = try await api.lookupReady(track)
-            guard !Task.isCancelled, session.version == version, refreshID == requestID else { return }
+            guard !Task.isCancelled, session.version == version, refreshID == requestID, notice == nil else { return }
             ready = current; checked = true; jobError = nil
             if current == nil, let bearer = session.bearer {
                 let result = try await api.job(track, bearer: bearer)
-                guard !Task.isCancelled, session.version == version, refreshID == requestID else { return }
+                guard !Task.isCancelled, session.version == version, refreshID == requestID, notice == nil else { return }
                 job = result
                 if result.state == .ready {
                     let item = try await api.lookupReady(track)
-                    guard !Task.isCancelled, session.version == version, refreshID == requestID else { return }; ready = item
+                    guard !Task.isCancelled, session.version == version, refreshID == requestID, notice == nil else { return }; ready = item
                 }
             } else { job = nil }
-        } catch { guard !Task.isCancelled, session.version == version, refreshID == requestID else { return }; session.invalidateIfUnauthorized(error); jobError = error.localizedDescription }
+        } catch { guard !Task.isCancelled, session.version == version, refreshID == requestID, notice == nil else { return }; session.invalidateIfUnauthorized(error); jobError = error.localizedDescription }
     }
     @MainActor private func create() async {
-        guard !submitting, !refreshing, let bearer = session.bearer, let current = job,
-              current.state == .none && canCreate || current.retryID != nil else { return }
-        submitting = true; let version = session.version; defer { submitting = false }
-        do {
-            let result = try await api.create(track, bearer: bearer, retry: current.retryID)
-            guard !Task.isCancelled, session.version == version else { return }; job = result; jobError = nil
-            if result.state == .ready { let item = try await api.lookupReady(track); guard session.version == version, !Task.isCancelled else { return }; ready = item; checked = true }
-        } catch { guard !Task.isCancelled, session.version == version else { return }; session.invalidateIfUnauthorized(error); jobError = error.localizedDescription }
+        guard !submitting, !refreshing, !orderBusy, session.bearer != nil else { return }
+        submitting = true; defer { submitting = false }
+        await orders.submit(track, api: api, session: session)
     }
 }
 
@@ -767,6 +855,7 @@ struct ProfileScreen: View {
     let showFavorites: () -> Void
     @EnvironmentObject private var library: Library
     @EnvironmentObject private var session: NativeSession
+    @EnvironmentObject private var orders: NativeOrders
     @State private var logoutConfirm = false
     @State private var supportLogin = false
     @Environment(\.openURL) private var openURL
@@ -811,6 +900,14 @@ struct ProfileScreen: View {
                         ShareLink(item: url) { menuRow("Поделиться приложением", symbol: "square.and.arrow.up") }.buttonStyle(.plain)
                         Divider()
                     }
+                    if orders.entries(session).contains(where: { $0.phase != .ready }) {
+                        NavigationLink { AMOrderInbox(api: api, open: open, readyOnly: false) } label: { menuRow("Мои заказы", symbol: "bell") }.buttonStyle(.plain)
+                        Divider()
+                    }
+                    if orders.entries(session).contains(where: { $0.phase == .ready }) {
+                        NavigationLink { AMOrderInbox(api: api, open: open, readyOnly: true) } label: { menuRow("Новые караоке", symbol: "bell.badge") }.buttonStyle(.plain)
+                        Divider()
+                    }
                     NavigationLink { AMPrivacyNotice() } label: { menuRow("Конфиденциальность", symbol: "hand.raised") }.buttonStyle(.plain)
                     Divider()
                     Button { if session.bearer != nil { if let url = URL(string: "https://t.me/anyminusbot?start=support") { openURL(url) } } else { supportLogin = true } } label: { menuRow("Написать в поддержку", symbol: "headphones") }.buttonStyle(.plain)
@@ -828,6 +925,34 @@ struct ProfileScreen: View {
     }
     private func menuRow(_ title: String, symbol: String) -> some View {
         HStack { Label(title, systemImage: symbol); Spacer(minLength: 4); Image(systemName: "chevron.right").font(.caption).foregroundStyle(AMPalette.muted) }.frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+    }
+}
+
+struct AMOrderInbox: View {
+    let api: API; let open: (Track, Bool) -> Void; let readyOnly: Bool
+    @EnvironmentObject private var orders: NativeOrders
+    @EnvironmentObject private var session: NativeSession
+    private var entries: [NativeOrder] { orders.entries(session).filter { ($0.phase == .ready) == readyOnly } }
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 8) {
+                if entries.isEmpty { ContentUnavailableView("Пока пусто", systemImage: "bell") }
+                ForEach(entries) { order in
+                    HStack(spacing: 4) {
+                        if readyOnly { AMTrackCard(api: api, track: order.track, open: open) }
+                        else {
+                            Image(systemName: "bell").foregroundStyle(AMPalette.muted)
+                            VStack(alignment: .leading, spacing: 4) {
+                                NavigationLink(value: AMRoute.track(order.track)) { Text(order.track.title).font(.subheadline.weight(.semibold)) }.buttonStyle(.plain)
+                                Text(order.text).font(.caption).foregroundStyle(AMPalette.muted)
+                                if let message = order.message { Text(message).font(.caption).foregroundStyle(AMPalette.muted) }
+                            }.frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        AMIconButton(symbol: "xmark", title: "Удалить уведомление: \(order.track.title)") { orders.remove(order, session: session) }.disabled(!order.dismissible)
+                    }.padding(.vertical, 4)
+                }
+            }.padding(16).frame(maxWidth: 540).frame(maxWidth: .infinity)
+        }.amScreen().navigationTitle(readyOnly ? "Новые караоке" : "Мои заказы").navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
     }
 }
 
@@ -1061,6 +1186,14 @@ struct PlayerScreen: View {
     @State private var visited: [String] = []
     @State private var recommendationContinuation: RecommendationScan?
     @State private var cancelledFinish: UUID?
+    @State private var coachSteps: [AMCoachStep] = []
+    @State private var coachIndex = 0
+    private var coachStep: AMCoachStep? { coachSteps.indices.contains(coachIndex) ? coachSteps[coachIndex] : nil }
+    private func startCoach() {
+        coachIndex = 0
+        coachSteps = AMCoachStep.steps(hasCover: backgroundBitmap != nil, timed: !player.lyrics.isEmpty, next: canRecommend && continuous, video: player.pitch == 0 && abs(player.speed - 1) <= 0.001 && !player.recording)
+    }
+    private func closeCoach() { coachSteps = []; coachIndex = 0 }
     private var canRecommend: Bool { player.bundle != nil && player.hasVocals && player.track?.pair != nil && player.track.map { Contract.validRecommendationID($0.id) } == true && !player.recording && !recording && !player.isOriginal }
     private var finished: Bool { player.bundle != nil && player.duration > 0 && player.position >= player.duration - 0.025 && !player.playing }
     private var autoTrigger: UUID? {
@@ -1068,7 +1201,7 @@ struct PlayerScreen: View {
               NativePlayerParity.canAdvance(enabled: continuous, natural: true, foreground: phase == .active, recording: recording || player.recording, original: player.isOriginal) else { return nil }
         return finish
     }
-    private var mixerExpanded: Binding<Bool> { Binding(get: { !mixerCollapsed }, set: { mixerCollapsed = !$0 }) }
+    private var mixerExpanded: Binding<Bool> { Binding(get: { !mixerCollapsed || coachStep?.expandsMixer == true }, set: { mixerCollapsed = !$0 }) }
     private var ready: Bool { player.bundle != nil && !player.loading }
     var body: some View {
         GeometryReader { geo in
@@ -1076,6 +1209,20 @@ struct PlayerScreen: View {
                 if let track = player.track { trackHeader(track) }
                 Rectangle().fill(AMPalette.border).frame(height: 1)
                 stage.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .amCoachHighlight(coachStep == .lyrics)
+                    .overlay(alignment: .topTrailing) {
+                        if ready && !finished && coachStep == nil {
+                            AMIconButton(symbol: "questionmark.circle", title: "Подсказки плеера", action: startCoach)
+                                .background(AMPalette.card.opacity(0.94), in: Circle())
+                        }
+                    }
+                if let step = coachStep {
+                    ScrollView {
+                        AMPlayerCoachPanel(step: step, index: coachIndex, count: coachSteps.count,
+                                           back: { coachIndex = max(0, coachIndex - 1) },
+                                           next: { if coachIndex + 1 == coachSteps.count { closeCoach() } else { coachIndex += 1 } }, close: closeCoach)
+                    }.frame(maxHeight: max(80, geo.size.height * 0.29))
+                }
                 Rectangle().fill(AMPalette.border).frame(height: 1)
                 if geo.size.height < 500 || typeSize.isAccessibilitySize {
                     ScrollView { dock }.frame(maxHeight: geo.size.height * 0.48)
@@ -1086,11 +1233,12 @@ struct PlayerScreen: View {
         .fullScreenCover(isPresented: $recording) { RecordingView(player: player) }
         .interactiveDismissDisabled(player.recording || recording)
         .onChange(of: player.track?.id, initial: true) { _, id in
-            cancelNext(); cancelledFinish = nil; recommendationContinuation = nil
+            closeCoach(); cancelNext(); cancelledFinish = nil; recommendationContinuation = nil
             if let id, Contract.validRecommendationID(id) { visited.removeAll { $0 == id }; visited.append(id) }
         }
         .onChange(of: phase) { _, value in if value != .active { cancelNext(); cancelledFinish = player.naturalFinish } }
-        .onChange(of: recording) { _, value in if value { cancelNext(); cancelledFinish = player.naturalFinish } }
+        .onChange(of: recording) { _, value in if value { closeCoach(); cancelNext(); cancelledFinish = player.naturalFinish } }
+        .onChange(of: finished) { _, value in if value { closeCoach() } }
         .onChange(of: continuous) { _, enabled in if !enabled { cancelNext(); cancelledFinish = player.naturalFinish } }
         .task(id: autoTrigger) {
             guard let finish = autoTrigger else { return }
@@ -1129,7 +1277,7 @@ struct PlayerScreen: View {
         VStack(spacing: 5) {
             timeline
             transport
-            AMStudioMixer(player: player, expanded: mixerExpanded)
+            AMStudioMixer(player: player, expanded: mixerExpanded, coachStep: coachStep)
             if player.effectiveMusic == 0 && player.effectiveVocals == 0 {
                 Button("Звук выключен · Включить музыку") { player.music = 100; player.musicMuted = false }.buttonStyle(AMActionStyle(kind: .plain))
             }
@@ -1152,13 +1300,13 @@ struct PlayerScreen: View {
     private func trackHeader(_ track: Track) -> some View {
         HStack(spacing: 2) {
             AMIconButton(symbol: "arrow.left", title: "Назад", action: closePlayer)
-            Button { coverBackground.toggle() } label: { Artwork(api: api, track: track, size: 37) }.buttonStyle(.plain).frame(minWidth: 44, minHeight: 44).accessibilityLabel("Фон из обложки").accessibilityAddTraits(coverBackground ? .isSelected : [])
+            Button { coverBackground.toggle() } label: { Artwork(api: api, track: track, size: 37) }.buttonStyle(.plain).frame(minWidth: 44, minHeight: 44).accessibilityLabel("Фон из обложки").accessibilityAddTraits(coverBackground ? .isSelected : []).amCoachHighlight(coachStep == .cover)
             VStack(alignment: .leading, spacing: 3) {
                 Text(track.title).font(.body.weight(.semibold)).lineLimit(1)
                 Button { cancelNext(); player.close(); openArtist(track.artist) } label: { Text(track.artist).font(.caption).foregroundStyle(AMPalette.muted).lineLimit(1) }.buttonStyle(.plain).accessibilityLabel("Открыть артиста: \(track.artist)")
-            }.frame(maxWidth: .infinity, alignment: .leading)
+            }.frame(maxWidth: .infinity, alignment: .leading).amCoachHighlight(coachStep == .artist)
             if ready && !finished {
-                AMIconButton(symbol: "video", title: "Записать видеокараоке") { cancelNext(); cancelledFinish = player.naturalFinish; recording = true }.disabled(player.pitch != 0 || abs(player.speed - 1) > 0.001 || player.recording)
+                AMIconButton(symbol: "video", title: "Записать видеокараоке") { cancelNext(); cancelledFinish = player.naturalFinish; recording = true }.disabled(player.pitch != 0 || abs(player.speed - 1) > 0.001 || player.recording).amCoachHighlight(coachStep == .video)
             }
         }.padding(.bottom, 8)
     }
@@ -1175,13 +1323,13 @@ struct PlayerScreen: View {
             let nextVisible = canRecommend && continuous && !finished
             let moveShare = nextVisible && side < 132
             HStack(spacing: 4) {
-                HStack(spacing: 0) { AMIconButton(symbol: "mic", title: mixerCollapsed ? "Показать микшер" : "Свернуть микшер", selected: !mixerCollapsed) { mixerCollapsed.toggle() }; if moveShare, let track = player.track, track.valid { shareIcon(track) }; Spacer(minLength: 0) }.frame(width: side)
+                HStack(spacing: 0) { AMIconButton(symbol: "mic", title: mixerCollapsed ? "Показать микшер" : "Свернуть микшер", selected: !mixerCollapsed) { mixerCollapsed.toggle() }.amCoachHighlight(coachStep == .focus); if moveShare, let track = player.track, track.valid { shareIcon(track) }; Spacer(minLength: 0) }.frame(width: side)
                 Button { cancelNext(); cancelledFinish = player.naturalFinish; player.toggle() } label: {
                     Image(systemName: player.playing ? "pause.fill" : "play.fill").font(.system(size: 22, weight: .semibold)).foregroundStyle(AMPalette.onAccent).frame(width: diameter, height: diameter).background(AMPalette.accent, in: Circle())
-                }.buttonStyle(.plain).accessibilityLabel(player.playing ? "Пауза" : "Воспроизвести").accessibilityIdentifier("am.player.play")
+                }.buttonStyle(.plain).accessibilityLabel(player.playing ? "Пауза" : "Воспроизвести").accessibilityIdentifier("am.player.play").amCoachHighlight(coachStep == .transport)
                 HStack(spacing: 0) {
                     Spacer(minLength: 0)
-                    if nextVisible { AMIconButton(symbol: "forward.end.fill", title: "Следующее караоке") { Task { await fetchNext(open: true) } }.disabled(nextLoading && nextTrack == nil) }
+                    if nextVisible { AMIconButton(symbol: "forward.end.fill", title: "Следующее караоке") { Task { await fetchNext(open: true) } }.disabled(nextLoading && nextTrack == nil).amCoachHighlight(coachStep == .next) }
                     if let track = player.track, track.valid { AMFavoriteButton(track: track); if !moveShare { shareIcon(track) } }
                 }.frame(width: side)
             }

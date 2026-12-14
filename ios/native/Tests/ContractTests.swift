@@ -339,3 +339,78 @@ extension ContractTests {
         XCTAssertThrowsError(try NativeRenewedAccess(accessToken: "a.b.c", tokenType: "Other", expiresIn: 1800).access(name: "Fixture"))
     }
 }
+
+extension ContractTests {
+    func testNativeOrderBookRequiresExactVerifiedReadyReceipt() throws {
+        let scope = UUID(), other = UUID(), pair = "12345678-1234-4234-8234-123456789abc"
+        let track = Track(providerTrackId: "42", title: "Song", artist: "Artist")
+        var book = NativeOrderBook(); book.bind(scope)
+        let token = try XCTUnwrap(book.begin(track, scope: scope))
+        XCTAssertNil(book.begin(track, scope: scope))
+        XCTAssertNil(book.entry("42", scope: other))
+        func job(_ value: String) throws -> NativeJob { try JSONDecoder().decode(NativeJob.self, from: Data(value.utf8)) }
+        book.apply(id: "42", scope: scope, requestID: token, job: try job(#"{"state":"running"}"#), receipt: nil)
+        XCTAssertEqual(book.entry("42", scope: scope)?.phase, .queued)
+        book.apply(id: "42", scope: scope, requestID: token, job: try job(#"{"state":"running","processingStarted":true}"#), receipt: nil)
+        XCTAssertEqual(book.entry("42", scope: scope)?.phase, .processing)
+        book.apply(id: "42", scope: scope, requestID: token, job: try job(#"{"state":"running","stage":"publishing"}"#), receipt: nil)
+        XCTAssertEqual(book.entry("42", scope: scope)?.phase, .publishing)
+        let ready = try job("{\"state\":\"ready\",\"pairOperationId\":\"\(pair)\",\"lyricsFormat\":\"LRC\"}")
+        let wrong = Track(providerTrackId: "43", title: "Song", artist: "Artist", pairOperationId: pair, lyricsFormat: "LRC")
+        book.apply(id: "42", scope: scope, requestID: token, job: ready, receipt: wrong)
+        XCTAssertEqual(book.entry("42", scope: scope)?.phase, .lyricsUnknown)
+        var verified = Track(providerTrackId: "42", title: "Song", artist: "Artist", pairOperationId: pair, lyricsFormat: "LRC")
+        verified.karaokeAvailable = false
+        book.apply(id: "42", scope: scope, requestID: token, job: ready, receipt: verified)
+        XCTAssertEqual(book.entry("42", scope: scope)?.phase, .lyricsUnknown)
+        verified.karaokeAvailable = true
+        book.apply(id: "42", scope: scope, requestID: token, job: try job(#"{"state":"ready","lyricsPreparationState":"pending","lyricsFormat":"TEXT"}"#), receipt: verified)
+        XCTAssertEqual(book.entry("42", scope: scope)?.phase, .lyricsPending)
+        book.apply(id: "42", scope: scope, requestID: token, job: ready, receipt: verified)
+        XCTAssertEqual(book.entry("42", scope: scope)?.phase, .ready)
+        XCTAssertTrue(book.batch(scope: scope, offset: 0).isEmpty)
+        book.bind(other)
+        book.apply(id: "42", scope: scope, requestID: token, job: ready, receipt: verified)
+        XCTAssertTrue(book.entries.isEmpty)
+    }
+    func testNativeOrderBookDoesNotRetryAmbiguousPostOrCrossSession() throws {
+        let scope = UUID(), track = Track(providerTrackId: "42", title: "Song", artist: "Artist"), now = Date(timeIntervalSince1970: 100)
+        var book = NativeOrderBook(); book.bind(scope)
+        let token = try XCTUnwrap(book.begin(track, scope: scope, now: now))
+        book.remove(id: track.id, scope: scope); XCTAssertNotNil(book.entry(track.id, scope: scope))
+        book.uncertain(id: track.id, scope: scope, requestID: token, message: "timeout")
+        XCTAssertEqual(book.entry(track.id, scope: scope)?.phase, .uncertain)
+        book.remove(id: track.id, scope: scope); XCTAssertNil(book.begin(track, scope: scope))
+        let none = try JSONDecoder().decode(NativeJob.self, from: Data(#"{"state":"none"}"#.utf8))
+        book.apply(id: track.id, scope: scope, requestID: token, job: none, receipt: nil, now: now.addingTimeInterval(120))
+        XCTAssertNil(book.begin(track, scope: scope))
+        book.apply(id: track.id, scope: scope, requestID: token, job: none, receipt: nil, now: now.addingTimeInterval(121))
+        XCTAssertEqual(book.entry(track.id, scope: scope)?.phase, .failed)
+        let retry = try XCTUnwrap(book.begin(track, scope: scope))
+        XCTAssertNotEqual(retry, token)
+        book.uncertain(id: track.id, scope: scope, requestID: token, message: "stale")
+        XCTAssertEqual(book.entry(track.id, scope: scope)?.phase, .submitting)
+        book.bind(nil); XCTAssertTrue(book.entries.isEmpty); XCTAssertNil(book.begin(track, scope: scope))
+    }
+    func testNativeOrderBookBoundsAndRoundRobin() throws {
+        var book = NativeOrderBook(); let scope = UUID(); book.bind(scope)
+        let queued = try JSONDecoder().decode(NativeJob.self, from: Data(#"{"state":"queued"}"#.utf8))
+        for i in 1...50 {
+            let track = Track(providerTrackId: String(i), title: "Song", artist: "Artist")
+            let token = try XCTUnwrap(book.begin(track, scope: scope))
+            book.apply(id: track.id, scope: scope, requestID: token, job: queued, receipt: nil)
+        }
+        XCTAssertNil(book.begin(Track(providerTrackId: "51", title: "Song", artist: "Artist"), scope: scope))
+        XCTAssertEqual(book.entries.count, 50)
+        XCTAssertEqual(book.batch(scope: scope, offset: 0).map(\.id), ["50", "49", "48"])
+        XCTAssertEqual(book.batch(scope: scope, offset: 49).map(\.id), ["1", "50", "49"])
+        XCTAssertTrue(book.batch(scope: UUID(), offset: 0).isEmpty)
+    }
+    func testCoachOmitsUnavailableControlsAndGroupsPitchWithSpeed() {
+        let steps = AMCoachStep.steps(hasCover: false, timed: false, next: false, video: false)
+        XCTAssertEqual(steps, [.artist, .transport, .focus, .mixer, .pitch])
+        XCTAssertEqual(AMCoachStep.steps(hasCover: true, timed: true, next: true, video: true), AMCoachStep.allCases)
+        XCTAssertEqual(AMCoachStep.allCases.filter(\.expandsMixer), [.mixer, .pitch])
+        XCTAssertEqual(AMCoachStep.pitch.title, "Тональность и скорость")
+    }
+}

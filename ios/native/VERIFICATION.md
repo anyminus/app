@@ -1,3 +1,7 @@
+# Internal orders/coach checks — 2026-12-14
+
+Exact source Linux Swift 6.2.1 frontend parse: seven Swift files; XCTest 35/35, zero failures; project, Info.plist and PrivacyInfo.xcprivacy lint, bash syntax pass. No Apple SDK typecheck, actual UI/device comparison, live authenticated generation, account or capture test. Internal source only, no distribution. [Implementation and gaps](../../docs/ios-native.md#internal-generation-inbox-and-player-coach--2026-12-14-not-distributed).
+
 # Internal profile/share/history regression — 2026-12-14
 
 Exact source Linux Swift 6.2.1 parse of seven Swift files; XCTest 31/31, zero failures; project, Info.plist and PrivacyInfo.xcprivacy lint, bash syntax pass. No Apple SDK typecheck, actual visual comparison, live API or physical device run. No new build or distribution. See [internal parity status](../../docs/ios-native.md#internal-share-profile-and-playback-history-parity--2026-12-14-not-distributed).

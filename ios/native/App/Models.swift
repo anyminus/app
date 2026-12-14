@@ -282,6 +282,8 @@ struct NativeJob: Decodable, Equatable {
     let stage: String?
     let processingStarted: Bool?
     let lyricsPreparationState: String?
+    var lyricsFormat: String? = nil
+    var karaokeUnavailableReason: String? = nil
     var active: Bool { state == .queued || state == .running }
     var retryID: String? { guard state == .failed, retryable == true, let jobId, Contract.validPair(jobId) else { return nil }; return jobId }
     var text: String {
@@ -633,5 +635,134 @@ enum NativeShareLink {
         var parts = URLComponents(); parts.scheme = "https"; parts.host = "t.me"; parts.path = "/anyminusbot"
         parts.queryItems = [URLQueryItem(name: "startapp", value: start)]
         return parts.url
+    }
+}
+
+
+// Orders are scoped to one verified native login. A status response alone never
+// makes a ready card: it must match an independently read public ready receipt.
+struct NativeOrder: Equatable, Identifiable {
+    enum Phase: Equatable { case submitting, queued, processing, publishing, lyricsPending, lyricsReview, lyricsUnknown, failed, uncertain, ready }
+    let requestID: UUID
+    var track: Track
+    let requestedAt: Date
+    var phase: Phase = .submitting
+    var job: NativeJob?
+    var message: String?
+    var id: String { track.id }
+    var pollable: Bool { phase != .ready && phase != .submitting && phase != .failed }
+    var dismissible: Bool { phase != .submitting && phase != .uncertain }
+    var text: String {
+        switch phase {
+        case .submitting: return "Запрос…"
+        case .queued: return "Ожидает начала обработки"
+        case .processing: return "Обработка дорожек"
+        case .publishing: return "Публикация караоке"
+        case .lyricsPending: return "Аудио готово · Проверяем готовность текста…"
+        case .lyricsReview: return "Аудио готово · Текст на проверке"
+        case .lyricsUnknown: return "Аудио готово · Текст пока не готов"
+        case .failed: return "Не удалось подтвердить готовность"
+        case .uncertain: return "Проверяем результат запроса…"
+        case .ready: return "Караоке готово"
+        }
+    }
+}
+struct NativeOrderBook {
+    private(set) var scope: UUID?
+    private(set) var entries: [NativeOrder] = []
+    mutating func bind(_ scope: UUID?) { if self.scope != scope { self.scope = scope; entries = [] } }
+    func entry(_ id: String, scope: UUID) -> NativeOrder? { self.scope == scope ? entries.first { $0.id == id } : nil }
+    mutating func begin(_ track: Track, scope: UUID, now: Date = Date()) -> UUID? {
+        guard self.scope == scope, track.valid else { return nil }
+        if let prior = entry(track.id, scope: scope), prior.phase != .failed { return nil }
+        let token = UUID()
+        entries.removeAll { $0.id == track.id }
+        // Never evict an in-flight POST merely to make room for a new one.
+        if entries.count >= 50 {
+            guard let index = entries.lastIndex(where: { $0.phase == .ready || $0.phase == .failed }) else { return nil }
+            entries.remove(at: index)
+        }
+        entries.insert(.init(requestID: token, track: track, requestedAt: now), at: 0)
+        return token
+    }
+    mutating func apply(id: String, scope: UUID, requestID: UUID, job: NativeJob, receipt: Track?, now: Date = Date()) {
+        guard self.scope == scope, let i = entries.firstIndex(where: { $0.id == id && $0.requestID == requestID }) else { return }
+        var entry = entries[i]; entry.job = job; entry.message = nil
+        switch job.state {
+        case .none: entry.phase = now.timeIntervalSince(entry.requestedAt) > 120 ? .failed : .uncertain
+        case .queued: entry.phase = .queued
+        case .running: entry.phase = job.stage == "publishing" ? .publishing : job.processingStarted == true ? .processing : .queued
+        case .failed: entry.phase = .failed
+        case .ready:
+            if job.karaokeUnavailableReason == "lyrics_quality_blocked" || job.lyricsPreparationState == "failed" { entry.phase = .failed }
+            else if job.karaokeUnavailableReason == "lyrics_quality_review" { entry.phase = .lyricsReview }
+            else if job.karaokeUnavailableReason == "lyrics_generation_pending" || job.lyricsPreparationState == "pending" { entry.phase = .lyricsPending }
+            else if job.karaokeAvailable != false, job.lyricsFormat == "LRC", let pair = job.pairOperationId, Contract.validPair(pair), let receipt,
+                    receipt.id == id, receipt.pair == pair, receipt.lyricsFormat == "LRC", NativePlayerParity.songOpensPlayer(receipt) {
+                entry.track = receipt; entry.phase = .ready
+            } else { entry.phase = .lyricsUnknown }
+        }
+        entries[i] = entry
+    }
+    mutating func uncertain(id: String, scope: UUID, requestID: UUID, message: String) {
+        guard self.scope == scope, let i = entries.firstIndex(where: { $0.id == id && $0.requestID == requestID }) else { return }
+        if entries[i].phase == .submitting { entries[i].phase = .uncertain }
+        entries[i].message = message
+    }
+    mutating func remove(id: String, scope: UUID) {
+        guard self.scope == scope else { return }
+        entries.removeAll { $0.id == id && $0.dismissible }
+    }
+    func batch(scope: UUID, offset: Int) -> [NativeOrder] {
+        guard self.scope == scope else { return [] }
+        let waiting = entries.filter { $0.pollable }
+        guard !waiting.isEmpty else { return [] }
+        return (0..<min(3, waiting.count)).map { waiting[(max(0, offset) % waiting.count + $0) % waiting.count] }
+    }
+}
+
+
+// The order follows the original PlayerCoach. Only controls present and usable
+// in the native client are offered; the unavailable feedback action is omitted.
+enum AMCoachStep: String, CaseIterable, Identifiable {
+    case cover, artist, lyrics, transport, next, focus, mixer, pitch, video
+    var id: String { rawValue }
+    var expandsMixer: Bool { self == .mixer || self == .pitch }
+    static func steps(hasCover: Bool, timed: Bool, next: Bool, video: Bool) -> [Self] {
+        allCases.filter { step in
+            switch step {
+            case .cover: return hasCover
+            case .lyrics: return timed
+            case .next: return next
+            case .video: return video
+            default: return true
+            }
+        }
+    }
+    var title: String {
+        switch self {
+        case .cover: return "Фон из обложки"
+        case .artist: return "Исполнитель"
+        case .lyrics: return "Текст песни"
+        case .transport: return "Управление воспроизведением"
+        case .next: return "Следующее караоке"
+        case .focus: return "Показать микшер"
+        case .mixer: return "Микшер"
+        case .pitch: return "Тональность и скорость"
+        case .video: return "Записать видео"
+        }
+    }
+    var message: String {
+        switch self {
+        case .cover: return "Нажмите на обложку, чтобы изменить фон плеера."
+        case .artist: return "Нажмите на имя исполнителя, чтобы найти другие его песни."
+        case .lyrics: return "Нажмите на строку, чтобы перейти к ней. Цифры показывают время до начала пения или следующего куплета."
+        case .transport: return "Центральная кнопка запускает песню или ставит её на паузу, а ползунок перематывает к любому моменту."
+        case .next: return "Нажмите кнопку справа от воспроизведения, чтобы перейти к следующему готовому караоке."
+        case .focus: return "Нажмите на микрофон, чтобы скрыть микшер и оставить больше места для текста. Повторное нажатие вернёт настройки."
+        case .mixer: return "Настройте громкость музыки и голоса артиста отдельно. Нажмите на иконку дорожки, чтобы отключить или вернуть её звук."
+        case .pitch: return "Подберите тональность под свой голос или измените скорость песни. Эти параметры регулируются независимо."
+        case .video: return "Откройте видеокараоке, разрешите камеру и микрофон. После записи можно сохранить MP4."
+        }
     }
 }

@@ -265,17 +265,20 @@ struct AMStudioMixer: View {
     @ObservedObject var player: Player
     @Environment(\.dynamicTypeSize) private var typeSize
     @Binding var expanded: Bool
+    var coachStep: AMCoachStep? = nil
     private func pitch(_ value: Double) -> String { value > 0 ? "+\(Int(value))" : "\(Int(value))" }
     private func speed(_ value: Double) -> String { String(format: "%.1f×", value) }
     var body: some View {
         VStack(spacing: 8) {
             if expanded {
-                AMGainRow(title: "Музыка", symbol: "speaker.wave.2", value: $player.music, muted: $player.musicMuted)
-                if player.hasVocals { AMGainRow(title: "Голос артиста", symbol: "mic", value: $player.vocals, muted: $player.vocalsMuted) }
+                VStack(spacing: 8) {
+                    AMGainRow(title: "Музыка", symbol: "speaker.wave.2", value: $player.music, muted: $player.musicMuted)
+                    if player.hasVocals { AMGainRow(title: "Голос артиста", symbol: "mic", value: $player.vocals, muted: $player.vocalsMuted) }
+                }.amCoachHighlight(coachStep == .mixer)
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) { pitchControl; speedControl }
                     VStack(spacing: 8) { pitchControl; speedControl }
-                }
+                }.amCoachHighlight(coachStep == .pitch)
                 // No extra reset button: the original keeps the mixer compact.
             }
             HStack(spacing: 6) {
@@ -410,5 +413,45 @@ struct AMShareSheet: View {
         case .artist(let name, let id):
             HStack(spacing: 12) { AMArtistPortrait(api: api, artist: id.map { ArtistCredit(author_id: $0, name: name) }, size: 76); VStack(alignment: .leading, spacing: 4) { Text(name).font(.headline); Text("Артист").font(.subheadline).foregroundStyle(AMPalette.muted) }; Spacer(minLength: 0) }.amCard()
         }
+    }
+}
+
+
+extension View {
+    func amCoachHighlight(_ active: Bool) -> some View {
+        overlay {
+            if active { RoundedRectangle(cornerRadius: 10).strokeBorder(AMPalette.accent, lineWidth: 2).allowsHitTesting(false).accessibilityHidden(true) }
+        }
+    }
+}
+struct AMPlayerCoachPanel: View {
+    let step: AMCoachStep
+    let index: Int
+    let count: Int
+    let back: () -> Void
+    let next: () -> Void
+    let close: () -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Подсказки плеера · \(index + 1)/\(count)").font(.caption).foregroundStyle(AMPalette.muted)
+                Spacer(minLength: 0)
+                AMIconButton(symbol: "xmark", title: "Закрыть подсказки", action: close)
+            }
+            Text(step.title).font(.headline)
+            Text(step.message).font(.subheadline).foregroundStyle(AMPalette.muted).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 4) {
+                ForEach(0..<count, id: \.self) { i in Circle().fill(i == index ? AMPalette.accent : AMPalette.border).frame(width: 6, height: 6) }
+            }.accessibilityHidden(true)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { actions }
+                VStack(alignment: .leading, spacing: 8) { actions }
+            }
+        }.amCard(padding: 12).accessibilityElement(children: .contain).accessibilityLabel("Подсказки плеера")
+    }
+    @ViewBuilder private var actions: some View {
+        if index > 0 { AMIconButton(symbol: "chevron.left", title: "Предыдущая подсказка", action: back) }
+        Button("Пропустить обучение", action: close).buttonStyle(AMActionStyle(kind: .plain))
+        Button(index == count - 1 ? "Завершить обучение" : "Далее", action: next).buttonStyle(AMActionStyle())
     }
 }
