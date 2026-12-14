@@ -1,3 +1,7 @@
+# Internal recovery and account history checks — 2026-12-14
+
+Swift 6.2.1 Linux: final seven-file frontend parse, exact model/test XCTest 46/46 zero failures, project/Info/privacy plist lint, bash syntax pass. No Apple SDK compile, actual file protection/restart, live account calls, device or visual acceptance. No intermediate distribution. [Implementation and gaps](../../docs/ios-native.md#internal-order-restoration-and-account-history--2026-12-14-not-distributed).
+
 # Internal collection checks — 2026-12-14
 
 Exact source Linux Swift 6.2.1 frontend parse (seven Swift files); XCTest 43/43, zero failures; project, Info.plist and PrivacyInfo.xcprivacy lint, bash syntax pass. Not Apple SDK, live account/Telegram, visual or physical-device acceptance. No new build, package or distribution. [Implementation and gaps](../../docs/ios-native.md#internal-collections-and-playlist-sharing--2026-12-14-not-distributed).

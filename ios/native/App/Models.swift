@@ -444,6 +444,34 @@ struct CloudPlaylist: Codable, Equatable, Identifiable {
         trackIds.count <= 20_000 && trackIds.allSatisfy(Contract.validID)
     }
 }
+// Read-only account performance history, including legacy track-ID entries.
+// This is not a native write field until the backend contract authorizes it.
+struct CloudPerformance: Decodable, Equatable {
+    let trackId: String
+    let startedAt: Date?
+    private enum CodingKeys: String, CodingKey { case trackId, startedAt }
+    init(from decoder: Decoder) throws {
+        if let legacy = try? decoder.singleValueContainer().decode(String.self) {
+            trackId = legacy; startedAt = nil
+        } else {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            trackId = try c.decode(String.self, forKey: .trackId)
+            guard c.contains(.startedAt) else { throw AppError.invalidResponse }
+            if let raw = try c.decodeIfPresent(String.self, forKey: .startedAt) {
+                guard raw.utf8.count == 24 else { throw AppError.invalidResponse }
+                let format = ISO8601DateFormatter(); format.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+                guard let date = format.date(from: raw), format.string(from: date) == raw else { throw AppError.invalidResponse }
+                startedAt = date
+            } else { startedAt = nil }
+        }
+        guard Contract.validID(trackId) else { throw AppError.invalidResponse }
+    }
+    static func read(_ raw: String?) -> [Self]? {
+        guard let raw else { return [] }
+        guard raw.utf16.count <= 700_000, let values = try? JSONDecoder().decode([Self].self, from: Data(raw.utf8)), values.count <= 20_000 else { return nil }
+        return values
+    }
+}
 struct CloudLibrarySnapshot: Decodable, Equatable {
     let exists: Bool
     let accountId: String
@@ -451,6 +479,7 @@ struct CloudLibrarySnapshot: Decodable, Equatable {
     let favorites: [String]
     let playlists: [CloudPlaylist]
     let favoritePlaylists: [String]
+    let history: [CloudPerformance]?
     let created: Bool
     let conflict: Bool
     private enum CodingKeys: String, CodingKey { case exists, accountId, revision, values, created, conflict }
@@ -469,6 +498,7 @@ struct CloudLibrarySnapshot: Decodable, Equatable {
             guard raw.utf16.count <= 700_000 else { throw AppError.invalidResponse }
             return try JSONDecoder().decode(type, from: Data(raw.utf8))
         }
+        history = CloudPerformance.read(values["anyminus:real-history"])
         favorites = try decode("anyminus:real-favorites", as: [String].self, fallback: [])
         playlists = try decode("anyminus:real-playlists", as: [CloudPlaylist].self, fallback: [])
         favoritePlaylists = try decode("anyminus:real-favorite-playlists", as: [String].self, fallback: [])
@@ -739,10 +769,57 @@ struct NativeOrder: Equatable, Identifiable {
         }
     }
 }
+// Local recovery contains only public track metadata and request dates. Never
+// persist bearer tokens, server job receipts, private media or a ready claim.
+struct NativeOrderArchive: Codable {
+    struct Entry: Codable {
+        let trackID: String
+        let title: String
+        let artist: String
+        let requestedAt: Date
+        init(_ order: NativeOrder) {
+            trackID = order.track.id; title = order.track.title; artist = order.track.artist; requestedAt = order.requestedAt
+        }
+        var valid: Bool {
+            Contract.validID(trackID) && !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+            !artist.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && title.utf16.count <= 512 && artist.utf16.count <= 512 &&
+            requestedAt.timeIntervalSince1970.isFinite && requestedAt.timeIntervalSince1970 >= 0
+        }
+        var restored: NativeOrder {
+            .init(requestID: UUID(), track: .init(providerTrackId: trackID, title: title, artist: artist), requestedAt: requestedAt, phase: .uncertain)
+        }
+    }
+    let schemaVersion: Int
+    let accountID: UUID
+    let entries: [Entry]
+    static let maxBytes = 512 * 1024
+    init(accountID: UUID, orders: [NativeOrder]) {
+        schemaVersion = 1; self.accountID = accountID
+        entries = Array(orders.prefix(50)).map(Entry.init).filter(\.valid)
+    }
+    func validated(account: UUID) throws -> [NativeOrder] {
+        guard schemaVersion == 1, accountID == account, entries.count <= 50, entries.allSatisfy(\.valid),
+              Set(entries.map(\.trackID)).count == entries.count else { throw AppError.invalidResponse }
+        return entries.map(\.restored)
+    }
+    static func decode(_ bytes: Data, account: UUID) throws -> [NativeOrder] {
+        guard bytes.count <= maxBytes else { throw AppError.tooLarge }
+        return try JSONDecoder().decode(Self.self, from: bytes).validated(account: account)
+    }
+}
 struct NativeOrderBook {
     private(set) var scope: UUID?
     private(set) var entries: [NativeOrder] = []
     mutating func bind(_ scope: UUID?) { if self.scope != scope { self.scope = scope; entries = [] } }
+    mutating func restore(_ recovered: [NativeOrder], scope: UUID) {
+        guard self.scope == scope else { return }
+        // Current-session requests win. Restored requests are status-only and
+        // must reacquire ready receipts before displaying a playable card.
+        var seen = Set(entries.map(\.id))
+        for entry in recovered where entries.count < 50 && seen.insert(entry.id).inserted {
+            entries.append(entry)
+        }
+    }
     func entry(_ id: String, scope: UUID) -> NativeOrder? { self.scope == scope ? entries.first { $0.id == id } : nil }
     mutating func begin(_ track: Track, scope: UUID, now: Date = Date()) -> UUID? {
         guard self.scope == scope, track.valid else { return nil }

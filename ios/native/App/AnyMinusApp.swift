@@ -179,18 +179,76 @@ private enum NativeDeviceKeychain {
 // sent: this client cannot prove that the external bot fallback was delivered.
 @MainActor final class NativeOrders: ObservableObject {
     @Published private(set) var book = NativeOrderBook()
+    @Published private(set) var persistenceError: String?
     private var offset = 0
-    func reset(_ session: NativeSession) { book.bind(session.bearer == nil ? nil : session.version); offset = 0 }
+    private var archiveAccount: UUID?
+    private var archiveReadable = false
+    private var savedArchiveBytes: Data?
+    private var recoveryDisabled = false
+    func reset(_ session: NativeSession) {
+        let scope = session.bearer == nil ? nil : session.version
+        guard book.scope != scope else { return }
+        book.bind(scope); offset = 0; archiveAccount = nil; archiveReadable = false; savedArchiveBytes = nil; recoveryDisabled = false; persistenceError = nil
+    }
+    private func archiveURL(_ account: UUID) throws -> URL {
+        let base = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        let directory = base.appendingPathComponent("AnyMinusOrderRecovery", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        var excluded = directory; var flags = URLResourceValues(); flags.isExcludedFromBackup = true
+        try excluded.setResourceValues(flags)
+        return directory.appendingPathComponent(account.uuidString.lowercased() + ".json")
+    }
+    // The account UUID must come from the validated authenticated cloud GET,
+    // never from a display name, an unverified JWT or a previous session.
+    func bindAccount(_ session: NativeSession, verifiedAccount: String?) {
+        reset(session)
+        guard session.bearer != nil, book.scope == session.version, let verifiedAccount,
+              let account = UUID(uuidString: verifiedAccount), archiveAccount == nil, !recoveryDisabled else { return }
+        archiveAccount = account
+        do {
+            let url = try archiveURL(account)
+            if FileManager.default.fileExists(atPath: url.path) {
+                let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? Int.max
+                guard size <= NativeOrderArchive.maxBytes else { throw AppError.tooLarge }
+                let recovered = try NativeOrderArchive.decode(Data(contentsOf: url), account: account)
+                book.restore(recovered, scope: session.version)
+            }
+            archiveReadable = true; persist(session)
+        } catch { persistenceError = "Не удалось восстановить локальные заказы. Новые заказы доступны в текущей сессии." }
+    }
+    private func persist(_ session: NativeSession) {
+        guard session.bearer != nil, book.scope == session.version, archiveReadable, let account = archiveAccount else { return }
+        do {
+            let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
+            let bytes = try encoder.encode(NativeOrderArchive(accountID: account, orders: book.entries))
+            guard bytes != savedArchiveBytes else { return }
+            guard bytes.count <= NativeOrderArchive.maxBytes else { throw AppError.tooLarge }
+            try bytes.write(to: archiveURL(account), options: [.atomic, .completeFileProtection])
+            savedArchiveBytes = bytes; persistenceError = nil
+        } catch { persistenceError = "Не удалось сохранить заказы на устройстве." }
+    }
+    func clearRecovery() {
+        do {
+            let base = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+            let directory = base.appendingPathComponent("AnyMinusOrderRecovery", isDirectory: true)
+            if FileManager.default.fileExists(atPath: directory.path) { try FileManager.default.removeItem(at: directory) }
+            // Preserve in-flight requests in memory, but do not immediately
+            // recreate an archive after the user's explicit deletion.
+            archiveReadable = false; savedArchiveBytes = nil; recoveryDisabled = true
+            persistenceError = "Локальный архив заказов удалён. Сохранение возобновится после следующего входа."
+        } catch { persistenceError = "Не удалось удалить локальный архив заказов." }
+    }
     func entries(_ session: NativeSession) -> [NativeOrder] {
         guard session.bearer != nil, book.scope == session.version else { return [] }; return book.entries
     }
     func entry(_ track: Track, session: NativeSession) -> NativeOrder? { entries(session).first { $0.id == track.id } }
-    func remove(_ order: NativeOrder, session: NativeSession) { if session.bearer != nil { book.remove(id: order.id, scope: session.version) } }
+    func remove(_ order: NativeOrder, session: NativeSession) { if session.bearer != nil { book.remove(id: order.id, scope: session.version); persist(session) } }
     private func live(_ session: NativeSession, scope: UUID) -> Bool { session.version == scope && session.bearer != nil && book.scope == scope }
     func submit(_ track: Track, api: API, session: NativeSession) async {
         guard let bearer = session.bearer, UIApplication.shared.applicationState == .active else { return }
-        let scope = session.version; book.bind(scope)
+        reset(session); let scope = session.version
         guard let requestID = book.begin(track, scope: scope) else { return }
+        persist(session)
         do {
             let current = try await api.job(track, bearer: bearer)
             guard live(session, scope: scope), !Task.isCancelled, UIApplication.shared.applicationState == .active else { throw CancellationError() }
@@ -205,7 +263,7 @@ private enum NativeDeviceKeychain {
         } catch {
             guard live(session, scope: scope) else { return }
             if session.bearer == bearer { session.invalidateIfUnauthorized(error) }
-            book.uncertain(id: track.id, scope: scope, requestID: requestID, message: error.localizedDescription)
+            book.uncertain(id: track.id, scope: scope, requestID: requestID, message: error.localizedDescription); persist(session)
         }
     }
     private func accept(_ track: Track, job: NativeJob, requestID: UUID, scope: UUID, api: API, session: NativeSession) async throws {
@@ -214,11 +272,11 @@ private enum NativeDeviceKeychain {
         let receipt = job.state == .ready && job.lyricsFormat == "LRC" && job.karaokeAvailable != false ? try await api.lookupReady(track) : nil
         try Task.checkCancellation()
         guard live(session, scope: scope) else { return }
-        book.apply(id: track.id, scope: scope, requestID: requestID, job: job, receipt: receipt)
+        book.apply(id: track.id, scope: scope, requestID: requestID, job: job, receipt: receipt); persist(session)
     }
     func poll(api: API, session: NativeSession) async {
         guard let bearer = session.bearer, UIApplication.shared.applicationState == .active else { return }
-        let scope = session.version; book.bind(scope)
+        reset(session); let scope = session.version
         let batch = book.batch(scope: scope, offset: offset); offset = (offset + batch.count) % max(1, book.entries.filter(\.pollable).count)
         for order in batch {
             guard live(session, scope: scope), !Task.isCancelled, UIApplication.shared.applicationState == .active else { return }
@@ -229,7 +287,7 @@ private enum NativeDeviceKeychain {
             } catch {
                 guard live(session, scope: scope), !Task.isCancelled else { return }
                 if session.bearer == bearer { session.invalidateIfUnauthorized(error) }
-                book.uncertain(id: order.id, scope: scope, requestID: order.requestID, message: error.localizedDescription)
+                book.uncertain(id: order.id, scope: scope, requestID: order.requestID, message: error.localizedDescription); persist(session)
             }
         }
     }
@@ -358,6 +416,9 @@ struct RootView: View {
         .onChange(of: session.version, initial: true) { previous, next in
             orders.reset(session); cloud.bind(session)
             if previous != next { paths = [:] }
+        }
+        .onChange(of: cloud.snapshot(session)?.accountId, initial: true) { _, account in
+            orders.bindAccount(session, verifiedAccount: account)
         }
         .task(id: "cloud-\(session.version)-\(phase)") {
             guard phase == .active, session.bearer != nil else { return }
@@ -1061,10 +1122,16 @@ struct ProfileScreen: View {
                     }
                     HStack(spacing: 8) {
                         Button(action: showFavorites) { stat("Любимое", count: account == nil ? library.data.favorites.count + library.data.savedPlaylists.count : cloud.snapshot(session).map { $0.favorites.count + $0.savedPlaylists.count }, symbol: "heart") }.buttonStyle(.plain)
-                        NavigationLink { AMPerformanceHistory(api: api, open: open) } label: { stat("Спето · локально", count: library.data.performances.count, symbol: "clock.arrow.circlepath") }.buttonStyle(.plain)
+                        if account != nil {
+                            NavigationLink { AMCloudPerformanceHistory(api: api, sessionVersion: session.version, open: open) } label: { stat("Спето · аккаунт", count: cloud.snapshot(session)?.history?.count, symbol: "clock.arrow.circlepath") }.buttonStyle(.plain)
+                        } else {
+                            NavigationLink { AMPerformanceHistory(api: api, open: open) } label: { stat("Спето · локально", count: library.data.performances.count, symbol: "clock.arrow.circlepath") }.buttonStyle(.plain)
+                        }
                     }
                     if account != nil {
-                        Text("Избранное и плейлисты аккаунта синхронизируются; история исполнений пока хранится только на устройстве.").font(.caption).foregroundStyle(AMPalette.muted)
+                        Text("Избранное и плейлисты синхронизируются. Облачная история доступна для чтения; новые исполнения пока сохраняются локально.").font(.caption).foregroundStyle(AMPalette.muted)
+                        NavigationLink { AMPerformanceHistory(api: api, open: open) } label: { Label("История на этом устройстве", systemImage: "clock.arrow.circlepath").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary))
+                        if let failure = orders.persistenceError { Text(failure).font(.caption).foregroundStyle(AMPalette.muted) }
                         NavigationLink { CloudLibraryScreen(api: api, open: open, sessionVersion: session.version) } label: { Label("Облачная медиатека", systemImage: "icloud").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary))
                     } else {
                         if session.remembered {
@@ -1160,7 +1227,7 @@ struct AMPerformanceHistory: View {
 
 struct AMPrivacyNotice: View {
     var body: some View {
-        ScrollView { Text("Клиент использует запросы к AnyMinus и Telegram для подтверждения аккаунта. Access token хранится только в памяти приложения. При явном выборе сохранения входа ключ и ограниченная сессия хранятся в Keychain этого устройства. Локальный выход удаляет эти данные; это не удаление аккаунта и не отзыв токенов на других устройствах. Облачные избранное и плейлисты загружаются в активной сессии и изменяются только по вашему действию. Гостевые данные не объединяются автоматически. Локальная медиатека и история воспроизведения хранятся на устройстве; запись и экспорт осуществляются по вашему выбору. Локальную медиатеку и историю можно очистить в локальных инструментах. Это описание клиента, не утверждённая политика сервиса.").frame(maxWidth: .infinity, alignment: .leading).padding(16) }.amScreen().navigationTitle("Конфиденциальность").toolbar(.visible, for: .navigationBar)
+        ScrollView { Text("Клиент использует запросы к AnyMinus и Telegram для подтверждения аккаунта. Access token хранится только в памяти приложения. При явном выборе сохранения входа ключ и ограниченная сессия хранятся в Keychain этого устройства. Локальный выход удаляет эти данные; это не удаление аккаунта и не отзыв токенов на других устройствах. Облачные избранное и плейлисты загружаются в активной сессии и изменяются только по вашему действию. Гостевые данные не объединяются автоматически. Локальная медиатека и история воспроизведения хранятся на устройстве; запись и экспорт осуществляются по вашему выбору. Для восстановления заказов на этом устройстве сохраняются идентификатор подтверждённого аккаунта, публичные названия песен и даты запросов; статус готовности проверяется заново после входа. Архив остаётся на устройстве после выхода и доступен только при повторном подтверждении того же аккаунта. Архив заказов, локальную медиатеку и историю можно удалить в локальных инструментах. Это описание клиента, не утверждённая политика сервиса.").frame(maxWidth: .infinity, alignment: .leading).padding(16) }.amScreen().navigationTitle("Конфиденциальность").toolbar(.visible, for: .navigationBar)
     }
 }
 
@@ -1169,8 +1236,10 @@ struct AMNativeTools: View {
     let openLocal: () -> Void
     @EnvironmentObject private var player: Player
     @EnvironmentObject private var library: Library
+    @EnvironmentObject private var orders: NativeOrders
     @State private var importing = false
     @State private var clearConfirm = false
+    @State private var clearOrdersConfirm = false
     @State private var checkingServer = false
     @State private var connectionStatus: String?
     var body: some View {
@@ -1186,9 +1255,16 @@ struct AMNativeTools: View {
                 if let connectionStatus { Text(connectionStatus).font(.footnote).foregroundStyle(.secondary) }
             }
             Section("Локальное караоке") { Button { importing = true } label: { Label("Импорт фонограммы, вокала и LRC", systemImage: "folder") }.disabled(player.recording) }
-            Section("Данные") { Button("Очистить локальную медиатеку и историю", role: .destructive) { clearConfirm = true } }
+            Section("Данные") {
+                Button("Очистить локальную медиатеку и историю", role: .destructive) { clearConfirm = true }
+                Button("Удалить локальный архив заказов", role: .destructive) { clearOrdersConfirm = true }
+                if let failure = orders.persistenceError { Text(failure).font(.caption).foregroundStyle(AMPalette.muted) }
+            }
         }.amList().navigationTitle("Локальные инструменты").toolbar(.visible, for: .navigationBar)
             .confirmationDialog("Очистить медиатеку и историю?", isPresented: $clearConfirm, titleVisibility: .visible) { Button("Очистить", role: .destructive) { library.clear() } }
+            .confirmationDialog("Удалить сохранённые заказы с устройства?", isPresented: $clearOrdersConfirm, titleVisibility: .visible) {
+                Button("Удалить архив", role: .destructive) { orders.clearRecovery() }
+            } message: { Text("Серверные заказы и текущая очередь не отменяются. Локальное восстановление выключится до следующего входа.") }
             .sheet(isPresented: $importing) { ImportScreen { importing = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { openLocal() } }.environmentObject(player) }
     }
 }
@@ -1667,11 +1743,36 @@ private struct CloudPlaylistScreen: View {
         }.amList().navigationTitle("Подборка").toolbar(.visible, for: .navigationBar)
     }
 }
+private struct AMCloudPerformanceHistory: View {
+    let api: API
+    let sessionVersion: UUID
+    let open: (Track, Bool) -> Void
+    @EnvironmentObject private var session: NativeSession
+    @EnvironmentObject private var cloud: NativeCloudLibrary
+    private var active: Bool { session.version == sessionVersion && session.bearer != nil }
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 8) {
+                if active {
+                    Text("История аккаунта · только чтение").font(.caption).foregroundStyle(AMPalette.muted)
+                    if let history = cloud.snapshot(session)?.history {
+                        if history.isEmpty { ContentUnavailableView("Спетых песен пока нет", systemImage: "clock.arrow.circlepath") }
+                        else { CloudTrackLinks(api: api, ids: history.map(\.trackId), sessionVersion: sessionVersion, open: open, historyDates: history.map(\.startedAt)) }
+                    } else {
+                        Text(cloud.failure ?? "Не удалось получить историю аккаунта.").foregroundStyle(AMPalette.muted)
+                        Button("Повторить") { Task { await cloud.reload(api: api, session: session) } }.buttonStyle(AMActionStyle(kind: .secondary)).disabled(cloud.busy)
+                    }
+                } else { ContentUnavailableView("Сессия завершена", systemImage: "person.crop.circle.badge.xmark") }
+            }.padding(16).frame(maxWidth: 540).frame(maxWidth: .infinity)
+        }.amScreen().navigationTitle("Спето").navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
+    }
+}
 private struct CloudTrackLinks: View {
     let api: API
     let ids: [String]
     let sessionVersion: UUID
     let open: (Track, Bool) -> Void
+    var historyDates: [Date?]? = nil
     @EnvironmentObject private var session: NativeSession
     @Environment(\.amTabActive) private var tabActive
     @Environment(\.scenePhase) private var phase
@@ -1688,7 +1789,7 @@ private struct CloudTrackLinks: View {
     var body: some View {
         VStack(spacing: 0) {
             if active {
-                ForEach(Array(visibleIDs.enumerated()), id: \.offset) { _, id in
+                ForEach(Array(visibleIDs.enumerated()), id: \.offset) { index, id in
                     if let track = tracks[id] {
                         AMTrackCard(api: api, track: track, open: open)
                     } else {
@@ -1701,6 +1802,9 @@ private struct CloudTrackLinks: View {
                                 Spacer(minLength: 0)
                             }.frame(minHeight: 44)
                         }.buttonStyle(.plain)
+                    }
+                    if let historyDates, historyDates.indices.contains(currentPage * 20 + index), let date = historyDates[currentPage * 20 + index] {
+                        Text(date.formatted(date: .numeric, time: .shortened)).font(.caption).foregroundStyle(AMPalette.muted).padding(.leading, 56).frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
                 if !unavailable.isEmpty { Button("Повторить загрузку песен") { retry = UUID() }.buttonStyle(AMActionStyle(kind: .secondary)) }

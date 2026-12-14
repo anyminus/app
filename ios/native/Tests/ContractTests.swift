@@ -538,3 +538,57 @@ extension ContractTests {
         XCTAssertFalse(draft.favoritePlaylists.contains { $0.caseInsensitiveCompare(two.id) == .orderedSame })
     }
 }
+
+extension ContractTests {
+    func testNativeOrderArchiveRevalidatesReadyAndAmbiguousOrders() throws {
+        let scope = UUID(), account = UUID(), pair = "12345678-1234-4234-8234-123456789abc"
+        let first = Track(providerTrackId: "42", title: "Song", artist: "Artist", pairOperationId: pair, lyricsFormat: "LRC")
+        var book = NativeOrderBook(); book.bind(scope)
+        let token = try XCTUnwrap(book.begin(first, scope: scope))
+        let ready = try JSONDecoder().decode(NativeJob.self, from: Data("{\"state\":\"ready\",\"pairOperationId\":\"\(pair)\",\"lyricsFormat\":\"LRC\"}".utf8))
+        book.apply(id: first.id, scope: scope, requestID: token, job: ready, receipt: first)
+        XCTAssertEqual(book.entries.first?.phase, .ready)
+        _ = book.begin(Track(providerTrackId: "43", title: "Second", artist: "Artist"), scope: scope)
+        let data = try JSONEncoder().encode(NativeOrderArchive(accountID: account, orders: book.entries))
+        let wire = String(decoding: data, as: UTF8.self)
+        XCTAssertFalse(wire.contains(pair)); XCTAssertFalse(wire.contains("requestID")); XCTAssertFalse(wire.contains("phase"))
+        XCTAssertThrowsError(try NativeOrderArchive.decode(data, account: UUID()))
+        let recovered = try NativeOrderArchive.decode(data, account: account)
+        XCTAssertEqual(recovered.map(\.id), ["43", "42"])
+        XCTAssertTrue(recovered.allSatisfy { $0.phase == .uncertain && $0.track.pair == nil && $0.job == nil && $0.pollable })
+        let newScope = UUID(); book.bind(newScope); book.restore(recovered, scope: scope); XCTAssertTrue(book.entries.isEmpty)
+        book.restore(recovered, scope: newScope)
+        XCTAssertNil(book.begin(first, scope: newScope)); XCTAssertNotEqual(book.entry(first.id, scope: newScope)?.requestID, token)
+    }
+    func testNativeOrderArchiveRestoreKeepsLiveRequestAndRejectsBadData() throws {
+        let account = UUID(), scope = UUID()
+        let track = Track(providerTrackId: "42", title: "Song", artist: "Artist")
+        var book = NativeOrderBook(); book.bind(scope)
+        let current = try XCTUnwrap(book.begin(track, scope: scope))
+        let entry = NativeOrder(requestID: UUID(), track: track, requestedAt: Date())
+        let archive = NativeOrderArchive(accountID: account, orders: [entry])
+        book.restore(try archive.validated(account: account), scope: scope)
+        XCTAssertEqual(book.entries.count, 1); XCTAssertEqual(book.entries.first?.requestID, current)
+        XCTAssertThrowsError(try NativeOrderArchive(accountID: account, orders: [entry, entry]).validated(account: account))
+        XCTAssertThrowsError(try NativeOrderArchive.decode(Data(repeating: 0, count: NativeOrderArchive.maxBytes + 1), account: account))
+        let unsafe = NativeOrder(requestID: UUID(), track: .init(providerTrackId: "../42", title: "Song", artist: "Artist"), requestedAt: Date())
+        XCTAssertTrue(try NativeOrderArchive(accountID: account, orders: [unsafe]).validated(account: account).isEmpty)
+    }
+    func testCloudHistoryReadPreservesRepeatsAndLegacyEntries() throws {
+        let raw = #"["42",{"trackId":"7","startedAt":"2026-12-14T19:33:00.123Z"},{"trackId":"42","startedAt":null}]"#
+        let history = try XCTUnwrap(CloudPerformance.read(raw))
+        XCTAssertEqual(history.map(\.trackId), ["42", "7", "42"])
+        XCTAssertNil(history[0].startedAt); XCTAssertNotNil(history[1].startedAt); XCTAssertNil(history[2].startedAt)
+        XCTAssertEqual(CloudPerformance.read(nil), [])
+        XCTAssertNil(CloudPerformance.read(#"[{"trackId":"../42","startedAt":null}]"#))
+        XCTAssertNil(CloudPerformance.read(#"[{"trackId":"42","startedAt":"yesterday"}]"#))
+        XCTAssertNil(CloudPerformance.read(#"[{"trackId":"42"}]"#))
+        let values = ["anyminus:real-history": raw]
+        let data = try JSONSerialization.data(withJSONObject: ["exists": true, "accountId": UUID().uuidString, "revision": 1, "values": values, "created": false, "conflict": false])
+        let base = try JSONDecoder().decode(CloudLibrarySnapshot.self, from: data)
+        XCTAssertEqual(base.history, history)
+        var draft = CloudLibraryDraft(base); draft.toggleFavorite("42")
+        let patch = try CloudLibraryMutation(base: base, draft: draft)
+        XCTAssertNil(patch.values["anyminus:real-history"])
+    }
+}
