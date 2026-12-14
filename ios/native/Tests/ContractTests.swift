@@ -2,6 +2,58 @@ import XCTest
 @testable import AnyMinus
 
 final class ContractTests: XCTestCase {
+    func testNativeLyricsPresentationNeverInventsUntimedPlayback() throws {
+        func decode(_ value: [String: Any]) throws -> LyricsPayload { try JSONDecoder().decode(LyricsPayload.self, from: JSONSerialization.data(withJSONObject: value)) }
+        let text = try decode(["state":"available","format":"TEXT","lines":[],"text":"First\nSecond"])
+        let waiting = NativeLyricsPresentation(payload: text, duration: 10)
+        XCTAssertEqual(waiting.state, .pendingAlignment); XCTAssertTrue(waiting.lines.isEmpty); XCTAssertTrue(waiting.state.retryable)
+        let absent = try decode(["state":"absent","format":"TEXT","lines":[]])
+        XCTAssertEqual(NativeLyricsPresentation(payload: absent, duration: 10).state, .absent)
+        XCTAssertFalse(NativeLyricsState.absent.retryable)
+        let lrc = try decode(["state":"available","format":"LRC","timing":"line","lines":[["text":"Second","startMs":3000,"endMs":12000,"startOrigin":"source"],["text":"First","startMs":1000,"endMs":10,"startOrigin":"source"],["text":"wrong","startMs":-1,"startOrigin":"source"]]])
+        let result = NativeLyricsPresentation(payload: lrc, duration: 10)
+        XCTAssertEqual(result.state, .available); XCTAssertEqual(result.lines.map(\.text), ["First","Second"]); XCTAssertNil(result.lines[0].endMs); XCTAssertEqual(result.lines[1].endMs, 10000)
+        let feedback = try decode(["state":"available","format":"LRC","timing":"line","timingOrigin":"aligned","lines":[],"feedbackRequired":true])
+        XCTAssertEqual(NativeLyricsPresentation(payload: feedback, duration: 10).state, .review)
+        let sourceFeedback = try decode(["state":"available","format":"LRC","timing":"line","lines":[["text":"First","startMs":1000,"startOrigin":"source"]],"feedbackRequired":true])
+        XCTAssertEqual(NativeLyricsPresentation(payload: sourceFeedback, duration: 10).state, .review)
+        XCTAssertTrue(NativeLyricsPresentation(payload: sourceFeedback, duration: 10).lines.isEmpty)
+        XCTAssertEqual(NativeLyricsPresentation.failure(AppError.lyricsReview).state, .review)
+        XCTAssertEqual(NativeLyricsPresentation.failure(AppError.staleMedia).state, .pairChanged)
+        XCTAssertEqual(NativeLyricsPresentation.failure(AppError.http(503)).state, .unavailable)
+        let pair = "12345678-1234-4234-8234-123456789abc"
+        var track = Track(providerTrackId: "102", title: "Song", artist: "Artist", pairOperationId: pair, lyricsFormat: "NONE", providerLyricsFormat: "TEXT")
+        XCTAssertFalse(NativePlayerParity.songOpensPlayer(track))
+        track.lyricsFormat = "LRC"; XCTAssertTrue(NativePlayerParity.songOpensPlayer(track))
+        track.lyricsFormat = "TEXT"; XCTAssertFalse(NativePlayerParity.songOpensPlayer(track))
+    }
+
+    func testOriginalStreamingRangeContract() throws {
+        let page = NativeOriginalRange.pageSize
+        XCTAssertEqual(NativeOriginalRange.pageStart(7), 0)
+        XCTAssertEqual(NativeOriginalRange.pageStart(page + 19), page)
+        XCTAssertNil(NativeOriginalRange.pageStart(-1))
+        XCTAssertNil(NativeOriginalRange.pageStart(NativeOriginalRange.maximumLength))
+        XCTAssertEqual(NativeOriginalRange.requestedEnd(start: 0), page - 1)
+        XCTAssertNil(NativeOriginalRange.requestedEnd(start: 1))
+        let first = try XCTUnwrap(NativeOriginalRange.parse("bytes 0-1048575/1100000", start: 0, length: page))
+        XCTAssertEqual(first.count, Int(page)); XCTAssertEqual(first.total, 1_100_000)
+        let last = try XCTUnwrap(NativeOriginalRange.parse("bytes 1048576-1099999/1100000", start: page, length: 51_424, knownTotal: first.total))
+        XCTAssertEqual(last.end, 1_099_999)
+        for value in ["bytes 0-1048575/*", "bytes 0-1048575/999999999", "bytes 1-1048575/1100000", "bytes 0-1/1100000", "bytes 0-1048575/1048575"] {
+            XCTAssertNil(NativeOriginalRange.parse(value, start: 0, length: page))
+        }
+        XCTAssertNil(NativeOriginalRange.parse("bytes 0-1048575/1100000", start: 0, length: page-1))
+        XCTAssertNil(NativeOriginalRange.parse("bytes 0-1048575/1100000", start: 0, length: page, knownTotal: 1_200_000))
+        XCTAssertEqual(NativeOriginalRange.requestEnd(offset: 10, length: Int.max, total: 100, allToEnd: false), 100)
+        XCTAssertEqual(NativeOriginalRange.requestEnd(offset: 10, length: 1, total: 100, allToEnd: true), 100)
+        XCTAssertNil(NativeOriginalRange.requestEnd(offset: -1, length: 10, total: 100, allToEnd: false))
+        XCTAssertNil(NativeOriginalRange.requestEnd(offset: 10, length: -1, total: 100, allToEnd: false))
+        XCTAssertThrowsError(try NativeOriginalRange.endpoint(URL(string: "https://example.invalid")!, trackID: "../private"))
+        XCTAssertThrowsError(try NativeOriginalRange.endpoint(URL(string: "http://example.invalid")!, trackID: "102"))
+        XCTAssertEqual(try NativeOriginalRange.endpoint(URL(string: "https://example.invalid")!, trackID: "102").absoluteString, "https://example.invalid/demo/audio/102")
+    }
+
     func testNativeRecordingTimelinePreservesSourcePosition() throws {
         let at = try XCTUnwrap(NativeRecordingTimeline.segment(sourceDuration: 100, videoDuration: 20, start: 30, delay: 0.1))
         XCTAssertEqual(at.sourceOffset, 30, accuracy: 1e-8)

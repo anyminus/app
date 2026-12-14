@@ -109,7 +109,7 @@ struct LyricsPayload: Decodable {
     let feedbackRequired: Bool?
     let asrRevision: String?
     func verified(duration: Double) -> [LyricLine] {
-        guard state == "available", format == "LRC", timing == "line", duration.isFinite, duration > 0, duration <= 900, lines.count <= 1000 else { return [] }
+        guard state == "available", format == "LRC", timing == "line", feedbackRequired != true, duration.isFinite, duration > 0, duration <= 900, lines.count <= 1000 else { return [] }
         let limit = Int(duration * 1000)
         if timingOrigin == "aligned" || timingOrigin == "community" {
             let generated = ["asr", "external"].contains(source ?? "") && generatedWithoutSdkText == true && sdkLyricsFormatAtGeneration == "NONE" && Contract.validPair(generatedResultId ?? "") && ["works", "reported", "unreviewed", "recheck_pending"].contains(reviewState ?? "") && feedbackRequired != nil && (source != "asr" || Contract.hex(asrRevision, count: 40))
@@ -127,7 +127,50 @@ struct LyricsPayload: Decodable {
             }
             return lines
         }
-        return lines.filter { $0.startOrigin == "source" && $0.startMs >= 0 && $0.startMs < limit && !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.sorted { $0.startMs < $1.startMs }
+        return lines.filter { $0.startOrigin == "source" && $0.startMs >= 0 && $0.startMs < limit && !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.map { line in
+            var copy = line
+            copy.endMs = line.endMs.flatMap { $0 >= line.startMs ? min($0, limit) : nil }
+            return copy
+        }.sorted { $0.startMs < $1.startMs }
+    }
+}
+// Match the currently published lyric contract: legacy TEXT is a source
+// awaiting alignment, never a playable untimed mode. Do not invent timing.
+enum NativeLyricsState: Equatable {
+    case available, absent, pendingAlignment, review, unavailable, pairChanged
+    var message: String? {
+        switch self {
+        case .available: return nil
+        case .absent: return "У песни нет текста"
+        case .pendingAlignment: return "Текст ещё синхронизируется"
+        case .review: return "Текст ожидает проверки качества"
+        case .unavailable: return "Текст временно недоступен"
+        case .pairChanged: return "Караоке обновилось. Откройте песню заново."
+        }
+    }
+    var retryable: Bool { self == .pendingAlignment || self == .review || self == .unavailable }
+}
+struct NativeLyricsPresentation: Equatable {
+    var lines: [LyricLine]
+    var state: NativeLyricsState
+    init(payload: LyricsPayload, duration: Double) {
+        lines = payload.verified(duration: duration)
+        if !lines.isEmpty { state = .available }
+        else if payload.state == "absent" && ["LRC", "TEXT"].contains(payload.format) { state = .absent }
+        else if payload.state == "available" && payload.format == "TEXT" && payload.text?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false { state = .pendingAlignment }
+        else if payload.feedbackRequired == true { state = .review }
+        else { state = .unavailable }
+    }
+    init(state: NativeLyricsState) { self.state = state; lines = [] }
+    static func failure(_ error: Error) -> NativeLyricsPresentation {
+        if let appError = error as? AppError {
+            switch appError {
+            case .lyricsReview: return .init(state: .review)
+            case .staleMedia: return .init(state: .pairChanged)
+            default: break
+            }
+        }
+        return .init(state: .unavailable)
     }
 }
 enum Contract {
@@ -338,7 +381,7 @@ enum AppError: LocalizedError {
         default: return .http(409)
         }
     }
-    case configuration, invalidQuery, invalidResponse, tooLarge, http(Int), nativeMediaUnavailable, nativeAuthUnavailable, loginCancelled, sessionExpired, generationPaused, lyricsReview, incompatibleAudio, permission, noPair, unsupportedRecording
+    case configuration, invalidQuery, invalidResponse, tooLarge, http(Int), nativeMediaUnavailable, nativeAuthUnavailable, loginCancelled, sessionExpired, generationPaused, lyricsReview, staleMedia, incompatibleAudio, permission, noPair, unsupportedRecording
     var errorDescription: String? {
         switch self {
         case .configuration: return "Сервер не настроен."
@@ -350,6 +393,7 @@ enum AppError: LocalizedError {
         case .sessionExpired: return "Сессия истекла. Войдите снова."
         case .generationPaused: return "Создание караоке временно остановлено на сервере."
         case .lyricsReview: return "Текст песни ожидает проверки или подготовки."
+        case .staleMedia: return "Караоке обновилось. Откройте песню заново."
         case .nativeMediaUnavailable: return "Нативная выдача караоке ещё не активирована либо готовая пара недоступна на сервере."
         case .http(401), .http(403): return "Сервер не разрешил доступ нативному клиенту."
         case .http(409): return "Караоке пока не готово к воспроизведению."
@@ -739,7 +783,7 @@ enum NativePlayerParity {
         return !expected.isEmpty && (normalize(name) == expected || name.split(separator: ",").contains { normalize(String($0)) == expected })
     }
     static func songOpensPlayer(_ track: Track) -> Bool {
-        track.valid && track.pair != nil && (track.lyricsFormat == "LRC" || track.lyricsFormat == "NONE")
+        track.valid && track.pair != nil && (track.lyricsFormat == "LRC" || (track.lyricsFormat == "NONE" && track.providerLyricsFormat != "TEXT"))
     }
     static func introCountdown(position: Double, firstStartMs: Int, rate: Double) -> Int? {
         guard position.isFinite else { return nil }
@@ -1031,5 +1075,44 @@ enum NativeRecordingTimeline {
         let units = Int(floor(min(width / 9, height / 16, 80) / 2)) * 2
         guard units >= 2 else { return nil }
         return (9 * units, 16 * units)
+    }
+}
+
+// Public original audio uses bounded same-origin MP3 byte ranges. This does
+// not grant a media ticket or bypass protected karaoke-pair playback.
+struct NativeOriginalRange: Equatable {
+    static let maximumLength: Int64 = 50 * 1024 * 1024
+    static let pageSize: Int64 = 1024 * 1024
+    let start: Int64
+    let end: Int64
+    let total: Int64
+    var count: Int { Int(end - start + 1) }
+    static func pageStart(_ offset: Int64) -> Int64? {
+        guard offset >= 0, offset < maximumLength else { return nil }
+        return offset / pageSize * pageSize
+    }
+    static func requestedEnd(start: Int64) -> Int64? {
+        guard pageStart(start) == start else { return nil }
+        return min(maximumLength - 1, start + pageSize - 1)
+    }
+    static func parse(_ header: String?, start: Int64, length: Int64, knownTotal: Int64? = nil) -> NativeOriginalRange? {
+        guard let header, let requestedEnd = requestedEnd(start: start), header.hasPrefix("bytes ") else { return nil }
+        let fields = header.dropFirst(6).split(separator: "/", omittingEmptySubsequences: false)
+        guard fields.count == 2, let total = Int64(fields[1]), total > 0, total <= maximumLength,
+              knownTotal.map({ $0 == total }) != false, start < total else { return nil }
+        let bounds = fields[0].split(separator: "-", omittingEmptySubsequences: false)
+        guard bounds.count == 2, let first = Int64(bounds[0]), let last = Int64(bounds[1]),
+              first == start, last == min(requestedEnd, total - 1), last >= first,
+              length == last - first + 1 else { return nil }
+        return .init(start: first, end: last, total: total)
+    }
+    static func endpoint(_ origin: URL, trackID: String) throws -> URL {
+        guard Contract.validID(trackID) else { throw AppError.invalidResponse }
+        return try Contract.endpoint(origin, path: "/demo/audio/\(trackID)")
+    }
+    static func requestEnd(offset: Int64, length: Int, total: Int64, allToEnd: Bool) -> Int64? {
+        guard offset >= 0, offset <= total, total > 0, total <= maximumLength, length >= 0 else { return nil }
+        if allToEnd { return total }
+        return offset + min(Int64(length), total - offset)
     }
 }

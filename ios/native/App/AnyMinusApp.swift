@@ -1604,7 +1604,18 @@ struct PlayerScreen: View {
         } else if !player.lyrics.isEmpty {
             AMTimedLyrics(player: player, seek: seek)
         } else {
-            Text(player.bundle?.lyricsMessage ?? "Нет синхронизированного текста").font(.subheadline).foregroundStyle(AMPalette.muted).multilineTextAlignment(.center).frame(maxWidth: .infinity, maxHeight: .infinity)
+            VStack(spacing: 12) {
+                Text(player.bundle?.lyricsMessage ?? "Нет синхронизированного текста").font(.subheadline).foregroundStyle(AMPalette.muted).multilineTextAlignment(.center)
+                if player.canRetryLyrics {
+                    Button { player.retryLyrics(api: api) } label: {
+                        if player.lyricsLoading { ProgressView("Загрузка текста…") }
+                        else { Text("Повторить загрузку текста") }
+                    }.buttonStyle(AMActionStyle(kind: .plain)).disabled(player.lyricsLoading)
+                }
+                if player.bundle?.lyricsState == .pairChanged, let track = player.track {
+                    Button("Открыть обновлённое караоке") { player.open(track, api: api) }.buttonStyle(AMActionStyle(kind: .secondary))
+                }
+            }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
     private var dock: some View {

@@ -7,9 +7,11 @@ struct MediaBundle {
     let directory: URL
     let music: URL
     let vocals: URL?
-    let lyrics: [LyricLine]
+    var lyrics: [LyricLine]
     let expectedDuration: Double?
-    var lyricsMessage: String? = nil
+    var lyricsState: NativeLyricsState? = nil
+    var canonicalTrack: Track? = nil
+    var lyricsMessage: String? { lyricsState?.message }
 }
 final class API {
     let origin: URL
@@ -134,6 +136,26 @@ final class API {
         guard let type = http.mimeType, types.contains(type) else { throw AppError.invalidResponse }
         guard response.expectedContentLength <= Int64(limit) else { throw AppError.tooLarge }
     }
+    func originalChunk(trackID: String, start: Int64, knownTotal: Int64?) async throws -> (NativeOriginalRange, Data) {
+        guard let end = NativeOriginalRange.requestedEnd(start: start) else { throw AppError.invalidResponse }
+        let url = try NativeOriginalRange.endpoint(origin, trackID: trackID)
+        var r = request(url); r.setValue("bytes=\(start)-\(end)", forHTTPHeaderField: "Range")
+        r.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
+        let (bytes, response) = try await session.bytes(for: r)
+        try validate(response, limit: Int(NativeOriginalRange.pageSize), types: ["audio/mpeg", "audio/mp3"], statuses: [206])
+        guard let http = response as? HTTPURLResponse, http.url == url,
+              let range = NativeOriginalRange.parse(http.value(forHTTPHeaderField: "Content-Range"), start: start, length: http.expectedContentLength, knownTotal: knownTotal),
+              http.value(forHTTPHeaderField: "Content-Encoding").map({ $0.lowercased() == "identity" }) != false else { throw AppError.invalidResponse }
+        var data = Data(); data.reserveCapacity(range.count)
+        for try await byte in bytes {
+            guard data.count < range.count else { throw AppError.tooLarge }
+            data.append(byte)
+            if data.count % 65536 == 0 { try Task.checkCancellation() }
+        }
+        try Task.checkCancellation()
+        guard data.count == range.count else { throw AppError.invalidResponse }
+        return (range, data)
+    }
     private func audio(_ url: URL, to file: URL, ticket: String? = nil) async throws {
         let limit = 50 * 1024 * 1024
         let (bytes, response) = try await session.bytes(for: request(url, ticket: ticket))
@@ -202,6 +224,30 @@ final class API {
         else { body = try JSONEncoder().encode(NativeCreateRequest(track: track)); path = Contract.nativeKaraoke }
         return try await json(Contract.endpoint(origin, path: path), body: body, bearer: bearer, statuses: [200, 202])
     }
+    private func nativePlaybackGrant(track: Track, pair: String) async throws -> PlaybackReceipt {
+        guard track.valid, track.pair == pair, NativePlayerParity.songOpensPlayer(track) else { throw AppError.lyricsReview }
+        let body = try JSONSerialization.data(withJSONObject: ["pairOperationId": pair, "providerTrackId": track.id, "mediaTicket": true])
+        let receipt: PlaybackReceipt
+        do { receipt = try await json(Contract.endpoint(origin, path: Contract.nativeCatalog + "/playback"), body: body) }
+        catch AppError.http(404) { throw AppError.nativeMediaUnavailable }
+        _ = try receipt.validatedTicket(for: pair)
+        _ = try Contract.media(origin, pair: pair, role: "instrumental", supplied: receipt.instrumental)
+        _ = try Contract.media(origin, pair: pair, role: "vocals", supplied: receipt.vocals)
+        return receipt
+    }
+    private func nativeLyrics(_ receipt: PlaybackReceipt, pair: String) async throws -> NativeLyricsPresentation {
+        let url = try Contract.endpoint(origin, path: "\(Contract.nativeCatalog)/media/\(pair)/lyrics", query: [.init(name: "aligned", value: "1")])
+        let payload: LyricsPayload = try await json(url, ticket: receipt.validatedTicket(for: pair))
+        return .init(payload: payload, duration: receipt.durationSeconds)
+    }
+    // Retry only the lyrics for the verified, currently installed pair. A
+    // changed ready pair/duration requires a fresh audio load, not a lyric mix.
+    func retryLyrics(track: Track, pair: String, expectedDuration: Double) async throws -> NativeLyricsPresentation {
+        guard let current = try await lookupReady(track), current.id == track.id, current.pair == pair else { throw AppError.staleMedia }
+        let receipt = try await nativePlaybackGrant(track: current, pair: pair)
+        guard receipt.durationSeconds == expectedDuration else { throw AppError.staleMedia }
+        return try await nativeLyrics(receipt, pair: pair)
+    }
     func prepare(_ selected: Track, original: Bool = false) async throws -> MediaBundle {
         let folder = try makeTempFolder()
         do {
@@ -213,16 +259,7 @@ final class API {
             }
             let track = try await exact(selected)
             guard let pair = track.pair else { throw AppError.noPair }
-            let body = try JSONSerialization.data(withJSONObject: ["pairOperationId": pair, "providerTrackId": track.id, "mediaTicket": true])
-            func grant() async throws -> PlaybackReceipt {
-                let receipt: PlaybackReceipt
-                do { receipt = try await json(Contract.endpoint(origin, path: Contract.nativeCatalog + "/playback"), body: body) }
-                catch AppError.http(404) { throw AppError.nativeMediaUnavailable }
-                _ = try receipt.validatedTicket(for: pair)
-                _ = try Contract.media(origin, pair: pair, role: "instrumental", supplied: receipt.instrumental)
-                _ = try Contract.media(origin, pair: pair, role: "vocals", supplied: receipt.vocals)
-                return receipt
-            }
+            func grant() async throws -> PlaybackReceipt { try await nativePlaybackGrant(track: track, pair: pair) }
             var receipt = try await grant()
             let originalReceipt = receipt
             func refreshed() async throws -> PlaybackReceipt {
@@ -247,25 +284,16 @@ final class API {
                 try? FileManager.default.removeItem(at: music); try? FileManager.default.removeItem(at: vocal)
                 receipt = try await refreshed(); try await download(receipt)
             }
-            let lyricsURL = try Contract.endpoint(origin, path: "\(Contract.nativeCatalog)/media/\(pair)/lyrics", query: [.init(name: "aligned", value: "1")])
-            func readLyrics(_ r: PlaybackReceipt) async throws -> LyricsPayload {
-                try await json(lyricsURL, ticket: r.validatedTicket(for: pair))
-            }
-            var payload: LyricsPayload?
-            var lyricsMessage: String?
+            var presentation: NativeLyricsPresentation
             do {
-                do { payload = try await readLyrics(receipt) }
+                do { presentation = try await nativeLyrics(receipt, pair: pair) }
                 catch let error as AppError {
                     guard case .http(let code) = error, [401, 404].contains(code) else { throw error }
-                    receipt = try await refreshed(); payload = try await readLyrics(receipt)
+                    receipt = try await refreshed(); presentation = try await nativeLyrics(receipt, pair: pair)
                 }
-            } catch { try Task.checkCancellation(); lyricsMessage = "Текст временно недоступен. Повторите открытие песни позднее." }
+            } catch { try Task.checkCancellation(); presentation = .failure(error) }
             try Task.checkCancellation()
-            let lines = payload?.verified(duration: receipt.durationSeconds) ?? []
-            if lines.isEmpty, lyricsMessage == nil {
-                lyricsMessage = payload?.state == "absent" ? "У песни нет текста" : "Синхронизированный текст ещё не готов"
-            }
-            return .init(directory: folder, music: music, vocals: vocal, lyrics: lines, expectedDuration: receipt.durationSeconds, lyricsMessage: lyricsMessage)
+            return .init(directory: folder, music: music, vocals: vocal, lyrics: presentation.lines, expectedDuration: receipt.durationSeconds, lyricsState: presentation.state, canonicalTrack: track)
         } catch { try? FileManager.default.removeItem(at: folder); throw error }
     }
 }

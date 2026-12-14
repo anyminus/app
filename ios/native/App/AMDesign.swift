@@ -234,7 +234,12 @@ struct AMMiniPlayer: View {
                     }.contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel("Открыть песню: \(track.title)")
                 AMFavoriteButton(api: api, track: track)
-                AMIconButton(symbol: player.playingOrWaiting ? "pause.fill" : "play.fill", title: player.playingOrWaiting ? "Пауза оригинала" : "Воспроизвести оригинал") { player.toggle() }.disabled((player.bundle == nil && !player.loading) || player.recording)
+                Button { player.toggle() } label: {
+                    Group {
+                        if player.originalBuffering { ProgressView().tint(AMPalette.accent) }
+                        else { Image(systemName: player.playingOrWaiting ? "pause.fill" : "play.fill").font(.system(size: 20, weight: .semibold)) }
+                    }.frame(width: 44, height: 44).contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityLabel(player.playingOrWaiting ? "Пауза оригинала" : "Воспроизвести оригинал").disabled(player.recording)
                 AMIconButton(symbol: "xmark", title: "Закрыть плеер оригинала") { player.close() }.disabled(player.recording)
             }
             HStack(spacing: 8) {

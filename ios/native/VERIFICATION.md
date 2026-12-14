@@ -1,3 +1,7 @@
+# Internal streaming and lyrics checks — 2026-12-14
+
+Swift 6.2.1 Linux: seven-file frontend parse, exact model XCTest 50/50 zero failures, API/Models typecheck with Linux-only URLSession.bytes adapter, project/Info/privacy plist lint, bash syntax pass. Initial copied module-cache path mismatch resolved by clean local model build. No Apple SDK/AVFoundation compile, live playback/lyrics, media timing, device or visual acceptance. No intermediate distribution. [Implementation and gaps](../../docs/ios-native.md#internal-original-audio-streaming-and-lyric-recovery--2026-12-14-not-distributed).
+
 # Internal profile extension checks — 2026-12-14
 
 Swift 6.2.1 Linux: seven-file frontend parse, exact model/test XCTest 48/48 zero failures, project/Info/privacy plist lint, bash syntax pass. No Apple SDK compile, actual account writes, UI or physical acceptance. Core candidate [d4f7a195](https://github.com/anyminus/core/commit/d4f7a195de76386aa6af1a445a3eb9944028f8b3) requires [CI 49363389718](https://github.com/anyminus/core/actions/runs/49363389718) and production acceptance; native extended writes are capability-gated. No intermediate distribution. [Implementation and gaps](../../docs/ios-native.md#internal-history-writes-and-appearance-exchange--2026-12-14-not-distributed).
