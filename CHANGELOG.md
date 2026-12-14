@@ -1,3 +1,7 @@
+## Unreleased — Track Action
+
+- Redesign finished karaoke actions using the approved concept 01; preserve existing continuous-karaoke behavior and centered transport.
+
 ## Unreleased — recording indicator and Telegram Back (2026-12-07)
 - Centered REC badge with independent elapsed recording time and reduced-motion-aware dot pulse.
 - Restore native Back without intentionally hiding it during Mini App resume.
