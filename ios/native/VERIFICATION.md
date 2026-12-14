@@ -1,3 +1,7 @@
+# Internal account-library checks — 2026-12-14
+
+Exact source Linux Swift 6.2.1 frontend parse (seven Swift files); XCTest 38/38, zero failures; API/Models typecheck with Linux-only URLSession.bytes adapter; project, Info.plist, PrivacyInfo.xcprivacy lint and bash syntax pass. Not Apple SDK, live account synchronization or device/visual acceptance. No intermediate distribution. [Implementation and gaps](../../docs/ios-native.md#internal-account-library-integration--2026-12-14-not-distributed).
+
 # Internal orders/coach checks — 2026-12-14
 
 Exact source Linux Swift 6.2.1 frontend parse: seven Swift files; XCTest 35/35, zero failures; project, Info.plist and PrivacyInfo.xcprivacy lint, bash syntax pass. No Apple SDK typecheck, actual UI/device comparison, live authenticated generation, account or capture test. Internal source only, no distribution. [Implementation and gaps](../../docs/ios-native.md#internal-generation-inbox-and-player-coach--2026-12-14-not-distributed).

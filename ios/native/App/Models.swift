@@ -467,6 +467,45 @@ struct CloudLibrarySnapshot: Decodable, Equatable {
     }
 }
 
+// One authoritative cloud revision per authenticated session. Never carry a
+// receipt, a pending write or a guest draft across a session boundary.
+struct NativeCloudState {
+    private(set) var scope: UUID?
+    private(set) var snapshot: CloudLibrarySnapshot?
+    private(set) var accountID: String?
+    private(set) var revisionFloor = 0
+    private(set) var operation: UUID?
+    mutating func bind(_ next: UUID?) {
+        guard scope != next else { return }
+        self = NativeCloudState(); scope = next
+    }
+    mutating func begin(scope: UUID) -> UUID? {
+        guard self.scope == scope, operation == nil else { return nil }
+        let id = UUID(); operation = id; return id
+    }
+    func matches(scope: UUID, operation: UUID) -> Bool { self.scope == scope && self.operation == operation }
+    mutating func accept(_ value: CloudLibrarySnapshot, scope: UUID, operation: UUID) throws {
+        guard matches(scope: scope, operation: operation) else { throw AppError.sessionExpired }
+        let read = try value.validatedRead()
+        guard (accountID == nil || accountID == read.accountId), read.revision >= revisionFloor else { throw AppError.invalidResponse }
+        accountID = read.accountId; revisionFloor = read.revision; snapshot = read
+    }
+    // Call only after mutation.accepted has validated the receipt against its base.
+    mutating func noteReceipt(_ value: CloudLibrarySnapshot, scope: UUID, operation: UUID) throws {
+        guard matches(scope: scope, operation: operation), accountID == value.accountId,
+              value.exists, value.revision >= revisionFloor else { throw AppError.invalidResponse }
+        revisionFloor = value.revision; snapshot = nil
+    }
+    // Even an ambiguous POST invalidates the displayed base; a new authoritative
+    // GET must succeed before the next write. Never replay a mutation on conflict.
+    mutating func invalidate(scope: UUID, operation: UUID) {
+        guard matches(scope: scope, operation: operation) else { return }; snapshot = nil
+    }
+    mutating func finish(scope: UUID, operation: UUID) {
+        guard matches(scope: scope, operation: operation) else { return }; self.operation = nil
+    }
+}
+
 struct CloudLibraryDraft: Equatable {
     var favorites: [String]
     var playlists: [CloudPlaylist]
@@ -489,6 +528,11 @@ struct CloudLibraryDraft: Equatable {
         if target.isEmpty {
             if !favorites.contains(id), favorites.count < 20_000 { favorites.append(id) }
         } else if let i = playlists.firstIndex(where: { $0.id == target }), !playlists[i].trackIds.contains(id), playlists[i].trackIds.count < 20_000 { playlists[i].trackIds.append(id) }
+    }
+    mutating func toggleFavorite(_ id: String) {
+        guard Contract.validID(id) else { return }
+        if favorites.contains(id) { favorites.removeAll { $0 == id } }
+        else if favorites.count < 20_000 { favorites.append(id) }
     }
     mutating func removePlaylist(_ id: String) {
         playlists.removeAll { $0.id == id }; favoritePlaylists.removeAll { $0.caseInsensitiveCompare(id) == .orderedSame }

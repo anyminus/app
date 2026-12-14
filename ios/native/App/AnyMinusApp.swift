@@ -234,14 +234,97 @@ private enum NativeDeviceKeychain {
     }
 }
 
+// All signed-in surfaces use the same revision and writer. Guest Library stays
+// on disk and is imported only by an explicit first-profile bootstrap action.
+@MainActor final class NativeCloudLibrary: ObservableObject {
+    @Published private(set) var state = NativeCloudState()
+    @Published var failure: String?
+    var busy: Bool { state.operation != nil }
+    func bind(_ session: NativeSession) {
+        let next = session.bearer == nil ? nil : session.version
+        if state.scope != next { state.bind(next); failure = nil }
+    }
+    func snapshot(_ session: NativeSession) -> CloudLibrarySnapshot? {
+        guard session.bearer != nil, state.scope == session.version else { return nil }; return state.snapshot
+    }
+    func editable(_ session: NativeSession) -> Bool { snapshot(session)?.exists == true && !busy }
+    private func live(_ session: NativeSession, scope: UUID, operation: UUID) -> Bool {
+        session.bearer != nil && session.version == scope && state.matches(scope: scope, operation: operation)
+    }
+    func reload(api: API, session: NativeSession) async {
+        bind(session)
+        guard let bearer = session.bearer, UIApplication.shared.applicationState == .active,
+              let op = state.begin(scope: session.version) else { return }
+        let scope = session.version; failure = nil
+        defer { state.finish(scope: scope, operation: op) }
+        do {
+            let value = try await api.cloudLibrary(bearer: bearer)
+            guard live(session, scope: scope, operation: op), !Task.isCancelled else { return }
+            try state.accept(value, scope: scope, operation: op)
+        } catch {
+            guard live(session, scope: scope, operation: op), !Task.isCancelled else { return }
+            // Fail closed rather than edit from a stale or unverified revision.
+            state.invalidate(scope: scope, operation: op)
+            if session.bearer == bearer { session.invalidateIfUnauthorized(error) }
+            failure = error.localizedDescription
+        }
+    }
+    func save(_ draft: CloudLibraryDraft, base: CloudLibrarySnapshot, api: API, session: NativeSession) async throws -> Bool {
+        bind(session)
+        guard let bearer = session.bearer, UIApplication.shared.applicationState == .active else { throw AppError.sessionExpired }
+        guard snapshot(session) == base, !busy else { return false }
+        let mutation = try CloudLibraryMutation(base: base, draft: draft)
+        if mutation.values.isEmpty { return true }
+        let scope = session.version
+        guard let op = state.begin(scope: scope) else { return false }
+        failure = nil
+        defer { state.finish(scope: scope, operation: op) }
+        do {
+            let result = try await api.saveCloudLibrary(mutation, bearer: bearer)
+            guard live(session, scope: scope, operation: op) else { throw AppError.sessionExpired }
+            let accepted = try mutation.accepted(result, base: base)
+            // A successful POST receipt is not a read snapshot. Always refresh
+            // before enabling another writer, even after a conflict.
+            try state.noteReceipt(result, scope: scope, operation: op)
+            let current = try await api.cloudLibrary(bearer: bearer)
+            guard live(session, scope: scope, operation: op), !Task.isCancelled else { throw AppError.sessionExpired }
+            guard current.accountId == result.accountId, current.revision >= result.revision else { throw AppError.invalidResponse }
+            try state.accept(current, scope: scope, operation: op)
+            if !accepted { failure = "Медиатека изменена на другом устройстве. Загружена актуальная версия; повторите действие." }
+            return accepted
+        } catch {
+            if live(session, scope: scope, operation: op) {
+                state.invalidate(scope: scope, operation: op)
+                if session.bearer == bearer { session.invalidateIfUnauthorized(error) }
+                failure = "Не удалось подтвердить сохранение. Обновите медиатеку перед повтором. " + error.localizedDescription
+            }
+            throw error
+        }
+    }
+    func change(api: API, session: NativeSession, expectedScope: UUID, edit: (inout CloudLibraryDraft) -> Void) async -> Bool {
+        guard session.version == expectedScope, let base = snapshot(session), base.exists, !busy else { return false }
+        var draft = CloudLibraryDraft(base); edit(&draft)
+        do {
+            let accepted = try await save(draft, base: base, api: api, session: session)
+            guard session.version == expectedScope else { return false }
+            if !accepted && failure == nil { failure = "Медиатека изменилась. Повторите действие." }
+            return accepted
+        } catch {
+            if session.version == expectedScope && failure == nil { failure = error.localizedDescription }
+            return false
+        }
+    }
+}
+
 @main struct AnyMinusApp: App {
     @StateObject private var player = Player()
     @StateObject private var library = Library()
     @StateObject private var session = NativeSession()
     @StateObject private var orders = NativeOrders()
+    @StateObject private var cloud = NativeCloudLibrary()
     @AppStorage("anyminus.native.theme") private var theme = "dark"
     private let api = API(origin: (Bundle.main.object(forInfoDictionaryKey: "AnyMinusAPIOrigin") as? String).flatMap { URL(string: $0) } ?? URL(string: "https://anyminus-demo-search-dev.demo-search.workers.dev")!)
-    var body: some Scene { WindowGroup { RootView(api: api).environmentObject(player).environmentObject(library).environmentObject(session).environmentObject(orders).tint(AMPalette.accent).preferredColorScheme(theme == "light" ? .light : .dark) } }
+    var body: some Scene { WindowGroup { RootView(api: api).environmentObject(player).environmentObject(library).environmentObject(session).environmentObject(orders).environmentObject(cloud).tint(AMPalette.accent).preferredColorScheme(theme == "light" ? .light : .dark) } }
 }
 
 struct RootView: View {
@@ -250,6 +333,7 @@ struct RootView: View {
     @EnvironmentObject private var library: Library
     @EnvironmentObject private var session: NativeSession
     @EnvironmentObject private var orders: NativeOrders
+    @EnvironmentObject private var cloud: NativeCloudLibrary
     @Environment(\.scenePhase) private var phase
     @State private var showPlayer = false
     @State private var selected: AMTab = .home
@@ -270,7 +354,17 @@ struct RootView: View {
                 .background(AMPalette.base)
         }
         .task(id: phase) { if phase == .active { await session.restore(api: api) } }
-        .onChange(of: session.version, initial: true) { _, _ in orders.reset(session) }
+        .onChange(of: session.version, initial: true) { previous, next in
+            orders.reset(session); cloud.bind(session)
+            if previous != next { paths = [:] }
+        }
+        .task(id: "cloud-\(session.version)-\(phase)") {
+            guard phase == .active, session.bearer != nil else { return }
+            while !Task.isCancelled {
+                await cloud.reload(api: api, session: session)
+                do { try await Task.sleep(nanoseconds: 60_000_000_000) } catch { return }
+            }
+        }
         .task(id: "\(session.version)-\(phase)") {
             guard phase == .active else { return }
             while !Task.isCancelled {
@@ -283,7 +377,7 @@ struct RootView: View {
             PlayerScreen(api: api, openArtist: { name in
                 showPlayer = false; push(.artist(name))
             }, openSearch: { showPlayer = false; paths[.search] = NavigationPath(); selectTab(.search) })
-            .environmentObject(player).environmentObject(library)
+            .environmentObject(player).environmentObject(library).environmentObject(session).environmentObject(cloud)
         }
         .alert("Медиатека", isPresented: Binding(get: { library.error != nil }, set: { if !$0 { library.error = nil } })) { Button("OK") { library.error = nil } } message: { Text(library.error ?? "") }
     }
@@ -300,7 +394,7 @@ struct RootView: View {
         }
     }
     private func page<Content: View>(_ tab: AMTab, @ViewBuilder content: () -> Content) -> some View {
-        content().opacity(selected == tab ? 1 : 0).allowsHitTesting(selected == tab)
+        content().environment(\.amTabActive, selected == tab && !showPlayer).opacity(selected == tab ? 1 : 0).allowsHitTesting(selected == tab)
             .accessibilityHidden(selected != tab).zIndex(selected == tab ? 1 : 0)
     }
     private func selectTab(_ tab: AMTab) {
@@ -354,7 +448,7 @@ struct TrackRow: View {
                 if track.pair != nil { Label("Караоке готово", systemImage: "checkmark.circle.fill").font(.caption2.weight(.medium)).foregroundStyle(AMPalette.success) }
             }
             Spacer(minLength: 0)
-            if showFavorite && track.valid { AMFavoriteButton(track: track) }
+            if showFavorite && track.valid { AMFavoriteButton(api: api, track: track) }
         }.frame(minHeight: 52).contentShape(Rectangle())
     }
 }
@@ -410,7 +504,7 @@ struct AMTrackCard: View {
                     Text(track.lyricsFormat == "NONE" ? "Караоке без текста" : "Синхронизация текста").font(.caption2).foregroundStyle(AMPalette.muted)
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
-            AMFavoriteButton(track: track)
+            AMFavoriteButton(api: api, track: track)
             if track.valid {
                 AMShareButton(api: api, payload: { AMSharePayload(subject: .song(track), playback: .defaults) }) { Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .medium)).frame(width: 44, height: 44) }.buttonStyle(.plain).accessibilityLabel("Поделиться \(track.title)")
             }
@@ -468,6 +562,7 @@ struct CatalogScreen: View {
     var tabActive = true
     @Environment(\.scenePhase) private var phase
     @EnvironmentObject private var library: Library
+    @EnvironmentObject private var session: NativeSession
     @AppStorage("anyminus.native.searchHistory") private var historyData = Data()
     private var history: [String] {
         get { (try? JSONDecoder().decode([String].self, from: historyData)) ?? [] }
@@ -500,7 +595,7 @@ struct CatalogScreen: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 10) {
-                if mode == .home { homeHeader; if !library.data.playlists.isEmpty { localPlaylists } }
+                if mode == .home { homeHeader; if session.bearer == nil && !library.data.playlists.isEmpty { localPlaylists } }
                 else if search {
                     Text("Поиск").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
                     AMSearchField(text: $query, submitted: rememberQuery, focusRequest: searchFocus)
@@ -724,6 +819,7 @@ struct TrackDetail: View {
     @EnvironmentObject private var library: Library
     @EnvironmentObject private var player: Player
     @EnvironmentObject private var session: NativeSession
+    @EnvironmentObject private var cloud: NativeCloudLibrary
     @EnvironmentObject private var orders: NativeOrders
     @Environment(\.scenePhase) private var scenePhase
     @State private var listPicker = false
@@ -751,7 +847,7 @@ struct TrackDetail: View {
                         Text(track.title).font(.largeTitle.bold())
                         AMArtistLinks(track: track, accent: true)
                     }.frame(maxWidth: .infinity, alignment: .leading)
-                    AMFavoriteButton(track: track)
+                    AMFavoriteButton(api: api, track: track)
                 }
                 if let playable {
                     Button { open(playable, false) } label: { Label("Спеть караоке", systemImage: "music.mic").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle()).disabled(player.recording)
@@ -770,7 +866,11 @@ struct TrackDetail: View {
                     if let jobError { Text(jobError).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center) }
                     if let error = session.error { Text(error).font(.footnote).foregroundStyle(.secondary) }
                 }
-                Button { listPicker = true } label: { Label("Плейлист", systemImage: "text.badge.plus") }.buttonStyle(AMActionStyle(kind: .secondary))
+                Button { listPicker = true } label: { Label("Плейлист", systemImage: "text.badge.plus") }.buttonStyle(AMActionStyle(kind: .secondary)).disabled(session.bearer != nil && !cloud.editable(session))
+                if session.bearer != nil, let failure = cloud.failure {
+                    Text(failure).font(.footnote).foregroundStyle(AMPalette.muted)
+                    Button("Обновить медиатеку") { Task { await cloud.reload(api: api, session: session) } }.disabled(cloud.busy)
+                }
                 if track.valid { AMShareButton(api: api, payload: { AMSharePayload(subject: .song(track), playback: .defaults) }) { Label("Поделиться песней", systemImage: "square.and.arrow.up") }.buttonStyle(AMActionStyle(kind: .secondary)) }
             }.padding(16).frame(maxWidth: 540).frame(maxWidth: .infinity)
         }.amScreen().navigationTitle("Песня").navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
@@ -790,7 +890,20 @@ struct TrackDetail: View {
         .alert("Создать караоке?", isPresented: $askCreate) {
             Button("Подтвердить") { Task { await create() } }; Button("Отмена", role: .cancel) {}
         } message: { Text("Песня будет отправлена в существующую очередь AnyMinus.") }
-        .confirmationDialog("Добавить в плейлист", isPresented: $listPicker, titleVisibility: .visible) { ForEach(library.data.playlists) { playlist in Button(playlist.name) { library.add(track, to: playlist.id) } }; Button("Отмена", role: .cancel) {} } message: { if library.data.playlists.isEmpty { Text("Создайте плейлист в медиатеке.") } }
+        .confirmationDialog("Добавить в плейлист", isPresented: $listPicker, titleVisibility: .visible) {
+            if session.bearer != nil {
+                ForEach(cloud.snapshot(session)?.playlists ?? []) { playlist in
+                    Button(playlist.name) {
+                        let scope = session.version
+                        Task { _ = await cloud.change(api: api, session: session, expectedScope: scope) { $0.add(track.id, to: playlist.id) } }
+                    }
+                }
+            } else {
+                ForEach(library.data.playlists) { playlist in Button(playlist.name) { library.add(track, to: playlist.id) } }
+            }
+            Button("Отмена", role: .cancel) {}
+        } message: { Text("Выберите плейлист текущей медиатеки.") }
+        .onChange(of: session.version) { _, _ in listPicker = false }
     }
     @MainActor private func refresh(force: Bool = false) async {
         guard (force || !refreshing), !submitting, notice == nil else { return }
@@ -825,12 +938,15 @@ struct LibraryScreen: View {
     @State private var newName = ""
     @State private var creating = false
     var body: some View {
+        Group {
+            if session.bearer != nil { CloudLibraryScreen(api: api, open: open, sessionVersion: session.version).id(session.version) }
+            else { guestLibrary }
+        }
+    }
+    private var guestLibrary: some View {
         List {
             Section("Облачная медиатека") {
-                if session.bearer != nil {
-                    NavigationLink { CloudLibraryScreen(api: api, open: open, sessionVersion: session.version) } label: { Label("Медиатека аккаунта", systemImage: "icloud") }
-                    Text("Облачные изменения сохраняются в аккаунте отдельно от локальной медиатеки.").font(.footnote).foregroundStyle(.secondary)
-                } else { Text("Войдите в профиле, чтобы открыть облачную медиатеку.").foregroundStyle(.secondary) }
+                Text("Войдите в профиле, чтобы открыть облачную медиатеку.").foregroundStyle(.secondary)
             }
             Section("Локальные плейлисты") {
                 Button { newName = ""; creating = true } label: { Label("Создать плейлист", systemImage: "plus") }
@@ -843,8 +959,9 @@ struct LibraryScreen: View {
 struct PlaylistScreen: View {
     let api: API; let id: UUID; let open: (Track, Bool) -> Void
     @EnvironmentObject private var library: Library
+    @EnvironmentObject private var session: NativeSession
     var body: some View {
-        List { if let list = library.data.playlists.first(where: { $0.id == id }) { ForEach(list.tracks) { track in AMTrackCard(api: api, track: track, open: open).swipeActions { Button(role: .destructive) { library.remove(track, from: id) } label: { Label("Удалить", systemImage: "trash") } } } } }.amList().navigationTitle(library.data.playlists.first(where: { $0.id == id })?.name ?? "Плейлист").toolbar(.visible, for: .navigationBar)
+        List { if session.bearer == nil, let list = library.data.playlists.first(where: { $0.id == id }) { ForEach(list.tracks) { track in AMTrackCard(api: api, track: track, open: open).swipeActions { Button(role: .destructive) { library.remove(track, from: id) } label: { Label("Удалить", systemImage: "trash") } } } } }.amList().navigationTitle(session.bearer == nil ? library.data.playlists.first(where: { $0.id == id })?.name ?? "Плейлист" : "Плейлист").toolbar(.visible, for: .navigationBar)
     }
 }
 
@@ -856,6 +973,7 @@ struct ProfileScreen: View {
     @EnvironmentObject private var library: Library
     @EnvironmentObject private var session: NativeSession
     @EnvironmentObject private var orders: NativeOrders
+    @EnvironmentObject private var cloud: NativeCloudLibrary
     @State private var logoutConfirm = false
     @State private var supportLogin = false
     @Environment(\.openURL) private var openURL
@@ -878,11 +996,11 @@ struct ProfileScreen: View {
                         }
                     }
                     HStack(spacing: 8) {
-                        Button(action: showFavorites) { stat("Любимое", count: library.data.favorites.count, symbol: "heart") }.buttonStyle(.plain)
-                        NavigationLink { AMPerformanceHistory(api: api, open: open) } label: { stat("Спето", count: library.data.performances.count, symbol: "clock.arrow.circlepath") }.buttonStyle(.plain)
+                        Button(action: showFavorites) { stat("Любимое", count: account == nil ? library.data.favorites.count : cloud.snapshot(session).map { $0.favorites.count + $0.favoritePlaylists.count }, symbol: "heart") }.buttonStyle(.plain)
+                        NavigationLink { AMPerformanceHistory(api: api, open: open) } label: { stat("Спето · локально", count: library.data.performances.count, symbol: "clock.arrow.circlepath") }.buttonStyle(.plain)
                     }
                     if account != nil {
-                        Text("Локальные данные этого устройства не объединяются с облачным аккаунтом автоматически.").font(.caption).foregroundStyle(AMPalette.muted)
+                        Text("Избранное и плейлисты аккаунта синхронизируются; история исполнений пока хранится только на устройстве.").font(.caption).foregroundStyle(AMPalette.muted)
                         NavigationLink { CloudLibraryScreen(api: api, open: open, sessionVersion: session.version) } label: { Label("Облачная медиатека", systemImage: "icloud").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary))
                     } else {
                         if session.remembered {
@@ -920,8 +1038,8 @@ struct ProfileScreen: View {
             .confirmationDialog("Выйти из текущего аккаунта?", isPresented: $logoutConfirm, titleVisibility: .visible) { Button("Выйти", role: .destructive) { session.signOut() }; Button("Отмена", role: .cancel) {} }
             .alert("Войдите через Telegram", isPresented: $supportLogin) { Button("Войти") { Task { await session.signIn(api: api) } }; Button("Отмена", role: .cancel) {} } message: { Text("Для обращения в поддержку требуется вход.") }
     }
-    private func stat(_ title: String, count: Int, symbol: String) -> some View {
-        VStack(alignment: .leading, spacing: 5) { Label(title, systemImage: symbol).font(.caption).foregroundStyle(AMPalette.muted); Text("\(count)").font(.title2.bold()).monospacedDigit() }.frame(maxWidth: .infinity, alignment: .leading).amCard(padding: 10)
+    private func stat(_ title: String, count: Int?, symbol: String) -> some View {
+        VStack(alignment: .leading, spacing: 5) { Label(title, systemImage: symbol).font(.caption).foregroundStyle(AMPalette.muted); Text(count.map { String($0) } ?? "—").font(.title2.bold()).monospacedDigit() }.frame(maxWidth: .infinity, alignment: .leading).amCard(padding: 10)
     }
     private func menuRow(_ title: String, symbol: String) -> some View {
         HStack { Label(title, systemImage: symbol); Spacer(minLength: 4); Image(systemName: "chevron.right").font(.caption).foregroundStyle(AMPalette.muted) }.frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
@@ -978,7 +1096,7 @@ struct AMPerformanceHistory: View {
 
 struct AMPrivacyNotice: View {
     var body: some View {
-        ScrollView { Text("Клиент использует запросы к AnyMinus и Telegram для подтверждения аккаунта. Access token хранится только в памяти приложения. При явном выборе сохранения входа ключ и ограниченная сессия хранятся в Keychain этого устройства. Локальный выход удаляет эти данные; это не удаление аккаунта и не отзыв токенов на других устройствах. Облачная медиатека читается и изменяется отдельно по вашему действию. Локальная медиатека и история воспроизведения хранятся на устройстве; запись и экспорт осуществляются по вашему выбору. Локальную медиатеку и историю можно очистить в локальных инструментах. Это описание клиента, не утверждённая политика сервиса.").frame(maxWidth: .infinity, alignment: .leading).padding(16) }.amScreen().navigationTitle("Конфиденциальность").toolbar(.visible, for: .navigationBar)
+        ScrollView { Text("Клиент использует запросы к AnyMinus и Telegram для подтверждения аккаунта. Access token хранится только в памяти приложения. При явном выборе сохранения входа ключ и ограниченная сессия хранятся в Keychain этого устройства. Локальный выход удаляет эти данные; это не удаление аккаунта и не отзыв токенов на других устройствах. Облачные избранное и плейлисты загружаются в активной сессии и изменяются только по вашему действию. Гостевые данные не объединяются автоматически. Локальная медиатека и история воспроизведения хранятся на устройстве; запись и экспорт осуществляются по вашему выбору. Локальную медиатеку и историю можно очистить в локальных инструментах. Это описание клиента, не утверждённая политика сервиса.").frame(maxWidth: .infinity, alignment: .leading).padding(16) }.amScreen().navigationTitle("Конфиденциальность").toolbar(.visible, for: .navigationBar)
     }
 }
 
@@ -1330,7 +1448,7 @@ struct PlayerScreen: View {
                 HStack(spacing: 0) {
                     Spacer(minLength: 0)
                     if nextVisible { AMIconButton(symbol: "forward.end.fill", title: "Следующее караоке") { Task { await fetchNext(open: true) } }.disabled(nextLoading && nextTrack == nil).amCoachHighlight(coachStep == .next) }
-                    if let track = player.track, track.valid { AMFavoriteButton(track: track); if !moveShare { shareIcon(track) } }
+                    if let track = player.track, track.valid { AMFavoriteButton(api: api, track: track); if !moveShare { shareIcon(track) } }
                 }.frame(width: side)
             }
         }.frame(height: CGFloat(NativePlayerParity.playDiameter))
@@ -1411,11 +1529,11 @@ struct CloudLibraryScreen: View {
     let open: (Track, Bool) -> Void
     let sessionVersion: UUID
     @EnvironmentObject private var session: NativeSession
-    @Environment(\.scenePhase) private var phase
-    @State private var snapshot: CloudLibrarySnapshot?
-    @State private var loading = false
-    @State private var failure: String?
-    @State private var requestID = UUID()
+    @EnvironmentObject private var cloud: NativeCloudLibrary
+    private var snapshot: CloudLibrarySnapshot? { cloud.snapshot(session) }
+    private var loading: Bool { cloud.busy }
+    private var failure: String? { cloud.failure }
+    @State private var songs = true
     @State private var editing: CloudLibrarySnapshot?
     private var active: Bool { session.version == sessionVersion && session.bearer != nil }
     var body: some View {
@@ -1430,7 +1548,11 @@ struct CloudLibraryScreen: View {
                     }
                     else {
                         Button { editing = value } label: { Label("Редактировать облачную медиатеку", systemImage: "square.and.pencil") }.disabled(loading)
-                        Section("Плейлисты") {
+                        Picker("Раздел", selection: $songs) {
+                            Text("Песни · \(value.favorites.count)").tag(true)
+                            Text("Плейлисты · \(value.playlists.count)").tag(false)
+                        }.pickerStyle(.segmented)
+                        if !songs { Section("Плейлисты") {
                             if value.playlists.isEmpty { Text("Плейлистов нет").foregroundStyle(.secondary) }
                             ForEach(value.playlists) { playlist in
                                 NavigationLink {
@@ -1443,38 +1565,24 @@ struct CloudLibraryScreen: View {
                                     if value.isFavoritePlaylist(playlist.id) { Image(systemName: "heart.fill").accessibilityLabel("Избранный плейлист") }
                                 }
                             }
-                        }
-                        Section("Избранное") {
+                        } }
+                        if songs { Section("Избранное") {
                             if value.favorites.isEmpty { Text("Избранных песен нет").foregroundStyle(.secondary) }
                             CloudTrackLinks(api: api, ids: value.favorites, sessionVersion: sessionVersion, open: open)
-                        }
+                        } }
                     }
                 }
             }
         }
-        .amList().navigationTitle("Облачная медиатека")
+        .amList().navigationTitle("Любимое")
         .sheet(isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } })) {
-            if let base = editing { CloudLibraryEditor(api: api, base: base, sessionVersion: sessionVersion) { editing = nil; Task { await load() } } }
+            if let base = editing { CloudLibraryEditor(api: api, base: base, sessionVersion: sessionVersion) { editing = nil; if snapshot == nil { Task { await load() } } } }
         }
-        .task(id: session.version) { if active { await load() } else { snapshot = nil; failure = nil } }
+        .task(id: session.version) { if active && snapshot == nil { await load() } }
         .refreshable { await load() }
-        .onChange(of: phase) { _, next in if next == .active && active { Task { await load() } } }
+        .onChange(of: session.version) { _, _ in editing = nil }
     }
-    @MainActor private func load() async {
-        guard active, let bearer = session.bearer, !loading, editing == nil else { return }
-        let id = UUID(); requestID = id; loading = true; failure = nil
-        defer { if requestID == id { loading = false } }
-        do {
-            let value = try await api.cloudLibrary(bearer: bearer)
-            guard active, !Task.isCancelled, requestID == id else { return }
-            if let current = snapshot, current.accountId != value.accountId || value.revision < current.revision { throw AppError.invalidResponse }
-            snapshot = value
-        } catch {
-            guard active, !Task.isCancelled, requestID == id else { return }
-            session.invalidateIfUnauthorized(error)
-            failure = error.localizedDescription
-        }
-    }
+    @MainActor private func load() async { if active { await cloud.reload(api: api, session: session) } }
 }
 private struct CloudPlaylistScreen: View {
     let api: API
@@ -1482,14 +1590,24 @@ private struct CloudPlaylistScreen: View {
     let sessionVersion: UUID
     let open: (Track, Bool) -> Void
     @EnvironmentObject private var session: NativeSession
+    @EnvironmentObject private var cloud: NativeCloudLibrary
+    private var current: CloudPlaylist? { cloud.snapshot(session)?.playlists.first { $0.id == playlist.id } }
     private var active: Bool { session.version == sessionVersion && session.bearer != nil }
     var body: some View {
         List {
-            if active {
-                if playlist.trackIds.isEmpty { Text("Плейлист пуст").foregroundStyle(.secondary) }
-                CloudTrackLinks(api: api, ids: playlist.trackIds, sessionVersion: sessionVersion, open: open)
-            } else { Text("Сессия завершена") }
-        }.amList().navigationTitle(active ? playlist.name : "Медиатека")
+            if active, let failure = cloud.failure {
+                Text(failure).font(.footnote).foregroundStyle(AMPalette.muted)
+                Button("Обновить медиатеку") { Task { await cloud.reload(api: api, session: session) } }.disabled(cloud.busy)
+            }
+            if active, let current {
+                Button {
+                    let scope = session.version
+                    Task { _ = await cloud.change(api: api, session: session, expectedScope: scope) { $0.toggleFavoritePlaylist(current.id) } }
+                } label: { Label(cloud.snapshot(session)?.isFavoritePlaylist(current.id) == true ? "Убрать из любимого" : "В любимое", systemImage: cloud.snapshot(session)?.isFavoritePlaylist(current.id) == true ? "heart.fill" : "heart") }.disabled(!cloud.editable(session))
+                if current.trackIds.isEmpty { Text("Плейлист пуст").foregroundStyle(.secondary) }
+                CloudTrackLinks(api: api, ids: current.trackIds, sessionVersion: sessionVersion, open: open)
+            } else { Text(active ? "Плейлист недоступен" : "Сессия завершена") }
+        }.amList().navigationTitle(active ? current?.name ?? "Плейлист" : "Медиатека")
     }
 }
 private struct CloudTrackLinks: View {
@@ -1497,12 +1615,69 @@ private struct CloudTrackLinks: View {
     let ids: [String]
     let sessionVersion: UUID
     let open: (Track, Bool) -> Void
-    // Load metadata only on explicit navigation, not thousands of parallel provider requests.
+    @EnvironmentObject private var session: NativeSession
+    @Environment(\.amTabActive) private var tabActive
+    @Environment(\.scenePhase) private var phase
+    @State private var page = 0
+    @State private var tracks: [String: Track] = [:]
+    @State private var unavailable = Set<String>()
+    @State private var retry = UUID()
+    private var active: Bool { session.version == sessionVersion && session.bearer != nil }
+    private var pageCount: Int { max(1, (ids.count + 19) / 20) }
+    private var currentPage: Int { min(page, pageCount - 1) }
+    private var visibleIDs: [String] { Array(ids.dropFirst(currentPage * 20).prefix(20)) }
+    private var shouldLoad: Bool { active && tabActive && phase == .active }
+    private var key: String { session.version.uuidString + ":" + retry.uuidString + ":" + String(shouldLoad) + ":" + visibleIDs.joined(separator: ",") }
     var body: some View {
-        ForEach(ids.indices, id: \.self) { index in
-            NavigationLink {
-                CloudTrackScreen(api: api, id: ids[index], sessionVersion: sessionVersion, open: open)
-            } label: { Label("Трек №\(ids[index])", systemImage: "music.note") }
+        VStack(spacing: 0) {
+            if active {
+                ForEach(Array(visibleIDs.enumerated()), id: \.offset) { _, id in
+                    if let track = tracks[id] {
+                        AMTrackCard(api: api, track: track, open: open)
+                    } else {
+                        NavigationLink {
+                            CloudTrackScreen(api: api, id: id, sessionVersion: sessionVersion, open: open)
+                        } label: {
+                            HStack {
+                                if !unavailable.contains(id) { ProgressView() }
+                                Text(unavailable.contains(id) ? "Трек №\(id) · повторить" : "Загрузка песни…")
+                                Spacer(minLength: 0)
+                            }.frame(minHeight: 44)
+                        }.buttonStyle(.plain)
+                    }
+                }
+                if !unavailable.isEmpty { Button("Повторить загрузку песен") { retry = UUID() }.buttonStyle(AMActionStyle(kind: .secondary)) }
+                if pageCount > 1 {
+                    HStack {
+                        Button("Назад") { page = max(0, currentPage - 1) }.disabled(currentPage == 0)
+                        Spacer(); Text("\(currentPage + 1) / \(pageCount)").font(.caption.monospacedDigit()); Spacer()
+                        Button("Далее") { page = min(pageCount - 1, currentPage + 1) }.disabled(currentPage + 1 >= pageCount)
+                    }.buttonStyle(.borderless).padding(.vertical, 8)
+                }
+            }
+        }.task(id: key) { await loadPage() }
+            .onChange(of: session.version) { _, _ in tracks = [:]; unavailable = []; page = 0 }
+            .onChange(of: ids) { _, _ in if page >= pageCount { page = 0 } }
+    }
+    @MainActor private func loadPage() async {
+        guard shouldLoad, let bearer = session.bearer, !Task.isCancelled else { return }
+        let requested = visibleIDs
+        tracks = tracks.filter { requested.contains($0.key) }; unavailable = []
+        var seen = Set<String>()
+        for id in requested where seen.insert(id).inserted && tracks[id] == nil {
+            guard shouldLoad, !Task.isCancelled, UIApplication.shared.applicationState == .active else { return }
+            do {
+                let track = try await api.cloudTrack(id: id, bearer: bearer)
+                guard shouldLoad, !Task.isCancelled, UIApplication.shared.applicationState == .active else { return }
+                tracks[id] = track
+            } catch {
+                guard shouldLoad, !Task.isCancelled, UIApplication.shared.applicationState == .active else { return }
+                if session.bearer == bearer { session.invalidateIfUnauthorized(error) }
+                guard active else { return }
+                unavailable.insert(id)
+                // Stop the page if rate-limited instead of issuing remaining reads.
+                if let failure = error as? AppError, case .http(429) = failure { unavailable.formUnion(requested.filter { tracks[$0] == nil }); return }
+            }
         }
     }
 }
@@ -1546,6 +1721,7 @@ private struct CloudLibraryEditor: View {
     let sessionVersion: UUID
     let saved: () -> Void
     @EnvironmentObject private var session: NativeSession
+    @EnvironmentObject private var cloud: NativeCloudLibrary
     @EnvironmentObject private var library: Library
     @Environment(\.dismiss) private var dismiss
     @State private var draft: CloudLibraryDraft
@@ -1591,7 +1767,7 @@ private struct CloudLibraryEditor: View {
             .amList().navigationTitle("Облачная медиатека")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { if changed && active { confirmDiscard = true } else { dismiss() } }.disabled(saving) }
-                ToolbarItem(placement: .confirmationAction) { Button(saving ? "Сохранение…" : "Сохранить") { Task { await save() } }.disabled(!active || saving || conflict || !changed || !draft.valid) }
+                ToolbarItem(placement: .confirmationAction) { Button(saving ? "Сохранение…" : "Сохранить") { Task { await save() } }.disabled(!active || saving || cloud.busy || conflict || !changed || !draft.valid) }
             }
             .interactiveDismissDisabled(saving || (changed && active))
             .confirmationDialog("Закрыть без сохранения?", isPresented: $confirmDiscard, titleVisibility: .visible) {
@@ -1657,18 +1833,16 @@ private struct CloudLibraryEditor: View {
         } catch { guard active, !Task.isCancelled, search.trimmingCharacters(in: .whitespacesAndNewlines) == value else { return }; searchError = error.localizedDescription }
     }
     @MainActor private func save() async {
-        guard active, let bearer = session.bearer, !saving, !conflict else { return }
+        guard active, session.bearer != nil, !saving, !cloud.busy, !conflict else { return }
         saving = true; failure = nil; defer { saving = false }
         do {
-            let mutation = try CloudLibraryMutation(base: base, draft: draft)
-            guard !mutation.values.isEmpty else { dismiss(); return }
-            let value = try await api.saveCloudLibrary(mutation, bearer: bearer)
+            let accepted = try await cloud.save(draft, base: base, api: api, session: session)
             guard active, !Task.isCancelled else { return }
-            if try mutation.accepted(value, base: base) { saved(); dismiss() }
+            if accepted { saved(); dismiss() }
             else { conflict = true }
         } catch {
             guard active, !Task.isCancelled else { return }
-            session.invalidateIfUnauthorized(error); failure = error.localizedDescription
+            failure = error.localizedDescription
         }
     }
 }

@@ -102,6 +102,14 @@ struct AMIconButton: View {
     }
 }
 
+private struct AMTabActiveKey: EnvironmentKey { static let defaultValue = true }
+extension EnvironmentValues {
+    var amTabActive: Bool {
+        get { self[AMTabActiveKey.self] }
+        set { self[AMTabActiveKey.self] = newValue }
+    }
+}
+
 enum AMRoute: Hashable {
     case track(Track), artist(String), artistCredit(ArtistCredit), playlist(UUID)
 }
@@ -176,13 +184,34 @@ struct AMSearchField: View {
 }
 
 struct AMFavoriteButton: View {
+    let api: API
     let track: Track
     @EnvironmentObject private var library: Library
+    @EnvironmentObject private var session: NativeSession
+    @EnvironmentObject private var cloud: NativeCloudLibrary
     @State private var feedback = 0
+    @State private var failed = false
     var body: some View {
-        let liked = library.contains(track)
-        AMIconButton(symbol: liked ? "heart.fill" : "heart", title: liked ? "Убрать из избранного" : "В избранное", selected: liked) { library.toggle(track); feedback += 1 }
-            .sensoryFeedback(.selection, trigger: feedback)
+        let signedIn = session.bearer != nil
+        let renderedScope = session.version
+        let liked = signedIn ? cloud.snapshot(session)?.favorites.contains(track.id) == true : library.contains(track)
+        AMIconButton(symbol: liked ? "heart.fill" : "heart", title: liked ? "Убрать из избранного" : "В избранное", selected: liked) {
+            guard renderedScope == session.version, signedIn == (session.bearer != nil) else { return }
+            if signedIn {
+                let scope = renderedScope
+                Task {
+                    let ok = await cloud.change(api: api, session: session, expectedScope: scope) { $0.toggleFavorite(track.id) }
+                    guard scope == session.version else { return }
+                    if ok { feedback += 1 } else { failed = true }
+                }
+            } else { library.toggle(track); feedback += 1 }
+        }
+        .disabled(!track.valid || (signedIn && !cloud.editable(session)))
+        .sensoryFeedback(.selection, trigger: feedback)
+        .alert("Медиатека", isPresented: $failed) {
+            Button("Обновить") { Task { await cloud.reload(api: api, session: session) } }
+            Button("Закрыть", role: .cancel) {}
+        } message: { Text(cloud.failure ?? "Не удалось подтвердить изменение медиатеки.") }
     }
 }
 
@@ -204,7 +233,7 @@ struct AMMiniPlayer: View {
                         Spacer(minLength: 0)
                     }.contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel("Открыть песню: \(track.title)")
-                AMFavoriteButton(track: track)
+                AMFavoriteButton(api: api, track: track)
                 AMIconButton(symbol: player.playingOrWaiting ? "pause.fill" : "play.fill", title: player.playingOrWaiting ? "Пауза оригинала" : "Воспроизвести оригинал") { player.toggle() }.disabled((player.bundle == nil && !player.loading) || player.recording)
                 AMIconButton(symbol: "xmark", title: "Закрыть плеер оригинала") { player.close() }.disabled(player.recording)
             }

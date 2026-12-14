@@ -150,7 +150,7 @@ final class API {
         try Task.checkCancellation()
     }
     func cloudLibrary(bearer: String) async throws -> CloudLibrarySnapshot {
-        let value: CloudLibrarySnapshot = try await json(Contract.endpoint(origin, path: "/v1/profile/account"), bearer: bearer)
+        let value: CloudLibrarySnapshot = try await json(Contract.endpoint(origin, path: "/v1/native/profile/account"), bearer: bearer)
         return try value.validatedRead()
     }
     func saveCloudLibrary(_ mutation: CloudLibraryMutation, bearer: String) async throws -> CloudLibrarySnapshot {

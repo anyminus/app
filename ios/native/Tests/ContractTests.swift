@@ -414,3 +414,57 @@ extension ContractTests {
         XCTAssertEqual(AMCoachStep.pitch.title, "Тональность и скорость")
     }
 }
+
+
+extension ContractTests {
+    func testNativeCloudScopeRejectsStaleCallbacksAndConcurrentWriters() throws {
+        var state = NativeCloudState()
+        let a = UUID(), b = UUID(); state.bind(a)
+        let op = try XCTUnwrap(state.begin(scope: a))
+        XCTAssertNil(state.begin(scope: a))
+        try state.accept(cloudSnapshot(revision: 7, favorites: ["1"]), scope: a, operation: op)
+        state.bind(b)
+        XCTAssertNil(state.snapshot); XCTAssertNil(state.accountID); XCTAssertEqual(state.revisionFloor, 0)
+        let next = try XCTUnwrap(state.begin(scope: b))
+        XCTAssertThrowsError(try state.accept(cloudSnapshot(revision: 8), scope: a, operation: op))
+        state.finish(scope: a, operation: op)
+        XCTAssertEqual(state.operation, next)
+        try state.accept(cloudSnapshot(revision: 1, account: "22345678-1234-4234-8234-123456789abc"), scope: b, operation: next)
+        state.bind(nil); XCTAssertNil(state.snapshot); XCTAssertNil(state.operation)
+    }
+    func testNativeCloudReceiptAndReadRevisionFence() throws {
+        var state = NativeCloudState(); let scope = UUID(); state.bind(scope)
+        let op = try XCTUnwrap(state.begin(scope: scope))
+        let base = try cloudSnapshot(revision: 7, favorites: ["1", "1", "2"])
+        try state.accept(base, scope: scope, operation: op)
+        var draft = CloudLibraryDraft(base); draft.toggleFavorite("1"); draft.toggleFavorite("3")
+        XCTAssertEqual(draft.favorites, ["2", "3"])
+        draft.toggleFavorite("../"); XCTAssertEqual(draft.favorites, ["2", "3"])
+        let patch = try CloudLibraryMutation(base: base, draft: draft)
+        let receipt = try cloudSnapshot(revision: 8, favorites: ["2", "3"])
+        XCTAssertTrue(try patch.accepted(receipt, base: base))
+        try state.noteReceipt(receipt, scope: scope, operation: op)
+        XCTAssertNil(state.snapshot); XCTAssertEqual(state.revisionFloor, 8)
+        state.finish(scope: scope, operation: op)
+        let read = try XCTUnwrap(state.begin(scope: scope))
+        XCTAssertThrowsError(try state.accept(base, scope: scope, operation: read))
+        XCTAssertThrowsError(try state.accept(cloudSnapshot(revision: 9, account: "22345678-1234-4234-8234-123456789abc"), scope: scope, operation: read))
+        try state.accept(receipt, scope: scope, operation: read)
+        XCTAssertEqual(state.snapshot?.favorites, ["2", "3"])
+        state.invalidate(scope: scope, operation: read)
+        XCTAssertNil(state.snapshot); XCTAssertEqual(state.revisionFloor, 8)
+    }
+    func testNativeCloudExplicitBootstrapAndConflictReceipt() throws {
+        var state = NativeCloudState(); let scope = UUID(); state.bind(scope)
+        let op = try XCTUnwrap(state.begin(scope: scope)); let base = try cloudSnapshot(revision: 0, exists: false)
+        try state.accept(base, scope: scope, operation: op)
+        let boot = try CloudLibraryMutation(base: base, draft: CloudLibraryDraft(base))
+        let winner = try cloudSnapshot(revision: 1, favorites: ["9"], conflict: true)
+        XCTAssertFalse(try boot.accepted(winner, base: base))
+        try state.noteReceipt(winner, scope: scope, operation: op)
+        XCTAssertNil(state.snapshot)
+        XCTAssertThrowsError(try state.accept(winner, scope: scope, operation: op))
+        try state.accept(cloudSnapshot(revision: 1, favorites: ["9"]), scope: scope, operation: op)
+        XCTAssertEqual(state.snapshot?.favorites, ["9"])
+    }
+}
