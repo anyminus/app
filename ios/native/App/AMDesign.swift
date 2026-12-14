@@ -111,7 +111,7 @@ extension EnvironmentValues {
 }
 
 enum AMRoute: Hashable {
-    case track(Track), artist(String), artistCredit(ArtistCredit), playlist(UUID)
+    case track(Track), artist(String), artistCredit(ArtistCredit), playlist(UUID), cloudPlaylist(String, UUID)
 }
 
 enum AMTab: String, CaseIterable, Identifiable {
@@ -369,16 +369,17 @@ struct AMStudioMixer: View {
 // The original share surface asks whether to include current settings/time;
 // neither option is pre-selected and nothing private is serialized.
 struct AMSharePayload: Identifiable {
-    enum Subject { case song(Track), artist(String, String?) }
+    enum Subject { case song(Track), artist(String, String?), playlist(String, [String]) }
     let id = UUID()
     let subject: Subject
     var playback: NativeSharePlayback? = nil
     var time: Int? = nil
-    var title: String { switch subject { case .song: return "Поделиться песней"; case .artist: return "Поделиться артистом" } }
+    var title: String { switch subject { case .song: return "Поделиться песней"; case .artist: return "Поделиться артистом"; case .playlist: return "Поделиться подборкой" } }
     func url(includePlayback: Bool, includeTime: Bool) -> URL? {
         switch subject {
         case .song(let track): return NativeShareLink.track(track.id, playback: includePlayback ? playback : nil, time: includeTime ? time : nil)
         case .artist(let name, let id): return NativeShareLink.artist(name, id: id)
+        case .playlist(_, let ids): return NativeShareLink.playlist(ids)
         }
     }
 }
@@ -429,7 +430,10 @@ struct AMShareSheet: View {
                     }.frame(maxWidth: .infinity, alignment: .leading).amCard()
                     Button { UIPasteboard.general.string = url.absoluteString; copied = true } label: { Label(copied ? "Ссылка скопирована" : "Копировать ссылку", systemImage: copied ? "checkmark" : "doc.on.doc").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary))
                     ShareLink(item: url) { Label("Отправить…", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle())
-                } else { Text("Не удалось сформировать ссылку").font(.footnote).foregroundStyle(AMPalette.muted) }
+                } else {
+                    if case .playlist = item.subject { Text("Подборка слишком длинная, пуста или содержит недоступные песни. Поделитесь меньшим списком уникальных песен.").font(.footnote).foregroundStyle(AMPalette.muted) }
+                    else { Text("Не удалось сформировать ссылку").font(.footnote).foregroundStyle(AMPalette.muted) }
+                }
             }.padding(16).frame(maxWidth: 540).frame(maxWidth: .infinity)
         }.amScreen().presentationDragIndicator(.visible)
             .onChange(of: includePlayback) { _, _ in copied = false }
@@ -441,6 +445,8 @@ struct AMShareSheet: View {
             HStack(spacing: 12) { Artwork(api: api, track: track, size: 76); VStack(alignment: .leading, spacing: 4) { Text(track.title).font(.headline); Text(track.artist).font(.subheadline).foregroundStyle(AMPalette.muted) }; Spacer(minLength: 0) }.amCard()
         case .artist(let name, let id):
             HStack(spacing: 12) { AMArtistPortrait(api: api, artist: id.map { ArtistCredit(author_id: $0, name: name) }, size: 76); VStack(alignment: .leading, spacing: 4) { Text(name).font(.headline); Text("Артист").font(.subheadline).foregroundStyle(AMPalette.muted) }; Spacer(minLength: 0) }.amCard()
+        case .playlist(let name, let ids):
+            HStack(spacing: 12) { Image(systemName: "music.note.list").font(.title).foregroundStyle(AMPalette.accent).frame(width: 76, height: 76).background(AMPalette.raised, in: RoundedRectangle(cornerRadius: 12)); VStack(alignment: .leading, spacing: 4) { Text(name).font(.headline); Text("Треков: \(ids.count)").font(.subheadline).foregroundStyle(AMPalette.muted) }; Spacer(minLength: 0) }.amCard()
         }
     }
 }

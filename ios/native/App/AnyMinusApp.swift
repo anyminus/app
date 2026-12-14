@@ -16,7 +16,8 @@ import UIKit
     func contains(_ track: Track) -> Bool { data.favorites.contains { $0.id == track.id } }
     func toggle(_ track: Track) { guard track.valid else { return }; if contains(track) { data.favorites.removeAll { $0.id == track.id } } else { data.favorites.append(track) }; save() }
     func create(_ name: String) { let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines); guard !trimmed.isEmpty, trimmed.count <= 100 else { return }; data.playlists.append(Playlist(name: trimmed)); save() }
-    func delete(_ id: UUID) { data.playlists.removeAll { $0.id == id }; save() }
+    func delete(_ id: UUID) { data.deletePlaylist(id); save() }
+    func toggleFavoritePlaylist(_ id: UUID) { data.toggleFavoritePlaylist(id); save() }
     func add(_ track: Track, to id: UUID) { guard track.valid, let i = data.playlists.firstIndex(where: { $0.id == id }), !data.playlists[i].tracks.contains(where: { $0.id == track.id }) else { return }; data.playlists[i].tracks.append(track); save() }
     func remove(_ track: Track, from id: UUID) { guard let i = data.playlists.firstIndex(where: { $0.id == id }) else { return }; data.playlists[i].tracks.removeAll { $0.id == track.id }; save() }
     func record(_ event: NativePerformance) { data.record(event); save() }
@@ -389,6 +390,7 @@ struct RootView: View {
                 case .artist(let name): CatalogScreen(api: api, mode: .artist(name), open: open)
                 case .artistCredit(let credit): CatalogScreen(api: api, mode: .artist(credit.name), open: open, artistCredit: credit)
                 case .playlist(let id): PlaylistScreen(api: api, id: id, open: open)
+                case .cloudPlaylist(let id, let scope): CloudPlaylistScreen(api: api, playlistID: id, sessionVersion: scope, open: open)
                 }
             }
         }
@@ -563,6 +565,7 @@ struct CatalogScreen: View {
     @Environment(\.scenePhase) private var phase
     @EnvironmentObject private var library: Library
     @EnvironmentObject private var session: NativeSession
+    @EnvironmentObject private var cloud: NativeCloudLibrary
     @AppStorage("anyminus.native.searchHistory") private var historyData = Data()
     private var history: [String] {
         get { (try? JSONDecoder().decode([String].self, from: historyData)) ?? [] }
@@ -595,7 +598,7 @@ struct CatalogScreen: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 10) {
-                if mode == .home { homeHeader; if session.bearer == nil && !library.data.playlists.isEmpty { localPlaylists } }
+                if mode == .home { homeHeader; collections }
                 else if search {
                     Text("Поиск").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
                     AMSearchField(text: $query, submitted: rememberQuery, focusRequest: searchFocus)
@@ -646,20 +649,25 @@ struct CatalogScreen: View {
             Button(action: findSong) { Label("Найти песню", systemImage: "magnifyingglass").frame(maxWidth: .infinity, alignment: .leading) }.buttonStyle(AMActionStyle(kind: .secondary))
         }.padding(.bottom, 8)
     }
-    private var localPlaylists: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Мои плейлисты").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
-                    ForEach(library.data.playlists.prefix(12)) { list in
-                        NavigationLink(value: AMRoute.playlist(list.id)) {
-                            VStack(alignment: .leading, spacing: 6) {
-                                if let first = list.tracks.first { Artwork(api: api, track: first, size: 96) }
-                                else { Image(systemName: "music.note.list").font(.title).foregroundStyle(AMPalette.accent).frame(width: 96, height: 96).background(AMPalette.raised, in: RoundedRectangle(cornerRadius: 12)) }
-                                Text(list.name).font(.subheadline.weight(.semibold)).lineLimit(2)
-                                Text("Песен: \(list.tracks.count)").font(.caption).foregroundStyle(AMPalette.muted)
-                            }.frame(width: 112, alignment: .leading).amCard(padding: 8)
-                        }.buttonStyle(.plain)
+    @ViewBuilder private var collections: some View {
+        // Match the web home: real playlists in the current account/guest scope,
+        // not curated or fabricated service metadata, and never guest fallback.
+        if session.bearer == nil {
+            if !library.data.playlists.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Подборки").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                    ForEach(library.data.playlists) { list in
+                        AMCollectionRow(name: list.name, count: list.tracks.count, saved: library.data.favoritePlaylists.contains(list.id), enabled: true, route: .playlist(list.id)) { library.toggleFavoritePlaylist(list.id) }
+                    }
+                }
+            }
+        } else if let value = cloud.snapshot(session), !value.playlists.isEmpty {
+            let scope = session.version
+            LazyVStack(alignment: .leading, spacing: 6) {
+                Text("Подборки").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                ForEach(value.playlists) { list in
+                    AMCollectionRow(name: list.name, count: list.trackIds.count, saved: value.isFavoritePlaylist(list.id), enabled: cloud.editable(session), route: .cloudPlaylist(list.id, scope)) {
+                        Task { _ = await cloud.change(api: api, session: session, expectedScope: scope) { $0.toggleFavoritePlaylist(list.id) } }
                     }
                 }
             }
@@ -937,6 +945,7 @@ struct LibraryScreen: View {
     @EnvironmentObject private var session: NativeSession
     @State private var newName = ""
     @State private var creating = false
+    @State private var songs = true
     var body: some View {
         Group {
             if session.bearer != nil { CloudLibraryScreen(api: api, open: open, sessionVersion: session.version).id(session.version) }
@@ -945,15 +954,64 @@ struct LibraryScreen: View {
     }
     private var guestLibrary: some View {
         List {
-            Section("Облачная медиатека") {
-                Text("Войдите в профиле, чтобы открыть облачную медиатеку.").foregroundStyle(.secondary)
+            Picker("Раздел", selection: $songs) {
+                Text("Песни · \(library.data.favorites.count)").tag(true)
+                Text("Плейлисты · \(library.data.savedPlaylists.count)").tag(false)
+            }.pickerStyle(.segmented)
+            if songs {
+                if library.data.favorites.isEmpty { Text("Добавьте любимые песни.").foregroundStyle(AMPalette.muted) }
+                ForEach(library.data.favorites) { track in AMTrackCard(api: api, track: track, open: open) }
+            } else {
+                if library.data.savedPlaylists.isEmpty { Text("Добавьте подборки в любимое.").foregroundStyle(AMPalette.muted) }
+                ForEach(library.data.savedPlaylists) { list in
+                    AMCollectionRow(name: list.name, count: list.tracks.count, saved: true, enabled: true, route: .playlist(list.id)) { library.toggleFavoritePlaylist(list.id) }
+                }
             }
-            Section("Локальные плейлисты") {
+            Section("Мои плейлисты") {
                 Button { newName = ""; creating = true } label: { Label("Создать плейлист", systemImage: "plus") }
-                ForEach(library.data.playlists) { list in NavigationLink(value: AMRoute.playlist(list.id)) { VStack(alignment: .leading) { Text(list.name); Text("Песен: \(list.tracks.count)").font(.caption).foregroundStyle(.secondary) } }.swipeActions { Button(role: .destructive) { library.delete(list.id) } label: { Label("Удалить", systemImage: "trash") } } }
+                ForEach(library.data.playlists) { list in
+                    AMCollectionRow(name: list.name, count: list.tracks.count, saved: library.data.favoritePlaylists.contains(list.id), enabled: true, route: .playlist(list.id)) { library.toggleFavoritePlaylist(list.id) }
+                        .swipeActions { Button(role: .destructive) { library.delete(list.id) } label: { Label("Удалить", systemImage: "trash") } }
+                }
             }
-            Section("Локальное избранное") { if library.data.favorites.isEmpty { Text("Добавьте любимые песни.").foregroundStyle(.secondary) }; ForEach(library.data.favorites) { track in AMTrackCard(api: api, track: track, open: open) } }
+            Text("Войдите в профиле, чтобы открыть облачную медиатеку.").font(.caption).foregroundStyle(AMPalette.muted)
         }.amList().navigationTitle("Любимое").alert("Новый плейлист", isPresented: $creating) { TextField("Название", text: $newName); Button("Создать") { library.create(newName) }; Button("Отмена", role: .cancel) {} }
+    }
+}
+struct AMCollectionRow: View {
+    let name: String
+    let count: Int
+    let saved: Bool
+    let enabled: Bool
+    let route: AMRoute
+    let toggle: () -> Void
+    var body: some View {
+        HStack(spacing: 8) {
+            NavigationLink(value: route) {
+                HStack(spacing: 10) {
+                    Image(systemName: "music.note.list").font(.system(size: 24)).foregroundStyle(AMPalette.accent).frame(width: 48, height: 48).background(AMPalette.raised, in: RoundedRectangle(cornerRadius: 10))
+                    VStack(alignment: .leading, spacing: 4) { Text(name).font(.subheadline.weight(.semibold)).lineLimit(2); Text("Треков: \(count)").font(.caption).foregroundStyle(AMPalette.muted) }
+                    Spacer(minLength: 4); Image(systemName: "chevron.right").font(.caption).foregroundStyle(AMPalette.muted)
+                }.frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityLabel("Открыть подборку: \(name)")
+            AMIconButton(symbol: saved ? "heart.fill" : "heart", title: saved ? "Убрать подборку из любимого" : "Добавить подборку в любимое", selected: saved, action: toggle).disabled(!enabled)
+        }.padding(.vertical, 4)
+    }
+}
+struct AMCollectionHeader: View {
+    let api: API; let name: String; let ids: [String]; let saved: Bool; let enabled: Bool; let toggle: () -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                Image(systemName: "music.note.list").font(.system(size: 40)).foregroundStyle(AMPalette.accent).frame(width: 90, height: 90).background(AMPalette.raised, in: RoundedRectangle(cornerRadius: 16))
+                VStack(alignment: .leading, spacing: 4) { Text(name).font(.title2.bold()); Text("Треков: \(ids.count)").font(.caption).foregroundStyle(AMPalette.muted) }
+                Spacer(minLength: 0)
+            }
+            HStack {
+                AMIconButton(symbol: saved ? "heart.fill" : "heart", title: saved ? "Убрать из любимого" : "В любимое", selected: saved, action: toggle).disabled(!enabled)
+                AMShareButton(api: api, payload: { .init(subject: .playlist(name, ids)) }) { Label("Поделиться подборкой", systemImage: "square.and.arrow.up").frame(minHeight: 44) }.buttonStyle(.plain).disabled(ids.isEmpty)
+            }
+        }.amCard()
     }
 }
 struct PlaylistScreen: View {
@@ -961,7 +1019,13 @@ struct PlaylistScreen: View {
     @EnvironmentObject private var library: Library
     @EnvironmentObject private var session: NativeSession
     var body: some View {
-        List { if session.bearer == nil, let list = library.data.playlists.first(where: { $0.id == id }) { ForEach(list.tracks) { track in AMTrackCard(api: api, track: track, open: open).swipeActions { Button(role: .destructive) { library.remove(track, from: id) } label: { Label("Удалить", systemImage: "trash") } } } } }.amList().navigationTitle(session.bearer == nil ? library.data.playlists.first(where: { $0.id == id })?.name ?? "Плейлист" : "Плейлист").toolbar(.visible, for: .navigationBar)
+        List {
+            if session.bearer == nil, let list = library.data.playlists.first(where: { $0.id == id }) {
+                AMCollectionHeader(api: api, name: list.name, ids: list.tracks.map(\.id), saved: library.data.favoritePlaylists.contains(id), enabled: true) { library.toggleFavoritePlaylist(id) }
+                if list.tracks.isEmpty { Text("В подборке пока нет песен.").foregroundStyle(AMPalette.muted) }
+                ForEach(list.tracks) { track in AMTrackCard(api: api, track: track, open: open).swipeActions { Button(role: .destructive) { library.remove(track, from: id) } label: { Label("Удалить", systemImage: "trash") } } }
+            } else { Text("Подборка недоступна.") }
+        }.amList().navigationTitle("Подборка").toolbar(.visible, for: .navigationBar)
     }
 }
 
@@ -996,7 +1060,7 @@ struct ProfileScreen: View {
                         }
                     }
                     HStack(spacing: 8) {
-                        Button(action: showFavorites) { stat("Любимое", count: account == nil ? library.data.favorites.count : cloud.snapshot(session).map { $0.favorites.count + $0.favoritePlaylists.count }, symbol: "heart") }.buttonStyle(.plain)
+                        Button(action: showFavorites) { stat("Любимое", count: account == nil ? library.data.favorites.count + library.data.savedPlaylists.count : cloud.snapshot(session).map { $0.favorites.count + $0.savedPlaylists.count }, symbol: "heart") }.buttonStyle(.plain)
                         NavigationLink { AMPerformanceHistory(api: api, open: open) } label: { stat("Спето · локально", count: library.data.performances.count, symbol: "clock.arrow.circlepath") }.buttonStyle(.plain)
                     }
                     if account != nil {
@@ -1550,19 +1614,13 @@ struct CloudLibraryScreen: View {
                         Button { editing = value } label: { Label("Редактировать облачную медиатеку", systemImage: "square.and.pencil") }.disabled(loading)
                         Picker("Раздел", selection: $songs) {
                             Text("Песни · \(value.favorites.count)").tag(true)
-                            Text("Плейлисты · \(value.playlists.count)").tag(false)
+                            Text("Плейлисты · \(value.savedPlaylists.count)").tag(false)
                         }.pickerStyle(.segmented)
                         if !songs { Section("Плейлисты") {
-                            if value.playlists.isEmpty { Text("Плейлистов нет").foregroundStyle(.secondary) }
-                            ForEach(value.playlists) { playlist in
-                                NavigationLink {
-                                    CloudPlaylistScreen(api: api, playlist: playlist, sessionVersion: sessionVersion, open: open)
-                                } label: {
-                                    VStack(alignment: .leading) {
-                                        Text(playlist.name)
-                                        Text("Песен: \(playlist.trackIds.count)").font(.caption).foregroundStyle(.secondary)
-                                    }
-                                    if value.isFavoritePlaylist(playlist.id) { Image(systemName: "heart.fill").accessibilityLabel("Избранный плейлист") }
+                            if value.savedPlaylists.isEmpty { Text("Добавьте подборки в любимое.").foregroundStyle(AMPalette.muted) }
+                            ForEach(value.savedPlaylists) { playlist in
+                                AMCollectionRow(name: playlist.name, count: playlist.trackIds.count, saved: true, enabled: cloud.editable(session), route: .cloudPlaylist(playlist.id, sessionVersion)) {
+                                    Task { _ = await cloud.change(api: api, session: session, expectedScope: sessionVersion) { $0.toggleFavoritePlaylist(playlist.id) } }
                                 }
                             }
                         } }
@@ -1586,12 +1644,12 @@ struct CloudLibraryScreen: View {
 }
 private struct CloudPlaylistScreen: View {
     let api: API
-    let playlist: CloudPlaylist
+    let playlistID: String
     let sessionVersion: UUID
     let open: (Track, Bool) -> Void
     @EnvironmentObject private var session: NativeSession
     @EnvironmentObject private var cloud: NativeCloudLibrary
-    private var current: CloudPlaylist? { cloud.snapshot(session)?.playlists.first { $0.id == playlist.id } }
+    private var current: CloudPlaylist? { cloud.snapshot(session)?.playlists.first { $0.id.caseInsensitiveCompare(playlistID) == .orderedSame } }
     private var active: Bool { session.version == sessionVersion && session.bearer != nil }
     var body: some View {
         List {
@@ -1600,14 +1658,13 @@ private struct CloudPlaylistScreen: View {
                 Button("Обновить медиатеку") { Task { await cloud.reload(api: api, session: session) } }.disabled(cloud.busy)
             }
             if active, let current {
-                Button {
-                    let scope = session.version
-                    Task { _ = await cloud.change(api: api, session: session, expectedScope: scope) { $0.toggleFavoritePlaylist(current.id) } }
-                } label: { Label(cloud.snapshot(session)?.isFavoritePlaylist(current.id) == true ? "Убрать из любимого" : "В любимое", systemImage: cloud.snapshot(session)?.isFavoritePlaylist(current.id) == true ? "heart.fill" : "heart") }.disabled(!cloud.editable(session))
+                AMCollectionHeader(api: api, name: current.name, ids: current.trackIds, saved: cloud.snapshot(session)?.isFavoritePlaylist(current.id) == true, enabled: cloud.editable(session)) {
+                    Task { _ = await cloud.change(api: api, session: session, expectedScope: sessionVersion) { $0.toggleFavoritePlaylist(current.id) } }
+                }
                 if current.trackIds.isEmpty { Text("Плейлист пуст").foregroundStyle(.secondary) }
                 CloudTrackLinks(api: api, ids: current.trackIds, sessionVersion: sessionVersion, open: open)
             } else { Text(active ? "Плейлист недоступен" : "Сессия завершена") }
-        }.amList().navigationTitle(active ? current?.name ?? "Плейлист" : "Медиатека")
+        }.amList().navigationTitle("Подборка").toolbar(.visible, for: .navigationBar)
     }
 }
 private struct CloudTrackLinks: View {

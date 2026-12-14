@@ -1,3 +1,7 @@
+# Internal collection checks — 2026-12-14
+
+Exact source Linux Swift 6.2.1 frontend parse (seven Swift files); XCTest 43/43, zero failures; project, Info.plist and PrivacyInfo.xcprivacy lint, bash syntax pass. Not Apple SDK, live account/Telegram, visual or physical-device acceptance. No new build, package or distribution. [Implementation and gaps](../../docs/ios-native.md#internal-collections-and-playlist-sharing--2026-12-14-not-distributed).
+
 # Internal video capture/result checks — 2026-12-14
 
 Exact source Linux Swift 6.2.1 frontend parse of seven Swift files; XCTest 40/40, zero failures; project, Info.plist and PrivacyInfo.xcprivacy lint, bash syntax pass. Timeline/preset/portrait tests are pure models, not AVFoundation tests. Apple SDK compilation, camera, media export, actual sync, device and visual comparison NOT RUN. No new build, package or distribution. [Implementation and gaps](../../docs/ios-native.md#internal-native-video-capture-and-result--2026-12-14-not-distributed).

@@ -383,15 +383,31 @@ struct LibraryData: Codable {
     var favorites: [Track] = []
     var playlists: [Playlist] = []
     var performances: [NativePerformance] = []
-    init(favorites: [Track] = [], playlists: [Playlist] = [], performances: [NativePerformance] = []) {
+    private(set) var favoritePlaylists: [UUID] = []
+    init(favorites: [Track] = [], playlists: [Playlist] = [], performances: [NativePerformance] = [], favoritePlaylists: [UUID] = []) {
         self.favorites = favorites; self.playlists = playlists; self.performances = performances
+        self.favoritePlaylists = Self.validFavorites(favoritePlaylists, playlists: playlists)
     }
-    private enum CodingKeys: String, CodingKey { case favorites, playlists, performances }
+    private enum CodingKeys: String, CodingKey { case favorites, playlists, performances, favoritePlaylists }
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         favorites = try values.decode([Track].self, forKey: .favorites)
         playlists = try values.decode([Playlist].self, forKey: .playlists)
         performances = try values.decodeIfPresent([NativePerformance].self, forKey: .performances) ?? []
+        favoritePlaylists = Self.validFavorites(try values.decodeIfPresent([UUID].self, forKey: .favoritePlaylists) ?? [], playlists: playlists)
+    }
+    private static func validFavorites(_ ids: [UUID], playlists: [Playlist]) -> [UUID] {
+        let allowed = Set(playlists.map(\.id)); var seen = Set<UUID>()
+        return Array(ids.filter { allowed.contains($0) && seen.insert($0).inserted }.prefix(2_000))
+    }
+    var savedPlaylists: [Playlist] { favoritePlaylists.compactMap { id in playlists.first { $0.id == id } } }
+    mutating func toggleFavoritePlaylist(_ id: UUID) {
+        guard playlists.contains(where: { $0.id == id }) else { return }
+        if favoritePlaylists.contains(id) { favoritePlaylists.removeAll { $0 == id } }
+        else if favoritePlaylists.count < 2_000 { favoritePlaylists.append(id) }
+    }
+    mutating func deletePlaylist(_ id: UUID) {
+        playlists.removeAll { $0.id == id }; favoritePlaylists.removeAll { $0 == id }
     }
     mutating func record(_ performance: NativePerformance) {
         guard performance.track.valid, performance.track.pair != nil, !performances.contains(where: { $0.id == performance.id }) else { return }
@@ -462,6 +478,13 @@ struct CloudLibrarySnapshot: Decodable, Equatable {
               favoritePlaylists.count <= 2_000, favoritePlaylists.allSatisfy({ UUID(uuidString: $0) != nil }) else { throw AppError.invalidResponse }
     }
     func isFavoritePlaylist(_ id: String) -> Bool { favoritePlaylists.contains { $0.caseInsensitiveCompare(id) == .orderedSame } }
+    var savedPlaylists: [CloudPlaylist] {
+        var seen = Set<String>()
+        return favoritePlaylists.compactMap { id in
+            guard seen.insert(id.lowercased()).inserted else { return nil }
+            return playlists.first { $0.id.caseInsensitiveCompare(id) == .orderedSame }
+        }
+    }
     func validatedRead() throws -> Self {
         guard !created, !conflict else { throw AppError.invalidResponse }; return self
     }
@@ -516,7 +539,7 @@ struct CloudLibraryDraft: Equatable {
     init(guest: LibraryData) throws {
         favorites = guest.favorites.map(\.id)
         playlists = guest.playlists.map { .init(id: $0.id.uuidString.lowercased(), name: $0.name.trimmingCharacters(in: .whitespacesAndNewlines), trackIds: $0.tracks.map(\.id)) }
-        favoritePlaylists = []
+        favoritePlaylists = guest.favoritePlaylists.map { $0.uuidString.lowercased() }
         guard valid else { throw AppError.invalidResponse }
     }
     var valid: Bool {
@@ -662,6 +685,11 @@ enum NativeShareLink {
         let value: Any = playback.map { $0.publicObject as Any } ?? NSNull()
         let position: Any = time.map { $0 as Any } ?? NSNull()
         return encode(["t", id, value, position])
+    }
+    // Only the ordered public song IDs are shared, never an account or private playlist ID.
+    static func playlist(_ ids: [String]) -> URL? {
+        guard (1...30).contains(ids.count), ids.allSatisfy(Contract.validID), Set(ids).count == ids.count else { return nil }
+        return encode(["p", ids])
     }
     static func artist(_ name: String, id: String?) -> URL? {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, name.utf16.count <= 500,

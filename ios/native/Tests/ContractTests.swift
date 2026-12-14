@@ -496,3 +496,45 @@ extension ContractTests {
         XCTAssertEqual(state.snapshot?.favorites, ["9"])
     }
 }
+
+extension ContractTests {
+    func testNativePlaylistShareWireAndBounds() throws {
+        let url = try XCTUnwrap(NativeShareLink.playlist(["42", "7", "0003"]))
+        let start = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first?.value)
+        let encoded = String(start.dropFirst(4)).replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        let bytes = try XCTUnwrap(Data(base64Encoded: encoded + String(repeating: "=", count: (4 - encoded.count % 4) % 4)))
+        XCTAssertEqual(String(decoding: bytes, as: UTF8.self), #"["p",["42","7","0003"]]"#)
+        XCTAssertNotNil(NativeShareLink.playlist((1...30).map(String.init)))
+        XCTAssertNil(NativeShareLink.playlist([]))
+        XCTAssertNil(NativeShareLink.playlist(["42", "42"]))
+        XCTAssertNil(NativeShareLink.playlist(["local:1"]))
+        XCTAssertNil(NativeShareLink.playlist((1...31).map(String.init)))
+        XCTAssertNil(NativeShareLink.playlist((1...30).map { "123456789012345678" + String(format: "%02d", $0) }))
+    }
+    func testNativeGuestSavedCollectionsMigrationAndExplicitImport() throws {
+        let one = Playlist(name: "One"), two = Playlist(name: "Two"), absent = UUID()
+        let legacy = try JSONSerialization.data(withJSONObject: ["favorites": [], "playlists": try JSONSerialization.jsonObject(with: JSONEncoder().encode([one, two]))])
+        var guest = try JSONDecoder().decode(LibraryData.self, from: legacy)
+        XCTAssertTrue(guest.savedPlaylists.isEmpty)
+        guest.toggleFavoritePlaylist(absent); XCTAssertTrue(guest.savedPlaylists.isEmpty)
+        guest.toggleFavoritePlaylist(two.id); guest.toggleFavoritePlaylist(one.id)
+        XCTAssertEqual(guest.savedPlaylists.map(\.id), [two.id, one.id])
+        let decoded = try JSONDecoder().decode(LibraryData.self, from: JSONEncoder().encode(guest))
+        XCTAssertEqual(decoded.favoritePlaylists, [two.id, one.id])
+        XCTAssertEqual(try CloudLibraryDraft(guest: decoded).favoritePlaylists, [two.id, one.id].map { $0.uuidString.lowercased() })
+        guest.deletePlaylist(two.id); XCTAssertEqual(guest.favoritePlaylists, [one.id])
+        guest.toggleFavoritePlaylist(one.id); XCTAssertTrue(guest.savedPlaylists.isEmpty)
+        let invalid = LibraryData(playlists: [one, two], favoritePlaylists: [absent, one.id, one.id, two.id])
+        XCTAssertEqual(invalid.favoritePlaylists, [one.id, two.id])
+    }
+    func testNativeCloudSavedCollectionsResolveOnlyExistingIDs() throws {
+        let one = CloudPlaylist(id: "12345678-1234-4234-8234-123456789abc", name: "One", trackIds: ["1"])
+        let two = CloudPlaylist(id: "22345678-1234-4234-8234-123456789abc", name: "Two", trackIds: ["2"])
+        let values = ["anyminus:real-playlists": String(decoding: try JSONEncoder().encode([one, two]), as: UTF8.self), "anyminus:real-favorite-playlists": String(decoding: try JSONEncoder().encode([two.id.uppercased(), UUID().uuidString, two.id, one.id]), as: UTF8.self)]
+        let data = try JSONSerialization.data(withJSONObject: ["exists": true, "accountId": UUID().uuidString, "revision": 1, "values": values, "created": false, "conflict": false])
+        let value = try JSONDecoder().decode(CloudLibrarySnapshot.self, from: data)
+        XCTAssertEqual(value.savedPlaylists, [two, one])
+        var draft = CloudLibraryDraft(value); draft.toggleFavoritePlaylist(two.id)
+        XCTAssertFalse(draft.favoritePlaylists.contains { $0.caseInsensitiveCompare(two.id) == .orderedSame })
+    }
+}
