@@ -1,0 +1,98 @@
+name: AnyMinus Tutorials / final clean dual camera edit
+on:
+  push:
+    branches: [video]
+    paths: ['.github/workflows/tutorial-footage-clean.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: anyminus-tutorial-footage
+  cancel-in-progress: false
+jobs:
+  missing:
+    if: github.ref == 'refs/heads/video'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: anyminus-missing-real-captures
+          run-id: 49192231964
+          github-token: ${{ github.token }}
+          path: series-raw
+      - uses: actions/download-artifact@v4
+        with:
+          name: anyminus-missing-real-voice
+          run-id: 49192231964
+          github-token: ${{ github.token }}
+          path: series-voice
+      - name: Edit title and captions, retain exact original voice and provenance
+        run: |
+          python - <<'PY'
+          import json,pathlib
+          p=pathlib.Path('series-voice/manifest.json')
+          m=json.loads(p.read_text())
+          e=next(x for x in m['episodes'] if x['id']=='10')
+          assert e['status']=='voice_ready' and e['physicalDeviceVerified'] is False
+          e['name']='Две камеры'
+          for c in e['cues']:
+              if c['label']=='Демонстрация на футажах': c['label']='Две камеры'
+          p.write_text(json.dumps(m,ensure_ascii=False,indent=2))
+          PY
+      - name: Prepare tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
+          python -m pip install --quiet numpy pillow
+      - name: Render only missing episodes
+        run: |
+          python tutorial-series/render.py 2
+      - uses: actions/download-artifact@v4
+        with:
+          name: anyminus-guest-completion-review
+          run-id: 49175711052
+          github-token: ${{ github.token }}
+          path: previous-gallery
+      - name: Reuse the fifteen verified original MP4s without re-encoding
+        run: |
+          python - <<'PY'
+          import json, pathlib, shutil
+          base=pathlib.Path('previous-gallery'); m=json.loads((base/'manifest.json').read_text())
+          assert m['ready']==m['live']==15
+          for e in m['episodes']:
+              if e['status']!='verified': continue
+              assert e['source']=='live'
+              d=pathlib.Path('series-out')/e['id']
+              assert not d.exists(),d
+              shutil.copytree(base/'clips'/e['id'],d)
+          PY
+          python tutorial-series/gallery.py
+          python - <<'PY'
+          import json,pathlib,hashlib
+          p=pathlib.Path('gallery');m=json.loads((p/'manifest.json').read_text());old=pathlib.Path('previous-gallery')
+          assert m['ready']==m['live'] and m['ready']>=15
+          for f in old.glob('clips/*/*.mp4'):
+              assert hashlib.sha256(f.read_bytes()).digest()==hashlib.sha256((p/f.relative_to(old)).read_bytes()).digest()
+          e=next(x for x in m['episodes'] if x['id']=='10')
+          assert e['cameraSource']=='prerecorded_original_animated_footage' and e['physicalDeviceVerified'] is False
+          print('VERIFIED',m['ready'],'/16, existing fifteen byte-identical; dual camera footage only')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anyminus-sixteen-tutorials-clean-review
+          path: gallery/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Require completeness of accessible missing scenarios
+        run: |
+          python - <<'PY'
+          import json
+          m=json.load(open('gallery/manifest.json'))
+          assert m['ready']==16,('Incomplete accessible batch',m['ready'])
+          PY

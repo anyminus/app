@@ -35,7 +35,6 @@ def bg(e):
     d.text((1008,39),e['id']+' / 16',font=ImageFont.truetype(FONT,25),anchor='ra',fill='#bda8ed')
     d.text((72,84),e['name'],font=fontfit(e['name'],936),fill='#faf7ff')
     label={'live':'Публичный каталог · запись интерфейса','fixture':'Демонстрационная среда · настоящие компоненты','fixture-android':'Совместимое Android-устройство · тест камер','fixture-admin':'Тестовая среда · экспорт дорожек для администратора'}[e['source']]
-    if e.get('cameraSource')=='prerecorded_original_animated_footage':label='Демонстрация на футажах · не тест физических камер'
     d.text((72,1837),label,font=fontfit(label,936,23,False),fill='#c7b9df')
     d.text((72,1871),'Озвучка ElevenLabs · версия для согласования',font=ImageFont.truetype(FONT,20),fill='#a899c4')
     return im.convert('RGB')

@@ -212,8 +212,8 @@ test('10 dual camera illustrative prerecorded footage',async({page:p})=>{
  await setup(p,'10');chosen.set(p,repertoire[1]);await prepareDualFootage(p);await open(p);await camera(p);
  const dual=b(p,'Картинка в картинке'),flip=b(p,'Сменить камеру'),primary=p.getByLabel('Предпросмотр камеры'),pip=p.locator('.video-pip-window video');
  await expect(dual).toBeVisible({timeout:15000});
- await capture(p,'10','Две камеры · демонстрация на футажах','Запись',async step=>{
-  await step('Демонстрация на футажах','На совместимом устройстве можно включить две камеры.',5);
+ await capture(p,'10','Две камеры','Запись',async step=>{
+  await step('Две камеры','На совместимом устройстве можно включить две камеры.',5);
   await step('Картинка в картинке','Нажми картинка в картинке. Появится второй ракурс.',5,async()=>{await dual.click();await expect(dual).toHaveAttribute('aria-pressed','true');await expect(pip).toBeVisible();await expect(pip).toHaveAttribute('data-camera-facing','environment');await expect.poll(()=>pip.evaluate((v:HTMLVideoElement)=>v.videoWidth)).toBeGreaterThan(0)});
   await step('Поменяй ракурсы','Переключай основной и дополнительный кадр.',5,async()=>{await flip.click();await expect(primary).toHaveAttribute('data-camera-facing','environment');await expect(pip).toHaveAttribute('data-camera-facing','user');await expect(pip).toBeVisible();await b(p,'Начать запись').click();await expect(p.getByRole('timer').filter({hasText:/^REC \d+:\d{2}$/})).toBeVisible({timeout:25000});await p.waitForTimeout(1000)});
  });
