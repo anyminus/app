@@ -46,6 +46,7 @@ struct CameraPreview: UIViewRepresentable {
     @Published private(set) var outputName = "Не определён"
     @Published private(set) var routeWarning: String?
     @Published private(set) var effects = NativeVoiceEffects.karaoke
+    @Published private(set) var smart = NativeSmartAudio()
     @Published var overlay = true
     var correction: NativeRecordingSync.Resolution { sync.resolve(takeRoute ?? route) }
     private var takeRoute: NativeRecordingRoute?
@@ -64,7 +65,7 @@ struct CameraPreview: UIViewRepresentable {
     private var ownsPlayer = false
     private var audioSettings: TakeSettings?
     private struct TakeSettings {
-        let music: Double; let voice: Double; let compensation: Double; let overlay: Bool; let effects: NativeVoiceEffects
+        let music: Double; let voice: Double; let compensation: Double; let overlay: Bool; let effects: NativeVoiceEffects; let smart: NativeSmartAudio
     }
     private struct ExportedTake {
         let video: URL; let music: URL?; let voice: URL?
@@ -84,6 +85,7 @@ struct CameraPreview: UIViewRepresentable {
             try player.beginRecording(); ownsPlayer = true
             sourceStart = player.position; musicLevel = NativeRecordingTimeline.musicLevel(headphones: headphones)
             effects = NativeVoiceEffects.preset(headphones: headphones, previous: NativeVoiceEffects.decode(UserDefaults.standard.data(forKey: "anyminus.native.recording.effects")))
+            smart = NativeSmartAudio.decode(UserDefaults.standard.data(forKey: "anyminus.native.recording.smart"))
             let audio = AVAudioSession.sharedInstance()
             try audio.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothA2DP])
             try audio.setActive(true)
@@ -127,6 +129,11 @@ struct CameraPreview: UIViewRepresentable {
         effects = NativeVoiceEffects(boostDb: boostDb ?? effects.boostDb, echo: echo ?? effects.echo, reverb: reverb ?? effects.reverb)
         if let data = try? JSONEncoder().encode(effects) { UserDefaults.standard.set(data, forKey: "anyminus.native.recording.effects") }
     }
+    func updateSmart(vocal: Bool? = nil, offsetDb: Int? = nil, mastering: Bool? = nil, target: Int? = nil) {
+        guard !busy, !recording, !starting, countdown == nil else { return }
+        smart = .init(vocal: vocal ?? smart.vocal, offsetDb: offsetDb ?? smart.offsetDb, mastering: mastering ?? smart.mastering, target: target ?? smart.target)
+        if let data = try? JSONEncoder().encode(smart) { UserDefaults.standard.set(data, forKey: "anyminus.native.recording.smart") }
+    }
     private func currentRouteSignature() -> String {
         let current = AVAudioSession.sharedInstance().currentRoute
         return (current.inputs + current.outputs).map { $0.portType.rawValue + ":" + $0.uid }.joined(separator: "|")
@@ -154,7 +161,7 @@ struct CameraPreview: UIViewRepresentable {
         routeSignature = signature
     }
     private func snapshotSettings() -> TakeSettings {
-        TakeSettings(music: min(1, max(0, musicLevel)), voice: min(1, max(0, micLevel)), compensation: correction.milliseconds, overlay: overlay, effects: effects)
+        TakeSettings(music: min(1, max(0, musicLevel)), voice: min(1, max(0, micLevel)), compensation: correction.milliseconds, overlay: overlay, effects: effects, smart: smart)
     }
     private func configureConnection() {
         guard let connection = movie.connection(with: .video) else { return }
@@ -289,7 +296,10 @@ struct CameraPreview: UIViewRepresentable {
         defer { if !committed { try? FileManager.default.removeItem(at: exportFolder) } }
         let dryFile = exportFolder.appendingPathComponent("dry.m4a")
         let processedFile = exportFolder.appendingPathComponent("processed.caf")
-        defer { try? FileManager.default.removeItem(at: dryFile); try? FileManager.default.removeItem(at: processedFile) }
+        let backingFile = exportFolder.appendingPathComponent("backing-analysis.m4a")
+        let mixFile = exportFolder.appendingPathComponent("master-analysis.m4a")
+        let masterFile = exportFolder.appendingPathComponent("master.caf")
+        defer { for url in [dryFile, processedFile, backingFile, mixFile, masterFile] { try? FileManager.default.removeItem(at: url) } }
         let source = AVURLAsset(url: input), composition = AVMutableComposition()
         let duration = try await source.load(.duration)
         guard duration.seconds.isFinite, duration.seconds > 0, let video = try await source.loadTracks(withMediaType: .video).first,
@@ -313,27 +323,6 @@ struct CameraPreview: UIViewRepresentable {
         let micEnd = CMTimeMinimum(micRange.end, videoRange.end)
         guard (micEnd - micStart).seconds > 0 else { throw AppError.invalidResponse }
         let drySegment = AudioSegment(track: mic, range: CMTimeRange(start: micStart, duration: micEnd - micStart), at: micStart - videoRange.start, gain: 1)
-        let micSegment: AudioSegment
-        // The extra render works only on the captured microphone, never the source stems.
-        // Both video and exported voice use the same processed segment and mix gain.
-        var processedAsset: AVURLAsset?
-        if settings.effects.enabled && settings.voice > 0 {
-            status = "Обработка голоса…"
-            _ = try await exportBus([drySegment], duration: videoRange.duration, to: dryFile)
-            let requestedEffects = settings.effects, expected = videoRange.duration.seconds
-            try await Task.detached(priority: .utility) {
-                try Self.processVoice(input: dryFile, output: processedFile, effects: requestedEffects, expectedDuration: expected)
-            }.value
-            let asset = AVURLAsset(url: processedFile); processedAsset = asset
-            guard let track = try await asset.loadTracks(withMediaType: .audio).first else { throw AppError.invalidResponse }
-            let range = try await track.load(.timeRange)
-            guard range.duration.seconds.isFinite, abs(range.duration.seconds - expected) <= 0.08 else { throw AppError.incompatibleAudio }
-            micSegment = AudioSegment(track: track, range: CMTimeRange(start: range.start, duration: CMTimeMinimum(range.duration, videoRange.duration)), at: .zero, gain: Float(settings.voice / denom))
-        } else {
-            micSegment = AudioSegment(track: drySegment.track, range: drySegment.range, at: drySegment.at, gain: Float(settings.voice / denom))
-        }
-        defer { withExtendedLifetime(processedAsset) {} }
-        try insert(micSegment); voiceBus.append(micSegment)
         let shift = playbackOffset + settings.compensation / 1000
         // The raw camera includes the microphone. These are separate reconstruction
         // buses, not isolated microphone DSP or acoustic latency measurements.
@@ -344,8 +333,50 @@ struct CameraPreview: UIViewRepresentable {
             let range = try await stem.load(.timeRange)
             guard let part = NativeRecordingTimeline.segment(sourceDuration: range.duration.seconds, videoDuration: videoRange.duration.seconds, start: sourceStart, delay: shift) else { continue }
             let segment = AudioSegment(track: stem, range: CMTimeRange(start: range.start + CMTime(seconds: part.sourceOffset, preferredTimescale: 60000), duration: CMTime(seconds: part.duration, preferredTimescale: 60000)), at: CMTime(seconds: part.destinationOffset, preferredTimescale: 60000), gain: level * Float(settings.music / denom))
-            try insert(segment); musicBus.append(segment)
+            musicBus.append(segment)
         }
+        var analysisBacking: URL?
+        if settings.smart.vocal && settings.voice > 0 && musicBus.contains(where: { $0.gain > 0 }) {
+            analysisBacking = try await exportBus(musicBus, duration: videoRange.duration, to: backingFile)
+        }
+        let micSegment: AudioSegment
+        // The extra render works only on the captured microphone, never the source stems.
+        // Both video and exported voice use the same processed segment and mix gain.
+        var processedAsset: AVURLAsset?
+        if (settings.effects.enabled || settings.smart.vocal) && settings.voice > 0 {
+            status = "Обработка голоса…"
+            _ = try await exportBus([drySegment], duration: videoRange.duration, to: dryFile)
+            let requestedEffects = settings.effects, requestedSmart = settings.smart, expected = videoRange.duration.seconds, backing = analysisBacking
+            try await Task.detached(priority: .utility) {
+                try Self.processVoice(input: dryFile, output: processedFile, effects: requestedEffects, smart: requestedSmart, backing: backing, expectedDuration: expected)
+            }.value
+            let asset = AVURLAsset(url: processedFile); processedAsset = asset
+            guard let track = try await asset.loadTracks(withMediaType: .audio).first else { throw AppError.invalidResponse }
+            let range = try await track.load(.timeRange)
+            guard range.duration.seconds.isFinite, abs(range.duration.seconds - expected) <= 0.08 else { throw AppError.incompatibleAudio }
+            micSegment = AudioSegment(track: track, range: CMTimeRange(start: range.start, duration: CMTimeMinimum(range.duration, videoRange.duration)), at: .zero, gain: Float(settings.voice / denom))
+        } else {
+            micSegment = AudioSegment(track: drySegment.track, range: drySegment.range, at: drySegment.at, gain: Float(settings.voice / denom))
+        }
+        defer { withExtendedLifetime(processedAsset) {} }
+        voiceBus.append(micSegment)
+        var masteredAsset: AVURLAsset?
+        if settings.smart.mastering {
+            status = "Smart Mastering…"
+            _ = try await exportBus(musicBus + voiceBus, duration: videoRange.duration, to: mixFile)
+            let expected = videoRange.duration.seconds, target = settings.smart.target
+            try await Task.detached(priority: .utility) {
+                try Self.masterAudio(input: mixFile, output: masterFile, expectedDuration: expected, target: target)
+            }.value
+            let asset = AVURLAsset(url: masterFile); masteredAsset = asset
+            guard let track = try await asset.loadTracks(withMediaType: .audio).first else { throw AppError.invalidResponse }
+            let range = try await track.load(.timeRange)
+            guard range.duration.seconds.isFinite, abs(range.duration.seconds - expected) <= 0.08 else { throw AppError.incompatibleAudio }
+            try insert(AudioSegment(track: track, range: CMTimeRange(start: range.start, duration: CMTimeMinimum(range.duration, videoRange.duration)), at: .zero, gain: 1))
+        } else {
+            for segment in musicBus + voiceBus { try insert(segment) }
+        }
+        defer { withExtendedLifetime(masteredAsset) {} }
         let mix = AVMutableAudioMix(); mix.inputParameters = params
         guard let exporter = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetHighestQuality) else { throw AppError.invalidResponse }
         let output = exportFolder.appendingPathComponent("AnyMinus.mp4")
@@ -442,30 +473,97 @@ struct CameraPreview: UIViewRepresentable {
     }
     // AVAudioFile performs bounded sequential Float32 PCM reads and writes.
     // No whole-song allocation, acoustic feedback path, network or live monitor.
-    nonisolated private static func processVoice(input: URL, output: URL, effects: NativeVoiceEffects, expectedDuration: Double) throws {
+    nonisolated private static func processVoice(input: URL, output: URL, effects: NativeVoiceEffects, smart: NativeSmartAudio, backing: URL?, expectedDuration: Double) throws {
         let source = try AVAudioFile(forReading: input, commonFormat: .pcmFormatFloat32, interleaved: false)
         let format = source.processingFormat, rate = format.sampleRate, channels = Int(format.channelCount)
         let frames = source.length
         guard NativeVoiceProcessor.allowedFrames(frames, channels: channels, sampleRate: rate),
               expectedDuration.isFinite, abs(Double(frames) / rate - expectedDuration) <= 0.08,
               let fileFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: format.channelCount, interleaved: true),
-              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 4096) else { throw AppError.incompatibleAudio }
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 8192) else { throw AppError.incompatibleAudio }
         let destination = try AVAudioFile(forWriting: output, settings: fileFormat.settings, commonFormat: .pcmFormatFloat32, interleaved: false)
         var processors = (0..<channels).compactMap { _ in NativeVoiceProcessor(sampleRate: rate, effects: effects) }
         guard processors.count == channels else { throw AppError.incompatibleAudio }
+        let backingReader = try backing.map { try AVAudioFile(forReading: $0, commonFormat: .pcmFormatFloat32, interleaved: false) }
+        let backingBuffer = backingReader.flatMap { AVAudioPCMBuffer(pcmFormat: $0.processingFormat, frameCapacity: 8192) }
+        if let backingReader {
+            guard backingBuffer != nil, NativeVoiceProcessor.allowedFrames(backingReader.length, channels: Int(backingReader.processingFormat.channelCount), sampleRate: backingReader.processingFormat.sampleRate) else { throw AppError.incompatibleAudio }
+        }
+        var rider = NativeVocalRider()
         var remaining = frames
         while remaining > 0 {
             try Task.checkCancellation()
-            let count = AVAudioFrameCount(min(remaining, 4096))
+            let count = AVAudioFrameCount(min(remaining, smart.vocal ? Int64((rate * 0.05).rounded()) : 4096))
             try source.read(into: buffer, frameCount: count)
             guard buffer.frameLength > 0, buffer.frameLength <= count, let samples = buffer.floatChannelData else { throw AppError.incompatibleAudio }
+            let n = Int(buffer.frameLength)
+            var gain: (from: Float, to: Float) = (1, 1)
+            if smart.vocal {
+                var power = 0.0, peak = 0.0
+                for c in 0..<channels { for i in 0..<n {
+                    let x = Double(samples[c][i]); guard x.isFinite else { throw AppError.incompatibleAudio }
+                    power += x * x; peak = max(peak, abs(x))
+                } }
+                var backingDb: Double?
+                if let reader = backingReader, let scratch = backingBuffer {
+                    let backingRate = reader.processingFormat.sampleRate
+                    let end = min(reader.length, Int64((Double(frames - remaining + Int64(n)) / rate * backingRate).rounded()))
+                    let count = max(0, end - reader.framePosition)
+                    guard count <= Int64(scratch.frameCapacity) else { throw AppError.incompatibleAudio }
+                    if count > 0 {
+                        try reader.read(into: scratch, frameCount: AVAudioFrameCount(count))
+                        guard scratch.frameLength == AVAudioFrameCount(count), let planes = scratch.floatChannelData else { throw AppError.incompatibleAudio }
+                        var sum = 0.0
+                        let channels = Int(scratch.format.channelCount)
+                        for c in 0..<channels { for i in 0..<Int(count) {
+                            let x = Double(planes[c][i]); guard x.isFinite else { throw AppError.incompatibleAudio }; sum += x * x
+                        } }
+                        backingDb = NativeSmartAudio.db(sqrt(sum / Double(Int(count) * channels)))
+                    }
+                }
+                gain = rider.step(voiceDb: NativeSmartAudio.db(sqrt(power / Double(n * channels))), peak: peak, backingDb: backingDb, offsetDb: smart.offsetDb, seconds: Double(n) / rate)
+            }
             for channel in 0..<channels {
-                for i in 0..<Int(buffer.frameLength) { samples[channel][i] = processors[channel].process(samples[channel][i]) }
+                for i in 0..<n {
+                    let level = gain.from + (gain.to - gain.from) * Float(i + 1) / Float(n)
+                    samples[channel][i] = processors[channel].process(samples[channel][i] * level)
+                }
             }
             try destination.write(from: buffer)
             remaining -= Int64(buffer.frameLength)
         }
         guard destination.framePosition == frames else { throw AppError.incompatibleAudio }
+    }
+    nonisolated private static func masterAudio(input: URL, output: URL, expectedDuration: Double, target: Int) throws {
+        let source = try AVAudioFile(forReading: input, commonFormat: .pcmFormatFloat32, interleaved: false)
+        let format = source.processingFormat, rate = format.sampleRate, channels = Int(format.channelCount), frames = source.length
+        guard NativeVoiceProcessor.allowedFrames(frames, channels: channels, sampleRate: rate),
+              expectedDuration.isFinite, expectedDuration <= 600, abs(Double(frames) / rate - expectedDuration) <= 0.08,
+              var meter = NativeMasterMeter(rate: rate, channelCount: channels),
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 4096),
+              let fileFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: format.channelCount, interleaved: true) else { throw AppError.incompatibleAudio }
+        for pass in 0...1 {
+            source.framePosition = 0
+            let gain = pass == 1 ? Float(NativeSmartAudio.gain(meter.finish(target: target).gainDb)) : 1
+            let destination = pass == 1 ? try AVAudioFile(forWriting: output, settings: fileFormat.settings, commonFormat: .pcmFormatFloat32, interleaved: false) : nil
+            var remaining = frames
+            while remaining > 0 {
+                try Task.checkCancellation()
+                let count = AVAudioFrameCount(min(remaining, 4096))
+                try source.read(into: buffer, frameCount: count)
+                guard buffer.frameLength > 0, buffer.frameLength <= count, let samples = buffer.floatChannelData else { throw AppError.incompatibleAudio }
+                if let destination {
+                    for c in 0..<channels { for i in 0..<Int(buffer.frameLength) { samples[c][i] *= gain } }
+                    try destination.write(from: buffer)
+                } else {
+                    for i in 0..<Int(buffer.frameLength) {
+                        guard meter.push(left: samples[0][i], right: channels == 2 ? samples[1][i] : nil) else { throw AppError.incompatibleAudio }
+                    }
+                }
+                remaining -= Int64(buffer.frameLength)
+            }
+            if let destination, destination.framePosition != frames { throw AppError.incompatibleAudio }
+        }
     }
     private func exportBus(_ segments: [AudioSegment], duration: CMTime, to output: URL) async throws -> URL {
         guard !segments.isEmpty else { throw AppError.invalidResponse }
@@ -705,6 +803,17 @@ struct RecordingView: View {
                     }.amCard()
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Эффекты голоса").font(.headline)
+                        Toggle("Smart Vocal", isOn: Binding(get: { recorder.smart.vocal }, set: { recorder.updateSmart(vocal: $0) }))
+                        if recorder.smart.vocal {
+                            Text("Баланс голоса: \(recorder.smart.offsetDb) дБ")
+                            Slider(value: Binding(get: { Double(recorder.smart.offsetDb) }, set: { recorder.updateSmart(offsetDb: Int($0)) }), in: -6...6, step: 1).accessibilityLabel("Баланс голоса")
+                        }
+                        Toggle("Smart Mastering", isOn: Binding(get: { recorder.smart.mastering }, set: { recorder.updateSmart(mastering: $0) }))
+                        if recorder.smart.mastering {
+                            Text("Цель: \(recorder.smart.target) LUFS")
+                            Slider(value: Binding(get: { Double(recorder.smart.target) }, set: { recorder.updateSmart(target: Int($0)) }), in: -24 ... -8, step: 1).accessibilityLabel("Целевая громкость")
+                            Text("Мастеринг применяется к видео; отдельные дорожки сохраняются до мастеринг-обработки.").font(.caption).foregroundStyle(AMPalette.muted)
+                        }
                         Text("Усиление голоса: +\(recorder.effects.boostDb) дБ")
                         Slider(value: Binding(get: { Double(recorder.effects.boostDb) }, set: { recorder.updateEffects(boostDb: Int($0)) }), in: 0...12, step: 1).accessibilityLabel("Усиление голоса")
                         Text("Эхо: \(recorder.effects.echo)%")

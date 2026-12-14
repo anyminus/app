@@ -1238,3 +1238,136 @@ struct NativeVoiceProcessor {
         return frames <= Int64(384 * 1024 * 1024 / (channels * MemoryLayout<Float>.size))
     }
 }
+
+// Native offline approximation of the web vocal rider and gated mastering meter.
+// No microphone monitoring; all processing preserves the capture frame clock.
+struct NativeSmartAudio: Codable, Equatable, Sendable {
+    let vocal: Bool
+    let offsetDb: Int
+    let mastering: Bool
+    let target: Int
+    init(vocal: Bool = true, offsetDb: Int = 2, mastering: Bool = false, target: Int = -14) {
+        self.vocal = vocal; self.offsetDb = min(6, max(-6, offsetDb))
+        self.mastering = mastering; self.target = min(-8, max(-24, target))
+    }
+    static func decode(_ data: Data?) -> Self {
+        guard let data, let value = try? JSONDecoder().decode(Self.self, from: data) else { return .init() }
+        return .init(vocal: value.vocal, offsetDb: value.offsetDb, mastering: value.mastering, target: value.target)
+    }
+    static func db(_ amplitude: Double) -> Double { 20 * log10(max(0.000001, amplitude)) }
+    static func gain(_ db: Double) -> Double { pow(10, db / 20) }
+}
+
+struct NativeVocalRider {
+    private(set) var gainDb = 0.0
+    private var activeSeconds = 0.0
+    // Linked-channel, block-RMS gain with conservative silence/peak protection.
+    // The block compressor is an approximation, not WebAudio's compressor.
+    mutating func step(voiceDb: Double, peak: Double, backingDb: Double?, offsetDb: Int, seconds: Double) -> (from: Float, to: Float) {
+        let old = gainDb
+        guard voiceDb.isFinite, peak.isFinite, peak >= 0, seconds.isFinite, seconds > 0 else {
+            gainDb = 0; activeSeconds = 0; return (1, 1)
+        }
+        let dt = min(0.1, seconds)
+        let active = voiceDb > -48 && peak > 0.004
+        activeSeconds = active ? activeSeconds + dt : 0
+        let music = backingDb.flatMap { $0.isFinite && $0 > -55 ? $0 : nil }
+        let target = music.map { min(-12, max(-34, $0 + Double(min(6, max(-6, offsetDb))))) } ?? -24
+        let compressor = max(0, voiceDb + 20) * (1 - 1 / 2.5)
+        let wanted = min(24, max(-18, target - voiceDb - compressor))
+        let desired = activeSeconds >= 0.15 ? wanted : min(0, old)
+        let delta = min(18 * dt, max(-36 * dt, desired - old))
+        gainDb = old + delta
+        if !active { gainDb = min(0, gainDb) }
+        let ceiling = peak > 0 ? min(24, NativeSmartAudio.db(0.89 / peak)) : 24
+        if peak >= 0.944 { gainDb = min(0, gainDb) }
+        gainDb = min(gainDb, ceiling)
+        return (Float(NativeSmartAudio.gain(min(old, ceiling, active ? 24 : 0))), Float(NativeSmartAudio.gain(gainDb)))
+    }
+}
+
+private struct NativeMasterBiquad {
+    let b0: Double, b1: Double, b2: Double, a1: Double, a2: Double
+    private var z1 = 0.0, z2 = 0.0
+    init(_ b0: Double, _ b1: Double, _ b2: Double, _ a1: Double, _ a2: Double) {
+        self.b0 = b0; self.b1 = b1; self.b2 = b2; self.a1 = a1; self.a2 = a2
+    }
+    mutating func process(_ x: Double) -> Double {
+        let y = b0 * x + z1
+        z1 = b1 * x - a1 * y + z2; z2 = b2 * x - a2 * y
+        return y
+    }
+}
+
+private struct NativeMasterChannel {
+    var shelf: NativeMasterBiquad
+    var highPass: NativeMasterBiquad
+    private var a = 0.0, b = 0.0, c = 0.0
+    private var seen = 0
+    init(rate: Double) {
+        let k = tan(Double.pi * 1681.974450955533 / rate)
+        let q = 0.7071752369554196, vh = pow(10.0, 3.999843853973347 / 20)
+        let vb = pow(vh, 0.4996667741545416), d = 1 + k / q + k * k
+        shelf = .init((vh + vb * k / q + k * k) / d, 2 * (k * k - vh) / d,
+                      (vh - vb * k / q + k * k) / d, 2 * (k * k - 1) / d, (1 - k / q + k * k) / d)
+        let r = tan(Double.pi * 38.13547087602444 / rate), den = 1 + r / 0.5003270373238773 + r * r
+        highPass = .init(1, -2, 1, 2 * (r * r - 1) / den, (1 - r / 0.5003270373238773 + r * r) / den)
+    }
+    mutating func process(_ x: Double) -> (power: Double, peak: Double) {
+        var peak = abs(x)
+        if seen >= 3 {
+            for t in [0.25, 0.5, 0.75] {
+                let v = 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - x) * t * t + (-a + 3 * b - 3 * c + x) * t * t * t)
+                peak = max(peak, abs(v))
+            }
+        }
+        a = b; b = c; c = x; seen = min(3, seen + 1)
+        let weighted = highPass.process(shelf.process(x))
+        return (weighted * weighted, peak)
+    }
+}
+
+struct NativeMasterMeter {
+    struct Result: Equatable {
+        let lufs: Double?
+        let gainDb: Double
+        var estimated: Double? { lufs.map { $0 + gainDb } }
+    }
+    private var channels: [NativeMasterChannel]
+    private let hop: Int
+    private var blocks: [Double] = [], recent: [Double] = []
+    private var total = 0.0, peak = 0.0
+    private var count = 0, frames = 0
+    init?(rate: Double, channelCount: Int) {
+        guard rate.isFinite, (8_000...96_000).contains(rate), (1...2).contains(channelCount) else { return nil }
+        channels = (0..<channelCount).map { _ in NativeMasterChannel(rate: rate) }; hop = Int((rate * 0.1).rounded())
+    }
+    mutating func push(left: Float, right: Float? = nil) -> Bool {
+        guard left.isFinite, (channels.count == 1 && right == nil) || (channels.count == 2 && right?.isFinite == true) else { return false }
+        let first = channels[0].process(Double(left))
+        var power = first.power; peak = max(peak, first.peak)
+        if let right {
+            let second = channels[1].process(Double(right)); power += second.power; peak = max(peak, second.peak)
+        }
+        total += power; count += 1; frames += 1
+        if count == hop {
+            recent.append(total / Double(count)); if recent.count > 4 { recent.removeFirst() }
+            if recent.count == 4 { blocks.append(recent.reduce(0, +) / 4) }
+            count = 0; total = 0
+        }
+        return true
+    }
+    func finish(target: Int) -> Result {
+        func loudness(_ p: Double) -> Double { -0.691 + 10 * log10(max(p, 1e-20)) }
+        func mean(_ p: [Double]) -> Double { p.reduce(0, +) / Double(p.count) }
+        var values = blocks
+        if values.isEmpty && frames > 0 { values = [(recent.reduce(0, +) * Double(hop) + total) / Double(frames)] }
+        let absolute = values.filter { loudness($0) >= -70 }
+        guard !absolute.isEmpty, peak > 0 else { return .init(lufs: nil, gainDb: 0) }
+        let relative = loudness(mean(absolute)) - 10
+        let gated = absolute.filter { loudness($0) >= relative }
+        guard !gated.isEmpty else { return .init(lufs: nil, gainDb: 0) }
+        let lufs = loudness(mean(gated))
+        return .init(lufs: lufs, gainDb: min(12, Double(min(-8, max(-24, target))) - lufs, -2 - NativeSmartAudio.db(peak)))
+    }
+}

@@ -750,3 +750,34 @@ extension ContractTests {
         XCTAssertNil(NativeVoiceProcessor(sampleRate: .nan, effects: effects))
     }
 }
+
+extension ContractTests {
+    func testNativeSmartAudioSettingsAndVocalRider() throws {
+        XCTAssertEqual(NativeSmartAudio.decode(Data(#"{"vocal":false,"offsetDb":99,"mastering":true,"target":-99}"#.utf8)), .init(vocal: false, offsetDb: 6, mastering: true, target: -24))
+        var rider = NativeVocalRider()
+        for _ in 0..<60 { _ = rider.step(voiceDb: -38, peak: 0.025, backingDb: -24, offsetDb: 2, seconds: 0.05) }
+        XCTAssertGreaterThan(rider.gainDb, 0)
+        XCTAssertLessThanOrEqual(rider.gainDb, 24)
+        let silence = rider.step(voiceDb: -100, peak: 0, backingDb: -20, offsetDb: 2, seconds: 0.05)
+        XCTAssertLessThanOrEqual(silence.to, 1); XCTAssertLessThanOrEqual(silence.from, 1)
+        let clipped = rider.step(voiceDb: -5, peak: 1, backingDb: -20, offsetDb: 2, seconds: 0.05)
+        XCTAssertLessThanOrEqual(clipped.to, 0.89)
+    }
+    func testNativeMasterMeterSilenceAndPeakBound() throws {
+        var meter = try XCTUnwrap(NativeMasterMeter(rate: 8000, channelCount: 2))
+        XCTAssertFalse(meter.push(left: .nan, right: 0))
+        XCTAssertFalse(meter.push(left: 0))
+        for _ in 0..<4000 { XCTAssertTrue(meter.push(left: 0, right: 0)) }
+        XCTAssertNil(meter.finish(target: -14).lufs)
+        for i in 0..<16000 {
+            let x = Float(0.08 * sin(Double(i) * 2 * Double.pi * 440 / 8000))
+            XCTAssertTrue(meter.push(left: x, right: -x))
+        }
+        let result = meter.finish(target: -14)
+        XCTAssertNotNil(result.lufs); XCTAssertGreaterThan(result.gainDb, 0); XCTAssertLessThanOrEqual(result.gainDb, 12)
+        var peak = try XCTUnwrap(NativeMasterMeter(rate: 8000, channelCount: 1))
+        for i in 0..<8000 { XCTAssertTrue(peak.push(left: i == 4000 ? 1 : 0.04)) }
+        XCTAssertLessThanOrEqual(peak.finish(target: -8).gainDb, -2)
+        XCTAssertNil(NativeMasterMeter(rate: 0, channelCount: 2))
+    }
+}
