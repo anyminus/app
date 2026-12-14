@@ -1,0 +1,223 @@
+import Foundation
+
+private final class NoRedirect: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) { completionHandler(nil) }
+}
+struct MediaBundle {
+    let directory: URL
+    let music: URL
+    let vocals: URL?
+    let lyrics: [LyricLine]
+    let expectedDuration: Double?
+    var lyricsMessage: String? = nil
+}
+final class API {
+    let origin: URL
+    private let session: URLSession
+    init(origin: URL) {
+        self.origin = origin
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 25
+        configuration.timeoutIntervalForResource = 180
+        configuration.urlCache = nil
+        configuration.httpShouldSetCookies = false
+        configuration.httpCookieStorage = nil
+        configuration.httpCookieAcceptPolicy = .never
+        session = URLSession(configuration: configuration, delegate: NoRedirect(), delegateQueue: nil)
+    }
+    deinit { session.invalidateAndCancel() }
+    func catalog(cursor: String?, seed: String, artist: String? = nil) async throws -> CatalogPage {
+        var q = [URLQueryItem(name: "limit", value: "100")]
+        if artist == nil { q.append(.init(name: "seed", value: seed)) }
+        if let cursor { guard Contract.validID(cursor) else { throw AppError.invalidResponse }; q.append(.init(name: "cursor", value: cursor)) }
+        if let artist { q.append(.init(name: "artist", value: artist)) }
+        let page: CatalogPage = try await json(Contract.endpoint(origin, path: "/demo/catalog", query: q))
+        guard page.items.count <= 100 else { throw AppError.invalidResponse }; return page
+    }
+    func search(_ text: String) async throws -> CatalogPage {
+        let page: CatalogPage = try await json(Contract.search(origin, query: text))
+        guard page.items.count <= 15 else { throw AppError.invalidResponse }; return page
+    }
+    func checkConnection() async throws -> Int {
+        struct Health: Decodable { let ok: Bool; let service: String }
+        let health: Health = try await json(Contract.endpoint(origin, path: "/health"))
+        guard health.ok, health.service == "demo-search" else { throw AppError.invalidResponse }
+        let page = try await catalog(cursor: nil, seed: UUID().uuidString.lowercased())
+        return page.validItems.count
+    }
+    func artwork(_ track: Track) -> URL? { guard Contract.validID(track.id) else { return nil }; return try? Contract.endpoint(origin, path: "/demo/artwork/\(track.id)") }
+    func lookupReady(_ track: Track) async throws -> Track? {
+        guard Contract.validID(track.id) else { throw AppError.invalidResponse }
+        let page: CatalogPage = try await json(Contract.endpoint(origin, path: "/demo/catalog", query: [.init(name: "providerTrackId", value: track.id)]))
+        return page.validItems.first(where: { $0.id == track.id && $0.pair != nil })
+    }
+    func exact(_ track: Track) async throws -> Track {
+        guard let item = try await lookupReady(track) else { throw AppError.noPair }; return item
+    }
+    private func request(_ url: URL, body: Data? = nil, ticket: String? = nil, bearer: String? = nil) -> URLRequest {
+        var r = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+        r.setValue("2", forHTTPHeaderField: "X-AnyMinus-Media-Protocol")
+        if let body { r.httpMethod = "POST"; r.httpBody = body; r.setValue("application/json", forHTTPHeaderField: "Content-Type") }
+        if let ticket, Contract.validTicket(ticket) { r.setValue(ticket, forHTTPHeaderField: "X-AnyMinus-Media-Ticket") }
+        if let bearer { r.setValue("Bearer " + bearer, forHTTPHeaderField: "Authorization") }
+        // Never impersonate the published browser Origin or supply fabricated identity.
+        return r
+    }
+    private func json<T: Decodable>(_ url: URL, body: Data? = nil, ticket: String? = nil, bearer: String? = nil, statuses: Set<Int> = [200]) async throws -> T {
+        var r = request(url, body: body, ticket: ticket, bearer: bearer); r.setValue("application/json", forHTTPHeaderField: "Accept")
+        let (bytes, response) = try await session.bytes(for: r)
+        if let http = response as? HTTPURLResponse, http.statusCode == 409, http.mimeType == "application/json" {
+            var failure = Data()
+            for try await byte in bytes { if failure.count >= 16384 { break }; failure.append(byte) }
+            throw AppError.conflictResponse(failure)
+        }
+        try validate(response, limit: 2 * 1024 * 1024, types: ["application/json"], statuses: statuses)
+        var data = Data(); for try await byte in bytes { guard data.count < 2 * 1024 * 1024 else { throw AppError.tooLarge }; data.append(byte) }
+        try Task.checkCancellation()
+        do { return try JSONDecoder().decode(T.self, from: data) } catch { throw AppError.invalidResponse }
+    }
+    private func validate(_ response: URLResponse, limit: Int, types: Set<String>, statuses: Set<Int> = [200]) throws {
+        guard let http = response as? HTTPURLResponse else { throw AppError.invalidResponse }
+        guard statuses.contains(http.statusCode) else { throw AppError.http(http.statusCode) }
+        guard let type = http.mimeType, types.contains(type) else { throw AppError.invalidResponse }
+        guard response.expectedContentLength <= Int64(limit) else { throw AppError.tooLarge }
+    }
+    private func audio(_ url: URL, to file: URL, ticket: String? = nil) async throws {
+        let limit = 50 * 1024 * 1024
+        let (bytes, response) = try await session.bytes(for: request(url, ticket: ticket))
+        try validate(response, limit: limit, types: ["audio/mpeg", "audio/mp3", "audio/mp4", "audio/aac", "application/octet-stream"])
+        guard FileManager.default.createFile(atPath: file.path, contents: nil) else { throw AppError.invalidResponse }
+        let handle = try FileHandle(forWritingTo: file); defer { try? handle.close() }
+        var buffer = Data(); var total = 0
+        for try await byte in bytes {
+            total += 1; guard total <= limit else { throw AppError.tooLarge }; buffer.append(byte)
+            if buffer.count >= 65536 { try handle.write(contentsOf: buffer); buffer.removeAll(keepingCapacity: true); try Task.checkCancellation() }
+        }
+        try handle.write(contentsOf: buffer)
+        guard total > 0, response.expectedContentLength < 0 || total == Int(response.expectedContentLength) else { throw AppError.invalidResponse }
+        try Task.checkCancellation()
+    }
+    func cloudLibrary(bearer: String) async throws -> CloudLibrarySnapshot {
+        let value: CloudLibrarySnapshot = try await json(Contract.endpoint(origin, path: "/v1/profile/account"), bearer: bearer)
+        return try value.validatedRead()
+    }
+    func saveCloudLibrary(_ mutation: CloudLibraryMutation, bearer: String) async throws -> CloudLibrarySnapshot {
+        guard !mutation.values.isEmpty else { throw AppError.invalidResponse }
+        let body = try JSONEncoder().encode(mutation)
+        guard body.count <= 1_048_576 else { throw AppError.tooLarge }
+        do { return try await json(Contract.endpoint(origin, path: "/v1/native/profile/account"), body: body, bearer: bearer) }
+        catch AppError.http(404) { throw AppError.nativeAuthUnavailable }
+    }
+    func cloudTrack(id: String, bearer: String) async throws -> Track {
+        guard Contract.validID(id) else { throw AppError.invalidResponse }
+        let page: CatalogPage = try await json(Contract.endpoint(origin, path: "/demo/catalog", query: [.init(name: "providerTrackId", value: id)]))
+        if let track = page.validItems.first(where: { $0.id == id }) { return track }
+        let track: Track = try await json(Contract.endpoint(origin, path: "/demo/track-metadata/\(id)"), bearer: bearer)
+        guard track.valid, track.id == id else { throw AppError.invalidResponse }
+        return track
+    }
+    func startLogin(challenge: String) async throws -> NativeLoginStart {
+        guard challenge.utf8.count == 43, Contract.base64URL(challenge) else { throw AppError.invalidResponse }
+        let body = try JSONSerialization.data(withJSONObject: ["challenge": challenge])
+        do { return try await json(Contract.endpoint(origin, path: Contract.nativeAuth + "/start"), body: body) }
+        catch AppError.http(404) { throw AppError.nativeAuthUnavailable }
+    }
+    func exchangeLogin(code: String, state: String, verifier: String) async throws -> NativeAccess {
+        guard Contract.validState(state), verifier.utf8.count == 43, Contract.base64URL(verifier), !code.isEmpty, code.utf8.count <= 2048 else { throw AppError.invalidResponse }
+        let body = try JSONSerialization.data(withJSONObject: ["code": code, "state": state, "verifier": verifier])
+        let value: NativeAccess = try await json(Contract.endpoint(origin, path: Contract.nativeAuth + "/exchange"), body: body)
+        return try value.validated()
+    }
+    func enrollDevice(publicKey: String, bearer: String) async throws -> NativeRenewalGrant {
+        guard publicKey.utf8.count == 87, Contract.base64URL(publicKey) else { throw AppError.invalidResponse }
+        let body = try JSONSerialization.data(withJSONObject: ["publicKey": publicKey])
+        let result: NativeRenewalGrant = try await json(Contract.endpoint(origin, path: Contract.nativeAuth + "/device"), body: body, bearer: bearer)
+        return try result.validated()
+    }
+    func renewDevice(token: String, proof: String, at: Int, name: String) async throws -> NativeAccess {
+        guard Contract.validRenewalToken(token), proof.utf8.count == 86, Contract.base64URL(proof), at > 0 else { throw AppError.invalidResponse }
+        let body = try JSONSerialization.data(withJSONObject: ["renewalToken": token, "proof": proof, "at": at])
+        let result: NativeRenewedAccess = try await json(Contract.endpoint(origin, path: Contract.nativeAuth + "/renew"), body: body)
+        return try result.access(name: name)
+    }
+    func job(_ track: Track, bearer: String) async throws -> NativeJob {
+        guard Contract.validID(track.id) else { throw AppError.invalidResponse }
+        return try await json(Contract.endpoint(origin, path: Contract.nativeKaraoke + "/status", query: [.init(name: "providerTrackId", value: track.id)]), bearer: bearer)
+    }
+    func create(_ track: Track, bearer: String, retry: String? = nil) async throws -> NativeJob {
+        let body: Data, path: String
+        if let retry { guard Contract.validPair(retry) else { throw AppError.invalidResponse }; body = try JSONSerialization.data(withJSONObject: ["pairOperationId": retry]); path = Contract.nativeKaraoke + "/requeue" }
+        else { body = try JSONEncoder().encode(NativeCreateRequest(track: track)); path = Contract.nativeKaraoke }
+        return try await json(Contract.endpoint(origin, path: path), body: body, bearer: bearer, statuses: [200, 202])
+    }
+    func prepare(_ selected: Track, original: Bool = false) async throws -> MediaBundle {
+        let folder = try makeTempFolder()
+        do {
+            let music = folder.appendingPathComponent("music.mp3")
+            if original {
+                guard Contract.validID(selected.id) else { throw AppError.invalidResponse }
+                try await audio(Contract.endpoint(origin, path: "/demo/audio/\(selected.id)"), to: music)
+                return .init(directory: folder, music: music, vocals: nil, lyrics: [], expectedDuration: nil)
+            }
+            let track = try await exact(selected)
+            guard let pair = track.pair else { throw AppError.noPair }
+            let body = try JSONSerialization.data(withJSONObject: ["pairOperationId": pair, "providerTrackId": track.id, "mediaTicket": true])
+            func grant() async throws -> PlaybackReceipt {
+                let receipt: PlaybackReceipt
+                do { receipt = try await json(Contract.endpoint(origin, path: Contract.nativeCatalog + "/playback"), body: body) }
+                catch AppError.http(404) { throw AppError.nativeMediaUnavailable }
+                _ = try receipt.validatedTicket(for: pair)
+                _ = try Contract.media(origin, pair: pair, role: "instrumental", supplied: receipt.instrumental)
+                _ = try Contract.media(origin, pair: pair, role: "vocals", supplied: receipt.vocals)
+                return receipt
+            }
+            var receipt = try await grant()
+            let originalReceipt = receipt
+            func refreshed() async throws -> PlaybackReceipt {
+                let next = try await grant()
+                guard next.pairOperationId == originalReceipt.pairOperationId, next.durationSeconds == originalReceipt.durationSeconds,
+                      next.instrumental == originalReceipt.instrumental, next.vocals == originalReceipt.vocals else { throw AppError.invalidResponse }
+                return next
+            }
+            let vocal = folder.appendingPathComponent("vocals.mp3")
+            func download(_ r: PlaybackReceipt) async throws {
+                let ticket = try r.validatedTicket(for: pair)
+                let instrumentalURL = try Contract.media(origin, pair: pair, role: "instrumental", supplied: r.instrumental)
+                let vocalURL = try Contract.media(origin, pair: pair, role: "vocals", supplied: r.vocals)
+                async let a: Void = audio(instrumentalURL, to: music, ticket: ticket)
+                async let b: Void = audio(vocalURL, to: vocal, ticket: ticket)
+                _ = try await (a, b)
+            }
+            do { try await download(receipt) }
+            catch let error as AppError {
+                guard case .http(let code) = error, [401, 404].contains(code) else { throw error }
+                try Task.checkCancellation()
+                try? FileManager.default.removeItem(at: music); try? FileManager.default.removeItem(at: vocal)
+                receipt = try await refreshed(); try await download(receipt)
+            }
+            let lyricsURL = try Contract.endpoint(origin, path: "\(Contract.nativeCatalog)/media/\(pair)/lyrics", query: [.init(name: "aligned", value: "1")])
+            func readLyrics(_ r: PlaybackReceipt) async throws -> LyricsPayload {
+                try await json(lyricsURL, ticket: r.validatedTicket(for: pair))
+            }
+            var payload: LyricsPayload?
+            var lyricsMessage: String?
+            do {
+                do { payload = try await readLyrics(receipt) }
+                catch let error as AppError {
+                    guard case .http(let code) = error, [401, 404].contains(code) else { throw error }
+                    receipt = try await refreshed(); payload = try await readLyrics(receipt)
+                }
+            } catch { try Task.checkCancellation(); lyricsMessage = "Текст временно недоступен. Повторите открытие песни позднее." }
+            try Task.checkCancellation()
+            let lines = payload?.verified(duration: receipt.durationSeconds) ?? []
+            if lines.isEmpty, lyricsMessage == nil {
+                lyricsMessage = payload?.state == "absent" ? "У песни нет текста" : "Синхронизированный текст ещё не готов"
+            }
+            return .init(directory: folder, music: music, vocals: vocal, lyrics: lines, expectedDuration: receipt.durationSeconds, lyricsMessage: lyricsMessage)
+        } catch { try? FileManager.default.removeItem(at: folder); throw error }
+    }
+}
+func makeTempFolder() throws -> URL {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("AnyMinus-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false); return url
+}

@@ -1,3 +1,5 @@
+> Current product: [Build 5 native Xcode project](native/AnyMinus.xcodeproj), see [native product architecture](../docs/ios-native.md). The XcodeGen project below is the historical diagnostic/baseline target; do not use it to build the current product.
+
 # AnyMinus iOS Audio Lab — 0.1.0
 
 Экспериментальный нативный прототип в единственной активной iOS-ветке `ios-native` (восстановлен из исторической `ios-audio-lab`). Веб-приложение, API, Cloudflare, Supabase и production-деплой не изменяются.

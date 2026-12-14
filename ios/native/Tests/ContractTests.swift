@@ -1,0 +1,209 @@
+import XCTest
+@testable import AnyMinus
+
+final class ContractTests: XCTestCase {
+    let origin = URL(string: "https://example.test")!
+    func testConflictResponseErrorMapping() throws {
+        let paused = Data(#"{"error":{"code":"karaoke_generation_paused"}}"#.utf8)
+        let review = Data(#"{"error":{"code":"lyrics_quality_review"}}"#.utf8)
+        guard case .generationPaused = AppError.conflictResponse(paused) else { return XCTFail("Expected generation pause") }
+        guard case .lyricsReview = AppError.conflictResponse(review) else { return XCTFail("Expected lyrics review") }
+        for input in [#"{"error":{"code":"unknown"}}"#, "not JSON", "{}"] {
+            guard case .http(409) = AppError.conflictResponse(Data(input.utf8)) else { return XCTFail("Expected generic conflict") }
+        }
+    }
+    func testEncodedSearch() throws {
+        let u = try Contract.search(origin, query: "  A & Б  ")
+        XCTAssertEqual(URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems?.first?.value, "A & Б")
+        XCTAssertThrowsError(try Contract.search(origin, query: "a"))
+    }
+    func testProtectedMediaBoundary() throws {
+        let pair = "12345678-1234-4234-8234-123456789abc"
+        let path = "/v1/native/catalog/media/\(pair)/instrumental"
+        XCTAssertEqual(try Contract.media(origin, pair: pair, role: "instrumental", supplied: path).path, path)
+        XCTAssertThrowsError(try Contract.media(origin, pair: pair, role: "instrumental", supplied: "https://wrong.test" + path))
+        XCTAssertThrowsError(try Contract.media(origin, pair: pair, role: "instrumental", supplied: path + "?secret=x"))
+        XCTAssertThrowsError(try Contract.media(origin, pair: pair, role: "vocals", supplied: path))
+        XCTAssertThrowsError(try Contract.media(origin, pair: pair, role: "instrumental", supplied: path.replacingOccurrences(of: "/v1/native", with: "/demo")))
+    }
+    func testNativeReceiptRequiresScopedTicketAndBoundedLifetime() throws {
+        let pair = "12345678-1234-4234-8234-123456789abc"
+        let token = "v1." + String(repeating: "a", count: 16) + ".fixture"
+        let receipt = PlaybackReceipt(pairOperationId: pair, durationSeconds: 30, instrumental: "/unused", vocals: "/unused", mediaTicket: token, mediaTicketExpiresIn: 300)
+        XCTAssertEqual(try receipt.validatedTicket(for: pair), token)
+        XCTAssertThrowsError(try receipt.validatedTicket(for: "22345678-1234-4234-8234-123456789abc"))
+        for (ticket, expires) in [(nil as String?, 300), ("cookie", 300), (token, 301), (token, 0), (token, -1)] {
+            let invalid = PlaybackReceipt(pairOperationId: pair, durationSeconds: 30, instrumental: "/unused", vocals: "/unused", mediaTicket: ticket, mediaTicketExpiresIn: expires)
+            XCTAssertThrowsError(try invalid.validatedTicket(for: pair))
+        }
+        XCTAssertFalse(Contract.validTicket(token + String(repeating: "a", count: 8192)))
+    }
+    func testLRC() {
+        let lines = parseLRC("[00:02.30][00:05.001]Привет\n[00:99.00]bad\n[00:01]Начало")
+        XCTAssertEqual(lines.map(\.startMs), [1000, 2300, 5001])
+    }
+    func testReadyGate() throws {
+        let json = #"{"providerTrackId":"1","title":"Track","artist":"Artist","karaokeStatus":{"state":"ready","pairOperationId":"12345678-1234-4234-8234-123456789abc","karaokeAvailable":false}}"#
+        let track = try JSONDecoder().decode(Track.self, from: Data(json.utf8))
+        XCTAssertNil(track.pair)
+    }
+    func testDuplicateRows() throws {
+        let json = #"{"items":[{"providerTrackId":"1","title":"Track","artist":"Artist"},{"providerTrackId":"1","title":"Duplicate","artist":"Artist"},{"providerTrackId":"../","title":"Bad","artist":"Artist"}]}"#
+        let page = try JSONDecoder().decode(CatalogPage.self, from: Data(json.utf8))
+        XCTAssertEqual(page.validItems.map(\.id), ["1"])
+    }
+    func testNativeLoginAuthorizationURL() throws {
+        let state = String(repeating: "s", count: 48), challenge = String(repeating: "v", count: 43)
+        var components = URLComponents(string: "https://oauth.telegram.org/auth")!
+        components.queryItems = [URLQueryItem(name: "client_id", value: "123"), .init(name: "redirect_uri", value: "https://example.test/v1/native/auth/telegram/callback"), .init(name: "response_type", value: "code"), .init(name: "scope", value: "openid profile"), .init(name: "state", value: state), .init(name: "code_challenge", value: challenge), .init(name: "code_challenge_method", value: "S256")]
+        let valid = NativeLoginStart(url: components.url!.absoluteString, state: state, expiresIn: 600)
+        XCTAssertEqual(try valid.authorizationURL(challenge: challenge, origin: origin), components.url)
+        XCTAssertThrowsError(try valid.authorizationURL(challenge: String(repeating: "x", count: 43), origin: origin))
+        XCTAssertThrowsError(try valid.authorizationURL(challenge: challenge, origin: URL(string: "https://wrong.test")!))
+        let foreign = NativeLoginStart(url: valid.url.replacingOccurrences(of: "oauth.telegram.org", with: "wrong.test"), state: state, expiresIn: 600)
+        XCTAssertThrowsError(try foreign.authorizationURL(challenge: challenge, origin: origin))
+        components.queryItems?.append(.init(name: "state", value: state))
+        XCTAssertThrowsError(try NativeLoginStart(url: components.url!.absoluteString, state: state, expiresIn: 600).authorizationURL(challenge: challenge, origin: origin))
+    }
+    func testNativeCallbackRejectsWrongStateHostAndDuplicateParameters() throws {
+        let state = String(repeating: "s", count: 48)
+        let good = "anyminus-native://telegram-login?state=\(state)&code=opaque%26code"
+        XCTAssertEqual(try Contract.loginCode(URL(string: good)!, state: state), "opaque&code")
+        for bad in [good + "&code=duplicate", good + "&access_token=secret", good.replacingOccurrences(of: "telegram-login", with: "wrong"), good.replacingOccurrences(of: "anyminus-native", with: "https")] {
+            XCTAssertThrowsError(try Contract.loginCode(URL(string: bad)!, state: state))
+        }
+        XCTAssertThrowsError(try Contract.loginCode(URL(string: good)!, state: String(repeating: "a", count: 48)))
+        XCTAssertThrowsError(try Contract.loginCode(URL(string: "anyminus-native://telegram-login?state=\(state)&error=access_denied")!, state: state))
+    }
+    func testNativeAccessLimits() throws {
+        XCTAssertEqual(try NativeAccess(accessToken: "head.body.signature", tokenType: "Bearer", expiresIn: 1800, name: "Fixture").validated().name, "Fixture")
+        for token in ["no-token", "a..b", "a.b.c\n", "a.b.c&"] {
+            XCTAssertThrowsError(try NativeAccess(accessToken: token, tokenType: "Bearer", expiresIn: 1800, name: "Fixture").validated())
+        }
+        XCTAssertThrowsError(try NativeAccess(accessToken: "a.b.c", tokenType: "Bearer", expiresIn: 1801, name: "Fixture").validated())
+    }
+    func testGenerationPayloadUsesOnlyActualMetadata() throws {
+        let good = Track(providerTrackId: "123", title: " Song ", artist: "Artist", durationMs: 180000)
+        let request = try NativeCreateRequest(track: good)
+        XCTAssertEqual(request.title, "Song"); XCTAssertEqual(request.durationMs, 180000)
+        XCTAssertThrowsError(try NativeCreateRequest(track: Track(providerTrackId: "123", title: "Song", artist: "Artist")))
+        XCTAssertThrowsError(try NativeCreateRequest(track: Track(providerTrackId: "bad", title: "Song", artist: "Artist", durationMs: 180000)))
+        XCTAssertThrowsError(try NativeCreateRequest(track: Track(providerTrackId: "123", title: "Song", artist: "Artist", durationMs: .infinity)))
+    }
+    func testGenerationStatusAndRetryBoundary() throws {
+        let id = "12345678-1234-4234-8234-123456789abc"
+        let queued = try JSONDecoder().decode(NativeJob.self, from: Data(#"{"state":"queued"}"#.utf8))
+        XCTAssertTrue(queued.active); XCTAssertNil(queued.retryID)
+        let failed = try JSONDecoder().decode(NativeJob.self, from: Data("{\"state\":\"failed\",\"jobId\":\"\(id)\",\"retryable\":true}".utf8))
+        XCTAssertEqual(failed.retryID, id)
+        XCTAssertThrowsError(try JSONDecoder().decode(NativeJob.self, from: Data(#"{"state":"invented"}"#.utf8)))
+        let bad = try JSONDecoder().decode(NativeJob.self, from: Data(#"{"state":"failed","jobId":"wrong","retryable":true}"#.utf8))
+        XCTAssertNil(bad.retryID)
+    }
+    func testCloudLibraryReadPreservesOrderAndAccountBoundary() throws {
+        let id = "12345678-1234-4234-8234-123456789abc"
+        let playlist = "22345678-1234-4234-8234-123456789abc"
+        let values = ["anyminus:real-favorites": "[\"3\",\"2\",\"3\"]", "anyminus:real-playlists": "[{\"id\":\"\(playlist)\",\"name\":\"Music\",\"trackIds\":[\"3\",\"1\"]}]", "anyminus:real-favorite-playlists": "[\"\(playlist)\"]"]
+        let data = try JSONSerialization.data(withJSONObject: ["exists": true, "accountId": id, "revision": 4, "values": values, "created": false, "conflict": false])
+        let snapshot = try JSONDecoder().decode(CloudLibrarySnapshot.self, from: data)
+        XCTAssertEqual(snapshot.favorites, ["3", "2", "3"])
+        XCTAssertEqual(snapshot.playlists.first?.trackIds, ["3", "1"])
+        XCTAssertTrue(snapshot.isFavoritePlaylist(playlist.uppercased()))
+        XCTAssertEqual(snapshot.revision, 4)
+    }
+    func testCloudLibraryMissingAndInvalidValuesAreDistinct() throws {
+        let id = "12345678-1234-4234-8234-123456789abc"
+        func decode(exists: Bool, revision: Int, values: [String: String], conflict: Bool = false) throws -> CloudLibrarySnapshot {
+            let bytes = try JSONSerialization.data(withJSONObject: ["exists": exists, "accountId": id, "revision": revision, "values": values, "created": false, "conflict": conflict])
+            return try JSONDecoder().decode(CloudLibrarySnapshot.self, from: bytes)
+        }
+        XCTAssertFalse(try decode(exists: false, revision: 0, values: [:]).exists)
+        XCTAssertTrue(try decode(exists: true, revision: 1, values: [:]).exists)
+        XCTAssertThrowsError(try decode(exists: false, revision: 0, values: ["anyminus:real-favorites": "[]"]))
+        XCTAssertThrowsError(try decode(exists: true, revision: 0, values: [:]))
+        XCTAssertThrowsError(try decode(exists: true, revision: 1, values: ["anyminus:real-favorites": "[\"../\"]"]))
+        XCTAssertThrowsError(try decode(exists: true, revision: 1, values: [:], conflict: true).validatedRead())
+    }
+}
+
+
+extension ContractTests {
+    private func cloudSnapshot(revision: Int, exists: Bool = true, favorites: [String] = [], playlists: [CloudPlaylist] = [], created: Bool = false, conflict: Bool = false, account: String = "12345678-1234-4234-8234-123456789abc") throws -> CloudLibrarySnapshot {
+        let values = exists ? ["anyminus:real-favorites": String(decoding: try JSONEncoder().encode(favorites), as: UTF8.self), "anyminus:real-playlists": String(decoding: try JSONEncoder().encode(playlists), as: UTF8.self)] : [:]
+        let data = try JSONSerialization.data(withJSONObject: ["exists": exists, "accountId": account, "revision": revision, "values": values, "created": created, "conflict": conflict])
+        return try JSONDecoder().decode(CloudLibrarySnapshot.self, from: data)
+    }
+    func testCloudLibraryPatchOnlyChangedKeysAndExactRevision() throws {
+        let base = try cloudSnapshot(revision: 7, favorites: ["1", "2"])
+        var draft = CloudLibraryDraft(base)
+        draft.add("3", to: ""); draft.add("3", to: ""); draft.add("../", to: "")
+        let edit = try CloudLibraryMutation(base: base, draft: draft)
+        XCTAssertEqual(edit.action, "patch"); XCTAssertEqual(edit.revision, 7)
+        XCTAssertEqual(edit.values, [CloudLibraryMutation.favoritesKey: "[\"1\",\"2\",\"3\"]"])
+        XCTAssertTrue(try CloudLibraryMutation(base: base, draft: CloudLibraryDraft(base)).values.isEmpty)
+        XCTAssertTrue(try edit.accepted(cloudSnapshot(revision: 8, favorites: ["1", "2", "3"]), base: base))
+        XCTAssertThrowsError(try edit.accepted(cloudSnapshot(revision: 8, favorites: ["2"]), base: base))
+        XCTAssertThrowsError(try edit.accepted(cloudSnapshot(revision: 8, favorites: ["1", "2", "3"], account: "22345678-1234-4234-8234-123456789abc"), base: base))
+    }
+    func testCloudLibraryConflictAndBootstrapRaceAreNotSuccess() throws {
+        let base = try cloudSnapshot(revision: 3, favorites: ["1"])
+        var draft = CloudLibraryDraft(base); draft.add("2", to: "")
+        let edit = try CloudLibraryMutation(base: base, draft: draft)
+        XCTAssertFalse(try edit.accepted(cloudSnapshot(revision: 4, favorites: ["9"], conflict: true), base: base))
+        XCTAssertThrowsError(try edit.accepted(cloudSnapshot(revision: 2), base: base))
+        let missing = try cloudSnapshot(revision: 0, exists: false)
+        let boot = try CloudLibraryMutation(base: missing, draft: CloudLibraryDraft(missing))
+        XCTAssertEqual(boot.action, "bootstrap"); XCTAssertNil(boot.revision); XCTAssertEqual(boot.values.count, 3)
+        XCTAssertFalse(try boot.accepted(cloudSnapshot(revision: 1, favorites: ["9"]), base: missing))
+        XCTAssertTrue(try boot.accepted(cloudSnapshot(revision: 1, created: true), base: missing))
+    }
+    func testCloudPlaylistEditingPreservesOtherKeysAndLimits() throws {
+        let id = "12345678-1234-4234-8234-123456789abc"
+        let base = try cloudSnapshot(revision: 2, favorites: ["1"], playlists: [.init(id: id, name: "Music", trackIds: ["2"])])
+        var draft = CloudLibraryDraft(base)
+        draft.add("3", to: id); draft.add("3", to: id); draft.toggleFavoritePlaylist(id)
+        let edit = try CloudLibraryMutation(base: base, draft: draft)
+        XCTAssertEqual(Set(edit.values.keys), [CloudLibraryMutation.playlistsKey, CloudLibraryMutation.favoritePlaylistsKey])
+        XCTAssertEqual(draft.playlists[0].trackIds, ["2", "3"])
+        draft.removePlaylist(id); XCTAssertTrue(draft.favoritePlaylists.isEmpty)
+        XCTAssertThrowsError(try draft.createPlaylist(String(repeating: "a", count: 61)))
+        XCTAssertThrowsError(try draft.createPlaylist("  "))
+        try draft.createPlaylist("  New  "); XCTAssertEqual(draft.playlists.first?.name, "New")
+        draft.favorites = ["bad"]; XCTAssertThrowsError(try CloudLibraryMutation(base: base, draft: draft))
+    }
+    func testGuestImportIsExplicitAndValidated() throws {
+        let track = Track(providerTrackId: "5", title: "Fixture", artist: "Fixture")
+        let guest = LibraryData(favorites: [track], playlists: [Playlist(name: "Local", tracks: [track])])
+        let draft = try CloudLibraryDraft(guest: guest)
+        XCTAssertEqual(draft.favorites, ["5"]); XCTAssertEqual(draft.playlists.first?.trackIds, ["5"])
+        XCTAssertEqual(guest.favorites.count, 1)
+        XCTAssertThrowsError(try CloudLibraryDraft(guest: LibraryData(favorites: [Track(providerTrackId: "bad", title: "x", artist: "y")], playlists: [])))
+    }
+}
+
+
+extension ContractTests {
+    func testNativeRenewalGrantBoundsAndProofDomain() throws {
+        let token = "head.body.signature"
+        XCTAssertEqual(try NativeRenewalGrant(renewalToken: token, expiresIn: 2_592_000).validated().expiresIn, 2_592_000)
+        XCTAssertThrowsError(try NativeRenewalGrant(renewalToken: token, expiresIn: 2_592_001).validated())
+        XCTAssertThrowsError(try NativeRenewalGrant(renewalToken: "bad", expiresIn: 60).validated())
+        let proof = try Contract.nativeRenewProofMessage(token: token, at: 123456)
+        XCTAssertEqual(String(decoding: proof, as: UTF8.self), "anyminus-native-renew-v1\nhead.body.signature\n123456")
+        XCTAssertThrowsError(try Contract.nativeRenewProofMessage(token: token, at: 0))
+        XCTAssertThrowsError(try Contract.nativeRenewProofMessage(token: "x.y.z\n", at: 123456))
+    }
+    func testDeviceRecordExpiresAndCannotCrossOrigin() throws {
+        let now = Date(timeIntervalSince1970: 123456)
+        let record = NativeDeviceRecord(origin: origin.absoluteString, name: "Fixture", renewalToken: "a.b.c", privateKey: Data(repeating: 1, count: 32), expiresAt: 123456 + 300)
+        XCTAssertTrue(record.valid(for: origin, now: now))
+        XCTAssertFalse(record.valid(for: URL(string: "https://wrong.test")!, now: now))
+        XCTAssertFalse(record.valid(for: origin, now: now.addingTimeInterval(301)))
+        XCTAssertEqual(try JSONDecoder().decode(NativeDeviceRecord.self, from: JSONEncoder().encode(record)), record)
+    }
+    func testRenewedAccessStillRequiresShortLifetime() throws {
+        XCTAssertEqual(try NativeRenewedAccess(accessToken: "a.b.c", tokenType: "Bearer", expiresIn: 1800).access(name: "Fixture").name, "Fixture")
+        XCTAssertThrowsError(try NativeRenewedAccess(accessToken: "a.b.c", tokenType: "Bearer", expiresIn: 1801).access(name: "Fixture"))
+        XCTAssertThrowsError(try NativeRenewedAccess(accessToken: "a.b.c", tokenType: "Other", expiresIn: 1800).access(name: "Fixture"))
+    }
+}

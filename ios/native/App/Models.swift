@@ -1,0 +1,414 @@
+import Foundation
+
+struct KaraokeStatus: Codable, Hashable {
+    var state: String?
+    var pairOperationId: String?
+    var karaokeAvailable: Bool?
+}
+struct Track: Codable, Identifiable, Hashable {
+    let providerTrackId: String
+    let title: String
+    let artist: String
+    var pairOperationId: String? = nil
+    var karaokeAvailable: Bool? = nil
+    var karaokeStatus: KaraokeStatus? = nil
+    var durationSeconds: Double? = nil
+    var durationMs: Double? = nil
+    var lyricsFormat: String? = nil
+    var id: String { providerTrackId }
+    var pair: String? {
+        guard karaokeAvailable != false, karaokeStatus?.karaokeAvailable != false else { return nil }
+        let value = pairOperationId ?? (karaokeStatus?.state == "ready" ? karaokeStatus?.pairOperationId : nil)
+        return value.flatMap { Contract.validPair($0) ? $0 : nil }
+    }
+    var valid: Bool { Contract.validID(id) && !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !artist.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+}
+struct CatalogPage: Decodable {
+    let items: [Track]
+    let nextCursor: String?
+    let catalogOnly: Bool?
+    var validItems: [Track] { var seen = Set<String>(); return items.filter { $0.valid && seen.insert($0.id).inserted } }
+}
+struct PlaybackReceipt: Decodable {
+    let pairOperationId: String
+    let durationSeconds: Double
+    let instrumental: String
+    let vocals: String
+    let mediaTicket: String?
+    let mediaTicketExpiresIn: Int?
+    func validatedTicket(for pair: String) throws -> String {
+        guard pairOperationId == pair, Contract.validPair(pair), durationSeconds.isFinite,
+              durationSeconds > 0, durationSeconds <= 900,
+              let mediaTicket, Contract.validTicket(mediaTicket),
+              let mediaTicketExpiresIn, (1...300).contains(mediaTicketExpiresIn) else { throw AppError.invalidResponse }
+        return mediaTicket
+    }
+}
+struct LyricLine: Codable, Hashable, Identifiable {
+    let text: String
+    let startMs: Int
+    var endMs: Int? = nil
+    var startOrigin: String? = nil
+    var id: String { "\(startMs):\(text)" }
+}
+struct LyricsPayload: Decodable {
+    let state: String
+    let format: String
+    let timing: String?
+    let timingOrigin: String?
+    let lines: [LyricLine]
+    let text: String?
+    let source: String?
+    let reviewRequired: Bool?
+    let modelRevision: String?
+    let sourceBaseHash: String?
+    let generatedWithoutSdkText: Bool?
+    let sdkLyricsFormatAtGeneration: String?
+    let generatedResultId: String?
+    let reviewState: String?
+    let feedbackRequired: Bool?
+    let asrRevision: String?
+    func verified(duration: Double) -> [LyricLine] {
+        guard state == "available", format == "LRC", timing == "line", duration.isFinite, duration > 0, duration <= 900, lines.count <= 1000 else { return [] }
+        let limit = Int(duration * 1000)
+        if timingOrigin == "aligned" || timingOrigin == "community" {
+            let generated = ["asr", "external"].contains(source ?? "") && generatedWithoutSdkText == true && sdkLyricsFormatAtGeneration == "NONE" && Contract.validPair(generatedResultId ?? "") && ["works", "reported", "unreviewed", "recheck_pending"].contains(reviewState ?? "") && feedbackRequired != nil && (source != "asr" || Contract.hex(asrRevision, count: 40))
+            // Generated lyrics that require feedback are intentionally not offered until native feedback is integrated.
+            guard feedbackRequired != true, (source == "yandex" || generated), reviewRequired == true, Contract.hex(modelRevision, count: 40), Contract.hex(sourceBaseHash, count: 64), let text else { return [] }
+            if timingOrigin == "community" {
+                guard ["works", "reported"].contains(reviewState ?? ""), Contract.validPair(generatedResultId ?? ""), generated || (source == "yandex" && sdkLyricsFormatAtGeneration == "TEXT" && generatedWithoutSdkText == false && feedbackRequired == false) else { return [] }
+            }
+            let sourceLines = text.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: .newlines).filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            guard sourceLines.count == lines.count else { return [] }
+            var previous = -1
+            for (index, line) in lines.enumerated() {
+                guard line.text == sourceLines[index], line.startOrigin == timingOrigin, line.endMs == nil, line.startMs > previous, line.startMs < limit else { return [] }
+                previous = line.startMs
+            }
+            return lines
+        }
+        return lines.filter { $0.startOrigin == "source" && $0.startMs >= 0 && $0.startMs < limit && !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.sorted { $0.startMs < $1.startMs }
+    }
+}
+enum Contract {
+    static let nativeCatalog = "/v1/native/catalog"
+    static func validTicket(_ value: String) -> Bool {
+        value.utf8.count <= 8192 && value.range(of: #"^v1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]+$"#, options: .regularExpression) != nil
+    }
+    static func validID(_ value: String) -> Bool { (1...20).contains(value.utf8.count) && value.utf8.allSatisfy { (48...57).contains($0) } }
+    static func validPair(_ value: String) -> Bool { value.range(of: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$", options: .regularExpression) != nil }
+    static func hex(_ value: String?, count: Int) -> Bool { guard let value else { return false }; return value.utf8.count == count && value.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) } }
+    static func origin(_ url: URL) -> Bool { url.scheme == "https" && url.host != nil && url.user == nil && url.password == nil && url.query == nil && url.fragment == nil && (url.path.isEmpty || url.path == "/") }
+    static func endpoint(_ origin: URL, path: String, query: [URLQueryItem] = []) throws -> URL {
+        guard self.origin(origin), path.hasPrefix("/"), !path.hasPrefix("//"), var c = URLComponents(url: origin, resolvingAgainstBaseURL: false) else { throw AppError.configuration }
+        c.path = path; c.queryItems = query.isEmpty ? nil : query
+        guard let url = c.url else { throw AppError.configuration }; return url
+    }
+    static func media(_ origin: URL, pair: String, role: String, supplied: String) throws -> URL {
+        guard validPair(pair), ["instrumental", "vocals", "lyrics"].contains(role), let candidate = URL(string: supplied, relativeTo: origin)?.absoluteURL else { throw AppError.invalidResponse }
+        let expected = try endpoint(origin, path: "\(nativeCatalog)/media/\(pair)/\(role)")
+        guard candidate == expected, candidate.user == nil, candidate.password == nil else { throw AppError.invalidResponse }; return expected
+    }
+    static func search(_ origin: URL, query: String) throws -> URL {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (2...200).contains(q.utf16.count) else { throw AppError.invalidQuery }
+        return try endpoint(origin, path: "/demo/search", query: [.init(name: "q", value: q), .init(name: "limit", value: "15")])
+    }
+}
+struct NativeLoginStart: Decodable {
+    let url: String
+    let state: String
+    let expiresIn: Int
+    func authorizationURL(challenge: String, origin: URL) throws -> URL {
+        guard Contract.validState(state), (1...600).contains(expiresIn),
+              challenge.count == 43, Contract.base64URL(challenge),
+              let c = URLComponents(string: url), c.scheme == "https", c.host == "oauth.telegram.org", c.port == nil,
+              c.user == nil, c.password == nil, c.path == "/auth", c.fragment == nil, let q = c.queryItems, q.count == 7,
+              Set(q.map(\.name)).count == 7, let target = c.url else { throw AppError.invalidResponse }
+        let values = Dictionary(uniqueKeysWithValues: q.map { ($0.name, $0.value ?? "") })
+        let callback = try Contract.endpoint(origin, path: Contract.nativeAuth + "/callback")
+        guard Contract.validID(values["client_id"] ?? ""), values["redirect_uri"] == callback.absoluteString,
+              values["response_type"] == "code", values["scope"] == "openid profile", values["state"] == state,
+              values["code_challenge"] == challenge, values["code_challenge_method"] == "S256" else { throw AppError.invalidResponse }
+        return target
+    }
+}
+struct NativeAccess: Decodable {
+    let accessToken: String
+    let tokenType: String
+    let expiresIn: Int
+    let name: String
+    func validated() throws -> NativeAccess {
+        let parts = accessToken.split(separator: ".", omittingEmptySubsequences: false)
+        guard tokenType == "Bearer", (1...1800).contains(expiresIn), accessToken.utf8.count <= 8192,
+              parts.count == 3, parts.allSatisfy({ Contract.base64URL(String($0)) }), !name.isEmpty, name.count <= 100 else { throw AppError.invalidResponse }
+        return self
+    }
+}
+struct NativeRenewalGrant: Decodable {
+    let renewalToken: String
+    let expiresIn: Int
+    func validated() throws -> Self {
+        guard (1...2_592_000).contains(expiresIn), Contract.validRenewalToken(renewalToken) else { throw AppError.invalidResponse }; return self
+    }
+}
+struct NativeRenewedAccess: Decodable {
+    let accessToken: String
+    let tokenType: String
+    let expiresIn: Int
+    func access(name: String) throws -> NativeAccess {
+        try NativeAccess(accessToken: accessToken, tokenType: tokenType, expiresIn: expiresIn, name: name).validated()
+    }
+}
+struct NativeDeviceRecord: Codable, Equatable {
+    let origin: String
+    let name: String
+    let renewalToken: String
+    let privateKey: Data
+    let expiresAt: TimeInterval
+    func valid(for origin: URL, now: Date) -> Bool {
+        self.origin == origin.absoluteString && Contract.origin(origin) && !name.isEmpty && name.count <= 100 && Contract.validRenewalToken(renewalToken) && privateKey.count == 32 && expiresAt.isFinite && expiresAt > now.timeIntervalSince1970 && expiresAt - now.timeIntervalSince1970 <= 2_592_000
+    }
+}
+extension Contract {
+    static func validRenewalToken(_ value: String) -> Bool {
+        let parts = value.split(separator: ".", omittingEmptySubsequences: false)
+        return value.utf8.count <= 4096 && parts.count == 3 && parts.allSatisfy { base64URL(String($0)) }
+    }
+    static func nativeRenewProofMessage(token: String, at: Int) throws -> Data {
+        guard validRenewalToken(token), at > 0 else { throw AppError.invalidResponse }
+        return Data("anyminus-native-renew-v1\n\(token)\n\(at)".utf8)
+    }
+}
+struct NativeJob: Decodable, Equatable {
+    enum State: String, Decodable { case none, queued, running, ready, failed }
+    let state: State
+    let jobId: String?
+    let pairOperationId: String?
+    let karaokeAvailable: Bool?
+    let retryable: Bool?
+    let stage: String?
+    let processingStarted: Bool?
+    let lyricsPreparationState: String?
+    var active: Bool { state == .queued || state == .running }
+    var retryID: String? { guard state == .failed, retryable == true, let jobId, Contract.validPair(jobId) else { return nil }; return jobId }
+    var text: String {
+        switch state {
+        case .none: return "Караоке ещё не создано"
+        case .queued: return "В очереди на создание"
+        case .running: return stage == "publishing" ? "Публикация караоке" : "Караоке создаётся"
+        case .ready: return karaokeAvailable == false ? "Текст ещё не готов к воспроизведению" : "Караоке готово"
+        case .failed: return "Создание не завершено"
+        }
+    }
+}
+struct NativeCreateRequest: Encodable {
+    let providerTrackId: String
+    let title: String
+    let artist: String
+    let durationMs: Int
+    init(track: Track) throws {
+        let title = track.title.trimmingCharacters(in: .whitespacesAndNewlines), artist = track.artist.trimmingCharacters(in: .whitespacesAndNewlines)
+        let raw = track.durationMs ?? (track.durationSeconds.map { $0 * 1000 }) ?? 0
+        guard Contract.validID(track.id), (1...512).contains(title.utf16.count), artist.utf16.count <= 512,
+              raw.isFinite, raw >= 1000, raw <= 900000, raw.rounded() == raw else { throw AppError.invalidResponse }
+        self.providerTrackId = track.id; self.title = title; self.artist = artist; self.durationMs = Int(raw)
+    }
+}
+extension Contract {
+    static let nativeAuth = "/v1/native/auth/telegram"
+    static let nativeKaraoke = "/v1/native/karaoke"
+    static func base64URL(_ text: String) -> Bool {
+        !text.isEmpty && text.utf8.allSatisfy { (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || $0 == 45 || $0 == 95 }
+    }
+    static func validState(_ text: String) -> Bool { text.utf8.count == 48 && base64URL(text) }
+    static func loginCode(_ callback: URL, state: String) throws -> String {
+        guard validState(state), let c = URLComponents(url: callback, resolvingAgainstBaseURL: false), c.scheme == "anyminus-native", c.host == "telegram-login",
+              c.path.isEmpty, c.port == nil, c.user == nil, c.password == nil, c.fragment == nil, let items = c.queryItems,
+              items.count == 2, Set(items.map(\.name)).count == 2, items.first(where: { $0.name == "state" })?.value == state else { throw AppError.invalidResponse }
+        if items.first(where: { $0.name == "error" })?.value == "access_denied" { throw AppError.loginCancelled }
+        guard let code = items.first(where: { $0.name == "code" })?.value, !code.isEmpty, code.utf8.count <= 2048 else { throw AppError.invalidResponse }
+        return code
+    }
+}
+private struct APIErrorEnvelope: Decodable {
+    struct Detail: Decodable { let code: String }
+    let error: Detail
+}
+
+enum AppError: LocalizedError {
+    static func conflictResponse(_ data: Data) -> AppError {
+        switch (try? JSONDecoder().decode(APIErrorEnvelope.self, from: data))?.error.code {
+        case "karaoke_generation_paused": return .generationPaused
+        case "lyrics_quality_review": return .lyricsReview
+        default: return .http(409)
+        }
+    }
+    case configuration, invalidQuery, invalidResponse, tooLarge, http(Int), nativeMediaUnavailable, nativeAuthUnavailable, loginCancelled, sessionExpired, generationPaused, lyricsReview, incompatibleAudio, permission, noPair, unsupportedRecording
+    var errorDescription: String? {
+        switch self {
+        case .configuration: return "Сервер не настроен."
+        case .invalidQuery: return "Введите от 2 до 200 символов."
+        case .invalidResponse: return "Не удалось проверить ответ сервера."
+        case .tooLarge: return "Превышен допустимый размер файла."
+        case .nativeAuthUnavailable: return "Нативный вход ещё не активирован на сервере. Гостевой режим доступен."
+        case .loginCancelled: return "Вход отменён."
+        case .sessionExpired: return "Сессия истекла. Войдите снова."
+        case .generationPaused: return "Создание караоке временно остановлено на сервере."
+        case .lyricsReview: return "Текст песни ожидает проверки или подготовки."
+        case .nativeMediaUnavailable: return "Нативная выдача караоке ещё не активирована либо готовая пара недоступна на сервере."
+        case .http(401), .http(403): return "Сервер не разрешил доступ нативному клиенту."
+        case .http(409): return "Караоке пока не готово к воспроизведению."
+        case .http(429): return "Слишком много запросов. Повторите позже."
+        case .http(let code): return "Сервер вернул HTTP \(code)."
+        case .incompatibleAudio: return "Длительности или форматы дорожек не совпадают."
+        case .permission: return "Разрешите доступ к камере и микрофону в настройках iPhone."
+        case .noPair: return "Для этой песни нет готовых дорожек."
+        case .unsupportedRecording: return "Для записи установите исходную тональность и темп 1×."
+        }
+    }
+}
+struct Playlist: Codable, Identifiable { var id = UUID(); var name: String; var tracks: [Track] = [] }
+struct LibraryData: Codable { var favorites: [Track] = []; var playlists: [Playlist] = [] }
+
+func parseLRC(_ text: String) -> [LyricLine] {
+    let regex = try! NSRegularExpression(pattern: #"\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]"#)
+    var result: [LyricLine] = []
+    for row in text.components(separatedBy: .newlines).prefix(1000) {
+        let ns = row as NSString, matches = regex.matches(in: row, range: NSRange(location: 0, length: ns.length))
+        guard let last = matches.last else { continue }
+        let words = ns.substring(from: NSMaxRange(last.range)).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !words.isEmpty else { continue }
+        for match in matches {
+            let minutes = Int(ns.substring(with: match.range(at: 1))) ?? 0, seconds = Int(ns.substring(with: match.range(at: 2))) ?? 0
+            guard seconds < 60 else { continue }
+            let f = match.range(at: 3), fraction = f.location == NSNotFound ? "" : ns.substring(with: f)
+            let ms = (minutes * 60 + seconds) * 1000 + (Int((fraction + "000").prefix(3)) ?? 0)
+            if ms < 900000 { result.append(.init(text: words, startMs: ms)) }
+        }
+    }
+    return Array(result.sorted { $0.startMs < $1.startMs }.prefix(1000))
+}
+
+// Existing account profile wire contract. Only explicit library edits are serialized.
+struct CloudPlaylist: Codable, Equatable, Identifiable {
+    let id: String
+    var name: String
+    var trackIds: [String]
+    var valid: Bool {
+        UUID(uuidString: id) != nil && !name.isEmpty && name.utf16.count <= 60 &&
+        trackIds.count <= 20_000 && trackIds.allSatisfy(Contract.validID)
+    }
+}
+struct CloudLibrarySnapshot: Decodable, Equatable {
+    let exists: Bool
+    let accountId: String
+    let revision: Int
+    let favorites: [String]
+    let playlists: [CloudPlaylist]
+    let favoritePlaylists: [String]
+    let created: Bool
+    let conflict: Bool
+    private enum CodingKeys: String, CodingKey { case exists, accountId, revision, values, created, conflict }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        exists = try c.decode(Bool.self, forKey: .exists)
+        accountId = try c.decode(String.self, forKey: .accountId)
+        revision = try c.decode(Int.self, forKey: .revision)
+        created = try c.decode(Bool.self, forKey: .created)
+        conflict = try c.decode(Bool.self, forKey: .conflict)
+        let values = try c.decode([String: String].self, forKey: .values)
+        guard UUID(uuidString: accountId) != nil, revision >= (exists ? 1 : 0), revision <= 9_007_199_254_740_991,
+              !(created && conflict), values.count <= 20_000, exists || (revision == 0 && values.isEmpty && !created && !conflict) else { throw AppError.invalidResponse }
+        func decode<T: Decodable>(_ key: String, as type: T.Type, fallback: T) throws -> T {
+            guard let raw = values[key] else { return fallback }
+            guard raw.utf16.count <= 700_000 else { throw AppError.invalidResponse }
+            return try JSONDecoder().decode(type, from: Data(raw.utf8))
+        }
+        favorites = try decode("anyminus:real-favorites", as: [String].self, fallback: [])
+        playlists = try decode("anyminus:real-playlists", as: [CloudPlaylist].self, fallback: [])
+        favoritePlaylists = try decode("anyminus:real-favorite-playlists", as: [String].self, fallback: [])
+        guard favorites.count <= 20_000, favorites.allSatisfy(Contract.validID),
+              playlists.count <= 2_000, playlists.allSatisfy({ $0.valid }),
+              Set(playlists.map { $0.id.lowercased() }).count == playlists.count,
+              favoritePlaylists.count <= 2_000, favoritePlaylists.allSatisfy({ UUID(uuidString: $0) != nil }) else { throw AppError.invalidResponse }
+    }
+    func isFavoritePlaylist(_ id: String) -> Bool { favoritePlaylists.contains { $0.caseInsensitiveCompare(id) == .orderedSame } }
+    func validatedRead() throws -> Self {
+        guard !created, !conflict else { throw AppError.invalidResponse }; return self
+    }
+}
+
+struct CloudLibraryDraft: Equatable {
+    var favorites: [String]
+    var playlists: [CloudPlaylist]
+    var favoritePlaylists: [String]
+    init(_ snapshot: CloudLibrarySnapshot) {
+        favorites = snapshot.favorites; playlists = snapshot.playlists; favoritePlaylists = snapshot.favoritePlaylists
+    }
+    init(guest: LibraryData) throws {
+        favorites = guest.favorites.map(\.id)
+        playlists = guest.playlists.map { .init(id: $0.id.uuidString.lowercased(), name: $0.name.trimmingCharacters(in: .whitespacesAndNewlines), trackIds: $0.tracks.map(\.id)) }
+        favoritePlaylists = []
+        guard valid else { throw AppError.invalidResponse }
+    }
+    var valid: Bool {
+        favorites.count <= 20_000 && favorites.allSatisfy(Contract.validID) && playlists.count <= 2_000 && playlists.allSatisfy(\.valid) &&
+        Set(playlists.map { $0.id.lowercased() }).count == playlists.count && favoritePlaylists.count <= 2_000 && favoritePlaylists.allSatisfy { UUID(uuidString: $0) != nil }
+    }
+    mutating func add(_ id: String, to target: String) {
+        guard Contract.validID(id) else { return }
+        if target.isEmpty {
+            if !favorites.contains(id), favorites.count < 20_000 { favorites.append(id) }
+        } else if let i = playlists.firstIndex(where: { $0.id == target }), !playlists[i].trackIds.contains(id), playlists[i].trackIds.count < 20_000 { playlists[i].trackIds.append(id) }
+    }
+    mutating func removePlaylist(_ id: String) {
+        playlists.removeAll { $0.id == id }; favoritePlaylists.removeAll { $0.caseInsensitiveCompare(id) == .orderedSame }
+    }
+    mutating func toggleFavoritePlaylist(_ id: String) {
+        guard playlists.contains(where: { $0.id == id }) else { return }
+        if favoritePlaylists.contains(where: { $0.caseInsensitiveCompare(id) == .orderedSame }) { favoritePlaylists.removeAll { $0.caseInsensitiveCompare(id) == .orderedSame } }
+        else if favoritePlaylists.count < 2_000 { favoritePlaylists.append(id) }
+    }
+    mutating func createPlaylist(_ name: String) throws {
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (1...60).contains(clean.utf16.count), playlists.count < 2_000 else { throw AppError.invalidResponse }
+        playlists.append(.init(id: UUID().uuidString.lowercased(), name: clean, trackIds: []))
+    }
+}
+
+struct CloudLibraryMutation: Encodable, Equatable {
+    let action: String
+    let revision: Int?
+    let values: [String: String]
+    static let favoritesKey = "anyminus:real-favorites"
+    static let playlistsKey = "anyminus:real-playlists"
+    static let favoritePlaylistsKey = "anyminus:real-favorite-playlists"
+    init(base: CloudLibrarySnapshot, draft: CloudLibraryDraft) throws {
+        guard draft.valid, !base.conflict, !base.created else { throw AppError.invalidResponse }
+        action = base.exists ? "patch" : "bootstrap"; revision = base.exists ? base.revision : nil
+        let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
+        func wire<T: Encodable>(_ value: T) throws -> String {
+            let text = String(decoding: try encoder.encode(value), as: UTF8.self)
+            guard text.utf16.count <= 700_000 else { throw AppError.tooLarge }; return text
+        }
+        var patch: [String: String] = [:]
+        if !base.exists || draft.favorites != base.favorites { patch[Self.favoritesKey] = try wire(draft.favorites) }
+        if !base.exists || draft.playlists != base.playlists { patch[Self.playlistsKey] = try wire(draft.playlists) }
+        if !base.exists || draft.favoritePlaylists != base.favoritePlaylists { patch[Self.favoritePlaylistsKey] = try wire(draft.favoritePlaylists) }
+        values = patch
+        guard try JSONEncoder().encode(self).count <= 1_048_576 else { throw AppError.tooLarge }
+    }
+    // A bootstrap loser or stale revision is not a successful save of local edits.
+    func accepted(_ response: CloudLibrarySnapshot, base: CloudLibrarySnapshot) throws -> Bool {
+        guard response.exists, response.accountId == base.accountId, response.revision >= max(1, base.revision) else { throw AppError.invalidResponse }
+        if response.conflict || (action == "bootstrap" && !response.created) { return false }
+        guard action == "bootstrap" ? response.created : (!response.created && response.revision > base.revision) else { throw AppError.invalidResponse }
+        let decoder = JSONDecoder()
+        if let text = values[Self.favoritesKey], try decoder.decode([String].self, from: Data(text.utf8)) != response.favorites { throw AppError.invalidResponse }
+        if let text = values[Self.playlistsKey], try decoder.decode([CloudPlaylist].self, from: Data(text.utf8)) != response.playlists { throw AppError.invalidResponse }
+        if let text = values[Self.favoritePlaylistsKey], try decoder.decode([String].self, from: Data(text.utf8)) != response.favoritePlaylists { throw AppError.invalidResponse }
+        return true
+    }
+}
+

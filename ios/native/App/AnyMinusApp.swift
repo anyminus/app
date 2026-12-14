@@ -1,0 +1,833 @@
+import SwiftUI
+import UniformTypeIdentifiers
+import AuthenticationServices
+import CryptoKit
+import Security
+import UIKit
+
+@MainActor final class Library: ObservableObject {
+    @Published private(set) var data = LibraryData()
+    @Published var error: String?
+    private var file: URL? {
+        guard let directory = try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true) else { return nil }
+        return directory.appendingPathComponent("AnyMinusLibrary.json")
+    }
+    init() { if let file, let bytes = try? Data(contentsOf: file), let value = try? JSONDecoder().decode(LibraryData.self, from: bytes) { data = value } }
+    func contains(_ track: Track) -> Bool { data.favorites.contains { $0.id == track.id } }
+    func toggle(_ track: Track) { guard track.valid else { return }; if contains(track) { data.favorites.removeAll { $0.id == track.id } } else { data.favorites.append(track) }; save() }
+    func create(_ name: String) { let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines); guard !trimmed.isEmpty, trimmed.count <= 100 else { return }; data.playlists.append(Playlist(name: trimmed)); save() }
+    func delete(_ id: UUID) { data.playlists.removeAll { $0.id == id }; save() }
+    func add(_ track: Track, to id: UUID) { guard track.valid, let i = data.playlists.firstIndex(where: { $0.id == id }), !data.playlists[i].tracks.contains(where: { $0.id == track.id }) else { return }; data.playlists[i].tracks.append(track); save() }
+    func remove(_ track: Track, from id: UUID) { guard let i = data.playlists.firstIndex(where: { $0.id == id }) else { return }; data.playlists[i].tracks.removeAll { $0.id == track.id }; save() }
+    func clear() { data = LibraryData(); save() }
+    private func save() { do { guard let file else { throw AppError.configuration }; try JSONEncoder().encode(data).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]); error = nil } catch { self.error = "Не удалось сохранить медиатеку." } }
+}
+
+private final class LoginCompletion: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<URL, Error>?
+    init(_ continuation: CheckedContinuation<URL, Error>) { self.continuation = continuation }
+    func finish(_ result: Result<URL, Error>) {
+        lock.lock(); let target = continuation; continuation = nil; lock.unlock()
+        target?.resume(with: result)
+    }
+}
+
+// Keychain is device-local and available only while unlocked. Access bearer is never persisted.
+private enum NativeDeviceKeychain {
+    static let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.anyminus.app.native-session", kSecAttrAccount as String: "telegram-device-v1"]
+    static func load() throws -> NativeDeviceRecord? {
+        var request = query; request[kSecReturnData as String] = true; request[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: CFTypeRef?; let status = SecItemCopyMatching(request as CFDictionary, &result)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess, let bytes = result as? Data, bytes.count <= 16_384 else { throw AppError.configuration }
+        return try JSONDecoder().decode(NativeDeviceRecord.self, from: bytes)
+    }
+    static func save(_ value: NativeDeviceRecord) throws {
+        let bytes = try JSONEncoder().encode(value); guard bytes.count <= 16_384 else { throw AppError.tooLarge }
+        var item = query; item[kSecValueData as String] = bytes; item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        let status = SecItemAdd(item as CFDictionary, nil)
+        if status == errSecDuplicateItem {
+            let updated = SecItemUpdate(query as CFDictionary, [kSecValueData as String: bytes, kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly] as CFDictionary)
+            guard updated == errSecSuccess else { throw AppError.configuration }
+        } else if status != errSecSuccess { throw AppError.configuration }
+    }
+    static func remove() throws {
+        let status = SecItemDelete(query as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else { throw AppError.configuration }
+    }
+}
+
+/// Opt-in remembered session for the development pilot. No remote revocation claim.
+@MainActor final class NativeSession: NSObject, ObservableObject, ASWebAuthenticationPresentationContextProviding {
+    @Published private(set) var access: NativeAccess?
+    @Published private(set) var busy = false
+    @Published private(set) var version = UUID()
+    @Published private(set) var remembered = false
+    @Published var rememberOnLogin = false
+    @Published var error: String?
+    private var deadline = Date.distantPast
+    private var expiryTask: Task<Void, Never>?
+    private var browser: ASWebAuthenticationSession?
+    private var anchor: ASPresentationAnchor?
+    private var attemptedRestore = false
+    private var record: NativeDeviceRecord?
+    private var operation = UUID()
+    var bearer: String? { deadline > Date() ? access?.accessToken : nil }
+    private func encode(_ data: Data) -> String { data.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "") }
+    func signIn(api: API) async {
+        guard !busy, bearer == nil else { return }
+        guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).filter({ $0.activationState == .foregroundActive }).flatMap(\.windows).first(where: { $0.isKeyWindow }) else { error = "Откройте приложение и повторите вход."; return }
+        // Explicit new login cannot accidentally restore credentials from an older account.
+        do { try NativeDeviceKeychain.remove() } catch { self.error = "Не удалось очистить предыдущую сохранённую сессию."; return }
+        record = nil; remembered = false; attemptedRestore = true
+        let keep = rememberOnLogin, op = UUID(); operation = op
+        busy = true; error = nil; anchor = window
+        defer { if operation == op { busy = false; browser = nil; anchor = nil } }
+        do {
+            var bytes = [UInt8](repeating: 0, count: 32)
+            guard bytes.withUnsafeMutableBytes({ SecRandomCopyBytes(kSecRandomDefault, $0.count, $0.baseAddress!) }) == errSecSuccess else { throw AppError.configuration }
+            let verifier = encode(Data(bytes)), challenge = encode(Data(SHA256.hash(data: Data(verifier.utf8))))
+            let start = try await api.startLogin(challenge: challenge)
+            let url = try start.authorizationURL(challenge: challenge, origin: api.origin)
+            let began = Date()
+            let callback = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<URL, Error>) in
+                let completion = LoginCompletion(continuation)
+                let session = ASWebAuthenticationSession(url: url, callbackURLScheme: "anyminus-native") { callback, _ in
+                    if let callback { completion.finish(.success(callback)) }
+                    else { completion.finish(.failure(AppError.loginCancelled)) }
+                }
+                session.presentationContextProvider = self; session.prefersEphemeralWebBrowserSession = true; browser = session
+                if !session.start() { completion.finish(.failure(AppError.configuration)) }
+            }
+            guard Date().timeIntervalSince(began) <= Double(start.expiresIn) else { throw AppError.sessionExpired }
+            let code = try Contract.loginCode(callback, state: start.state)
+            let result = try await api.exchangeLogin(code: code, state: start.state, verifier: verifier)
+            try Task.checkCancellation(); guard operation == op else { return }
+            activate(result, api: api, newAccount: true)
+            if keep {
+                do {
+                    let key = P256.Signing.PrivateKey()
+                    let grant = try await api.enrollDevice(publicKey: encode(key.publicKey.x963Representation), bearer: result.accessToken)
+                    guard operation == op, !Task.isCancelled, bearer != nil else { return }
+                    let value = NativeDeviceRecord(origin: api.origin.absoluteString, name: result.name, renewalToken: grant.renewalToken, privateKey: key.rawRepresentation, expiresAt: Date().timeIntervalSince1970 + Double(grant.expiresIn))
+                    guard value.valid(for: api.origin, now: Date()) else { throw AppError.invalidResponse }
+                    try NativeDeviceKeychain.save(value); record = value; remembered = true
+                } catch { if operation == op { self.error = "Вход выполнен, но сохранение сессии не удалось. Повторный вход потребуется после её истечения." } }
+            }
+        } catch { if operation == op, !Task.isCancelled { self.error = (error as? AppError)?.localizedDescription ?? "Не удалось завершить вход. Повторите попытку." } }
+    }
+    private func activate(_ value: NativeAccess, api: API, newAccount: Bool) {
+        deadline = Date().addingTimeInterval(Double(value.expiresIn)); access = value
+        if newAccount { version = UUID() }
+        expiryTask?.cancel()
+        let wait = max(1, value.expiresIn > 60 ? value.expiresIn - 45 : value.expiresIn)
+        expiryTask = Task { [weak self] in
+            do { try await Task.sleep(nanoseconds: UInt64(wait) * 1_000_000_000) } catch { return }
+            guard let self, !Task.isCancelled else { return }
+            if value.expiresIn > 60, self.remembered, UIApplication.shared.applicationState == .active { await self.restore(api: api) }
+            let remaining = max(0, self.deadline.timeIntervalSinceNow)
+            if remaining > 0 { do { try await Task.sleep(nanoseconds: UInt64(remaining * 1_000_000_000)) } catch { return } }
+            if self.bearer == nil { self.expireAccess() }
+        }
+    }
+    private func expireAccess() {
+        guard access != nil else { return }
+        access = nil; deadline = .distantPast; version = UUID()
+    }
+    func restore(api: API, explicit: Bool = false) async {
+        guard !busy, UIApplication.shared.applicationState == .active else { return }
+        if bearer != nil && deadline.timeIntervalSinceNow > 60 { return }
+        if !attemptedRestore || explicit {
+            attemptedRestore = true
+            do { record = try NativeDeviceKeychain.load(); remembered = record != nil }
+            catch { self.error = "Сохранённая сессия недоступна. Разблокируйте устройство и повторите вход."; return }
+        }
+        guard let stored = record else { if bearer == nil { expireAccess() }; return }
+        guard stored.valid(for: api.origin, now: Date()) else { signOut(); error = "Срок сохранённой сессии истёк. Войдите снова."; return }
+        if bearer != nil && stored.expiresAt - Date().timeIntervalSince1970 <= 60 { return }
+        let op = UUID(); operation = op; busy = true; error = nil
+        defer { if operation == op { busy = false } }
+        do {
+            let key = try P256.Signing.PrivateKey(rawRepresentation: stored.privateKey), at = Int(Date().timeIntervalSince1970)
+            let message = try Contract.nativeRenewProofMessage(token: stored.renewalToken, at: at)
+            let proof = encode(try key.signature(for: message).rawRepresentation)
+            let renewed = try await api.renewDevice(token: stored.renewalToken, proof: proof, at: at, name: stored.name)
+            guard operation == op, !Task.isCancelled else { return }
+            activate(renewed, api: api, newAccount: access == nil)
+        } catch {
+            guard operation == op, !Task.isCancelled else { return }
+            if let e = error as? AppError, case .http(401) = e { signOut(); self.error = AppError.sessionExpired.localizedDescription }
+            else { if bearer == nil { expireAccess() }; self.error = "Не удалось восстановить сессию. Сохранённый ключ не удалён; повторите после восстановления связи." }
+        }
+    }
+    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor { anchor ?? ASPresentationAnchor() }
+    func signOut() {
+        operation = UUID(); browser?.cancel(); browser = nil; anchor = nil; busy = false
+        expiryTask?.cancel(); expiryTask = nil; deadline = .distantPast; access = nil; version = UUID(); record = nil; attemptedRestore = true
+        do { try NativeDeviceKeychain.remove(); remembered = false; error = nil }
+        catch { remembered = true; self.error = "Не удалось удалить сохранённую сессию. Повторите выход после разблокировки iPhone." }
+    }
+    func invalidateIfUnauthorized(_ failure: Error) {
+        if let e = failure as? AppError, case .http(401) = e { expireAccess(); error = AppError.sessionExpired.localizedDescription }
+    }
+}
+
+@main struct AnyMinusApp: App {
+    @StateObject private var player = Player()
+    @StateObject private var library = Library()
+    @StateObject private var session = NativeSession()
+    private let api = API(origin: (Bundle.main.object(forInfoDictionaryKey: "AnyMinusAPIOrigin") as? String).flatMap { URL(string: $0) } ?? URL(string: "https://anyminus-demo-search-dev.demo-search.workers.dev")!)
+    var body: some Scene { WindowGroup { RootView(api: api).environmentObject(player).environmentObject(library).environmentObject(session).tint(Color(red: 0.53, green: 0.39, blue: 0.87)) } }
+}
+
+struct RootView: View {
+    let api: API
+    @EnvironmentObject private var player: Player
+    @EnvironmentObject private var library: Library
+    @EnvironmentObject private var session: NativeSession
+    @Environment(\.scenePhase) private var phase
+    @State private var showPlayer = false
+    var body: some View {
+        TabView {
+            NavigationStack { CatalogScreen(api: api, mode: .home, open: open) }.tabItem { Label("Главная", systemImage: "house") }
+            NavigationStack { CatalogScreen(api: api, mode: .search, open: open) }.tabItem { Label("Поиск", systemImage: "magnifyingglass") }
+            NavigationStack { LibraryScreen(api: api, open: open) }.tabItem { Label("Медиатека", systemImage: "music.note.list") }
+            NavigationStack { ProfileScreen(api: api, openLocal: { showPlayer = true }) }.tabItem { Label("Профиль", systemImage: "person.crop.circle") }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let track = player.track {
+                HStack(spacing: 12) {
+                    Button { showPlayer = true } label: { HStack { Artwork(api: api, track: track, size: 44); VStack(alignment: .leading) { Text(track.title).font(.subheadline.bold()).lineLimit(1); Text(track.artist).font(.caption).foregroundStyle(.secondary).lineLimit(1) }; Spacer() } }.buttonStyle(.plain)
+                    Button { player.toggle() } label: { Image(systemName: player.playing ? "pause.fill" : "play.fill").frame(width: 44, height: 44) }.disabled(player.bundle == nil || player.recording).accessibilityLabel(player.playing ? "Пауза" : "Воспроизвести")
+                    Button { player.close() } label: { Image(systemName: "xmark").frame(width: 32, height: 44) }.disabled(player.recording).accessibilityLabel("Закрыть плеер")
+                }.padding(.horizontal, 12).padding(.vertical, 6).background(.regularMaterial)
+            }
+        }
+        .task(id: phase) { if phase == .active { await session.restore(api: api) } }
+        .sheet(isPresented: $showPlayer) { PlayerScreen(api: api).environmentObject(player).environmentObject(library) }
+        .alert("Медиатека", isPresented: Binding(get: { library.error != nil }, set: { if !$0 { library.error = nil } })) { Button("OK") { library.error = nil } } message: { Text(library.error ?? "") }
+    }
+    private func open(_ track: Track, original: Bool) { player.open(track, api: api, original: original); showPlayer = true }
+}
+
+struct Artwork: View {
+    let api: API; let track: Track; let size: CGFloat
+    var body: some View {
+        AsyncImage(url: api.artwork(track)) { phase in
+            if case .success(let image) = phase { image.resizable().scaledToFill() }
+            else { ZStack { Color.secondary.opacity(0.13); Image(systemName: "music.note").foregroundStyle(.secondary) } }
+        }.frame(width: size, height: size).clipped().clipShape(RoundedRectangle(cornerRadius: size * 0.17)).accessibilityHidden(true)
+    }
+}
+
+struct TrackRow: View {
+    let api: API; let track: Track
+    @EnvironmentObject private var library: Library
+    var body: some View {
+        HStack(spacing: 12) {
+            Artwork(api: api, track: track, size: 54)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(track.title).font(.body).foregroundStyle(.primary)
+                Text(track.artist).font(.subheadline).foregroundStyle(.secondary)
+                if track.pair != nil { Label("Караоке готово", systemImage: "checkmark.circle.fill").font(.caption2).foregroundStyle(.green) }
+            }
+            Spacer(minLength: 4)
+            Button { library.toggle(track) } label: { Image(systemName: library.contains(track) ? "heart.fill" : "heart").frame(minWidth: 44, minHeight: 44) }.buttonStyle(.borderless).accessibilityLabel(library.contains(track) ? "Убрать из избранного" : "В избранное")
+        }
+    }
+}
+
+struct CatalogScreen: View {
+    enum Mode: Equatable { case home, search, artist(String) }
+    let api: API; let mode: Mode; let open: (Track, Bool) -> Void
+    @State private var query = ""
+    @State private var displayedQuery = ""
+    @State private var seed = UUID().uuidString.lowercased()
+    @State private var items: [Track] = []
+    @State private var cursor: String?
+    @State private var error: String?
+    @State private var usedCursors = Set<String>()
+    @State private var loading = false
+    @State private var catalogOnly = false
+    @State private var generation = UUID()
+    private var search: Bool { mode == .search }
+    private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var title: String { switch mode { case .home: return "AnyMinus"; case .search: return "Поиск"; case .artist(let name): return name } }
+    var body: some View {
+        List {
+            if search && !(2...200).contains(trimmed.utf16.count) {
+                ContentUnavailableView("Найдите песню", systemImage: "magnifyingglass", description: Text("Введите от 2 до 200 символов."))
+            } else if search && displayedQuery != trimmed { ProgressView("Поиск…") }
+            else {
+                if catalogOnly { Text("Поиск только по готовому каталогу").font(.footnote).foregroundStyle(.secondary) }
+                if loading && items.isEmpty { ProgressView("Загрузка…") }
+                if let error { Section { Text(error).foregroundStyle(.secondary); Button("Повторить") { Task { await load(reset: items.isEmpty) } }.disabled(loading) } }
+                if !loading && error == nil && items.isEmpty { ContentUnavailableView("Песни не найдены", systemImage: "music.note") }
+                ForEach(items) { track in NavigationLink { TrackDetail(api: api, track: track, open: open) } label: { TrackRow(api: api, track: track) } }
+                if !search && cursor != nil { Button { Task { await load(reset: false) } } label: { if loading { ProgressView() } else { Text("Загрузить ещё") } }.disabled(loading) }
+            }
+        }.navigationTitle(title).modifier(SearchModifier(enabled: search, query: $query))
+            .refreshable { await load(reset: true) }
+            .task(id: search ? trimmed : "") { if search { do { try await Task.sleep(nanoseconds: 350_000_000) } catch { return } }; await load(reset: true) }
+    }
+    @MainActor private func load(reset: Bool) async {
+        if !reset && (loading || cursor == nil) { return }
+        let token = UUID(); generation = token; let requested = trimmed; let previous = reset ? nil : cursor
+        if reset { displayedQuery = requested; items = []; cursor = nil; usedCursors = []; catalogOnly = false; seed = UUID().uuidString.lowercased() }
+        error = nil
+        guard !search || (2...200).contains(requested.utf16.count) else { loading = false; return }
+        loading = true; defer { if generation == token { loading = false } }
+        do {
+            let page: CatalogPage
+            if search { page = try await api.search(requested) }
+            else if case .artist(let name) = mode { page = try await api.catalog(cursor: previous, seed: seed, artist: name) }
+            else { page = try await api.catalog(cursor: previous, seed: seed) }
+            guard !Task.isCancelled, generation == token, !search || requested == trimmed else { return }
+            var seen = Set(items.map(\.id)); items += page.validItems.filter { seen.insert($0.id).inserted }
+            if let previous { usedCursors.insert(previous) }
+            cursor = page.nextCursor.flatMap { Contract.validID($0) && !usedCursors.contains($0) ? $0 : nil }; catalogOnly = page.catalogOnly == true
+        } catch { guard !Task.isCancelled, generation == token, !search || requested == trimmed else { return }; self.error = error.localizedDescription }
+    }
+}
+private struct SearchModifier: ViewModifier {
+    let enabled: Bool; @Binding var query: String
+    func body(content: Content) -> some View { if enabled { content.searchable(text: $query, prompt: "Песня или исполнитель") } else { content } }
+}
+
+struct TrackDetail: View {
+    let api: API; let track: Track; let open: (Track, Bool) -> Void
+    @EnvironmentObject private var library: Library
+    @EnvironmentObject private var player: Player
+    @EnvironmentObject private var session: NativeSession
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var listPicker = false
+    @State private var ready: Track?
+    @State private var checked = false
+    @State private var job: NativeJob?
+    @State private var refreshing = false
+    @State private var refreshID = UUID()
+    @State private var submitting = false
+    @State private var jobError: String?
+    @State private var askCreate = false
+    private var playable: Track? { checked ? ready : (track.pair == nil ? nil : track) }
+    private var canCreate: Bool { (try? NativeCreateRequest(track: track)) != nil }
+    private var shouldPoll: Bool { scenePhase == .active && job?.active == true && session.bearer != nil }
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                Artwork(api: api, track: track, size: 240)
+                Text(track.title).font(.title.bold()).multilineTextAlignment(.center)
+                NavigationLink { CatalogScreen(api: api, mode: .artist(track.artist), open: open) } label: { Text(track.artist).font(.title3) }
+                if let playable {
+                    Button { open(playable, false) } label: { Label("Спеть караоке", systemImage: "music.mic").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent).disabled(player.recording)
+                } else {
+                    if let job { Text(job.text).font(.subheadline).foregroundStyle(.secondary); if job.active { ProgressView() } }
+                    else { Text(refreshing ? "Проверяем готовность…" : "Караоке пока не готово").font(.footnote).foregroundStyle(.secondary) }
+                    if session.bearer != nil {
+                        if (job?.state == NativeJob.State.none && canCreate) || job?.retryID != nil {
+                            Button { askCreate = true } label: { Label(job?.retryID == nil ? "Создать караоке" : "Повторить создание", systemImage: "sparkles").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent).disabled(submitting || refreshing)
+                        }
+                    } else {
+                        Button { Task { await session.signIn(api: api) } } label: { if session.busy { ProgressView("Вход…") } else { Label("Войти через Telegram", systemImage: "person.crop.circle") } }.disabled(session.busy)
+                    }
+                    Button("Обновить статус") { Task { await refresh() } }.disabled(refreshing || submitting)
+                    if let jobError { Text(jobError).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center) }
+                    if let error = session.error { Text(error).font(.footnote).foregroundStyle(.secondary) }
+                }
+                Button { open(track, true) } label: { Label("Слушать оригинал", systemImage: "play.circle").frame(maxWidth: .infinity) }.buttonStyle(.bordered).disabled(player.recording)
+                HStack { Button { library.toggle(track) } label: { Label(library.contains(track) ? "В избранном" : "В избранное", systemImage: library.contains(track) ? "heart.fill" : "heart") }; Spacer(); Button { listPicker = true } label: { Label("Плейлист", systemImage: "text.badge.plus") } }
+                ShareLink(item: URL(string: "https://t.me/anyminusbot?startapp=track_\(track.id)")!) { Label("Поделиться песней", systemImage: "square.and.arrow.up") }
+            }.padding(24)
+        }.navigationTitle("Песня").navigationBarTitleDisplayMode(.inline)
+        .task(id: session.version) { job = nil; await refresh(force: true) }
+        .task(id: shouldPoll) {
+            guard shouldPoll else { return }
+            while !Task.isCancelled && shouldPoll {
+                do { try await Task.sleep(nanoseconds: 15_000_000_000) } catch { return }
+                await refresh()
+            }
+        }
+        .refreshable { await refresh() }
+        .alert("Создать караоке?", isPresented: $askCreate) {
+            Button("Подтвердить") { Task { await create() } }; Button("Отмена", role: .cancel) {}
+        } message: { Text("Песня будет отправлена в существующую очередь AnyMinus.") }
+        .confirmationDialog("Добавить в плейлист", isPresented: $listPicker, titleVisibility: .visible) { ForEach(library.data.playlists) { playlist in Button(playlist.name) { library.add(track, to: playlist.id) } }; Button("Отмена", role: .cancel) {} } message: { if library.data.playlists.isEmpty { Text("Создайте плейлист в медиатеке.") } }
+    }
+    @MainActor private func refresh(force: Bool = false) async {
+        guard (force || !refreshing), !submitting else { return }
+        let requestID = UUID(); refreshID = requestID; refreshing = true
+        defer { if refreshID == requestID { refreshing = false } }; let version = session.version
+        do {
+            let current = try await api.lookupReady(track)
+            guard !Task.isCancelled, session.version == version, refreshID == requestID else { return }
+            ready = current; checked = true; jobError = nil
+            if current == nil, let bearer = session.bearer {
+                let result = try await api.job(track, bearer: bearer)
+                guard !Task.isCancelled, session.version == version, refreshID == requestID else { return }
+                job = result
+                if result.state == .ready {
+                    let item = try await api.lookupReady(track)
+                    guard !Task.isCancelled, session.version == version, refreshID == requestID else { return }; ready = item
+                }
+            } else { job = nil }
+        } catch { guard !Task.isCancelled, session.version == version, refreshID == requestID else { return }; session.invalidateIfUnauthorized(error); jobError = error.localizedDescription }
+    }
+    @MainActor private func create() async {
+        guard !submitting, !refreshing, let bearer = session.bearer, let current = job,
+              current.state == .none && canCreate || current.retryID != nil else { return }
+        submitting = true; let version = session.version; defer { submitting = false }
+        do {
+            let result = try await api.create(track, bearer: bearer, retry: current.retryID)
+            guard !Task.isCancelled, session.version == version else { return }; job = result; jobError = nil
+            if result.state == .ready { let item = try await api.lookupReady(track); guard session.version == version, !Task.isCancelled else { return }; ready = item; checked = true }
+        } catch { guard !Task.isCancelled, session.version == version else { return }; session.invalidateIfUnauthorized(error); jobError = error.localizedDescription }
+    }
+}
+
+struct LibraryScreen: View {
+    let api: API; let open: (Track, Bool) -> Void
+    @EnvironmentObject private var library: Library
+    @EnvironmentObject private var session: NativeSession
+    @State private var newName = ""
+    @State private var creating = false
+    var body: some View {
+        List {
+            Section("Облачная медиатека") {
+                if session.bearer != nil {
+                    NavigationLink { CloudLibraryScreen(api: api, open: open, sessionVersion: session.version) } label: { Label("Медиатека аккаунта", systemImage: "icloud") }
+                    Text("Облачные изменения сохраняются в аккаунте отдельно от локальной медиатеки.").font(.footnote).foregroundStyle(.secondary)
+                } else { Text("Войдите в профиле, чтобы открыть облачную медиатеку.").foregroundStyle(.secondary) }
+            }
+            Section("Локальные плейлисты") {
+                Button { newName = ""; creating = true } label: { Label("Создать плейлист", systemImage: "plus") }
+                ForEach(library.data.playlists) { list in NavigationLink { PlaylistScreen(api: api, id: list.id, open: open) } label: { VStack(alignment: .leading) { Text(list.name); Text("Песен: \(list.tracks.count)").font(.caption).foregroundStyle(.secondary) } }.swipeActions { Button(role: .destructive) { library.delete(list.id) } label: { Label("Удалить", systemImage: "trash") } } }
+            }
+            Section("Локальное избранное") { if library.data.favorites.isEmpty { Text("Добавьте любимые песни.").foregroundStyle(.secondary) }; ForEach(library.data.favorites) { track in NavigationLink { TrackDetail(api: api, track: track, open: open) } label: { TrackRow(api: api, track: track) } } }
+        }.navigationTitle("Медиатека").alert("Новый плейлист", isPresented: $creating) { TextField("Название", text: $newName); Button("Создать") { library.create(newName) }; Button("Отмена", role: .cancel) {} }
+    }
+}
+struct PlaylistScreen: View {
+    let api: API; let id: UUID; let open: (Track, Bool) -> Void
+    @EnvironmentObject private var library: Library
+    var body: some View {
+        List { if let list = library.data.playlists.first(where: { $0.id == id }) { ForEach(list.tracks) { track in NavigationLink { TrackDetail(api: api, track: track, open: open) } label: { TrackRow(api: api, track: track) }.swipeActions { Button(role: .destructive) { library.remove(track, from: id) } label: { Label("Удалить", systemImage: "trash") } } } } }.navigationTitle(library.data.playlists.first(where: { $0.id == id })?.name ?? "Плейлист")
+    }
+}
+
+struct ProfileScreen: View {
+    let api: API
+    let openLocal: () -> Void
+    @EnvironmentObject private var player: Player
+    @EnvironmentObject private var library: Library
+    @EnvironmentObject private var session: NativeSession
+    @State private var importing = false
+    @State private var clearConfirm = false
+    @State private var checkingServer = false
+    @State private var connectionStatus: String?
+    var body: some View {
+        List {
+            Section("Аккаунт") {
+                if let account = session.access, session.bearer != nil {
+                    Label(account.name, systemImage: "person.crop.circle.fill")
+                    Text(session.remembered ? "Сохранённая сессия: до 30 дней на этом устройстве. Серверный access token обновляется в открытом приложении." : "Вход подтверждён сервером. Без сохранения сессии повторный вход потребуется после истечения 30 минут.").font(.footnote).foregroundStyle(.secondary)
+                    Button("Выйти", role: .destructive) { session.signOut() }
+                } else {
+                    Label("Гостевой режим", systemImage: "person.crop.circle")
+                    if session.remembered {
+                        Button("Восстановить сохранённую сессию") { Task { await session.restore(api: api, explicit: true) } }.disabled(session.busy)
+                        Button("Забыть сохранённую сессию", role: .destructive) { session.signOut() }.disabled(session.busy)
+                    }
+                    Toggle("Запомнить вход на этом iPhone", isOn: $session.rememberOnLogin).disabled(session.busy)
+                    Button { Task { await session.signIn(api: api) } } label: { if session.busy { ProgressView("Вход…") } else { Label("Войти через Telegram", systemImage: "person.crop.circle") } }.disabled(session.busy)
+                    Text("Каталог доступен без аккаунта. Для создания караоке требуется подтверждённый вход.").font(.footnote).foregroundStyle(.secondary)
+                }
+                if let error = session.error { Text(error).font(.footnote).foregroundStyle(.secondary) }
+            }
+            Section("Сервер AnyMinus") {
+                Button {
+                    Task { @MainActor in
+                        checkingServer = true; defer { checkingServer = false }
+                        do { let count = try await api.checkConnection(); connectionStatus = "Сервер отвечает. Получено песен в первой странице: \(count)." }
+                        catch { connectionStatus = error.localizedDescription }
+                    }
+                } label: { if checkingServer { ProgressView("Проверка…") } else { Label("Проверить подключение", systemImage: "network") } }
+                .disabled(checkingServer)
+                if let connectionStatus { Text(connectionStatus).font(.footnote).foregroundStyle(.secondary) }
+            }
+            Section("Локальное караоке") { Button { importing = true } label: { Label("Импорт фонограммы, вокала и LRC", systemImage: "folder") }.disabled(player.recording) }
+            Section("Данные") { Button("Очистить локальную медиатеку", role: .destructive) { clearConfirm = true }; NavigationLink("Конфиденциальность") { Text("Тестовая сборка использует серверные запросы к AnyMinus и, при выборе входа, Telegram для подтверждения аккаунта. Access token хранится только в памяти приложения. При явном выборе сохранения входа ключ и ограниченная сессия хранятся в Keychain этого устройства. Локальный выход удаляет эти данные; это не удаление аккаунта и не отзыв токенов на других устройствах. Облачная медиатека читается и изменяется в профиле подтверждённого аккаунта только по вашему действию. Локальная медиатека, импортированные дорожки и записи обрабатываются на устройстве; экспорт осуществляется по вашему выбору. Это описание тестового клиента, не утверждённая политика сервиса.").padding().navigationTitle("Конфиденциальность") } }
+            Section { Text("AnyMinus · тестовая сборка \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")").font(.footnote).foregroundStyle(.secondary) }
+        }.navigationTitle("Профиль")
+        .confirmationDialog("Очистить медиатеку?", isPresented: $clearConfirm, titleVisibility: .visible) { Button("Очистить", role: .destructive) { library.clear() } }
+        .sheet(isPresented: $importing, onDismiss: { }) { ImportScreen { importing = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { openLocal() } }.environmentObject(player) }
+    }
+}
+
+struct ImportScreen: View {
+    let done: () -> Void
+    @EnvironmentObject private var player: Player
+    @Environment(\.dismiss) private var dismiss
+    @State private var music: URL?
+    @State private var voice: URL?
+    @State private var lrc: URL?
+    @State private var folder: URL?
+    @State private var error: String?
+    @State private var pick = 0
+    @State private var picking = false
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Файлы") {
+                    Button { pick = 0; picking = true } label: { Label(music?.lastPathComponent ?? "Выбрать фонограмму", systemImage: "music.note") }
+                    Button { pick = 1; picking = true } label: { Label(voice?.lastPathComponent ?? "Выбрать вокал (необязательно)", systemImage: "mic") }
+                    Button { pick = 2; picking = true } label: { Label(lrc?.lastPathComponent ?? "Выбрать LRC (необязательно)", systemImage: "text.alignleft") }
+                    if voice != nil { Button("Убрать вокальную дорожку") { voice = nil } }
+                    if lrc != nil { Button("Убрать текст") { lrc = nil } }
+                }
+                if let error { Text(error).foregroundStyle(.red) }
+                Button("Открыть плеер") { guard let music else { return }; do { try player.openLocal(music: music, vocals: voice, lrc: lrc); done() } catch { self.error = error.localizedDescription } }.disabled(music == nil)
+            }.navigationTitle("Импорт файлов").toolbar { ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } } }
+        }.fileImporter(isPresented: $picking, allowedContentTypes: pick == 2 ? [.plainText, UTType(filenameExtension: "lrc") ?? .data] : [.audio]) { result in
+            do {
+                let selected = try result.get(); let scoped = selected.startAccessingSecurityScopedResource(); defer { if scoped { selected.stopAccessingSecurityScopedResource() } }
+                let dir: URL; if let folder { dir = folder } else { dir = try makeTempFolder(); folder = dir }
+                let size = try selected.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0; guard size > 0, size <= (pick == 2 ? 1024 * 1024 : 100 * 1024 * 1024) else { throw AppError.tooLarge }
+                let copyDir = dir.appendingPathComponent(UUID().uuidString, isDirectory: true); try FileManager.default.createDirectory(at: copyDir, withIntermediateDirectories: false)
+                let copy = copyDir.appendingPathComponent(selected.lastPathComponent); try FileManager.default.copyItem(at: selected, to: copy)
+                if pick == 0 { music = copy } else if pick == 1 { voice = copy } else { lrc = copy }; error = nil
+            } catch { self.error = error.localizedDescription }
+        }.onDisappear { if let folder { try? FileManager.default.removeItem(at: folder) } }
+    }
+}
+
+struct LyricsPanel: View {
+    @ObservedObject var player: Player
+    var body: some View {
+        VStack(spacing: 9) {
+            if player.lyrics.isEmpty { Text(player.bundle?.lyricsMessage ?? "Нет синхронизированного текста").font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center) }
+            else {
+                let index = player.activeLine ?? -1
+                if index > 0 { Text(player.lyrics[index - 1].text).font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center) }
+                if index >= 0 { Text(player.lyrics[index].text).font(.title2.bold()).multilineTextAlignment(.center).foregroundStyle(.primary) }
+                else if let first = player.lyrics.first { let remaining = (Double(first.startMs)/1000 - player.position)/player.speed; if remaining > 0 && remaining <= 5 && Double(first.startMs)/1000/player.speed >= 5 { Text("\(Int(ceil(remaining)))").font(.largeTitle.bold()).monospacedDigit() } }
+                if index + 1 < player.lyrics.count { Text(player.lyrics[index + 1].text).font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center) }
+            }
+        }.frame(maxWidth: .infinity).accessibilityElement(children: .combine)
+    }
+}
+struct PlayerScreen: View {
+    let api: API
+    @EnvironmentObject private var player: Player
+    @EnvironmentObject private var library: Library
+    @Environment(\.dismiss) private var dismiss
+    @State private var recording = false
+    @State private var dragging = false
+    @State private var sliderPosition = 0.0
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 22) {
+                    if let track = player.track {
+                        Artwork(api: api, track: track, size: 100)
+                        Text(track.title).font(.title2.bold()).multilineTextAlignment(.center)
+                        Text(track.artist).foregroundStyle(.secondary)
+                    }
+                    if player.loading { ProgressView("Загрузка дорожек…"); Button("Отменить") { player.close(); dismiss() } }
+                    if let error = player.error { Text(error).foregroundStyle(.secondary).multilineTextAlignment(.center) }
+                    if player.bundle != nil {
+                        LyricsPanel(player: player).frame(minHeight: 120)
+                        VStack(spacing: 2) {
+                            Slider(value: Binding(get: { dragging ? sliderPosition : player.position }, set: { if dragging { sliderPosition = $0 } else { player.seek($0) } }), in: 0...max(0.01, player.duration), onEditingChanged: { editing in if editing { sliderPosition = player.position; dragging = true } else { player.seek(sliderPosition); dragging = false } }).accessibilityLabel("Позиция песни")
+                            HStack { Text(time(dragging ? sliderPosition : player.position)); Spacer(); Text(time(player.duration)) }.font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        }
+                        HStack(spacing: 34) {
+                            Button { player.seek(player.position - 10) } label: { Image(systemName: "gobackward.10").font(.title2).frame(width: 44, height: 44) }.accessibilityLabel("Назад 10 секунд")
+                            Button { player.toggle() } label: { Image(systemName: player.playing ? "pause.fill" : "play.fill").font(.largeTitle).frame(width: 72, height: 72).background(.thinMaterial, in: Circle()) }.accessibilityLabel(player.playing ? "Пауза" : "Воспроизвести")
+                            Button { player.seek(player.position + 10) } label: { Image(systemName: "goforward.10").font(.title2).frame(width: 44, height: 44) }.accessibilityLabel("Вперёд 10 секунд")
+                        }
+                        GroupBox("Микшер") { VStack(alignment: .leading, spacing: 12) {
+                            level("Музыка", value: $player.music)
+                            if player.hasVocals { level("Голос артиста", value: $player.vocals) }
+                            Stepper("Тональность: \(Int(player.pitch))", value: $player.pitch, in: -6...6, step: 1)
+                            Stepper(String(format: "Темп: %.2f×", player.speed), value: $player.speed, in: 0.5...1.5, step: 0.05)
+                            Button("Сбросить настройки") { player.music = 100; player.vocals = 0; player.pitch = 0; player.speed = 1 }
+                        } }
+                        Button { recording = true } label: { Label("Записать видеокараоке", systemImage: "video.fill").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent).disabled(player.pitch != 0 || abs(player.speed - 1) > 0.001)
+                        if player.pitch != 0 || abs(player.speed - 1) > 0.001 { Text("Для записи верните тональность 0 и темп 1×.").font(.footnote).foregroundStyle(.secondary) }
+                    }
+                }.padding(22)
+            }.navigationTitle("Караоке").navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .cancellationAction) { Button("Свернуть") { dismiss() } } }
+        }.fullScreenCover(isPresented: $recording) { RecordingView(player: player) }
+    }
+    private func time(_ t: Double) -> String { let seconds = Int(max(0, t.isFinite ? t : 0)); return String(format: "%d:%02d", seconds / 60, seconds % 60) }
+    private func level(_ title: String, value: Binding<Double>) -> some View { VStack { HStack { Text(title); Spacer(); Text("\(Int(value.wrappedValue))%").monospacedDigit().fixedSize() }; Slider(value: value, in: 0...100, step: 1).accessibilityLabel(title) } }
+}
+
+// Account data is kept in view memory only, never merged into the guest library.
+struct CloudLibraryScreen: View {
+    let api: API
+    let open: (Track, Bool) -> Void
+    let sessionVersion: UUID
+    @EnvironmentObject private var session: NativeSession
+    @Environment(\.scenePhase) private var phase
+    @State private var snapshot: CloudLibrarySnapshot?
+    @State private var loading = false
+    @State private var failure: String?
+    @State private var requestID = UUID()
+    @State private var editing: CloudLibrarySnapshot?
+    private var active: Bool { session.version == sessionVersion && session.bearer != nil }
+    var body: some View {
+        List {
+            if !active { ContentUnavailableView("Сессия завершена", systemImage: "person.crop.circle.badge.xmark") }
+            else {
+                if loading { ProgressView("Загрузка медиатеки…") }
+                if let failure { Text(failure).foregroundStyle(.secondary); Button("Повторить") { Task { await load() } }.disabled(loading) }
+                if let value = snapshot {
+                    if !value.exists { Text("Облачный профиль ещё не создан. Локальные данные сохранены на устройстве.").foregroundStyle(.secondary)
+                        Button("Настроить облачную медиатеку") { editing = value }.disabled(loading)
+                    }
+                    else {
+                        Button { editing = value } label: { Label("Редактировать облачную медиатеку", systemImage: "square.and.pencil") }.disabled(loading)
+                        Section("Плейлисты") {
+                            if value.playlists.isEmpty { Text("Плейлистов нет").foregroundStyle(.secondary) }
+                            ForEach(value.playlists) { playlist in
+                                NavigationLink {
+                                    CloudPlaylistScreen(api: api, playlist: playlist, sessionVersion: sessionVersion, open: open)
+                                } label: {
+                                    VStack(alignment: .leading) {
+                                        Text(playlist.name)
+                                        Text("Песен: \(playlist.trackIds.count)").font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    if value.isFavoritePlaylist(playlist.id) { Image(systemName: "heart.fill").accessibilityLabel("Избранный плейлист") }
+                                }
+                            }
+                        }
+                        Section("Избранное") {
+                            if value.favorites.isEmpty { Text("Избранных песен нет").foregroundStyle(.secondary) }
+                            CloudTrackLinks(api: api, ids: value.favorites, sessionVersion: sessionVersion, open: open)
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Облачная медиатека")
+        .sheet(isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } })) {
+            if let base = editing { CloudLibraryEditor(api: api, base: base, sessionVersion: sessionVersion) { editing = nil; Task { await load() } } }
+        }
+        .task(id: session.version) { if active { await load() } else { snapshot = nil; failure = nil } }
+        .refreshable { await load() }
+        .onChange(of: phase) { _, next in if next == .active && active { Task { await load() } } }
+    }
+    @MainActor private func load() async {
+        guard active, let bearer = session.bearer, !loading, editing == nil else { return }
+        let id = UUID(); requestID = id; loading = true; failure = nil
+        defer { if requestID == id { loading = false } }
+        do {
+            let value = try await api.cloudLibrary(bearer: bearer)
+            guard active, !Task.isCancelled, requestID == id else { return }
+            if let current = snapshot, current.accountId != value.accountId || value.revision < current.revision { throw AppError.invalidResponse }
+            snapshot = value
+        } catch {
+            guard active, !Task.isCancelled, requestID == id else { return }
+            session.invalidateIfUnauthorized(error)
+            failure = error.localizedDescription
+        }
+    }
+}
+private struct CloudPlaylistScreen: View {
+    let api: API
+    let playlist: CloudPlaylist
+    let sessionVersion: UUID
+    let open: (Track, Bool) -> Void
+    @EnvironmentObject private var session: NativeSession
+    private var active: Bool { session.version == sessionVersion && session.bearer != nil }
+    var body: some View {
+        List {
+            if active {
+                if playlist.trackIds.isEmpty { Text("Плейлист пуст").foregroundStyle(.secondary) }
+                CloudTrackLinks(api: api, ids: playlist.trackIds, sessionVersion: sessionVersion, open: open)
+            } else { Text("Сессия завершена") }
+        }.navigationTitle(active ? playlist.name : "Медиатека")
+    }
+}
+private struct CloudTrackLinks: View {
+    let api: API
+    let ids: [String]
+    let sessionVersion: UUID
+    let open: (Track, Bool) -> Void
+    // Load metadata only on explicit navigation, not thousands of parallel provider requests.
+    var body: some View {
+        ForEach(ids.indices, id: \.self) { index in
+            NavigationLink {
+                CloudTrackScreen(api: api, id: ids[index], sessionVersion: sessionVersion, open: open)
+            } label: { Label("Трек №\(ids[index])", systemImage: "music.note") }
+        }
+    }
+}
+private struct CloudTrackScreen: View {
+    let api: API
+    let id: String
+    let sessionVersion: UUID
+    let open: (Track, Bool) -> Void
+    @EnvironmentObject private var session: NativeSession
+    @State private var track: Track?
+    @State private var error: String?
+    @State private var retry = UUID()
+    private var active: Bool { session.version == sessionVersion && session.bearer != nil }
+    var body: some View {
+        Group {
+            if !active { ContentUnavailableView("Сессия завершена", systemImage: "person.crop.circle") }
+            else if let track { TrackDetail(api: api, track: track, open: open) }
+            else if let error { VStack { Text(error); Button("Повторить") { retry = UUID() } }.padding() }
+            else { ProgressView("Загрузка песни…") }
+        }
+        .task(id: retry) {
+            guard active, let bearer = session.bearer else { return }
+            error = nil
+            do {
+                let result = try await api.cloudTrack(id: id, bearer: bearer)
+                guard active, !Task.isCancelled else { return }; track = result
+            } catch {
+                guard active, !Task.isCancelled else { return }
+                session.invalidateIfUnauthorized(error); self.error = error.localizedDescription
+            }
+        }
+        .onChange(of: session.version) { _, _ in track = nil; error = nil }
+    }
+}
+
+
+// Explicit, batched cloud changes: the user sees the server revision and saves once.
+private struct CloudLibraryEditor: View {
+    let api: API
+    let base: CloudLibrarySnapshot
+    let sessionVersion: UUID
+    let saved: () -> Void
+    @EnvironmentObject private var session: NativeSession
+    @EnvironmentObject private var library: Library
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft: CloudLibraryDraft
+    @State private var search = ""
+    @State private var matches: [Track] = []
+    @State private var searchError: String?
+    @State private var newName = ""
+    @State private var target = ""
+    @State private var saving = false
+    @State private var failure: String?
+    @State private var conflict = false
+    @State private var confirmDiscard = false
+    @State private var confirmImport = false
+    init(api: API, base: CloudLibrarySnapshot, sessionVersion: UUID, saved: @escaping () -> Void) {
+        self.api = api; self.base = base; self.sessionVersion = sessionVersion; self.saved = saved
+        _draft = State(initialValue: CloudLibraryDraft(base))
+    }
+    private var active: Bool { session.version == sessionVersion && session.bearer != nil }
+    private var changed: Bool { !base.exists || draft != CloudLibraryDraft(base) }
+    var body: some View {
+        NavigationStack {
+            Form {
+                if !active { Text("Сессия завершена. Изменения не отправляются.") }
+                else {
+                    Section {
+                        if !base.exists {
+                            Text("Создайте облачную медиатеку. Локальная копия останется на устройстве.")
+                            Button("Импортировать локальную медиатеку") { confirmImport = true }.disabled(saving || conflict)
+                        } else { Text("Ревизия \(base.revision). Изменения отправляются только по кнопке «Сохранить».") }
+                        if let failure { Text(failure).foregroundStyle(.secondary) }
+                        if conflict {
+                            Text("Другой клиент изменил медиатеку. Ваш черновик не отправлен повторно. Закройте редактор и откройте актуальную версию; при необходимости повторите изменения.").foregroundStyle(.secondary)
+                            Button("Загрузить актуальную версию", role: .destructive) { confirmDiscard = true }
+                        }
+                    }
+                    Group {
+                        searchSection
+                        favoriteSection
+                        playlistSection
+                    }.disabled(saving || conflict)
+                }
+            }
+            .navigationTitle("Облачная медиатека")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { if changed && active { confirmDiscard = true } else { dismiss() } }.disabled(saving) }
+                ToolbarItem(placement: .confirmationAction) { Button(saving ? "Сохранение…" : "Сохранить") { Task { await save() } }.disabled(!active || saving || conflict || !changed || !draft.valid) }
+            }
+            .interactiveDismissDisabled(saving || (changed && active))
+            .confirmationDialog("Закрыть без сохранения?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                Button("Закрыть и обновить", role: .destructive) { saved(); dismiss() }
+                Button("Отмена", role: .cancel) {}
+            }
+            .confirmationDialog("Заменить черновик локальной медиатекой?", isPresented: $confirmImport, titleVisibility: .visible) {
+                Button("Импортировать") { do { draft = try CloudLibraryDraft(guest: library.data); target = ""; failure = nil } catch { failure = "Локальная медиатека превышает ограничения сервера. Исправьте названия и попробуйте снова." } }
+                Button("Отмена", role: .cancel) {}
+            }
+            .task(id: search) { await lookup() }
+            .onChange(of: session.version) { _, _ in matches = []; searchError = nil }
+        }
+    }
+    private var searchSection: some View {
+        Section("Добавить песню") {
+            Picker("Добавить в", selection: $target) {
+                Text("Избранное").tag("")
+                ForEach(draft.playlists) { playlist in Text(playlist.name).tag(playlist.id) }
+            }
+            TextField("Название или исполнитель", text: $search)
+            if let searchError { Text(searchError).font(.footnote).foregroundStyle(.secondary) }
+            ForEach(matches) { track in
+                Button { draft.add(track.id, to: target) } label: {
+                    HStack { VStack(alignment: .leading) { Text(track.title); Text(track.artist).font(.caption).foregroundStyle(.secondary) }; Spacer(); Image(systemName: "plus.circle") }
+                }.buttonStyle(.plain)
+            }
+        }
+    }
+    private var favoriteSection: some View {
+        Section("Избранное") {
+            if draft.favorites.isEmpty { Text("Нет песен").foregroundStyle(.secondary) }
+            ForEach(draft.favorites.indices, id: \.self) { i in
+                Text("Трек №\(draft.favorites[i])")
+            }.onDelete { draft.favorites.remove(atOffsets: $0) }.onMove { draft.favorites.move(fromOffsets: $0, toOffset: $1) }
+        }
+    }
+    private var playlistSection: some View {
+        Section("Плейлисты") {
+            HStack { TextField("Название плейлиста", text: $newName); Button("Создать") { do { try draft.createPlaylist(newName); newName = ""; failure = nil } catch { failure = "Название должно содержать 1–60 символов." } }.buttonStyle(.borderless) }
+            ForEach($draft.playlists) { $playlist in
+                DisclosureGroup {
+                    TextField("Название", text: $playlist.name)
+                    ForEach(playlist.trackIds.indices, id: \.self) { i in Text("Трек №\(playlist.trackIds[i])") }
+                        .onDelete { playlist.trackIds.remove(atOffsets: $0) }
+                        .onMove { playlist.trackIds.move(fromOffsets: $0, toOffset: $1) }
+                    Button(role: .destructive) { let id = playlist.id; if target == id { target = "" }; draft.removePlaylist(id) } label: { Label("Удалить плейлист", systemImage: "trash") }
+                } label: {
+                    HStack { Text(playlist.name); Spacer(); Button { draft.toggleFavoritePlaylist(playlist.id) } label: { Image(systemName: draft.favoritePlaylists.contains(where: { $0.caseInsensitiveCompare(playlist.id) == .orderedSame }) ? "heart.fill" : "heart") }.buttonStyle(.borderless).accessibilityLabel("Избранный плейлист") }
+                }
+            }
+            EditButton()
+        }
+    }
+    @MainActor private func lookup() async {
+        let value = search.trimmingCharacters(in: .whitespacesAndNewlines); matches = []; searchError = nil
+        guard active, (2...200).contains(value.utf16.count) else { return }
+        do {
+            try await Task.sleep(nanoseconds: 350_000_000)
+            let result = try await api.search(value)
+            guard active, !Task.isCancelled, search.trimmingCharacters(in: .whitespacesAndNewlines) == value else { return }
+            matches = result.validItems
+        } catch { guard active, !Task.isCancelled, search.trimmingCharacters(in: .whitespacesAndNewlines) == value else { return }; searchError = error.localizedDescription }
+    }
+    @MainActor private func save() async {
+        guard active, let bearer = session.bearer, !saving, !conflict else { return }
+        saving = true; failure = nil; defer { saving = false }
+        do {
+            let mutation = try CloudLibraryMutation(base: base, draft: draft)
+            guard !mutation.values.isEmpty else { dismiss(); return }
+            let value = try await api.saveCloudLibrary(mutation, bearer: bearer)
+            guard active, !Task.isCancelled else { return }
+            if try mutation.accepted(value, base: base) { saved(); dismiss() }
+            else { conflict = true }
+        } catch {
+            guard active, !Task.isCancelled else { return }
+            session.invalidateIfUnauthorized(error); failure = error.localizedDescription
+        }
+    }
+}
