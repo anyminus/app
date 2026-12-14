@@ -4,6 +4,18 @@ struct KaraokeStatus: Codable, Hashable {
     var state: String?
     var pairOperationId: String?
     var karaokeAvailable: Bool?
+    var karaokeUnavailableReason: String?
+    var externalLyricsEligible: Bool?
+}
+struct ArtistCredit: Codable, Hashable, Identifiable {
+    let author_id: String
+    let name: String
+    var id: String { author_id }
+    var valid: Bool { Contract.validID(id) && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && name.utf16.count <= 512 }
+    static func validated(_ items: [ArtistCredit]?) -> [ArtistCredit] {
+        var seen = Set<String>()
+        return (items ?? []).prefix(20).filter { $0.valid && seen.insert($0.id).inserted }
+    }
 }
 struct Track: Codable, Identifiable, Hashable {
     let providerTrackId: String
@@ -15,6 +27,13 @@ struct Track: Codable, Identifiable, Hashable {
     var durationSeconds: Double? = nil
     var durationMs: Double? = nil
     var lyricsFormat: String? = nil
+    var artistCredits: [ArtistCredit]? = nil
+    var providerLyricsFormat: String? = nil
+    var externalLyricsEligible: Bool? = nil
+    var karaokeUnavailableReason: String? = nil
+    var credits: [ArtistCredit] { ArtistCredit.validated(artistCredits) }
+    var unavailableReason: String? { karaokeUnavailableReason ?? karaokeStatus?.karaokeUnavailableReason }
+    var externalLyricsAllowed: Bool { externalLyricsEligible == true || karaokeStatus?.externalLyricsEligible == true }
     var id: String { providerTrackId }
     var pair: String? {
         guard karaokeAvailable != false, karaokeStatus?.karaokeAvailable != false else { return nil }
@@ -27,7 +46,28 @@ struct CatalogPage: Decodable {
     let items: [Track]
     let nextCursor: String?
     let catalogOnly: Bool?
+    var schemaVersion: Int? = nil
+    var artists: [ArtistCredit]? = nil
+    var artistId: String? = nil
+    var validArtists: [ArtistCredit] { ArtistCredit.validated(artists) }
     var validItems: [Track] { var seen = Set<String>(); return items.filter { $0.valid && seen.insert($0.id).inserted } }
+}
+struct TrackArtistReceipt: Decodable {
+    let providerTrackId: String
+    let artistCredits: [ArtistCredit]
+}
+struct TrackArtistPage: Decodable {
+    let items: [TrackArtistReceipt]
+    func validated(for ids: [String]) throws -> [String: [ArtistCredit]] {
+        let allowed = Set(ids)
+        guard ids.count <= 20, !ids.isEmpty, ids.allSatisfy(Contract.validID), items.count <= ids.count else { throw AppError.invalidResponse }
+        var result: [String: [ArtistCredit]] = [:]
+        for item in items {
+            guard allowed.contains(item.providerTrackId), result[item.providerTrackId] == nil else { throw AppError.invalidResponse }
+            result[item.providerTrackId] = ArtistCredit.validated(item.artistCredits)
+        }
+        return result
+    }
 }
 struct PlaybackReceipt: Decodable {
     let pairOperationId: String
@@ -110,24 +150,62 @@ enum Contract {
         guard candidate == expected, candidate.user == nil, candidate.password == nil else { throw AppError.invalidResponse }; return expected
     }
     static func validRecommendationID(_ value: String) -> Bool { validID(value) && value.first != "0" }
-    static func recommendation(_ origin: URL, trackID: String, excluding: [String]) throws -> URL {
-        guard validRecommendationID(trackID) else { throw AppError.invalidQuery }
+    static func validRadioCursor(_ value: String) -> Bool { (1...128).contains(value.utf8.count) && base64URL(value) }
+    static func recommendation(_ origin: URL, trackID: String, excluding: [String], cursor: String? = nil) throws -> URL {
+        guard validRecommendationID(trackID), cursor.map(validRadioCursor) ?? true else { throw AppError.invalidQuery }
         var seen = Set<String>()
         let excluded = excluding.reversed().filter { validRecommendationID($0) && $0 != trackID && seen.insert($0).inserted }.prefix(30)
-        var query = [URLQueryItem(name: "trackId", value: trackID), URLQueryItem(name: "limit", value: "5")]
+        var query = [URLQueryItem(name: "trackId", value: trackID), URLQueryItem(name: "limit", value: "20")]
         if !excluded.isEmpty { query.append(.init(name: "exclude", value: excluded.joined(separator: ","))) }
+        if let cursor { query.append(.init(name: "cursor", value: cursor)) }
         return try endpoint(origin, path: "/v1/karaoke/recommendations", query: query)
     }
     static func nextReady(_ page: CatalogPage, after trackID: String, excluding: [String]) throws -> Track? {
-        guard page.items.count <= 5 else { throw AppError.invalidResponse }
+        guard page.schemaVersion == 1, page.items.count <= 20, page.nextCursor.map(validRadioCursor) ?? true else { throw AppError.invalidResponse }
         let excluded = Set(excluding + [trackID])
-        return page.validItems.first { validRecommendationID($0.id) && !excluded.contains($0.id) && $0.pair != nil && $0.lyricsFormat == "LRC" }
+        return page.validItems.first { validRecommendationID($0.id) && !excluded.contains($0.id) && $0.karaokeAvailable == true && $0.pair != nil && $0.lyricsFormat == "LRC" }
+    }
+    static func artistPopular(_ origin: URL, name: String, artistID: String?, cursor: String?) throws -> URL {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.utf16.count <= 200, artistID.map(validID) ?? true,
+              cursor.map({ artistID != nil && ["20", "40", "60", "80"].contains($0) }) ?? true else { throw AppError.invalidQuery }
+        var query = [URLQueryItem(name: artistID == nil ? "name" : "artistId", value: artistID ?? trimmed)]
+        if let cursor { query.append(.init(name: "cursor", value: cursor)) }
+        return try endpoint(origin, path: "/demo/artists/popular", query: query)
+    }
+    static func validatedArtistPage(_ page: CatalogPage, expectedID: String?, cursor: String?) throws -> CatalogPage {
+        guard page.schemaVersion == 1, let id = page.artistId, validID(id), expectedID.map({ $0 == id }) ?? true, page.items.count <= 20 else { throw AppError.invalidResponse }
+        if let next = page.nextCursor {
+            guard ["20", "40", "60", "80"].contains(next), Int(next) == (Int(cursor ?? "0") ?? 0) + 20 else { throw AppError.invalidResponse }
+        }
+        return page
     }
     static func search(_ origin: URL, query: String) throws -> URL {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard (2...200).contains(q.utf16.count) else { throw AppError.invalidQuery }
         return try endpoint(origin, path: "/demo/search", query: [.init(name: "q", value: q), .init(name: "limit", value: "15")])
     }
+}
+// Cursor and exclusions belong to the same ranked traversal. Keep all visited
+// identities for local rejection even though the server accepts only 30.
+struct RecommendationScan: Equatable {
+    let trackID: String
+    let excluding: [String]
+    private(set) var cursor: String?
+    private(set) var seen = Set<String>()
+    init(trackID: String, excluding: [String]) { self.trackID = trackID; self.excluding = excluding }
+    mutating func accept(_ page: CatalogPage) throws -> Track? {
+        let track = try Contract.nextReady(page, after: trackID, excluding: excluding)
+        if let next = page.nextCursor {
+            guard next != cursor, seen.insert(next).inserted else { throw AppError.invalidResponse }
+        }
+        cursor = page.nextCursor
+        return track
+    }
+}
+struct RecommendationResult {
+    let track: Track?
+    let continuation: RecommendationScan?
 }
 struct NativeLoginStart: Decodable {
     let url: String
@@ -430,6 +508,7 @@ struct CloudLibraryMutation: Encodable, Equatable {
 
 // Contract distilled from the deployed-source default renderer and readyRadio.mjs.
 enum NativePlayerParity {
+    static let defaultVocals: Double = 15
     static let playDiameter: Double = 50
     static let radioDelayNanoseconds: UInt64 = 3_500_000_000
     static func effectiveVolume(_ level: Double, muted: Bool) -> Double {
@@ -437,6 +516,14 @@ enum NativePlayerParity {
     }
     static func canAdvance(enabled: Bool, natural: Bool, foreground: Bool, recording: Bool, original: Bool) -> Bool {
         enabled && natural && foreground && !recording && !original
+    }
+    static func coverPlaysOriginal(_ track: Track) -> Bool { track.valid && track.pair == nil }
+    static func matchesArtist(_ name: String, _ target: String) -> Bool {
+        func normalize(_ value: String) -> String {
+            value.precomposedStringWithCompatibilityMapping.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ").lowercased().replacingOccurrences(of: "ё", with: "е")
+        }
+        let expected = normalize(target)
+        return !expected.isEmpty && (normalize(name) == expected || name.split(separator: ",").contains { normalize(String($0)) == expected })
     }
     static func songOpensPlayer(_ track: Track) -> Bool {
         track.valid && track.pair != nil && (track.lyricsFormat == "LRC" || track.lyricsFormat == "NONE")

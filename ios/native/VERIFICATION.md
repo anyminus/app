@@ -1,3 +1,7 @@
+# Internal parity changes — 2026-12-14
+
+No intermediate distribution permitted by owner. Linux Swift 6.2.1 parse, 28/28 XCTest contracts, API/Models typecheck using Linux URLSession.bytes adapter, plutil project/config/privacy lint and bash syntax passed. Apple SDK, live service, visual and device acceptance NOT RUN. See [current internal parity status](../../docs/ios-native.md#internal-parity-work--2026-12-14-not-distributed). No package or build version issued.
+
 # Build 7 — parity candidate (2026-12-14)
 
 Owner rejected Build 6: visual and behavioral parity is not accepted. The canonical reference for this delta is `anyminus/app:cloudflare-pages` at `c631ad0eadd5db446038da00e7a9ded693c7d6be`, notably `src/App.tsx`, `src/LiveCatalog.tsx`, `src/lyrics.mjs`, `src/readyRadio.mjs`, `src/tabHistory.mjs`, `src/interface-templates/default/LiveCatalogView.tsx`, `components/components.tsx`, `OriginalMiniPlayerView.tsx` and default `styles/styles.css`. Source-based comparison only; no captured side-by-side screenshots.

@@ -27,20 +27,46 @@ final class API {
     }
     deinit { session.invalidateAndCancel() }
     func catalog(cursor: String?, seed: String, artist: String? = nil) async throws -> CatalogPage {
-        var q = [URLQueryItem(name: "limit", value: "100")]
+        let limit = artist == nil ? 20 : 100
+        var q = [URLQueryItem(name: "limit", value: String(limit))]
         if artist == nil { q.append(.init(name: "seed", value: seed)) }
         if let cursor { guard Contract.validID(cursor) else { throw AppError.invalidResponse }; q.append(.init(name: "cursor", value: cursor)) }
         if let artist { q.append(.init(name: "artist", value: artist)) }
         let page: CatalogPage = try await json(Contract.endpoint(origin, path: "/demo/catalog", query: q))
-        guard page.items.count <= 100 else { throw AppError.invalidResponse }; return page
+        guard page.items.count <= limit else { throw AppError.invalidResponse }; return page
     }
     func search(_ text: String) async throws -> CatalogPage {
         let page: CatalogPage = try await json(Contract.search(origin, query: text))
         guard page.items.count <= 15 else { throw AppError.invalidResponse }; return page
     }
-    func recommendation(after trackID: String, excluding: [String]) async throws -> Track? {
-        let page: CatalogPage = try await json(Contract.recommendation(origin, trackID: trackID, excluding: excluding))
-        return try Contract.nextReady(page, after: trackID, excluding: excluding)
+    func recommendation(after trackID: String, excluding: [String], continuation: RecommendationScan? = nil) async throws -> RecommendationResult {
+        // Bound the entire traversal, not each request independently. Cancel the
+        // outstanding URLSession task when the deadline or the caller wins.
+        try await withThrowingTaskGroup(of: RecommendationResult.self) { group in
+            group.addTask {
+                var scan = continuation.flatMap { $0.trackID == trackID && $0.excluding == excluding ? $0 : nil } ?? RecommendationScan(trackID: trackID, excluding: excluding)
+                for _ in 0..<10 {
+                    try Task.checkCancellation()
+                    let page: CatalogPage = try await self.json(Contract.recommendation(self.origin, trackID: trackID, excluding: scan.excluding, cursor: scan.cursor))
+                    if let track = try scan.accept(page) { return .init(track: track, continuation: nil) }
+                    if scan.cursor == nil { return .init(track: nil, continuation: nil) }
+                }
+                return .init(track: nil, continuation: scan)
+            }
+            group.addTask { try await Task.sleep(nanoseconds: 8_000_000_000); throw AppError.http(408) }
+            defer { group.cancelAll() }
+            guard let result = try await group.next() else { throw AppError.invalidResponse }
+            return result
+        }
+    }
+    func trackArtists(_ ids: [String]) async throws -> [String: [ArtistCredit]] {
+        guard !ids.isEmpty, ids.count <= 20, ids.allSatisfy(Contract.validID), Set(ids).count == ids.count else { throw AppError.invalidQuery }
+        let page: TrackArtistPage = try await json(Contract.endpoint(origin, path: "/demo/track-artists", query: [.init(name: "ids", value: ids.joined(separator: ","))]))
+        return try page.validated(for: ids)
+    }
+    func artistPopular(name: String, artistID: String?, cursor: String?) async throws -> CatalogPage {
+        let page: CatalogPage = try await json(Contract.artistPopular(origin, name: name, artistID: artistID, cursor: cursor))
+        return try Contract.validatedArtistPage(page, expectedID: artistID, cursor: cursor)
     }
     func checkConnection() async throws -> Int {
         struct Health: Decodable { let ok: Bool; let service: String }
@@ -52,6 +78,17 @@ final class API {
     func artwork(_ track: Track) -> URL? { guard Contract.validID(track.id) else { return nil }; return try? Contract.endpoint(origin, path: "/demo/artwork/\(track.id)") }
     func artworkBytes(_ track: Track) async throws -> Data {
         guard let url = artwork(track) else { throw AppError.invalidResponse }
+        return try await publicArtworkBytes(url)
+    }
+    func artistArtwork(_ artist: ArtistCredit) -> URL? {
+        guard artist.valid else { return nil }
+        return try? Contract.endpoint(origin, path: "/demo/artist-artwork/\(artist.id)")
+    }
+    func artistArtworkBytes(_ artist: ArtistCredit) async throws -> Data {
+        guard let url = artistArtwork(artist) else { throw AppError.invalidResponse }
+        return try await publicArtworkBytes(url)
+    }
+    private func publicArtworkBytes(_ url: URL) async throws -> Data {
         let limit = 2_000_000
         let (bytes, response) = try await session.bytes(for: request(url))
         try validate(response, limit: limit, types: ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"])

@@ -194,7 +194,7 @@ struct RootView: View {
     @State private var searchFocus: UUID?
     var body: some View {
         ZStack {
-            page(.home) { stack(.home) { CatalogScreen(api: api, mode: .home, open: open, findSong: { selectTab(.search) }, showProfile: { selectTab(.profile) }) } }
+            page(.home) { stack(.home) { CatalogScreen(api: api, mode: .home, open: open, findSong: { selectTab(.search) }, showProfile: { selectTab(.profile) }, tabActive: selected == .home && (paths[.home]?.isEmpty ?? true)) } }
             page(.search) { stack(.search) { CatalogScreen(api: api, mode: .search, open: open, searchFocus: searchFocus) } }
             page(.favorites) { stack(.favorites) { LibraryScreen(api: api, open: open) } }
             page(.profile) { stack(.profile) { ProfileScreen(api: api, openLocal: { showPlayer = true }) } }
@@ -221,6 +221,7 @@ struct RootView: View {
                 switch route {
                 case .track(let track): TrackDetail(api: api, track: track, open: open)
                 case .artist(let name): CatalogScreen(api: api, mode: .artist(name), open: open)
+                case .artistCredit(let credit): CatalogScreen(api: api, mode: .artist(credit.name), open: open, artistCredit: credit)
                 case .playlist(let id): PlaylistScreen(api: api, id: id, open: open)
                 }
             }
@@ -291,21 +292,34 @@ struct AMTrackCard: View {
     var onOpen: () -> Void = {}
     @EnvironmentObject private var player: Player
     private var originalPlaying: Bool { player.isOriginal && player.track?.id == track.id && player.playingOrWaiting }
-    var body: some View {
-        HStack(spacing: 8) {
+    @ViewBuilder private var cover: some View {
+        if NativePlayerParity.coverPlaysOriginal(track) {
             Button { open(track, true) } label: {
                 Artwork(api: api, track: track, size: 48)
                     .overlay { Image(systemName: originalPlaying ? "pause.fill" : "play.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white).frame(width: 30, height: 30).background(Color.black.opacity(0.7), in: Circle()).allowsHitTesting(false) }
             }.buttonStyle(.plain).disabled(player.recording).accessibilityLabel((originalPlaying ? "Пауза оригинала: " : "Слушать оригинал: ") + track.title)
+        } else if NativePlayerParity.songOpensPlayer(track) {
+            Button { onOpen(); open(track, false) } label: { Artwork(api: api, track: track, size: 48) }.buttonStyle(.plain).disabled(player.recording).accessibilityLabel("Открыть \(track.title)")
+        } else {
+            NavigationLink(value: AMRoute.track(track)) { Artwork(api: api, track: track, size: 48) }.buttonStyle(.plain).accessibilityLabel("Открыть \(track.title)")
+        }
+    }
+    var body: some View {
+        HStack(spacing: 8) {
+            cover
             VStack(alignment: .leading, spacing: 3) {
                 if NativePlayerParity.songOpensPlayer(track) {
                     Button { onOpen(); open(track, false) } label: { title }.buttonStyle(.plain).disabled(player.recording)
                 } else {
                     NavigationLink(value: AMRoute.track(track)) { title }.buttonStyle(.plain).simultaneousGesture(TapGesture().onEnded { _ in onOpen() })
                 }
-                NavigationLink(value: AMRoute.artist(track.artist)) { Text(track.artist).font(.subheadline).foregroundStyle(AMPalette.muted).lineLimit(2) }.buttonStyle(.plain)
-                if track.pair == nil {
-                    NavigationLink(value: AMRoute.track(track)) { Text("Создать караоке").font(.caption.weight(.medium)).foregroundStyle(AMPalette.accent) }.buttonStyle(.plain)
+                AMArtistLinks(track: track)
+                if let reason = track.unavailableReason {
+                    Text(reason == "lyrics_generation_pending" ? "Подготавливаем текст песни" : reason == "lyrics_quality_blocked" ? "Текст требует доработки" : "Текст на проверке").font(.caption2).foregroundStyle(AMPalette.muted)
+                } else if track.pair == nil {
+                    if track.providerLyricsFormat != "NONE" || track.externalLyricsAllowed {
+                        NavigationLink(value: AMRoute.track(track)) { Text("Создать караоке").font(.caption.weight(.medium)).foregroundStyle(AMPalette.accent) }.buttonStyle(.plain)
+                    } else { Text("Нет текста песни").font(.caption2).foregroundStyle(AMPalette.muted) }
                 } else if track.lyricsFormat == "TEXT" || track.lyricsFormat == "NONE" || track.lyricsFormat == nil {
                     Text(track.lyricsFormat == "NONE" ? "Караоке без текста" : "Синхронизация текста").font(.caption2).foregroundStyle(AMPalette.muted)
                 }
@@ -320,14 +334,66 @@ struct AMTrackCard: View {
     private var title: some View { Text(track.title).font(.subheadline.weight(.semibold)).foregroundStyle(AMPalette.text).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }
 }
 
+struct AMArtistLinks: View {
+    let track: Track
+    var accent = false
+    var body: some View {
+        if track.credits.isEmpty {
+            NavigationLink(value: AMRoute.artist(track.artist)) { Text(track.artist).lineLimit(2) }
+                .buttonStyle(.plain).font(.subheadline).foregroundStyle(accent ? AMPalette.accent : AMPalette.muted)
+        } else {
+            // Preserve provider IDs for each independently actionable credit.
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(track.credits) { credit in
+                    NavigationLink(value: AMRoute.artistCredit(credit)) { Text(credit.name).lineLimit(2) }.buttonStyle(.plain)
+                        .accessibilityLabel("Открыть артиста: \(credit.name)")
+                }
+            }.font(.subheadline).foregroundStyle(accent ? AMPalette.accent : AMPalette.muted)
+        }
+    }
+}
+struct AMArtistPortrait: View {
+    let api: API
+    let artist: ArtistCredit?
+    let size: CGFloat
+    @Environment(\.displayScale) private var displayScale
+    @State private var bitmap: UIImage?
+    var body: some View {
+        Group {
+            if let bitmap { Image(uiImage: bitmap).resizable().scaledToFill() }
+            else { ZStack { AMPalette.raised; Image(systemName: "person.crop.circle").font(.largeTitle).foregroundStyle(AMPalette.accent) } }
+        }.frame(width: size, height: size).clipped().clipShape(Circle()).accessibilityHidden(true)
+            .task(id: "\(artist?.id ?? "")|\(Int(size * displayScale))") {
+                bitmap = nil
+                guard let artist else { return }
+                let image = try? await AMArtworkCache.shared.thumbnail(api: api, artist: artist, pixels: Int(ceil(size * displayScale)))
+                if !Task.isCancelled { bitmap = image }
+            }
+    }
+}
 struct CatalogScreen: View {
     enum Mode: Equatable { case home, search, artist(String) }
     let api: API; let mode: Mode; let open: (Track, Bool) -> Void
     var findSong: () -> Void = {}
     var showProfile: () -> Void = {}
     var searchFocus: UUID? = nil
+    var artistCredit: ArtistCredit? = nil
+    var tabActive = true
+    @Environment(\.scenePhase) private var phase
     @EnvironmentObject private var library: Library
-    @State private var history: [String] = []
+    @AppStorage("anyminus.native.searchHistory") private var historyData = Data()
+    private var history: [String] {
+        get { (try? JSONDecoder().decode([String].self, from: historyData)) ?? [] }
+        nonmutating set { historyData = (try? JSONEncoder().encode(Array(newValue.prefix(12)))) ?? Data() }
+    }
+    @State private var searchArtists: [ArtistCredit] = []
+    @State private var popular: [Track] = []
+    @State private var popularCursor: String?
+    @State private var resolvedArtistID: String?
+    @State private var popularLoading = false
+    @State private var popularError: String?
+    @State private var popularEpoch = UUID()
+    @State private var artistPopularTab = true
     @State private var query = ""
     @State private var displayedQuery = ""
     @State private var seed = UUID().uuidString.lowercased()
@@ -338,7 +404,10 @@ struct CatalogScreen: View {
     @State private var loading = false
     @State private var catalogOnly = false
     @State private var generation = UUID()
+    @State private var homePages = 0
+    @State private var prefetchStopped = false
     private var search: Bool { mode == .search }
+    private var artistName: String? { if case .artist(let name) = mode { return name }; return nil }
     private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var title: String { switch mode { case .home: return "AnyMinus"; case .search: return "Поиск"; case .artist(let name): return name } }
     var body: some View {
@@ -349,7 +418,12 @@ struct CatalogScreen: View {
                     Text("Поиск").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
                     AMSearchField(text: $query, submitted: rememberQuery, focusRequest: searchFocus)
                 }
-                if search && !(2...200).contains(trimmed.utf16.count) {
+                if let name = artistName {
+                    artistHeader(name)
+                    if artistPopularTab { popularSection }
+                }
+                if artistName != nil && artistPopularTab { EmptyView() }
+                else if search && !(2...200).contains(trimmed.utf16.count) {
                     if history.isEmpty { ContentUnavailableView("Найдите песню", systemImage: "magnifyingglass", description: Text("Введите от 2 до 200 символов.")) }
                     else { historySection }
                 } else if search && displayedQuery != trimmed { ProgressView("Поиск…").frame(maxWidth: .infinity).padding() }
@@ -358,17 +432,29 @@ struct CatalogScreen: View {
                     if loading && items.isEmpty { ProgressView("Загрузка…").frame(maxWidth: .infinity).padding() }
                     if let error { VStack(alignment: .leading, spacing: 8) { Text(error).foregroundStyle(AMPalette.muted); Button("Повторить") { Task { await load(reset: items.isEmpty) } }.buttonStyle(AMActionStyle(kind: .secondary)).disabled(loading) }.amCard() }
                     if !loading && error == nil && items.isEmpty { ContentUnavailableView("Песни не найдены", systemImage: "music.note") }
-                    if search && !items.isEmpty { artistRail }
+                    if search && !searchArtists.isEmpty { artistRail }
                     if !items.isEmpty { Text(mode == .home ? "Готовые караоке" : "Песни").font(.title2.bold()).accessibilityAddTraits(.isHeader).padding(.top, 8) }
                     ForEach(items) { track in AMTrackCard(api: api, track: track, open: open, onOpen: rememberQuery) }
-                    if !search && cursor != nil { Button { Task { await load(reset: false) } } label: { if loading { ProgressView().frame(maxWidth: .infinity) } else { Text("Загрузить ещё").frame(maxWidth: .infinity) } }.buttonStyle(AMActionStyle(kind: .secondary)).disabled(loading) }
+                    if mode == .home, let cursor, error == nil {
+                        Button { Task { await load(reset: false) } } label: {
+                            if loading { ProgressView().frame(maxWidth: .infinity) }
+                            else { Text("Загрузить ещё").frame(maxWidth: .infinity) }
+                        }.buttonStyle(AMActionStyle(kind: .plain)).disabled(loading)
+                            .task(id: "\(cursor)|\(tabActive)|\(phase == .active)") {
+                                guard tabActive, phase == .active else { return }
+                                while loading && !Task.isCancelled { do { try await Task.sleep(nanoseconds: 100_000_000) } catch { return } }
+                                guard !Task.isCancelled, self.cursor == cursor else { return }
+                                await load(reset: false)
+                            }
+                    }
                 }
             }.padding(16).frame(maxWidth: 540)
                 .frame(maxWidth: .infinity)
         }.amScreen().navigationTitle(mode == .home || search ? "" : title).navigationBarTitleDisplayMode(.inline)
             .toolbar(mode == .home || search ? .hidden : .visible, for: .navigationBar)
             .refreshable { await load(reset: true) }
-            .task(id: search ? trimmed : "") { if search { do { try await Task.sleep(nanoseconds: 350_000_000) } catch { return } }; await load(reset: true) }
+            .task(id: search ? trimmed : "") { if search { do { try await Task.sleep(nanoseconds: 650_000_000) } catch { return } }; await load(reset: true) }
+            .task(id: artistName) { if artistName != nil { await loadPopular(reset: true) } }
     }
     private var homeHeader: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -409,23 +495,65 @@ struct CatalogScreen: View {
         }
     }
     private var artistRail: some View {
-        var seen = Set<String>()
-        let artists = items.filter { seen.insert($0.artist).inserted }.prefix(8)
-        return VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 8) {
             Text("Артисты").font(.title2.bold()).accessibilityAddTraits(.isHeader)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
-                    ForEach(Array(artists)) { item in
-                        NavigationLink(value: AMRoute.artist(item.artist)) {
+                    ForEach(searchArtists) { credit in
+                        NavigationLink(value: AMRoute.artistCredit(credit)) {
                             VStack(spacing: 8) {
-                                Image(systemName: "person.crop.circle").font(.largeTitle).foregroundStyle(AMPalette.accent).frame(width: 76, height: 76).background(AMPalette.raised, in: Circle()).accessibilityHidden(true)
-                                Text(item.artist).font(.caption.weight(.semibold)).lineLimit(2).multilineTextAlignment(.center)
+                                AMArtistPortrait(api: api, artist: credit, size: 76)
+                                Text(credit.name).font(.caption.weight(.semibold)).lineLimit(2).multilineTextAlignment(.center)
                             }.frame(width: 112).padding(.vertical, 8).amCard(padding: 6)
-                        }.buttonStyle(.plain).accessibilityLabel("Открыть артиста: \(item.artist)")
+                        }.buttonStyle(.plain).accessibilityLabel("Открыть артиста: \(credit.name)")
                     }
                 }
             }
         }
+    }
+    private func artistHeader(_ name: String) -> some View {
+        let credit = artistCredit ?? resolvedArtistID.map { ArtistCredit(author_id: $0, name: name) }
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center, spacing: 16) {
+                AMArtistPortrait(api: api, artist: credit, size: 104)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("АРТИСТ · ANYMINUS").font(.caption.weight(.semibold)).foregroundStyle(AMPalette.muted)
+                    Text(name).font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true)
+                    Text(items.isEmpty ? (loading ? "Ищем готовые караоке…" : "Песни и караоке") : "\(items.count) готовых караоке").font(.caption).foregroundStyle(AMPalette.muted)
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading).amCard()
+            if let first = items.first(where: NativePlayerParity.songOpensPlayer) {
+                Button { open(first, false) } label: { Label("Спеть", systemImage: "waveform").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle())
+            } else { Button {} label: { Label("Спеть", systemImage: "waveform").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle()).disabled(true) }
+            HStack(spacing: 8) {
+                Button { artistPopularTab = true } label: { Text("Популярные песни").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: artistPopularTab ? .primary : .secondary))
+                Button { artistPopularTab = false } label: { Text("Готовые караоке").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: artistPopularTab ? .secondary : .primary))
+            }
+        }
+    }
+    private var popularSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(popular) { track in AMTrackCard(api: api, track: track, open: open) }
+            if popularLoading { ProgressView("Загружаем популярные песни…").frame(maxWidth: .infinity).padding() }
+            if let popularError {
+                Text(popularError).font(.footnote).foregroundStyle(AMPalette.muted)
+                Button("Повторить запрос") { Task { await loadPopular(reset: popular.isEmpty) } }.buttonStyle(AMActionStyle(kind: .secondary)).disabled(popularLoading)
+            } else if let _ = popularCursor {
+                Button("Загрузить ещё") { Task { await loadPopular(reset: false) } }.buttonStyle(AMActionStyle(kind: .secondary)).disabled(popularLoading)
+            } else if !popularLoading && popular.isEmpty { Text("Популярные песни не найдены.").foregroundStyle(AMPalette.muted) }
+        }
+    }
+    @MainActor private func loadPopular(reset: Bool) async {
+        guard let name = artistName, !popularLoading || reset else { return }
+        let epoch = UUID(); popularEpoch = epoch; popularLoading = true; popularError = nil
+        if reset { popular = []; popularCursor = nil; resolvedArtistID = nil }
+        defer { if popularEpoch == epoch { popularLoading = false } }
+        do {
+            let page = try await api.artistPopular(name: name, artistID: resolvedArtistID ?? artistCredit?.id, cursor: popularCursor)
+            guard !Task.isCancelled, popularEpoch == epoch else { return }
+            resolvedArtistID = page.artistId
+            var seen = Set(popular.map(\.id)); popular += page.validItems.filter { seen.insert($0.id).inserted }; popularCursor = page.nextCursor
+        } catch { if !Task.isCancelled && popularEpoch == epoch { popularError = error.localizedDescription } }
     }
     private func rememberQuery() {
         guard search, (2...200).contains(trimmed.utf16.count) else { return }
@@ -435,19 +563,69 @@ struct CatalogScreen: View {
     @MainActor private func load(reset: Bool) async {
         if !reset && (loading || cursor == nil) { return }
         let token = UUID(); generation = token; let requested = trimmed; let previous = reset ? nil : cursor
-        if reset { displayedQuery = requested; items = []; cursor = nil; usedCursors = []; catalogOnly = false; seed = UUID().uuidString.lowercased() }
+        if reset { displayedQuery = requested; items = []; searchArtists = []; cursor = nil; usedCursors = []; catalogOnly = false; seed = UUID().uuidString.lowercased(); homePages = 0; prefetchStopped = false }
         error = nil
         guard !search || (2...200).contains(requested.utf16.count) else { loading = false; return }
         loading = true; defer { if generation == token { loading = false } }
         do {
+            if let artist = artistName {
+                // Match the web's complete sequential traversal and verify artist
+                // identity for homonyms using the real provider credit endpoint.
+                var next = previous
+                repeat {
+                    try Task.checkCancellation()
+                    let page = try await api.catalog(cursor: next, seed: seed, artist: artist)
+                    guard !Task.isCancelled, generation == token else { return }
+                    var found = page.validItems.filter { $0.pair != nil && NativePlayerParity.matchesArtist($0.artist, artist) }
+                    if let id = artistCredit?.id {
+                        found = page.validItems.filter { $0.pair != nil && ($0.credits.isEmpty ? NativePlayerParity.matchesArtist($0.artist, artist) : $0.credits.contains(where: { $0.id == id })) }
+                        let missing = found.filter { $0.credits.isEmpty }.map(\.id)
+                        var resolved: [String: [ArtistCredit]] = [:]
+                        for start in stride(from: 0, to: missing.count, by: 20) {
+                            let batch = Array(missing[start..<min(start + 20, missing.count)])
+                            let credits = try await api.trackArtists(batch)
+                            resolved.merge(credits) { old, _ in old }
+                        }
+                        found = found.compactMap { track in
+                            var item = track
+                            if item.credits.isEmpty { item.artistCredits = resolved[item.id] }
+                            return item.credits.contains(where: { $0.id == id }) ? item : nil
+                        }
+                    }
+                    guard !Task.isCancelled, generation == token else { return }
+                    var seen = Set(items.map(\.id)); items += found.filter { seen.insert($0.id).inserted }
+                    if let next { usedCursors.insert(next) }
+                    if let candidate = page.nextCursor {
+                        guard Contract.validID(candidate), candidate != next, !usedCursors.contains(candidate) else { throw AppError.invalidResponse }
+                    }
+                    cursor = page.nextCursor; next = cursor
+                } while next != nil
+                return
+            }
             let page: CatalogPage
-            if search { page = try await api.search(requested) }
-            else if case .artist(let name) = mode { page = try await api.catalog(cursor: previous, seed: seed, artist: name) }
+            if search { rememberQuery(); page = try await api.search(requested) }
             else { page = try await api.catalog(cursor: previous, seed: seed) }
             guard !Task.isCancelled, generation == token, !search || requested == trimmed else { return }
             var seen = Set(items.map(\.id)); items += page.validItems.filter { seen.insert($0.id).inserted }
+            if search { searchArtists = page.validArtists }
             if let previous { usedCursors.insert(previous) }
             cursor = page.nextCursor.flatMap { Contract.validID($0) && !usedCursors.contains($0) ? $0 : nil }; catalogOnly = page.catalogOnly == true
+            if mode == .home {
+                homePages += 1
+                // Initial warmup is capped at three total 20-item pages. It
+                // never changes the server seed or silently retries failures.
+                while reset && homePages < 3 && !prefetchStopped && tabActive && phase == .active, let next = cursor {
+                    do {
+                        try await Task.sleep(nanoseconds: 120_000_000)
+                        let more = try await api.catalog(cursor: next, seed: seed)
+                        guard !Task.isCancelled, generation == token else { return }
+                        var known = Set(items.map(\.id)); items += more.validItems.filter { known.insert($0.id).inserted }
+                        usedCursors.insert(next)
+                        cursor = more.nextCursor.flatMap { Contract.validID($0) && !usedCursors.contains($0) ? $0 : nil }
+                        homePages += 1
+                    } catch { if Task.isCancelled { return }; prefetchStopped = true }
+                }
+            }
         } catch { guard !Task.isCancelled, generation == token, !search || requested == trimmed else { return }; self.error = error.localizedDescription }
     }
 }
@@ -480,7 +658,7 @@ struct TrackDetail: View {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(track.title).font(.largeTitle.bold())
-                        NavigationLink(value: AMRoute.artist(track.artist)) { Text(track.artist).font(.subheadline).foregroundStyle(AMPalette.accent) }.buttonStyle(.plain)
+                        AMArtistLinks(track: track, accent: true)
                     }.frame(maxWidth: .infinity, alignment: .leading)
                     AMFavoriteButton(track: track)
                 }
@@ -704,6 +882,7 @@ struct LyricsPanel: View {
 // separate noninteractive lyric overlay so recording cannot seek accidentally.
 struct AMTimedLyrics: View {
     @ObservedObject var player: Player
+    let seek: (Double) -> Void
     @AppStorage("anyminus.native.lyricSize") private var lyricSize = 32.0
     @AppStorage("anyminus.native.autoScroll") private var autoScroll = true
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
@@ -727,7 +906,7 @@ struct AMTimedLyrics: View {
                             let line = player.lyrics[i]
                             let current = i == active && countdown == nil
                             let adjacent = (active >= 0 && abs(i-active) <= 1) || (active < 0 && i == 0)
-                            Button { player.seek(Double(line.startMs) / 1000) } label: {
+                            Button { seek(Double(line.startMs) / 1000) } label: {
                                 Text(line.text)
                                     .font(.system(size: (current || adjacent) ? size : size * 0.75, weight: current ? .bold : .semibold))
                                     .tracking(-0.02 * size).multilineTextAlignment(.center)
@@ -781,6 +960,7 @@ struct PlayerScreen: View {
     @State private var nextMessage: String?
     @State private var nextEpoch = UUID()
     @State private var visited: [String] = []
+    @State private var recommendationContinuation: RecommendationScan?
     @State private var cancelledFinish: UUID?
     private var canRecommend: Bool { player.bundle != nil && player.hasVocals && player.track?.pair != nil && player.track.map { Contract.validRecommendationID($0.id) } == true && !player.recording && !recording && !player.isOriginal }
     private var finished: Bool { player.bundle != nil && player.duration > 0 && player.position >= player.duration - 0.025 && !player.playing }
@@ -807,8 +987,8 @@ struct PlayerScreen: View {
         .fullScreenCover(isPresented: $recording) { RecordingView(player: player) }
         .interactiveDismissDisabled(player.recording || recording)
         .onChange(of: player.track?.id, initial: true) { _, id in
-            cancelNext(); cancelledFinish = nil
-            if let id, Contract.validRecommendationID(id) { visited.removeAll { $0 == id }; visited.append(id); if visited.count > 30 { visited.removeFirst(visited.count - 30) } }
+            cancelNext(); cancelledFinish = nil; recommendationContinuation = nil
+            if let id, Contract.validRecommendationID(id) { visited.removeAll { $0 == id }; visited.append(id) }
         }
         .onChange(of: phase) { _, value in if value != .active { cancelNext(); cancelledFinish = player.naturalFinish } }
         .onChange(of: recording) { _, value in if value { cancelNext(); cancelledFinish = player.naturalFinish } }
@@ -841,7 +1021,7 @@ struct PlayerScreen: View {
         } else if finished {
             ScrollView { endActions.frame(maxWidth: 360).padding(.vertical, 16).frame(maxWidth: .infinity) }.defaultScrollAnchor(.center)
         } else if !player.lyrics.isEmpty {
-            AMTimedLyrics(player: player)
+            AMTimedLyrics(player: player, seek: seek)
         } else {
             Text(player.bundle?.lyricsMessage ?? "Нет синхронизированного текста").font(.subheadline).foregroundStyle(AMPalette.muted).multilineTextAlignment(.center).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -958,11 +1138,12 @@ struct PlayerScreen: View {
         let epoch = UUID(); nextEpoch = epoch; nextLoading = true; nextMessage = nil
         defer { if nextEpoch == epoch { nextLoading = false } }
         do {
-            let item = try await api.recommendation(after: track.id, excluding: visited)
+            let result = try await api.recommendation(after: track.id, excluding: visited, continuation: recommendationContinuation)
             guard nextEpoch == epoch, player.track?.id == track.id, !Task.isCancelled, !player.recording, phase == .active, !recording else { return }
-            nextTrack = item
-            if let item { if open { openRecommendation(item) } }
-            else { nextMessage = "Больше готовых рекомендаций нет" }
+            recommendationContinuation = result.continuation
+            nextTrack = result.track
+            if let item = result.track { if open { openRecommendation(item) } }
+            else { nextMessage = result.continuation == nil ? "Больше готовых рекомендаций нет" : "Не нашли новую песню в этой подборке. Нажмите «Далее», чтобы продолжить поиск." }
         } catch { if nextEpoch == epoch && !Task.isCancelled { nextMessage = error.localizedDescription } }
     }
     @MainActor private func openRecommendation(_ track: Track) {

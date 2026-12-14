@@ -13,7 +13,7 @@ import UIKit
     @Published private(set) var loading = false
     @Published var error: String?
     @Published var music: Double = 100 { didSet { updateVolumes() } }
-    @Published var vocals: Double = 0 { didSet { updateVolumes() } }
+    @Published var vocals: Double = NativePlayerParity.defaultVocals { didSet { updateVolumes() } }
     @Published var musicMuted = false { didSet { updateVolumes() } }
     @Published var vocalsMuted = false { didSet { updateVolumes() } }
     @Published private(set) var isOriginal = false
@@ -109,7 +109,7 @@ import UIKit
         engine.connect(backing, to: mixer, format: m.processingFormat)
         if let v { engine.connect(voice, to: mixer, format: v.processingFormat) }
         musicFile = m; voiceFile = v; bundle = data; self.track = track; duration = d; position = 0; anchor = 0; error = nil
-        musicMuted = false; vocalsMuted = false; music = 100; vocals = 0; pitch = 0; speed = 1; naturalFinish = nil; publishNowPlaying()
+        musicMuted = false; vocalsMuted = false; music = 100; vocals = NativePlayerParity.defaultVocals; pitch = 0; speed = 1; naturalFinish = nil; publishNowPlaying()
     }
     func toggle() {
         guard !recording else { return }

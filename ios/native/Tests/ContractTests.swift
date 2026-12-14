@@ -11,6 +11,7 @@ final class ContractTests: XCTestCase {
         pending.lyricsFormat = nil; XCTAssertFalse(NativePlayerParity.songOpensPlayer(pending))
         pending.lyricsFormat = "NONE"; XCTAssertTrue(NativePlayerParity.songOpensPlayer(pending))
         pending.karaokeAvailable = false; XCTAssertFalse(NativePlayerParity.songOpensPlayer(pending))
+        XCTAssertEqual(NativePlayerParity.defaultVocals, 15)
         XCTAssertEqual(NativePlayerParity.playDiameter, 50)
         XCTAssertEqual(NativePlayerParity.radioDelayNanoseconds, 3_500_000_000)
         XCTAssertTrue(NativePlayerParity.canAdvance(enabled: true, natural: true, foreground: true, recording: false, original: false))
@@ -40,7 +41,7 @@ final class ContractTests: XCTestCase {
         let parts = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))
         XCTAssertEqual(parts.path, "/v1/karaoke/recommendations")
         let q = Dictionary(uniqueKeysWithValues: (parts.queryItems ?? []).map { ($0.name, $0.value ?? "") })
-        XCTAssertEqual(q["trackId"], "42"); XCTAssertEqual(q["limit"], "5")
+        XCTAssertEqual(q["trackId"], "42"); XCTAssertEqual(q["limit"], "20")
         let excluded = try XCTUnwrap(q["exclude"]).split(separator: ",").map(String.init)
         XCTAssertEqual(excluded.count, 30); XCTAssertEqual(Set(excluded).count, 30)
         XCTAssertTrue(excluded.allSatisfy(Contract.validRecommendationID)); XCTAssertFalse(excluded.contains("42"))
@@ -49,10 +50,48 @@ final class ContractTests: XCTestCase {
     func testRecommendationRejectsUnreadyUntimedAndVisitedTracks() throws {
         let pair = "123e4567-e89b-42d3-a456-426614174000"
         let tracks = [Track(providerTrackId: "42", title: "Current", artist: "A", pairOperationId: pair, lyricsFormat: "LRC"), Track(providerTrackId: "43", title: "Visited", artist: "A", pairOperationId: pair, lyricsFormat: "LRC"), Track(providerTrackId: "44", title: "Untimed", artist: "A", pairOperationId: pair, lyricsFormat: "TEXT"), Track(providerTrackId: "45", title: "Unready", artist: "A", lyricsFormat: "LRC"), Track(providerTrackId: "46", title: "Next", artist: "A", pairOperationId: pair, lyricsFormat: "LRC")]
-        let page = CatalogPage(items: tracks, nextCursor: nil, catalogOnly: nil)
+        let confirmed = tracks.map { track -> Track in var copy = track; copy.karaokeAvailable = true; return copy }
+        let page = CatalogPage(items: confirmed, nextCursor: nil, catalogOnly: nil, schemaVersion: 1)
         XCTAssertEqual(try Contract.nextReady(page, after: "42", excluding: ["43"])?.id, "46")
         XCTAssertNil(try Contract.nextReady(page, after: "42", excluding: ["43", "46"]))
-        XCTAssertThrowsError(try Contract.nextReady(CatalogPage(items: tracks + tracks, nextCursor: nil, catalogOnly: nil), after: "42", excluding: []))
+        XCTAssertThrowsError(try Contract.nextReady(CatalogPage(items: Array(repeating: tracks[0], count: 21), nextCursor: nil, catalogOnly: nil, schemaVersion: 1), after: "42", excluding: []))
+    }
+    func testRecommendationCursorContinuityAndExplicitReadiness() throws {
+        let pair = "123e4567-e89b-42d3-a456-426614174000"
+        var scan = RecommendationScan(trackID: "42", excluding: ["43"])
+        let unknown = Track(providerTrackId: "44", title: "Unknown", artist: "A", pairOperationId: pair, lyricsFormat: "LRC")
+        XCTAssertNil(try scan.accept(CatalogPage(items: [unknown], nextCursor: "abc-1", catalogOnly: nil, schemaVersion: 1)))
+        XCTAssertEqual(scan.cursor, "abc-1")
+        let url = try Contract.recommendation(origin, trackID: scan.trackID, excluding: scan.excluding, cursor: scan.cursor)
+        XCTAssertEqual(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "cursor" })?.value, "abc-1")
+        XCTAssertThrowsError(try scan.accept(CatalogPage(items: [], nextCursor: "abc-1", catalogOnly: nil, schemaVersion: 1)))
+        XCTAssertThrowsError(try scan.accept(CatalogPage(items: [], nextCursor: "https://bad", catalogOnly: nil, schemaVersion: 1)))
+        XCTAssertThrowsError(try scan.accept(CatalogPage(items: [], nextCursor: nil, catalogOnly: nil, schemaVersion: 2)))
+        var ready = unknown; ready.karaokeAvailable = true
+        XCTAssertEqual(try scan.accept(CatalogPage(items: [ready], nextCursor: nil, catalogOnly: nil, schemaVersion: 1))?.id, "44")
+        XCTAssertNil(scan.cursor)
+        XCTAssertFalse(NativePlayerParity.coverPlaysOriginal(ready))
+        XCTAssertTrue(NativePlayerParity.coverPlaysOriginal(Track(providerTrackId: "45", title: "Original", artist: "A")))
+    }
+    func testArtistIdentityAndPaginationContracts() throws {
+        let data = Data(#"{"schemaVersion":1,"items":[],"artists":[{"author_id":"12","name":"A"},{"author_id":"12","name":"Duplicate"},{"author_id":"bad","name":"Invalid"}],"artistId":"12","nextCursor":"20"}"#.utf8)
+        let page = try JSONDecoder().decode(CatalogPage.self, from: data)
+        XCTAssertEqual(page.validArtists.map(\.name), ["A"])
+        XCTAssertNoThrow(try Contract.validatedArtistPage(page, expectedID: "12", cursor: nil))
+        XCTAssertThrowsError(try Contract.validatedArtistPage(page, expectedID: "13", cursor: nil))
+        XCTAssertThrowsError(try Contract.validatedArtistPage(page, expectedID: "12", cursor: "20"))
+        let url = try Contract.artistPopular(origin, name: "A & B", artistID: "12", cursor: "20")
+        XCTAssertEqual(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.map(\.value), ["12", "20"])
+        XCTAssertThrowsError(try Contract.artistPopular(origin, name: "A", artistID: nil, cursor: "20"))
+    }
+    func testTrackArtistReceiptsDoNotMergeHomonyms() throws {
+        XCTAssertTrue(NativePlayerParity.matchesArtist("Ёлка, Другой", "елка"))
+        XCTAssertFalse(NativePlayerParity.matchesArtist("Artist X", "Artist"))
+        let data = Data(#"{"items":[{"providerTrackId":"42","artistCredits":[{"author_id":"10","name":"A"}]}]}"#.utf8)
+        let page = try JSONDecoder().decode(TrackArtistPage.self, from: data)
+        XCTAssertEqual(try page.validated(for: ["42"])["42"]?.first?.id, "10")
+        XCTAssertThrowsError(try page.validated(for: ["43"]))
+        XCTAssertThrowsError(try TrackArtistPage(items: page.items + page.items).validated(for: ["42", "43"]))
     }
     func testConflictResponseErrorMapping() throws {
         let paused = Data(#"{"error":{"code":"karaoke_generation_paused"}}"#.utf8)

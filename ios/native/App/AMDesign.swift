@@ -103,7 +103,7 @@ struct AMIconButton: View {
 }
 
 enum AMRoute: Hashable {
-    case track(Track), artist(String), playlist(UUID)
+    case track(Track), artist(String), artistCredit(ArtistCredit), playlist(UUID)
 }
 
 enum AMTab: String, CaseIterable, Identifiable {
@@ -310,10 +310,17 @@ struct AMStudioMixer: View {
     private init() { cache.totalCostLimit = 16 * 1024 * 1024; cache.countLimit = 128 }
     func thumbnail(api: API, track: Track, pixels: Int) async throws -> UIImage? {
         guard let url = api.artwork(track) else { return nil }
+        return try await thumbnail(url: url, pixels: pixels) { try await api.artworkBytes(track) }
+    }
+    func thumbnail(api: API, artist: ArtistCredit, pixels: Int) async throws -> UIImage? {
+        guard let url = api.artistArtwork(artist) else { return nil }
+        return try await thumbnail(url: url, pixels: pixels) { try await api.artistArtworkBytes(artist) }
+    }
+    private func thumbnail(url: URL, pixels: Int, load: () async throws -> Data) async throws -> UIImage? {
         let bucket = [128, 256, 512, 1024].first { $0 >= pixels } ?? 1024
         let key = "\(url.absoluteString)|\(bucket)" as NSString
         if let entry = cache.object(forKey: key), entry.expires > Date() { return entry.image }
-        let bytes = try await api.artworkBytes(track)
+        let bytes = try await load()
         let cgImage = await Task.detached(priority: .utility) { () -> CGImage? in
             guard let source = CGImageSourceCreateWithData(bytes as CFData, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
             return CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: bucket, kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
