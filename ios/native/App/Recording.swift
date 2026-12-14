@@ -41,8 +41,16 @@ struct CameraPreview: UIViewRepresentable {
     @Published private(set) var takeStarted: Date?
     @Published var musicLevel = 0.7
     @Published var micLevel = 1.0
-    @Published var compensation = 0.0
+    @Published private(set) var sync = NativeRecordingSync.defaults(for: .standard)
+    @Published private(set) var route = NativeRecordingRoute(kind: .standard, outputSeconds: nil, inputSeconds: nil, bufferSeconds: nil, sampleRate: nil)
+    @Published private(set) var outputName = "Не определён"
+    @Published private(set) var routeWarning: String?
+    @Published private(set) var effects = NativeVoiceEffects.karaoke
     @Published var overlay = true
+    var correction: NativeRecordingSync.Resolution { sync.resolve(takeRoute ?? route) }
+    private var takeRoute: NativeRecordingRoute?
+    private var routeSignature = ""
+    private var routeObserver: NSObjectProtocol?
     private weak var player: Player?
     private var folder: URL?
     private var configured = false
@@ -56,7 +64,10 @@ struct CameraPreview: UIViewRepresentable {
     private var ownsPlayer = false
     private var audioSettings: TakeSettings?
     private struct TakeSettings {
-        let music: Double; let voice: Double; let compensation: Double; let overlay: Bool
+        let music: Double; let voice: Double; let compensation: Double; let overlay: Bool; let effects: NativeVoiceEffects
+    }
+    private struct ExportedTake {
+        let video: URL; let music: URL?; let voice: URL?
     }
     private struct AudioSegment {
         let track: AVAssetTrack; let range: CMTimeRange; let at: CMTime; let gain: Float
@@ -72,6 +83,7 @@ struct CameraPreview: UIViewRepresentable {
             guard UIApplication.shared.applicationState != .background, let player else { throw AppError.invalidResponse }
             try player.beginRecording(); ownsPlayer = true
             sourceStart = player.position; musicLevel = NativeRecordingTimeline.musicLevel(headphones: headphones)
+            effects = NativeVoiceEffects.preset(headphones: headphones, previous: NativeVoiceEffects.decode(UserDefaults.standard.data(forKey: "anyminus.native.recording.effects")))
             let audio = AVAudioSession.sharedInstance()
             try audio.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothA2DP])
             try audio.setActive(true)
@@ -94,10 +106,55 @@ struct CameraPreview: UIViewRepresentable {
                 await stopSession(); status = "Камера остановлена. Откройте запись заново."; return
             }
             ready = s.isRunning; status = ready ? "Камера готова" : "Камера не запустилась."
+            refreshRoute(initial: true)
+            routeObserver = NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.refreshRoute(initial: false) }
+            }
             interruption = NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
                 if (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue { Task { @MainActor in self?.stop() } }
             }
         } catch { status = error.localizedDescription; if ownsPlayer { player?.endRecording(); ownsPlayer = false } }
+    }
+    private func syncKey(_ kind: NativeRecordingRoute.Kind) -> String { "anyminus.native.recording.sync." + kind.rawValue }
+    func updateSync(mode: NativeRecordingSync.Mode? = nil, manualMs: Double? = nil) {
+        guard !busy, !recording, !starting, countdown == nil else { return }
+        if let mode { sync.mode = mode }
+        if let manualMs { sync.manualMs = NativeRecordingSync.bounded(manualMs) }
+        if let data = try? JSONEncoder().encode(sync) { UserDefaults.standard.set(data, forKey: syncKey((takeRoute ?? route).kind)) }
+    }
+    func updateEffects(boostDb: Int? = nil, echo: Int? = nil, reverb: Int? = nil) {
+        guard !busy, !recording, !starting, countdown == nil else { return }
+        effects = NativeVoiceEffects(boostDb: boostDb ?? effects.boostDb, echo: echo ?? effects.echo, reverb: reverb ?? effects.reverb)
+        if let data = try? JSONEncoder().encode(effects) { UserDefaults.standard.set(data, forKey: "anyminus.native.recording.effects") }
+    }
+    private func currentRouteSignature() -> String {
+        let current = AVAudioSession.sharedInstance().currentRoute
+        return (current.inputs + current.outputs).map { $0.portType.rawValue + ":" + $0.uid }.joined(separator: "|")
+    }
+    private func refreshRoute(initial: Bool) {
+        guard active, ready, raw == nil else { return }
+        let audio = AVAudioSession.sharedInstance()
+        let current = audio.currentRoute
+        let signature = currentRouteSignature()
+        let changed = !initial && signature != routeSignature
+        if changed && (recording || starting || countdown != nil) {
+            routeWarning = "Аудиовыход изменился. Запись остановлена: прежняя компенсация может быть неточной."
+            if starting { cancelStart = true }
+            stop()
+        }
+        // Never replace the frozen route, output name or sync profile after a take starts,
+        // including the route notifications raised by capture teardown.
+        guard takeRoute == nil else { return }
+        let kind: NativeRecordingRoute.Kind = current.outputs.contains { $0.portType == .carAudio } ? .carAudio : .standard
+        if initial || route.kind != kind { sync = NativeRecordingSync.decode(UserDefaults.standard.data(forKey: syncKey(kind)), kind: kind) }
+        route = NativeRecordingRoute(kind: kind, outputSeconds: current.outputs.isEmpty ? nil : audio.outputLatency,
+                                     inputSeconds: current.inputs.isEmpty ? nil : audio.inputLatency, bufferSeconds: audio.ioBufferDuration, sampleRate: audio.sampleRate)
+        outputName = current.outputs.map(\.portName).joined(separator: ", ")
+        if outputName.isEmpty { outputName = "Не определён" }
+        routeSignature = signature
+    }
+    private func snapshotSettings() -> TakeSettings {
+        TakeSettings(music: min(1, max(0, musicLevel)), voice: min(1, max(0, micLevel)), compensation: correction.milliseconds, overlay: overlay, effects: effects)
     }
     private func configureConnection() {
         guard let connection = movie.connection(with: .video) else { return }
@@ -143,11 +200,18 @@ struct CameraPreview: UIViewRepresentable {
     private func startTake() {
         guard ready, !busy, !recording, !starting, let player else { return }
         do {
+            guard currentRouteSignature() == routeSignature else {
+                refreshRoute(initial: false)
+                status = "Аудиовыход изменился. Запустите отсчёт заново."; return
+            }
+            refreshRoute(initial: false)
+            guard countdown == nil, active, ready else { throw AppError.invalidResponse }
             if let folder { try? FileManager.default.removeItem(at: folder) }
             let dir = try makeTempFolder(); folder = dir; raw = nil; result = nil; musicFile = nil; voiceFile = nil
             player.positionForRecording(sourceStart); sourceStart = player.position
             savedLevels = (Float(player.effectiveMusic / 100), Float(player.effectiveVocals / 100))
-            audioSettings = TakeSettings(music: musicLevel, voice: micLevel, compensation: compensation, overlay: overlay)
+            takeRoute = route; routeWarning = nil
+            audioSettings = snapshotSettings()
             playbackOffset = 0; busy = true; starting = true; cancelStart = false; stopping = false
             movie.maxRecordedDuration = CMTime(seconds: min(900, max(1, player.duration - sourceStart + 2)), preferredTimescale: 600)
             status = "Запуск записи…"
@@ -169,7 +233,8 @@ struct CameraPreview: UIViewRepresentable {
     }
     nonisolated func fileOutput(_ output: AVCaptureFileOutput, didStartRecordingTo fileURL: URL, from connections: [AVCaptureConnection]) {
         Task { @MainActor in
-            guard self.active, !self.cancelStart, UIApplication.shared.applicationState == .active else { self.cancelStart = true; self.stop(); return }
+            guard self.active, !self.cancelStart, UIApplication.shared.applicationState == .active,
+                  self.currentRouteSignature() == self.routeSignature else { self.cancelStart = true; self.stop(); return }
             let elapsed = self.movie.recordedDuration.seconds
             self.playbackOffset = max(0, elapsed.isFinite ? elapsed : 0) + NativeRecordingTimeline.scheduledLeadSeconds
             self.starting = false; self.recording = true; self.busy = false; self.takeStarted = Date(); self.status = "Идёт запись"; self.player?.play()
@@ -190,12 +255,41 @@ struct CameraPreview: UIViewRepresentable {
             guard !self.cancelStart else { self.status = "Запись отменена"; return }
             guard error == nil || ns?.userInfo[AVErrorRecordingSuccessfullyFinishedKey] as? Bool == true else { self.status = error?.localizedDescription ?? "Ошибка записи"; return }
             self.raw = outputFileURL; self.status = "Создание MP4…"
-            do { self.result = try await self.export(outputFileURL); if self.musicFile != nil && self.voiceFile != nil { self.status = "Видео и дорожки готовы. Проверьте синхронизацию." } else { self.status = "Видео готово; не все отдельные дорожки удалось экспортировать." } }
-            catch { self.status = "Исходник сохранён. Экспорт: \(error.localizedDescription)" }
+            await self.finishExport(outputFileURL)
         }
     }
-    private func export(_ input: URL) async throws -> URL {
+    func reexport() async {
+        guard active, let raw, !busy, !recording, !starting, takeRoute != nil else { return }
+        busy = true; audioSettings = snapshotSettings()
+        defer { busy = false }
+        await finishExport(raw)
+    }
+    private func finishExport(_ input: URL) async {
+        status = "Создание MP4…"
+        do {
+            let next = try await export(input)
+            let previousFolder = result?.deletingLastPathComponent()
+            if result != nil, (musicFile != nil && next.music == nil) || (voiceFile != nil && next.voice == nil) {
+                try? FileManager.default.removeItem(at: next.video.deletingLastPathComponent())
+                status = "Предыдущий экспорт сохранён: не удалось создать все ранее доступные дорожки."
+                return
+            }
+            result = next.video; musicFile = next.music; voiceFile = next.voice
+            if let previousFolder, previousFolder != next.video.deletingLastPathComponent(), previousFolder.deletingLastPathComponent() == folder {
+                try? FileManager.default.removeItem(at: previousFolder)
+            }
+            status = musicFile != nil && voiceFile != nil ? "Видео и дорожки готовы. Проверьте синхронизацию." : "Видео готово; не все отдельные дорожки удалось экспортировать."
+        } catch { status = (result == nil ? "Исходник сохранён. Экспорт: " : "Предыдущий экспорт сохранён. Повторный экспорт: ") + error.localizedDescription }
+    }
+    private func export(_ input: URL) async throws -> ExportedTake {
         guard let player, let media = player.bundle, let folder, let settings = audioSettings else { throw AppError.invalidResponse }
+        let exportFolder = folder.appendingPathComponent("export-" + UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: exportFolder, withIntermediateDirectories: false)
+        var committed = false
+        defer { if !committed { try? FileManager.default.removeItem(at: exportFolder) } }
+        let dryFile = exportFolder.appendingPathComponent("dry.m4a")
+        let processedFile = exportFolder.appendingPathComponent("processed.caf")
+        defer { try? FileManager.default.removeItem(at: dryFile); try? FileManager.default.removeItem(at: processedFile) }
         let source = AVURLAsset(url: input), composition = AVMutableComposition()
         let duration = try await source.load(.duration)
         guard duration.seconds.isFinite, duration.seconds > 0, let video = try await source.loadTracks(withMediaType: .video).first,
@@ -218,7 +312,27 @@ struct CameraPreview: UIViewRepresentable {
         let micStart = CMTimeMaximum(micRange.start, videoRange.start)
         let micEnd = CMTimeMinimum(micRange.end, videoRange.end)
         guard (micEnd - micStart).seconds > 0 else { throw AppError.invalidResponse }
-        let micSegment = AudioSegment(track: mic, range: CMTimeRange(start: micStart, duration: micEnd - micStart), at: micStart - videoRange.start, gain: Float(settings.voice / denom))
+        let drySegment = AudioSegment(track: mic, range: CMTimeRange(start: micStart, duration: micEnd - micStart), at: micStart - videoRange.start, gain: 1)
+        let micSegment: AudioSegment
+        // The extra render works only on the captured microphone, never the source stems.
+        // Both video and exported voice use the same processed segment and mix gain.
+        var processedAsset: AVURLAsset?
+        if settings.effects.enabled && settings.voice > 0 {
+            status = "Обработка голоса…"
+            _ = try await exportBus([drySegment], duration: videoRange.duration, to: dryFile)
+            let requestedEffects = settings.effects, expected = videoRange.duration.seconds
+            try await Task.detached(priority: .utility) {
+                try Self.processVoice(input: dryFile, output: processedFile, effects: requestedEffects, expectedDuration: expected)
+            }.value
+            let asset = AVURLAsset(url: processedFile); processedAsset = asset
+            guard let track = try await asset.loadTracks(withMediaType: .audio).first else { throw AppError.invalidResponse }
+            let range = try await track.load(.timeRange)
+            guard range.duration.seconds.isFinite, abs(range.duration.seconds - expected) <= 0.08 else { throw AppError.incompatibleAudio }
+            micSegment = AudioSegment(track: track, range: CMTimeRange(start: range.start, duration: CMTimeMinimum(range.duration, videoRange.duration)), at: .zero, gain: Float(settings.voice / denom))
+        } else {
+            micSegment = AudioSegment(track: drySegment.track, range: drySegment.range, at: drySegment.at, gain: Float(settings.voice / denom))
+        }
+        defer { withExtendedLifetime(processedAsset) {} }
         try insert(micSegment); voiceBus.append(micSegment)
         let shift = playbackOffset + settings.compensation / 1000
         // The raw camera includes the microphone. These are separate reconstruction
@@ -234,7 +348,7 @@ struct CameraPreview: UIViewRepresentable {
         }
         let mix = AVMutableAudioMix(); mix.inputParameters = params
         guard let exporter = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetHighestQuality) else { throw AppError.invalidResponse }
-        let output = folder.appendingPathComponent("AnyMinus.mp4")
+        let output = exportFolder.appendingPathComponent("AnyMinus.mp4")
         exporter.outputURL = output; exporter.outputFileType = .mp4; exporter.audioMix = mix
         exporter.timeRange = CMTimeRange(start: .zero, duration: videoRange.duration)
         do {
@@ -321,9 +435,37 @@ struct CameraPreview: UIViewRepresentable {
         let pictureBounds = CGRect(origin: .zero, size: pictureSize).applying(pictureTransform).standardized
         guard pictureBounds.width > 0, pictureBounds.height > 0, abs(pictureBounds.width / pictureBounds.height - 9.0 / 16.0) < 0.01 else { throw AppError.invalidResponse }
         status = "Экспорт аудиодорожек…"
-        musicFile = try? await exportBus(musicBus, duration: videoRange.duration, to: folder.appendingPathComponent("AnyMinus-music.m4a"))
-        voiceFile = try? await exportBus(voiceBus, duration: videoRange.duration, to: folder.appendingPathComponent("AnyMinus-voice.m4a"))
-        return output
+        let music = try? await exportBus(musicBus, duration: videoRange.duration, to: exportFolder.appendingPathComponent("AnyMinus-music.m4a"))
+        let voice = try? await exportBus(voiceBus, duration: videoRange.duration, to: exportFolder.appendingPathComponent("AnyMinus-voice.m4a"))
+        committed = true
+        return .init(video: output, music: music, voice: voice)
+    }
+    // AVAudioFile performs bounded sequential Float32 PCM reads and writes.
+    // No whole-song allocation, acoustic feedback path, network or live monitor.
+    nonisolated private static func processVoice(input: URL, output: URL, effects: NativeVoiceEffects, expectedDuration: Double) throws {
+        let source = try AVAudioFile(forReading: input, commonFormat: .pcmFormatFloat32, interleaved: false)
+        let format = source.processingFormat, rate = format.sampleRate, channels = Int(format.channelCount)
+        let frames = source.length
+        guard NativeVoiceProcessor.allowedFrames(frames, channels: channels, sampleRate: rate),
+              expectedDuration.isFinite, abs(Double(frames) / rate - expectedDuration) <= 0.08,
+              let fileFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: format.channelCount, interleaved: true),
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 4096) else { throw AppError.incompatibleAudio }
+        let destination = try AVAudioFile(forWriting: output, settings: fileFormat.settings, commonFormat: .pcmFormatFloat32, interleaved: false)
+        var processors = (0..<channels).compactMap { _ in NativeVoiceProcessor(sampleRate: rate, effects: effects) }
+        guard processors.count == channels else { throw AppError.incompatibleAudio }
+        var remaining = frames
+        while remaining > 0 {
+            try Task.checkCancellation()
+            let count = AVAudioFrameCount(min(remaining, 4096))
+            try source.read(into: buffer, frameCount: count)
+            guard buffer.frameLength > 0, buffer.frameLength <= count, let samples = buffer.floatChannelData else { throw AppError.incompatibleAudio }
+            for channel in 0..<channels {
+                for i in 0..<Int(buffer.frameLength) { samples[channel][i] = processors[channel].process(samples[channel][i]) }
+            }
+            try destination.write(from: buffer)
+            remaining -= Int64(buffer.frameLength)
+        }
+        guard destination.framePosition == frames else { throw AppError.incompatibleAudio }
     }
     private func exportBus(_ segments: [AudioSegment], duration: CMTime, to output: URL) async throws -> URL {
         guard !segments.isEmpty else { throw AppError.invalidResponse }
@@ -353,6 +495,7 @@ struct CameraPreview: UIViewRepresentable {
     func shutdown() async {
         active = false; countdownTask?.cancel(); countdownTask = nil; if movie.isRecording { movie.stopRecording() }; await stopSession(); if ownsPlayer { player?.endRecording(); ownsPlayer = false }
         if let interruption { NotificationCenter.default.removeObserver(interruption) }
+        if let routeObserver { NotificationCenter.default.removeObserver(routeObserver) }
         if let folder { try? FileManager.default.removeItem(at: folder) }
     }
 }
@@ -396,6 +539,7 @@ struct RecordingView: View {
     init(player: Player) { self.player = player; _recorder = StateObject(wrappedValue: Recorder(player: player)) }
     private var locked: Bool { closing || recorder.recording || recorder.starting || (confirmed && recorder.busy) }
     private var editing: Bool { recorder.ready && !locked && recorder.countdown == nil && recorder.raw == nil }
+    private var editingSound: Bool { editing || (recorder.raw != nil && !locked && fileAction == nil) }
     var body: some View {
         Group {
             if !confirmed { survey }
@@ -483,6 +627,7 @@ struct RecordingView: View {
                                     .background(AMPalette.record, in: Circle()).overlay { Circle().strokeBorder(.white, lineWidth: 3) }
                             }.buttonStyle(.plain).disabled(recorder.busy && !recorder.starting).accessibilityLabel(recorder.recording ? "Остановить запись" : recorder.countdown != nil || recorder.starting ? "Отменить запуск" : "Записать видео")
                             Text(recorder.recording ? "Идёт запись" : recorder.status).font(.caption).multilineTextAlignment(.center)
+                            if let warning = recorder.routeWarning { Text(warning).font(.caption).multilineTextAlignment(.center) }
                         }.padding(10).background(Color.black.opacity(0.76), in: RoundedRectangle(cornerRadius: 18))
                     }
                 }.padding(12)
@@ -526,7 +671,12 @@ struct RecordingView: View {
                             Button { save([result, music, voice]) } label: { Label("Сохранить видео и дорожки", systemImage: "folder").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary))
                         }
                     }
-                    if let raw = recorder.raw { fileRow("Исходник камеры", url: raw) }
+                    if let raw = recorder.raw {
+                        fileRow("Исходник камеры", url: raw)
+                        Button { settings = true } label: { Label("Настройки звука", systemImage: "slider.horizontal.3").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary)).disabled(!editingSound)
+                        Button { fileMessage = nil; Task { await recorder.reexport() } } label: { Label("Повторить экспорт", systemImage: "arrow.clockwise").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary)).disabled(!editingSound)
+                    }
+                    if let warning = recorder.routeWarning { Text(warning).font(.caption).foregroundStyle(AMPalette.muted) }
                     Text(recorder.status).font(.caption).foregroundStyle(AMPalette.muted).multilineTextAlignment(.center)
                     if let fileMessage { Text(fileMessage).font(.caption).foregroundStyle(AMPalette.muted) }
                     HStack(spacing: 6) { Image("BrandMark").resizable().frame(width: 24, height: 24).clipShape(RoundedRectangle(cornerRadius: 6)); Text("AnyMinus Karaoke").font(.caption.weight(.medium)) }.foregroundStyle(AMPalette.muted)
@@ -553,17 +703,57 @@ struct RecordingView: View {
                         Text("Голос: \(Int(recorder.micLevel * 100))%")
                         Slider(value: $recorder.micLevel, in: 0...1, step: 0.01).accessibilityLabel("Громкость голоса в записи")
                     }.amCard()
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Эффекты голоса").font(.headline)
+                        Text("Усиление голоса: +\(recorder.effects.boostDb) дБ")
+                        Slider(value: Binding(get: { Double(recorder.effects.boostDb) }, set: { recorder.updateEffects(boostDb: Int($0)) }), in: 0...12, step: 1).accessibilityLabel("Усиление голоса")
+                        Text("Эхо: \(recorder.effects.echo)%")
+                        Slider(value: Binding(get: { Double(recorder.effects.echo) }, set: { recorder.updateEffects(echo: Int($0)) }), in: 0...100, step: 1).accessibilityLabel("Эхо")
+                        Text("Реверберация: \(recorder.effects.reverb)%")
+                        Slider(value: Binding(get: { Double(recorder.effects.reverb) }, set: { recorder.updateEffects(reverb: Int($0)) }), in: 0...100, step: 1).accessibilityLabel("Реверберация")
+                        HStack {
+                            Button("Пресет караоке") { recorder.updateEffects(boostDb: 3, echo: 10, reverb: 10) }.buttonStyle(AMActionStyle(kind: .secondary))
+                            Button("Сбросить") { recorder.updateEffects(boostDb: 0, echo: 0, reverb: 0) }.buttonStyle(AMActionStyle(kind: .secondary))
+                        }
+                        Text("Эффекты применяются к микрофону при экспорте, без мониторинга и изменения исходных дорожек.").font(.caption).foregroundStyle(AMPalette.muted)
+                    }.amCard()
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Синхронизация").font(.headline)
-                        Text("Поправка музыки: \(Int(recorder.compensation)) мс")
-                        Slider(value: $recorder.compensation, in: -500...500, step: 5).accessibilityLabel("Ручная компенсация задержки музыки")
-                        Text("Ручная поправка применяется при экспорте. Автоматическое измерение задержки в этой реализации не используется.").font(.caption).foregroundStyle(AMPalette.muted)
+                        Picker("Компенсация задержки", selection: Binding(get: { recorder.sync.mode }, set: { recorder.updateSync(mode: $0) })) {
+                            ForEach(NativeRecordingSync.Mode.allCases) { mode in Text(mode.title).tag(mode) }
+                        }.pickerStyle(.segmented)
+                        Text("Поправка музыки: \(Int(recorder.correction.milliseconds)) мс").monospacedDigit()
+                        if recorder.sync.mode == .manual {
+                            Slider(value: Binding(get: { recorder.sync.manualMs }, set: { recorder.updateSync(manualMs: $0) }), in: -500...500, step: 5).accessibilityLabel("Ручная компенсация задержки музыки")
+                            HStack { ForEach([0, 100, 150, 300, 500], id: \.self) { ms in Button("\(ms)") { recorder.updateSync(manualMs: Double(ms)) }.buttonStyle(AMActionStyle(kind: .plain)) } }
+                        }
+                        Text(syncDescription).font(.caption).foregroundStyle(AMPalette.muted)
+                        DisclosureGroup("Параметры аудиоустройств") {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("Аудиовыход: \(recorder.outputName)")
+                                Text("Задержка выхода: \(latency(recorder.route.outputMs))")
+                                Text("Задержка входа: \(latency(recorder.route.inputMs))")
+                                Text("Буфер: \(latency(recorder.route.bufferMs))")
+                                if let sampleRate = recorder.route.sampleRate { Text("Частота: \(Int(sampleRate)) Гц") }
+                            }.font(.caption).foregroundStyle(AMPalette.muted)
+                        }
+                        if recorder.raw != nil { Text("После изменения настроек нажмите «Повторить экспорт».").font(.caption).foregroundStyle(AMPalette.muted) }
                     }.amCard()
-                }.padding(16).disabled(!editing)
+                }.padding(16).disabled(!editingSound)
             }.amScreen().navigationTitle("Настройки звука").navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Готово") { settings = false } } }
         }
     }
+    private var syncDescription: String {
+        switch recorder.correction.source {
+        case .off: return "Дополнительная задержка отключена. Служебный интервал запуска записи сохраняется."
+        case .manual: return "Если голос отстаёт, увеличьте задержку музыки. Настройка запоминается отдельно для автомобильного аудиовыхода."
+        case .routeEstimate: return "Оценка по данным AVAudioSession, не акустическая калибровка. Проверьте результат записи."
+        case .carAudioEstimate: return "Автомобильный аудиовыход: используется сохранённая оценка. Это не измерение CarPlay."
+        case .unavailable: return "Система не сообщает задержку выхода. Уточните вручную."
+        }
+    }
+    private func latency(_ value: Double?) -> String { value.map { "\(Int($0.rounded())) мс" } ?? "Нет данных" }
     private func save(_ urls: [URL]) { guard fileAction == nil else { return }; fileAction = .init(urls: urls) }
     private func time(_ value: Double) -> String { let seconds = Int(max(0, value.isFinite ? value : 0)); return String(format: "%d:%02d", seconds / 60, seconds % 60) }
     private func begin(headphones: Bool) { confirmed = true; Task { await recorder.prepare(headphones: headphones) } }

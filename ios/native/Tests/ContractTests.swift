@@ -698,3 +698,55 @@ extension ContractTests {
         XCTAssertEqual(try CloudLibraryMutation(base: bad, draft: libraryOnly).values.keys.sorted(), [CloudLibraryMutation.favoritesKey])
     }
 }
+
+extension ContractTests {
+    func testNativeRouteCompensationModesAndFallback() throws {
+        let standard = NativeRecordingRoute(kind: .standard, outputSeconds: 0.012, inputSeconds: 0.004, bufferSeconds: 0.006, sampleRate: 48_000)
+        let long = NativeRecordingRoute(kind: .standard, outputSeconds: 0.060, inputSeconds: 0.010, bufferSeconds: 0.010, sampleRate: 48_000)
+        let car = NativeRecordingRoute(kind: .carAudio, outputSeconds: 0.00971, inputSeconds: 0.010, bufferSeconds: 0.010, sampleRate: 48_000)
+        var sync = NativeRecordingSync.defaults(for: .standard)
+        XCTAssertEqual(sync.resolve(standard), .init(milliseconds: 0, source: .routeEstimate))
+        XCTAssertEqual(sync.resolve(long), .init(milliseconds: 80, source: .routeEstimate))
+        XCTAssertEqual(NativeRecordingSync.defaults(for: .carAudio).resolve(car), .init(milliseconds: 300, source: .carAudioEstimate))
+        sync.mode = .manual; sync.manualMs = -62
+        XCTAssertEqual(sync.resolve(car), .init(milliseconds: -60, source: .manual))
+        sync.mode = .off; XCTAssertEqual(sync.resolve(car), .init(milliseconds: 0, source: .off))
+        let invalid = NativeRecordingRoute(kind: .standard, outputSeconds: .nan, inputSeconds: -1, bufferSeconds: .infinity, sampleRate: .infinity)
+        XCTAssertNil(invalid.outputMs); XCTAssertNil(invalid.inputMs); XCTAssertNil(invalid.bufferMs); XCTAssertNil(invalid.sampleRate)
+        sync.mode = .auto; XCTAssertEqual(sync.resolve(invalid), .init(milliseconds: 0, source: .unavailable))
+        sync.manualMs = 900
+        XCTAssertEqual(NativeRecordingSync.decode(try JSONEncoder().encode(sync), kind: .standard).manualMs, 500)
+        XCTAssertEqual(NativeRecordingSync.decode(Data("{}".utf8), kind: .carAudio).manualMs, 300)
+    }
+    func testNativeVoiceEchoAndGainDoNotMoveDirectPath() throws {
+        let rate = 8000.0
+        var p = try XCTUnwrap(NativeVoiceProcessor(sampleRate: rate, effects: .init(boostDb: 0, echo: 100, reverb: 0)))
+        var samples = [Float]()
+        for i in 0...3521 { samples.append(p.process(i == 0 ? 0.5 : 0)) }
+        XCTAssertEqual(samples[0], 0.5, accuracy: 0.00001)
+        XCTAssertEqual(samples[1759], 0); XCTAssertEqual(samples[1760], 0.16, accuracy: 0.00001)
+        XCTAssertEqual(samples[3519], 0); XCTAssertEqual(samples[3520], 0.064, accuracy: 0.00001)
+        var gain = try XCTUnwrap(NativeVoiceProcessor(sampleRate: rate, effects: .init(boostDb: 6, echo: 0, reverb: 0)))
+        XCTAssertEqual(gain.process(0.1), Float(0.1 * pow(10.0, 6.0 / 20)), accuracy: 0.00001)
+        XCTAssertLessThan(abs(gain.process(1)), 0.99)
+        XCTAssertEqual(gain.process(.nan), 0)
+        XCTAssertEqual(NativeVoiceEffects.preset(headphones: true).boostDb, 0)
+        XCTAssertEqual(NativeVoiceEffects.preset(headphones: false).boostDb, 3)
+        XCTAssertEqual(NativeVoiceEffects.preset(headphones: true, previous: .off), .off)
+        XCTAssertEqual(NativeVoiceEffects.decode(Data(#"{"boostDb":40,"echo":-1,"reverb":101}"#.utf8)), .init(boostDb: 12, echo: 0, reverb: 100))
+    }
+    func testNativeVoiceRoomIsBoundedAndContinuousAcrossChunks() throws {
+        let effects = NativeVoiceEffects(boostDb: 12, echo: 100, reverb: 100)
+        var p = try XCTUnwrap(NativeVoiceProcessor(sampleRate: 8000, effects: effects))
+        let impulse = (0..<8000).map { p.process($0 == 0 ? 0.1 : 0) }
+        XCTAssertEqual(impulse[0], Float(0.1 * pow(10.0, 12.0 / 20)), accuracy: 0.00001)
+        XCTAssertTrue(impulse[1...1000].contains { abs($0) > 0.001 })
+        XCTAssertTrue(impulse.allSatisfy { $0.isFinite && abs($0) < 0.99 })
+        var loud = try XCTUnwrap(NativeVoiceProcessor(sampleRate: 8000, effects: effects))
+        for _ in 0..<20_000 { XCTAssertLessThan(abs(loud.process(1)), 0.99) }
+        XCTAssertTrue(NativeVoiceProcessor.allowedFrames(43_200_000, channels: 2, sampleRate: 48_000))
+        XCTAssertFalse(NativeVoiceProcessor.allowedFrames(86_400_000, channels: 2, sampleRate: 96_000))
+        XCTAssertFalse(NativeVoiceProcessor.allowedFrames(Int64.max, channels: 2, sampleRate: 48_000))
+        XCTAssertNil(NativeVoiceProcessor(sampleRate: .nan, effects: effects))
+    }
+}

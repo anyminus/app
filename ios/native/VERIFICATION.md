@@ -1,3 +1,7 @@
+# Internal recording sound checks — 2026-12-14
+
+Swift 6.2.1 Linux exact model XCTest 53/53, zero failures; seven Swift files frontend parse; project/Info/privacy plist lint and bash syntax pass. Route and PCM DSP contracts only; no Apple SDK compile, actual AVAudioFile/AVFoundation export, physical audio/CarPlay/visual acceptance. No intermediate distribution. [Implementation and gaps](../../docs/ios-native.md#internal-recording-effects-and-route-compensation--2026-12-14-not-distributed).
+
 # Internal streaming and lyrics checks — 2026-12-14
 
 Swift 6.2.1 Linux: seven-file frontend parse, exact model XCTest 50/50 zero failures, API/Models typecheck with Linux-only URLSession.bytes adapter, project/Info/privacy plist lint, bash syntax pass. Initial copied module-cache path mismatch resolved by clean local model build. No Apple SDK/AVFoundation compile, live playback/lyrics, media timing, device or visual acceptance. No intermediate distribution. [Implementation and gaps](../../docs/ios-native.md#internal-original-audio-streaming-and-lyric-recovery--2026-12-14-not-distributed).

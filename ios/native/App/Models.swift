@@ -1116,3 +1116,125 @@ struct NativeOriginalRange: Equatable {
         return offset + min(Int64(length), total - offset)
     }
 }
+
+// Native audio route diagnostics are estimates, not acoustic measurements.
+// Only the route class and user-selected correction are persisted; no port IDs.
+struct NativeRecordingRoute: Equatable {
+    enum Kind: String, Codable { case standard, carAudio }
+    let kind: Kind
+    let outputMs: Double?
+    let inputMs: Double?
+    let bufferMs: Double?
+    let sampleRate: Double?
+    init(kind: Kind, outputSeconds: Double?, inputSeconds: Double?, bufferSeconds: Double?, sampleRate: Double?) {
+        self.kind = kind
+        func milliseconds(_ seconds: Double?) -> Double? {
+            guard let seconds, seconds.isFinite, seconds >= 0, seconds <= 2 else { return nil }
+            return seconds * 1000
+        }
+        outputMs = milliseconds(outputSeconds); inputMs = milliseconds(inputSeconds); bufferMs = milliseconds(bufferSeconds)
+        self.sampleRate = sampleRate.flatMap { $0.isFinite && (8_000...192_000).contains($0) ? $0 : nil }
+    }
+}
+struct NativeRecordingSync: Codable, Equatable {
+    enum Mode: String, Codable, CaseIterable, Identifiable {
+        case auto, manual, off
+        var id: String { rawValue }
+        var title: String { switch self { case .auto: return "Авто"; case .manual: return "Вручную"; case .off: return "Выкл." } }
+    }
+    enum Source: String, Equatable { case off, manual, routeEstimate, carAudioEstimate, unavailable }
+    struct Resolution: Equatable { let milliseconds: Double; let source: Source }
+    var mode: Mode = .auto
+    var manualMs: Double
+    static func defaults(for kind: NativeRecordingRoute.Kind) -> Self { .init(manualMs: kind == .carAudio ? 300 : 150) }
+    static func bounded(_ value: Double) -> Double { value.isFinite ? min(500, max(-500, (value / 5).rounded() * 5)) : 0 }
+    func resolve(_ route: NativeRecordingRoute) -> Resolution {
+        switch mode {
+        case .off: return .init(milliseconds: 0, source: .off)
+        case .manual: return .init(milliseconds: Self.bounded(manualMs), source: .manual)
+        case .auto:
+            if route.kind == .carAudio && (route.outputMs ?? 0) < 40 {
+                return .init(milliseconds: Self.bounded(manualMs), source: .carAudioEstimate)
+            }
+            guard let output = route.outputMs, output > 0 else { return .init(milliseconds: 0, source: .unavailable) }
+            let sum = output + (route.inputMs ?? 0) + (route.bufferMs ?? 0)
+            return .init(milliseconds: sum < 40 ? 0 : Self.bounded(sum), source: .routeEstimate)
+        }
+    }
+    static func decode(_ data: Data?, kind: NativeRecordingRoute.Kind) -> Self {
+        guard let data, let value = try? JSONDecoder().decode(Self.self, from: data), value.manualMs.isFinite else { return defaults(for: kind) }
+        return .init(mode: value.mode, manualMs: bounded(value.manualMs))
+    }
+}
+
+// Offline microphone-only processing. Echo matches the web's 220/440 ms taps;
+// the compact damped room is a native approximation, not the web convolution.
+// All samples retain their original frame position and output is peak-bounded.
+struct NativeVoiceEffects: Equatable, Codable, Sendable {
+    let boostDb: Int
+    let echo: Int
+    let reverb: Int
+    init(boostDb: Int, echo: Int, reverb: Int) {
+        self.boostDb = min(12, max(0, boostDb)); self.echo = min(100, max(0, echo)); self.reverb = min(100, max(0, reverb))
+    }
+    static let karaoke = Self(boostDb: 3, echo: 10, reverb: 10)
+    static let off = Self(boostDb: 0, echo: 0, reverb: 0)
+    var enabled: Bool { self != Self.off }
+    static func preset(headphones: Bool, previous: Self = .karaoke) -> Self { .init(boostDb: headphones ? 0 : 3, echo: previous.echo, reverb: previous.reverb) }
+    static func decode(_ data: Data?) -> Self {
+        guard let data, let value = try? JSONDecoder().decode(Self.self, from: data) else { return .karaoke }
+        return .init(boostDb: value.boostDb, echo: value.echo, reverb: value.reverb)
+    }
+}
+private struct NativeRoomDelay {
+    private var samples: [Float]
+    private var cursor = 0
+    private let feedback: Float
+    private var damped: Float = 0
+    init(frames: Int, feedback: Float) { samples = Array(repeating: 0, count: max(1, frames)); self.feedback = feedback }
+    mutating func process(_ sample: Float) -> Float {
+        let delayed = samples[cursor]
+        damped = 0.65 * damped + 0.35 * delayed
+        samples[cursor] = sample + damped * feedback
+        cursor += 1; if cursor == samples.count { cursor = 0 }
+        return delayed * (1 - feedback)
+    }
+}
+struct NativeVoiceProcessor {
+    private let boost: Float, echoSend: Float, roomSend: Float
+    private let tap1: Int, tap2: Int
+    private var history: [Float]
+    private var cursor = 0
+    private var room: [NativeRoomDelay]
+    init?(sampleRate: Double, effects: NativeVoiceEffects) {
+        guard sampleRate.isFinite, (8_000...96_000).contains(sampleRate) else { return nil }
+        boost = Float(pow(10, Double(effects.boostDb) / 20)); echoSend = Float(effects.echo) / 100 * 0.32; roomSend = Float(effects.reverb) / 100 * 0.45
+        tap1 = Int((sampleRate * 0.22).rounded()); tap2 = Int((sampleRate * 0.44).rounded())
+        history = effects.echo > 0 ? Array(repeating: 0, count: tap2 + 1) : []
+        room = effects.reverb > 0 ? [(0.0297, 0.68), (0.0371, 0.64), (0.0411, 0.60), (0.0437, 0.57)].map { NativeRoomDelay(frames: Int((sampleRate * $0.0).rounded()), feedback: Float($0.1)) } : []
+    }
+    mutating func process(_ sample: Float) -> Float {
+        let dry = (sample.isFinite ? min(1, max(-1, sample)) : 0) * boost
+        var mixed = dry
+        if !history.isEmpty {
+            let n = history.count
+            mixed += echoSend * (history[(cursor + n - tap1) % n] + 0.4 * history[(cursor + n - tap2) % n])
+            history[cursor] = dry; cursor += 1; if cursor == n { cursor = 0 }
+        }
+        if !room.isEmpty {
+            var wet: Float = 0
+            for i in room.indices { wet += room[i].process(dry) }
+            mixed += roomSend * wet / Float(room.count)
+        }
+        // Continuous soft knee. AVAudioMix then retains its existing shared headroom.
+        let magnitude = abs(mixed)
+        guard magnitude > 0.9 else { return mixed }
+        let excess = magnitude - 0.9
+        let bounded = 0.9 + 0.09 * excess / (0.09 + excess)
+        return mixed < 0 ? -bounded : bounded
+    }
+    static func allowedFrames(_ frames: Int64, channels: Int, sampleRate: Double) -> Bool {
+        guard frames > 0, (1...2).contains(channels), sampleRate.isFinite, (8_000...96_000).contains(sampleRate), Double(frames) / sampleRate <= 901 else { return false }
+        return frames <= Int64(384 * 1024 * 1024 / (channels * MemoryLayout<Float>.size))
+    }
+}
