@@ -875,3 +875,25 @@ extension ContractTests {
         XCTAssertNil(NativeDualLayout.rect(width: 540, height: 0))
     }
 }
+
+extension ContractTests {
+    func testNativeRevocationUsesDistinctProofAndLegacyRecordDecodes() throws {
+        let token = "a.b.c", at = 123456
+        let renewal = try Contract.nativeRenewProofMessage(token: token, at: at)
+        let revocation = try Contract.nativeRevokeProofMessage(token: token, at: at)
+        XCTAssertNotEqual(renewal, revocation)
+        XCTAssertEqual(String(decoding: revocation, as: UTF8.self), "anyminus-native-revoke-v1\na.b.c\n123456")
+        XCTAssertThrowsError(try Contract.nativeRevokeProofMessage(token: token, at: 0))
+        XCTAssertThrowsError(try Contract.nativeRevokeProofMessage(token: "bad", at: at))
+        let legacy = Data(#"{"renewalToken":"a.b.c","expiresIn":300}"#.utf8)
+        XCTAssertNil(try JSONDecoder().decode(NativeRenewalGrant.self, from: legacy).revocable)
+        let next = Data(#"{"renewalToken":"a.b.c","expiresIn":300,"revocable":true}"#.utf8)
+        XCTAssertEqual(try JSONDecoder().decode(NativeRenewalGrant.self, from: next).validated().revocable, true)
+        XCTAssertNoThrow(try JSONDecoder().decode(NativeRevocationReceipt.self, from: Data(#"{"revoked":true}"#.utf8)).validated())
+        XCTAssertThrowsError(try JSONDecoder().decode(NativeRevocationReceipt.self, from: Data(#"{"revoked":false}"#.utf8)).validated())
+        let oldRecord = NativeDeviceRecord(origin: "https://example.com", name: "Fixture", renewalToken: token, privateKey: Data(repeating: 1, count: 32), expiresAt: 123756)
+        let roundTrip = try JSONDecoder().decode(NativeDeviceRecord.self, from: JSONEncoder().encode(oldRecord))
+        XCTAssertEqual(roundTrip, oldRecord)
+        XCTAssertNil(roundTrip.revocable)
+    }
+}

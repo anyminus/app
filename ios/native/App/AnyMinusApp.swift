@@ -60,7 +60,7 @@ private enum NativeDeviceKeychain {
     }
 }
 
-/// Opt-in remembered session for the development pilot. No remote revocation claim.
+/// Opt-in remembered session; remote revocation is attempted only for server-issued revocable grants.
 @MainActor final class NativeSession: NSObject, ObservableObject, ASWebAuthenticationPresentationContextProviding {
     @Published private(set) var access: NativeAccess?
     @Published private(set) var busy = false
@@ -112,7 +112,7 @@ private enum NativeDeviceKeychain {
                     let key = P256.Signing.PrivateKey()
                     let grant = try await api.enrollDevice(publicKey: encode(key.publicKey.x963Representation), bearer: result.accessToken)
                     guard operation == op, !Task.isCancelled, bearer != nil else { return }
-                    let value = NativeDeviceRecord(origin: api.origin.absoluteString, name: result.name, renewalToken: grant.renewalToken, privateKey: key.rawRepresentation, expiresAt: Date().timeIntervalSince1970 + Double(grant.expiresIn))
+                    let value = NativeDeviceRecord(origin: api.origin.absoluteString, name: result.name, renewalToken: grant.renewalToken, privateKey: key.rawRepresentation, expiresAt: Date().timeIntervalSince1970 + Double(grant.expiresIn), revocable: grant.revocable)
                     guard value.valid(for: api.origin, now: Date()) else { throw AppError.invalidResponse }
                     try NativeDeviceKeychain.save(value); record = value; remembered = true
                 } catch { if operation == op { self.error = "Вход выполнен, но сохранение сессии не удалось. Повторный вход потребуется после её истечения." } }
@@ -169,6 +169,31 @@ private enum NativeDeviceKeychain {
         expiryTask?.cancel(); expiryTask = nil; deadline = .distantPast; access = nil; version = UUID(); record = nil; attemptedRestore = true
         do { try NativeDeviceKeychain.remove(); remembered = false; error = nil }
         catch { remembered = true; self.error = "Не удалось удалить сохранённую сессию. Повторите выход после разблокировки iPhone." }
+    }
+    func signOut(api: API) async {
+        guard !busy else { return }
+        let stored: NativeDeviceRecord?
+        do { if let record { stored = record } else { stored = try NativeDeviceKeychain.load() } }
+        catch { signOut(); if error == nil { error = "Локальный выход выполнен. Не удалось подтвердить отзыв сохранённого ключа." }; return }
+        signOut()
+        guard error == nil, let stored, stored.valid(for: api.origin, now: Date()) else { return }
+        guard stored.revocable == true else {
+            error = "Выход на iPhone выполнен. Этот старый ключ не поддерживает серверный отзыв."
+            return
+        }
+        let op = UUID(); operation = op; busy = true
+        defer { if operation == op { busy = false } }
+        do {
+            let key = try P256.Signing.PrivateKey(rawRepresentation: stored.privateKey)
+            let at = Int(Date().timeIntervalSince1970)
+            let message = try Contract.nativeRevokeProofMessage(token: stored.renewalToken, at: at)
+            let proof = encode(try key.signature(for: message).rawRepresentation)
+            try await api.revokeDevice(token: stored.renewalToken, proof: proof, at: at)
+            guard operation == op else { return }
+            error = nil
+        } catch {
+            if operation == op { self.error = "Выход на iPhone выполнен. Серверный отзыв ключа не подтверждён." }
+        }
     }
     func invalidateIfUnauthorized(_ failure: Error) {
         if let e = failure as? AppError, case .http(401) = e { expireAccess(); error = AppError.sessionExpired.localizedDescription }
@@ -1148,7 +1173,7 @@ struct ProfileScreen: View {
                     Text("Профиль").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
                     Spacer(minLength: 0)
                     NavigationLink { AMAppearanceSettings(api: api) } label: { Image(systemName: "gearshape").font(.system(size: 22)).frame(width: 44, height: 44) }.buttonStyle(.plain).accessibilityLabel("Настройки")
-                    if account != nil { AMIconButton(symbol: "rectangle.portrait.and.arrow.right", title: "Выйти из аккаунта") { logoutConfirm = true } }
+                    if account != nil { AMIconButton(symbol: "rectangle.portrait.and.arrow.right", title: "Выйти из аккаунта") { logoutConfirm = true }.disabled(session.busy) }
                 }
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 12) {
@@ -1175,7 +1200,7 @@ struct ProfileScreen: View {
                     } else {
                         if session.remembered {
                             Button("Восстановить сохранённую сессию") { Task { await session.restore(api: api, explicit: true) } }.buttonStyle(AMActionStyle(kind: .secondary)).disabled(session.busy)
-                            Button("Забыть сохранённую сессию", role: .destructive) { session.signOut() }.disabled(session.busy)
+                            Button("Забыть сохранённую сессию", role: .destructive) { Task { await session.signOut(api: api) } }.disabled(session.busy)
                         }
                         Toggle("Запомнить вход на этом iPhone", isOn: $session.rememberOnLogin).font(.subheadline).disabled(session.busy)
                         Button { Task { await session.signIn(api: api) } } label: { if session.busy { ProgressView("Вход…").frame(maxWidth: .infinity) } else { Label("Войти через Telegram", systemImage: "paperplane.fill").frame(maxWidth: .infinity) } }.buttonStyle(AMActionStyle()).disabled(session.busy)
@@ -1205,7 +1230,7 @@ struct ProfileScreen: View {
                 Text("ANYMINUS \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")").font(.caption).foregroundStyle(AMPalette.muted).frame(maxWidth: .infinity)
             }.padding(16).frame(maxWidth: 540).frame(maxWidth: .infinity)
         }.amScreen().navigationTitle("").toolbar(.hidden, for: .navigationBar)
-            .confirmationDialog("Выйти из текущего аккаунта?", isPresented: $logoutConfirm, titleVisibility: .visible) { Button("Выйти", role: .destructive) { session.signOut() }; Button("Отмена", role: .cancel) {} }
+            .confirmationDialog("Выйти из текущего аккаунта?", isPresented: $logoutConfirm, titleVisibility: .visible) { Button("Выйти", role: .destructive) { Task { await session.signOut(api: api) } }; Button("Отмена", role: .cancel) {} }
             .alert("Войдите через Telegram", isPresented: $supportLogin) { Button("Войти") { Task { await session.signIn(api: api) } }; Button("Отмена", role: .cancel) {} } message: { Text("Для обращения в поддержку требуется вход.") }
     }
     private func stat(_ title: String, count: Int?, symbol: String) -> some View {

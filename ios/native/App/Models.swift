@@ -283,8 +283,15 @@ struct NativeAccess: Decodable {
 struct NativeRenewalGrant: Decodable {
     let renewalToken: String
     let expiresIn: Int
+    var revocable: Bool? = nil
     func validated() throws -> Self {
         guard (1...2_592_000).contains(expiresIn), Contract.validRenewalToken(renewalToken) else { throw AppError.invalidResponse }; return self
+    }
+}
+struct NativeRevocationReceipt: Decodable {
+    let revoked: Bool
+    func validated() throws {
+        guard revoked else { throw AppError.invalidResponse }
     }
 }
 struct NativeRenewedAccess: Decodable {
@@ -301,6 +308,7 @@ struct NativeDeviceRecord: Codable, Equatable {
     let renewalToken: String
     let privateKey: Data
     let expiresAt: TimeInterval
+    var revocable: Bool? = nil
     func valid(for origin: URL, now: Date) -> Bool {
         self.origin == origin.absoluteString && Contract.origin(origin) && !name.isEmpty && name.count <= 100 && Contract.validRenewalToken(renewalToken) && privateKey.count == 32 && expiresAt.isFinite && expiresAt > now.timeIntervalSince1970 && expiresAt - now.timeIntervalSince1970 <= 2_592_000
     }
@@ -311,8 +319,15 @@ extension Contract {
         return value.utf8.count <= 4096 && parts.count == 3 && parts.allSatisfy { base64URL(String($0)) }
     }
     static func nativeRenewProofMessage(token: String, at: Int) throws -> Data {
+        try nativeDeviceProofMessage(token: token, at: at, revoke: false)
+    }
+    static func nativeRevokeProofMessage(token: String, at: Int) throws -> Data {
+        try nativeDeviceProofMessage(token: token, at: at, revoke: true)
+    }
+    private static func nativeDeviceProofMessage(token: String, at: Int, revoke: Bool) throws -> Data {
         guard validRenewalToken(token), at > 0 else { throw AppError.invalidResponse }
-        return Data("anyminus-native-renew-v1\n\(token)\n\(at)".utf8)
+        let prefix = revoke ? "anyminus-native-revoke-v1" : "anyminus-native-renew-v1"
+        return Data("\(prefix)\n\(token)\n\(at)".utf8)
     }
 }
 struct NativeJob: Decodable, Equatable {

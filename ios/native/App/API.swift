@@ -219,6 +219,12 @@ final class API {
         let result: NativeRenewedAccess = try await json(Contract.endpoint(origin, path: Contract.nativeAuth + "/renew"), body: body)
         return try result.access(name: name)
     }
+    func revokeDevice(token: String, proof: String, at: Int) async throws {
+        guard Contract.validRenewalToken(token), proof.utf8.count == 86, Contract.base64URL(proof), at > 0 else { throw AppError.invalidResponse }
+        let body = try JSONSerialization.data(withJSONObject: ["renewalToken": token, "proof": proof, "at": at])
+        let result: NativeRevocationReceipt = try await json(Contract.endpoint(origin, path: Contract.nativeAuth + "/revoke"), body: body)
+        try result.validated()
+    }
     func job(_ track: Track, bearer: String) async throws -> NativeJob {
         guard Contract.validID(track.id) else { throw AppError.invalidResponse }
         return try await json(Contract.endpoint(origin, path: Contract.nativeKaraoke + "/status", query: [.init(name: "providerTrackId", value: track.id)]), bearer: bearer)
