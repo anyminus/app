@@ -433,7 +433,10 @@ test('karaoke dock stays hidden while stems and initial lyrics load, then fades 
 });
 
  test('player coach stays above lyrics and highlights both pitch and speed in one outline',async({page})=>{
- await mockApi(page);await page.setViewportSize({width:390,height:844});await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();await page.getByRole('button',{name:'Пауза',exact:true}).click();
+ await mockApi(page);
+ await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/lyrics(?:\?|$)/,async r=>r.fulfill({json:{state:'available',format:'LRC',timing:'line',lines:Array.from({length:6},(_,i)=>({text:'Coach lyric '+i,startMs:i*1000,endMs:(i+1)*1000,startOrigin:'source'}))},headers:{'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true'}}));
+ await page.setViewportSize({width:390,height:844});await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();await page.getByRole('button',{name:'Пауза',exact:true}).click();
+ await expect(page.locator('.karaoke-lyrics button.lyric')).toHaveCount(6);await expect(page.getByRole('button',{name:'Повысить тональность',exact:true})).toBeEnabled();
  await page.getByRole('button',{name:'Подсказки плеера',exact:true}).click();const tip=page.locator('.player-coach-panel');await expect(tip).toBeVisible();
  for(let i=0;i<10&&await tip.getAttribute('data-step')!=='lyrics';i++)await tip.getByRole('button',{name:'Далее',exact:true}).click();await expect(tip).toHaveAttribute('data-step','lyrics');
  await expect.poll(()=>tip.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.left+r.width/2,r.top+Math.min(20,r.height/2)))})).toBe(true);
