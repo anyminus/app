@@ -4,6 +4,7 @@ import AVKit
 import QuartzCore
 import UIKit
 import Darwin
+import CoreImage
 
 struct CameraPreview: UIViewRepresentable {
     let session: AVCaptureSession
@@ -63,6 +64,253 @@ private final class NativeProbeCapture: @unchecked Sendable {
     }
 }
 
+
+
+// Isolated MultiCam path; the existing AVCaptureMovieFileOutput path is unchanged.
+// Capture, pairing, frame composition and writer state are serialized on this queue.
+private final class NativeDualCapture: NSObject, AVCaptureDataOutputSynchronizerDelegate, AVCaptureAudioDataOutputSampleBufferDelegate, @unchecked Sendable {
+    private let queue = DispatchQueue(label: "com.anyminus.dual-capture")
+    private let session = AVCaptureMultiCamSession()
+    private let frontOutput = AVCaptureVideoDataOutput(), backOutput = AVCaptureVideoDataOutput(), audioOutput = AVCaptureAudioDataOutput()
+    private var synchronizer: AVCaptureDataOutputSynchronizer?
+    private let renderer = CIContext(options: [.cacheIntermediates: false])
+    private let colorSpace = CGColorSpaceCreateDeviceRGB()
+    private var mainFront = true
+    private var configured = false
+    private var preview: ((UIImage) -> Void)?
+    private var lastPairHost = 0.0
+    private var lastPreviewHost = 0.0
+    private var previewPending = false
+    private var writer: AVAssetWriter?
+    private var videoInput: AVAssetWriterInput?
+    private var audioInput: AVAssetWriterInput?
+    private var adaptor: AVAssetWriterInputPixelBufferAdaptor?
+    private var firstPTS: CMTime?
+    private var lastVideoPTS: CMTime?
+    private var lastAudioPTS: CMTime?
+    private var outputURL: URL?
+    private var startCallback: ((Double) -> Void)?
+    private var finishCallback: ((URL, Error?) -> Void)?
+    private var finishing = false
+    private var maximumDuration = 900.0
+    private var generation = UUID()
+    private var videoFrames = 0, audioFrames = 0
+
+    static var supported: Bool {
+        guard AVCaptureMultiCamSession.isMultiCamSupported else { return false }
+        let discovery = AVCaptureDevice.DiscoverySession(deviceTypes: [.builtInWideAngleCamera], mediaType: .video, position: .unspecified)
+        return discovery.supportedMultiCamDeviceSets.contains { set in
+            set.contains { $0.position == .front } && set.contains { $0.position == .back }
+        }
+    }
+
+    private func configure() throws {
+        guard !configured, Self.supported,
+              let front = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front),
+              let back = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
+              let mic = AVCaptureDevice.default(for: .audio) else { throw AppError.permission }
+        session.beginConfiguration()
+        defer { session.commitConfiguration() }
+        session.automaticallyConfiguresApplicationAudioSession = false
+        func camera(_ device: AVCaptureDevice, output: AVCaptureVideoDataOutput) throws {
+            // Prefer a small MultiCam-supported 24fps format to limit thermal and GPU load.
+            let choices = device.formats.filter { format in
+                let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+                return format.isMultiCamSupported && size.width >= 640 && size.height >= 480 && size.width <= 1280 && size.height <= 720
+                    && format.videoSupportedFrameRateRanges.contains { $0.minFrameRate <= 24 && $0.maxFrameRate >= 24 }
+            }
+            guard let format = choices.min(by: { a, b in
+                let x = CMVideoFormatDescriptionGetDimensions(a.formatDescription), y = CMVideoFormatDescriptionGetDimensions(b.formatDescription)
+                return Int(x.width) * Int(x.height) < Int(y.width) * Int(y.height)
+            }) else { throw AppError.incompatibleAudio }
+            try device.lockForConfiguration()
+            device.activeFormat = format
+            device.activeVideoMinFrameDuration = CMTime(value: 1, timescale: 24)
+            device.activeVideoMaxFrameDuration = CMTime(value: 1, timescale: 24)
+            device.unlockForConfiguration()
+            let input = try AVCaptureDeviceInput(device: device)
+            guard session.canAddInput(input) else { throw AppError.invalidResponse }
+            session.addInputWithNoConnections(input)
+            guard session.canAddOutput(output) else { throw AppError.invalidResponse }
+            output.alwaysDiscardsLateVideoFrames = true
+            output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
+            session.addOutputWithNoConnections(output)
+            guard let port = input.ports.first(where: { $0.mediaType == .video }) else { throw AppError.invalidResponse }
+            let connection = AVCaptureConnection(inputPorts: [port], output: output)
+            guard session.canAddConnection(connection) else { throw AppError.invalidResponse }
+            session.addConnection(connection)
+            guard connection.isVideoRotationAngleSupported(90) else { throw AppError.invalidResponse }
+            connection.videoRotationAngle = 90
+            if connection.isVideoMirroringSupported {
+                connection.automaticallyAdjustsVideoMirroring = false
+                connection.isVideoMirrored = device.position == .front
+            } else if device.position == .front { throw AppError.invalidResponse }
+        }
+        try camera(front, output: frontOutput); try camera(back, output: backOutput)
+        let microphone = try AVCaptureDeviceInput(device: mic)
+        guard session.canAddInput(microphone) else { throw AppError.invalidResponse }
+        session.addInputWithNoConnections(microphone)
+        guard session.canAddOutput(audioOutput) else { throw AppError.invalidResponse }
+        session.addOutputWithNoConnections(audioOutput)
+        guard let port = microphone.ports.first(where: { $0.mediaType == .audio }) else { throw AppError.invalidResponse }
+        let connection = AVCaptureConnection(inputPorts: [port], output: audioOutput)
+        guard session.canAddConnection(connection) else { throw AppError.invalidResponse }
+        session.addConnection(connection)
+        audioOutput.setSampleBufferDelegate(self, queue: queue)
+        let pair = AVCaptureDataOutputSynchronizer(dataOutputs: [frontOutput, backOutput])
+        pair.setDelegate(self, queue: queue); synchronizer = pair
+        configured = true
+    }
+    func startPreview(front: Bool, onFrame: @escaping (UIImage) -> Void) async -> Bool {
+        await withCheckedContinuation { continuation in
+            queue.async {
+                do {
+                    if !self.configured { try self.configure() }
+                    guard self.session.hardwareCost <= 1, self.session.systemPressureCost <= 1 else { continuation.resume(returning: false); return }
+                    self.mainFront = front; self.preview = onFrame
+                    self.lastPairHost = 0; self.lastPreviewHost = 0
+                    self.session.startRunning()
+                    continuation.resume(returning: self.session.isRunning)
+                } catch { continuation.resume(returning: false) }
+            }
+        }
+    }
+    func swap(front: Bool) { queue.async { if self.writer == nil { self.mainFront = front } } }
+    func stopPreview() async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            queue.async {
+                self.preview = nil
+                if self.session.isRunning { self.session.stopRunning() }
+                continuation.resume()
+            }
+        }
+    }
+
+    func begin(url: URL, maxDuration: Double, onStarted: @escaping (Double) -> Void, onFinished: @escaping (URL, Error?) -> Void) {
+        queue.async {
+            guard self.writer == nil, !self.finishing, self.session.isRunning else { onFinished(url, AppError.invalidResponse); return }
+            do {
+                guard let audioSettings = self.audioOutput.recommendedAudioSettingsForAssetWriter(writingTo: .mov) else { throw AppError.incompatibleAudio }
+                let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
+                let video = AVAssetWriterInput(mediaType: .video, outputSettings: [
+                    AVVideoCodecKey: AVVideoCodecType.h264,
+                    AVVideoWidthKey: NativeDualLayout.width, AVVideoHeightKey: NativeDualLayout.height,
+                    AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 3_000_000]
+                ])
+                let audio = AVAssetWriterInput(mediaType: .audio, outputSettings: audioSettings)
+                video.expectsMediaDataInRealTime = true; audio.expectsMediaDataInRealTime = true
+                guard writer.canAdd(video), writer.canAdd(audio) else { throw AppError.invalidResponse }
+                writer.add(video); writer.add(audio)
+                let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: video, sourcePixelBufferAttributes: [
+                    kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+                    kCVPixelBufferWidthKey as String: NativeDualLayout.width, kCVPixelBufferHeightKey as String: NativeDualLayout.height,
+                    kCVPixelBufferIOSurfacePropertiesKey as String: [:]
+                ])
+                self.writer = writer; self.videoInput = video; self.audioInput = audio; self.adaptor = adaptor
+                self.outputURL = url; self.startCallback = onStarted; self.finishCallback = onFinished
+                self.firstPTS = nil; self.lastVideoPTS = nil; self.lastAudioPTS = nil
+                self.videoFrames = 0; self.audioFrames = 0; self.finishing = false
+                self.maximumDuration = min(900, max(1, maxDuration))
+                self.lastPairHost = CACurrentMediaTime()
+                self.generation = UUID(); self.watch(self.generation)
+            } catch { onFinished(url, error) }
+        }
+    }
+    private func watch(_ token: UUID) {
+        queue.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            guard let self, self.generation == token, self.writer != nil, !self.finishing else { return }
+            if CACurrentMediaTime() - self.lastPairHost > 2 || !self.session.isRunning || self.session.systemPressureCost > 1 || self.writer?.status == .failed {
+                self.finish(error: AppError.invalidResponse)
+            } else { self.watch(token) }
+        }
+    }
+
+    func end() { queue.async { self.finish(error: nil) } }
+    private func finish(error: Error?) {
+        guard let writer, let url = outputURL, !finishing else { return }
+        finishing = true; generation = UUID()
+        let callback = finishCallback
+        func completed(_ failure: Error?) {
+            self.writer = nil; self.videoInput = nil; self.audioInput = nil; self.adaptor = nil
+            self.firstPTS = nil; self.lastVideoPTS = nil; self.lastAudioPTS = nil; self.outputURL = nil
+            self.startCallback = nil; self.finishCallback = nil; self.finishing = false
+            if let failure { callback?(url, failure) } else { callback?(url, nil) }
+        }
+        guard error == nil, writer.status == .writing, videoFrames > 0, audioFrames > 0 else {
+            if writer.status == .writing || writer.status == .unknown { writer.cancelWriting() }
+            completed(error ?? writer.error ?? AppError.invalidResponse); return
+        }
+        videoInput?.markAsFinished(); audioInput?.markAsFinished()
+        writer.finishWriting {
+            self.queue.async {
+                completed(writer.status == .completed ? nil : (writer.error ?? AppError.invalidResponse))
+            }
+        }
+    }
+
+    private func fill(_ image: CIImage, rect: CGRect) -> CIImage {
+        let extent = image.extent
+        let factor = max(rect.width / extent.width, rect.height / extent.height)
+        let normalized = image.transformed(by: CGAffineTransform(translationX: -extent.minX, y: -extent.minY))
+            .transformed(by: CGAffineTransform(scaleX: factor, y: factor))
+        return normalized.transformed(by: CGAffineTransform(translationX: rect.midX - extent.width * factor / 2, y: rect.midY - extent.height * factor / 2)).cropped(to: rect)
+    }
+    func dataOutputSynchronizer(_ synchronizer: AVCaptureDataOutputSynchronizer, didOutput data: AVCaptureSynchronizedDataCollection) {
+        guard let front = data.synchronizedData(for: frontOutput) as? AVCaptureSynchronizedSampleBufferData, !front.sampleBufferWasDropped,
+              let back = data.synchronizedData(for: backOutput) as? AVCaptureSynchronizedSampleBufferData, !back.sampleBufferWasDropped,
+              let f = CMSampleBufferGetImageBuffer(front.sampleBuffer), let b = CMSampleBufferGetImageBuffer(back.sampleBuffer) else { return }
+        lastPairHost = CACurrentMediaTime()
+        let pts = CMSampleBufferGetPresentationTimeStamp(mainFront ? front.sampleBuffer : back.sampleBuffer)
+        guard pts.isValid, pts.seconds.isFinite,
+              let layout = NativeDualLayout.rect(width: Double(NativeDualLayout.width), height: Double(NativeDualLayout.height)) else { return }
+        let bounds = CGRect(x: 0, y: 0, width: CGFloat(NativeDualLayout.width), height: CGFloat(NativeDualLayout.height))
+        let pip = CGRect(x: CGFloat(layout.x), y: CGFloat(layout.y), width: CGFloat(layout.width), height: CGFloat(layout.height))
+        let main = CIImage(cvPixelBuffer: mainFront ? f : b)
+        let second = CIImage(cvPixelBuffer: mainFront ? b : f)
+        let background = fill(main, rect: bounds)
+        let border = CIImage(color: CIColor(red: 1, green: 1, blue: 1, alpha: 0.7)).cropped(to: pip.insetBy(dx: -1, dy: -1))
+        let composed = fill(second, rect: pip).composited(over: border.composited(over: background)).cropped(to: bounds)
+        if let preview, !previewPending, CACurrentMediaTime() - lastPreviewHost >= 0.125,
+           let cg = renderer.createCGImage(composed, from: bounds) {
+            lastPreviewHost = CACurrentMediaTime(); previewPending = true
+            DispatchQueue.main.async {
+                preview(UIImage(cgImage: cg))
+                self.queue.async { self.previewPending = false }
+            }
+        }
+        guard let writer, let videoInput, let adaptor, !finishing else { return }
+        let first = firstPTS == nil
+        if first {
+            guard writer.startWriting() else { finish(error: writer.error ?? AppError.invalidResponse); return }
+            writer.startSession(atSourceTime: pts); firstPTS = pts
+        }
+        guard let origin = firstPTS else { return }
+        if CMTimeCompare(pts, origin) < 0 || lastVideoPTS.map({ CMTimeCompare(pts, $0) <= 0 }) == true { return }
+        if (pts - origin).seconds >= maximumDuration { finish(error: nil); return }
+        guard videoInput.isReadyForMoreMediaData else {
+            if first { finish(error: AppError.invalidResponse) }; return
+        }
+        guard let pool = adaptor.pixelBufferPool else { finish(error: AppError.invalidResponse); return }
+        var pixel: CVPixelBuffer?
+        guard CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool, &pixel) == kCVReturnSuccess, let pixel else { finish(error: AppError.invalidResponse); return }
+        renderer.render(composed, to: pixel, bounds: bounds, colorSpace: colorSpace)
+        guard adaptor.append(pixel, withPresentationTime: pts) else { finish(error: writer.error ?? AppError.invalidResponse); return }
+        lastVideoPTS = pts; videoFrames += 1
+        if first { startCallback?(lastPairHost); startCallback = nil }
+        if videoFrames % 48 == 0, let url = outputURL,
+           let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size]) as? NSNumber, size.int64Value > 380 * 1024 * 1024 {
+            finish(error: nil)
+        }
+    }
+    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+        guard output === audioOutput, let writer, let audioInput, let firstPTS, !finishing else { return }
+        let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+        guard pts.isValid, CMTimeCompare(pts, firstPTS) >= 0, lastAudioPTS.map({ CMTimeCompare(pts, $0) > 0 }) != false else { return }
+        guard audioInput.isReadyForMoreMediaData, audioInput.append(sampleBuffer) else { finish(error: writer.error ?? AppError.invalidResponse); return }
+        lastAudioPTS = pts; audioFrames += 1
+    }
+}
+
 @MainActor final class Recorder: NSObject, ObservableObject, AVCaptureFileOutputRecordingDelegate {
     let capture = AVCaptureSession()
     private let movie = AVCaptureMovieFileOutput()
@@ -77,6 +325,11 @@ private final class NativeProbeCapture: @unchecked Sendable {
     @Published private(set) var voiceFile: URL?
     @Published private(set) var countdown: Int?
     @Published private(set) var front = true
+    @Published private(set) var dual = false
+    @Published private(set) var dualPreview: UIImage?
+    @Published private(set) var dualUnavailable = false
+    private var dualCapture: NativeDualCapture?
+    var dualAvailable: Bool { !dualUnavailable && NativeDualCapture.supported }
     @Published private(set) var starting = false
     @Published private(set) var takeStarted: Date?
     @Published var musicLevel = 0.7
@@ -96,7 +349,7 @@ private final class NativeProbeCapture: @unchecked Sendable {
     private var calibrationTask: Task<Void, Never>?
     private var headphones = true
     var correction: NativeRecordingSync.Resolution { sync.resolve(takeRoute ?? route, acoustic: takeRoute == nil ? acousticReading?.milliseconds : takeAcoustic) }
-    var canCalibrate: Bool { ready && !busy && !headphones && !recording && !starting && raw == nil && countdown == nil && sync.mode == .auto }
+    var canCalibrate: Bool { ready && !busy && !dual && !headphones && !recording && !starting && raw == nil && countdown == nil && sync.mode == .auto }
     private var takeRoute: NativeRecordingRoute?
     private var takeTransport: NativeTakeTransport?
     private var routeSignature = ""
@@ -296,7 +549,9 @@ private final class NativeProbeCapture: @unchecked Sendable {
         if connection.isVideoMirroringSupported { connection.automaticallyAdjustsVideoMirroring = false; connection.isVideoMirrored = front }
     }
     func flipCamera() {
-        guard active, ready, !busy, !recording, countdown == nil, !starting, raw == nil,
+        guard active, ready, !busy, !recording, countdown == nil, !starting, raw == nil else { return }
+        if dual, let dualCapture { front.toggle(); dualCapture.swap(front: front); return }
+        guard
               let old = videoInput, let camera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: front ? .back : .front) else { return }
         do {
             let next = try AVCaptureDeviceInput(device: camera)
@@ -306,6 +561,44 @@ private final class NativeProbeCapture: @unchecked Sendable {
             else { ready = false; status = "Камера недоступна" }
             capture.commitConfiguration()
         } catch { status = error.localizedDescription }
+    }
+    func toggleDual() async {
+        guard active, ready, !busy, !recording, !starting, countdown == nil, raw == nil, dual || dualAvailable else { return }
+        busy = true; ready = false; acousticReading = nil
+        calibrationMessage = "Режим камеры изменён. Проверьте синхронизацию."
+        defer { busy = false }
+        status = "Переключение камер…"
+        if dual {
+            await dualCapture?.stopPreview()
+            dualCapture = nil; dual = false; dualPreview = nil
+        } else {
+            await stopSession()
+            guard active, UIApplication.shared.applicationState == .active else { return }
+            let candidate = NativeDualCapture()
+            dualCapture = candidate
+            let started = await candidate.startPreview(front: front) { [weak self] image in
+                Task { @MainActor in
+                    guard let self, self.dualCapture === candidate, self.active else { return }
+                    self.dualPreview = image
+                }
+            }
+            if started, active, UIApplication.shared.applicationState == .active {
+                dual = true; ready = true; refreshRoute(initial: false)
+                status = "Две камеры готовы"; return
+            }
+            await candidate.stopPreview(); dualCapture = nil; dualUnavailable = true; dualPreview = nil
+        }
+        guard active, UIApplication.shared.applicationState == .active else { return }
+        // Restore the original single-camera session on any unsupported configuration.
+        if let old = videoInput, old.device.position != (front ? .front : .back) {
+            front = old.device.position == .front
+        }
+        let s = capture
+        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in queue.async { s.startRunning(); c.resume() } }
+        if active, UIApplication.shared.applicationState == .active {
+            ready = s.isRunning; refreshRoute(initial: false)
+            status = ready ? (dualUnavailable ? "Две камеры недоступны. Обычная камера готова." : "Камера готова") : "Камера не запустилась."
+        } else { await stopSession() }
     }
     func seek(_ value: Double) {
         guard ready, !busy, !recording, countdown == nil, !starting, raw == nil, let player else { return }
@@ -350,15 +643,33 @@ private final class NativeProbeCapture: @unchecked Sendable {
             takeRoute = route; routeWarning = nil
             audioSettings = snapshotSettings()
             playbackOffset = 0; busy = true; starting = true; cancelStart = false; stopping = false
-            movie.maxRecordedDuration = CMTime(seconds: min(900, max(1, transport.wallDuration(sourceDuration: player.duration, start: sourceStart) + 2)), preferredTimescale: 600)
+            let maxDuration = min(900, max(1, transport.wallDuration(sourceDuration: player.duration, start: sourceStart) + 2))
             status = "Запуск записи…"
-            movie.startRecording(to: dir.appendingPathComponent("recording.mov"), recordingDelegate: self)
+            let output = dir.appendingPathComponent("recording.mov")
+            if dual, let dualCapture {
+                dualCapture.begin(url: output, maxDuration: maxDuration, onStarted: { [weak self] host in
+                    Task { @MainActor in
+                        guard let self, self.folder == dir, self.active, self.starting, !self.stopping else { return }
+                        guard !self.cancelStart, UIApplication.shared.applicationState == .active,
+                              self.currentRouteSignature() == self.routeSignature else { self.stop(); return }
+                        self.startPlaybackForTake(elapsed: max(0, CACurrentMediaTime() - host))
+                    }
+                }, onFinished: { [weak self] url, error in
+                    Task { @MainActor in await self?.completeTake(url, error: error) }
+                })
+            } else {
+                movie.maxRecordedDuration = CMTime(seconds: maxDuration, preferredTimescale: 600)
+                movie.startRecording(to: output, recordingDelegate: self)
+            }
         } catch { status = error.localizedDescription; starting = false; busy = false }
     }
     func stop() {
         if calibrating { cancelCalibration(); return }
         if countdown != nil { cancelCountdown(); return }
         if starting { cancelStart = true }
+        if dual, let dualCapture, (starting || recording), !stopping {
+            stopping = true; busy = true; player?.pause(); dualCapture.end(); status = "Сохранение…"; return
+        }
         if movie.isRecording && !stopping { stopping = true; busy = true; player?.pause(); movie.stopRecording(); status = "Сохранение…" }
     }
     func suspendPreview() async {
@@ -373,28 +684,32 @@ private final class NativeProbeCapture: @unchecked Sendable {
         Task { @MainActor in
             guard self.active, !self.cancelStart, UIApplication.shared.applicationState == .active,
                   self.currentRouteSignature() == self.routeSignature else { self.cancelStart = true; self.stop(); return }
-            let elapsed = self.movie.recordedDuration.seconds
-            self.playbackOffset = max(0, elapsed.isFinite ? elapsed : 0) + NativeRecordingTimeline.scheduledLeadSeconds
-            self.starting = false; self.recording = true; self.busy = false; self.takeStarted = Date(); self.status = "Идёт запись"; self.player?.play()
-            if self.player?.playing != true { self.stop() }
+            self.startPlaybackForTake(elapsed: self.movie.recordedDuration.seconds)
         }
     }
+    private func startPlaybackForTake(elapsed: Double) {
+        playbackOffset = max(0, elapsed.isFinite ? elapsed : 0) + NativeRecordingTimeline.scheduledLeadSeconds
+        starting = false; recording = true; busy = false; takeStarted = Date(); status = "Идёт запись"; player?.play()
+        if player?.playing != true { stop() }
+    }
     nonisolated func fileOutput(_ output: AVCaptureFileOutput, didFinishRecordingTo outputFileURL: URL, from connections: [AVCaptureConnection], error: Error?) {
-        Task { @MainActor in
-            guard self.active, self.folder?.standardizedFileURL.path == outputFileURL.deletingLastPathComponent().standardizedFileURL.path else { return }
-            self.player?.pause(); self.recording = false; self.starting = false; self.stopping = false; self.takeStarted = nil; self.busy = true
-            await self.stopSession(); self.ready = false
-            // Stop the capture route before presenting a playback preview.
-            let audio = AVAudioSession.sharedInstance()
-            try? audio.setActive(false, options: .notifyOthersOnDeactivation)
-            try? audio.setCategory(.playback, mode: .default)
-            defer { self.busy = false }
-            let ns = error as NSError?
-            guard !self.cancelStart else { self.status = "Запись отменена"; return }
-            guard error == nil || ns?.userInfo[AVErrorRecordingSuccessfullyFinishedKey] as? Bool == true else { self.status = error?.localizedDescription ?? "Ошибка записи"; return }
-            self.raw = outputFileURL; self.status = "Создание MP4…"
-            await self.finishExport(outputFileURL)
+        Task { @MainActor in await self.completeTake(outputFileURL, error: error) }
+    }
+    private func completeTake(_ outputFileURL: URL, error: Error?) async {
+        guard active, folder?.standardizedFileURL.path == outputFileURL.deletingLastPathComponent().standardizedFileURL.path else { return }
+        player?.pause(); recording = false; starting = false; stopping = false; takeStarted = nil; busy = true
+        await stopSession(); ready = false; dualPreview = nil
+        let audio = AVAudioSession.sharedInstance()
+        try? audio.setActive(false, options: .notifyOthersOnDeactivation)
+        try? audio.setCategory(.playback, mode: .default)
+        defer { busy = false }
+        let ns = error as NSError?
+        guard !cancelStart else { status = "Запись отменена"; return }
+        guard error == nil || (!dual && ns?.userInfo[AVErrorRecordingSuccessfullyFinishedKey] as? Bool == true) else {
+            status = error?.localizedDescription ?? "Ошибка записи"; return
         }
+        raw = outputFileURL; status = "Создание MP4…"
+        await finishExport(outputFileURL)
     }
     func reexport() async {
         guard active, let raw, !busy, !recording, !starting, takeRoute != nil else { return }
@@ -791,9 +1106,13 @@ private final class NativeProbeCapture: @unchecked Sendable {
         }
         return output
     }
-    private func stopSession() async { let s = capture; await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in queue.async { if s.isRunning { s.stopRunning() }; c.resume() } } }
+    private func stopSession() async {
+        if let dualCapture { await dualCapture.stopPreview() }
+        let s = capture
+        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in queue.async { if s.isRunning { s.stopRunning() }; c.resume() } }
+    }
     func shutdown() async {
-        active = false; calibrationTask?.cancel(); countdownTask?.cancel(); countdownTask = nil; if movie.isRecording { movie.stopRecording() }; await stopSession(); if ownsPlayer { player?.endRecording(); ownsPlayer = false }
+        active = false; calibrationTask?.cancel(); countdownTask?.cancel(); countdownTask = nil; dualCapture?.end(); if movie.isRecording { movie.stopRecording() }; await stopSession(); if ownsPlayer { player?.endRecording(); ownsPlayer = false }
         if let interruption { NotificationCenter.default.removeObserver(interruption) }
         if let routeObserver { NotificationCenter.default.removeObserver(routeObserver) }
         if let folder { try? FileManager.default.removeItem(at: folder) }
@@ -882,8 +1201,13 @@ struct RecordingView: View {
                 Color.black.ignoresSafeArea()
                 if recorder.ready {
                     let width = min(geo.size.width, geo.size.height * 9 / 16)
-                    CameraPreview(session: recorder.capture, front: recorder.front)
-                        .frame(width: width, height: width * 16 / 9).clipped()
+                    if recorder.dual {
+                        if let image = recorder.dualPreview { Image(uiImage: image).resizable().scaledToFit().frame(width: width, height: width * 16 / 9).accessibilityLabel("Предпросмотр двух камер") }
+                        else { ProgressView("Две камеры…") }
+                    } else {
+                        CameraPreview(session: recorder.capture, front: recorder.front)
+                            .frame(width: width, height: width * 16 / 9).clipped()
+                    }
 
                 }
                 VStack(spacing: 8) {
@@ -899,6 +1223,10 @@ struct RecordingView: View {
                         Spacer()
                         AMIconButton(symbol: "gearshape", title: "Настройки звука") { settings = true }.disabled(!editing)
                         AMIconButton(symbol: "camera.rotate", title: "Сменить камеру") { recorder.flipCamera() }.disabled(!editing)
+                        if recorder.dualAvailable || recorder.dual {
+                            AMIconButton(symbol: recorder.dual ? "pip.fill" : "pip", title: "Картинка в картинке") { Task { await recorder.toggleDual() } }
+                                .disabled(!editing).accessibilityAddTraits(recorder.dual ? .isSelected : [])
+                        }
                     }.padding(8).background(Color.black.opacity(0.68), in: Capsule())
                     Spacer(minLength: 0)
                     if let countdown = recorder.countdown {
@@ -1043,7 +1371,7 @@ struct RecordingView: View {
                         Text(syncDescription).font(.caption).foregroundStyle(AMPalette.muted)
                         if recorder.raw == nil && recorder.sync.mode == .auto {
                             Button("Измерить задержку Smart Latency") { recorder.calibrate() }.buttonStyle(AMActionStyle(kind: .secondary)).disabled(!recorder.canCalibrate)
-                            Text("Без наушников, в тишине, с комфортной невысокой громкостью. Прозвучат два сигнала; тест не попадёт в видео.").font(.caption).foregroundStyle(AMPalette.muted)
+                            Text(recorder.dual ? "Акустическая калибровка доступна в режиме одной камеры. Для двух камер используйте обычную компенсацию." : "Без наушников, в тишине, с комфортной невысокой громкостью. Прозвучат два сигнала; тест не попадёт в видео.").font(.caption).foregroundStyle(AMPalette.muted)
                             if let message = recorder.calibrationMessage { Text(message).font(.caption).foregroundStyle(AMPalette.muted) }
                         }
                         DisclosureGroup("Параметры аудиоустройств") {

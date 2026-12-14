@@ -861,3 +861,17 @@ extension ContractTests {
         XCTAssertThrowsError(try NativeFeedbackReceipt(accepted: true, number: 0).validated())
     }
 }
+
+extension ContractTests {
+    func testNativeDualLayoutFitsPortraitFrame() throws {
+        let rect = try XCTUnwrap(NativeDualLayout.rect(width: 540, height: 960))
+        XCTAssertEqual(rect.x, 24.3, accuracy: 0.001)
+        XCTAssertEqual(rect.width, 156.6, accuracy: 0.001)
+        XCTAssertEqual(rect.height, 187.92, accuracy: 0.001)
+        XCTAssertEqual(960 - rect.y - rect.height, 182.4, accuracy: 0.001)
+        XCTAssertGreaterThan(rect.y, 0)
+        XCTAssertLessThan(rect.x + rect.width, 540)
+        XCTAssertNil(NativeDualLayout.rect(width: .nan, height: 960))
+        XCTAssertNil(NativeDualLayout.rect(width: 540, height: 0))
+    }
+}

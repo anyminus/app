@@ -1553,3 +1553,20 @@ struct NativeFeedbackReceipt: Decodable {
         return number
     }
 }
+
+// Shared normalized geometry for the two-camera composed portrait frame.
+enum NativeDualLayout {
+    static let width = 540
+    static let height = 960
+    static let margin = 0.045
+    static let pipWidth = 0.29
+    static let pipAspect = 1.2
+    static let pipTop = 0.19
+    static func rect(width: Double, height: Double) -> (x: Double, y: Double, width: Double, height: Double)? {
+        guard width.isFinite, height.isFinite, width > 0, height > 0 else { return nil }
+        let w = min(width * pipWidth, height * 0.26)
+        let h = min(w * pipAspect, height * 0.27)
+        // Core Image's origin is at the lower left.
+        return (width * margin, height * (1 - pipTop) - h, w, h)
+    }
+}
