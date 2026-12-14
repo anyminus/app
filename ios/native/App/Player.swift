@@ -133,7 +133,7 @@ import UIKit
                 if count > 0 { node.scheduleSegment(file, startingFrame: start, frameCount: AVAudioFrameCount(count), at: nil) }
             }
             schedule(backing, m); if let v = voiceFile { schedule(voice, v) }
-            let time = AVAudioTime(hostTime: mach_absolute_time() + AVAudioTime.hostTime(forSeconds: 0.06))
+            let time = AVAudioTime(hostTime: mach_absolute_time() + AVAudioTime.hostTime(forSeconds: NativeRecordingTimeline.scheduledLeadSeconds))
             backing.play(at: time); if voiceFile != nil { voice.play(at: time) }
             playing = true; error = nil; publishNowPlaying()
             if let event = performanceGate.start(track: track, original: isOriginal) { performanceEvent = event }
@@ -149,8 +149,14 @@ import UIKit
         if was && position < duration { play() }
         publishNowPlaying()
     }
-    func beginRecording() throws { guard pitch == 0, abs(speed - 1) < 0.001, bundle != nil else { throw AppError.unsupportedRecording }; pause(); engine.stop(); position = 0; anchor = 0; recording = true }
-    func rewindForRecording() { pause(); position = 0; anchor = 0 }
+    func beginRecording() throws {
+        guard !recording, pitch == 0, abs(speed - 1) < 0.001, bundle != nil, duration > 0 else { throw AppError.unsupportedRecording }
+        pause(); engine.stop(); position = NativeRecordingTimeline.startingPosition(position, duration: duration); anchor = position; recording = true; publishNowPlaying()
+    }
+    func positionForRecording(_ value: Double) {
+        guard recording else { return }
+        pause(); position = NativeRecordingTimeline.startingPosition(value, duration: duration); anchor = position; publishNowPlaying()
+    }
     func endRecording() { pause(); engine.stop(); recording = false; try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
     func close() {
         guard !recording else { return }; generation = UUID(); loadTask?.cancel(); loadTask = nil; pause(); engine.stop(); musicFile = nil; voiceFile = nil

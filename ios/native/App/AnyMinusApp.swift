@@ -1424,7 +1424,7 @@ struct PlayerScreen: View {
                 Button { cancelNext(); player.close(); openArtist(track.artist) } label: { Text(track.artist).font(.caption).foregroundStyle(AMPalette.muted).lineLimit(1) }.buttonStyle(.plain).accessibilityLabel("Открыть артиста: \(track.artist)")
             }.frame(maxWidth: .infinity, alignment: .leading).amCoachHighlight(coachStep == .artist)
             if ready && !finished {
-                AMIconButton(symbol: "video", title: "Записать видеокараоке") { cancelNext(); cancelledFinish = player.naturalFinish; recording = true }.disabled(player.pitch != 0 || abs(player.speed - 1) > 0.001 || player.recording).amCoachHighlight(coachStep == .video)
+                AMIconButton(symbol: "video", title: "Записать видеокараоке") { cancelNext(); cancelledFinish = player.naturalFinish; player.pause(); recording = true }.disabled(player.pitch != 0 || abs(player.speed - 1) > 0.001 || player.recording).amCoachHighlight(coachStep == .video)
             }
         }.padding(.bottom, 8)
     }

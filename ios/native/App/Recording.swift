@@ -6,12 +6,21 @@ import UIKit
 
 struct CameraPreview: UIViewRepresentable {
     let session: AVCaptureSession
+    let front: Bool
     final class Preview: UIView {
         override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
         var preview: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
     }
     func makeUIView(context: Context) -> Preview { let view = Preview(); view.preview.session = session; view.preview.videoGravity = .resizeAspectFill; return view }
-    func updateUIView(_ uiView: Preview, context: Context) {}
+    func updateUIView(_ uiView: Preview, context: Context) {
+        if let connection = uiView.preview.connection {
+            if connection.isVideoRotationAngleSupported(90), connection.videoRotationAngle != 90 { connection.videoRotationAngle = 90 }
+            if connection.isVideoMirroringSupported {
+                if connection.automaticallyAdjustsVideoMirroring { connection.automaticallyAdjustsVideoMirroring = false }
+                if connection.isVideoMirrored != front { connection.isVideoMirrored = front }
+            }
+        }
+    }
 }
 
 @MainActor final class Recorder: NSObject, ObservableObject, AVCaptureFileOutputRecordingDelegate {
@@ -24,7 +33,13 @@ struct CameraPreview: UIViewRepresentable {
     @Published private(set) var recording = false
     @Published private(set) var raw: URL?
     @Published private(set) var result: URL?
-    @Published var musicLevel = 0.55
+    @Published private(set) var musicFile: URL?
+    @Published private(set) var voiceFile: URL?
+    @Published private(set) var countdown: Int?
+    @Published private(set) var front = true
+    @Published private(set) var starting = false
+    @Published private(set) var takeStarted: Date?
+    @Published var musicLevel = 0.7
     @Published var micLevel = 1.0
     @Published var compensation = 0.0
     @Published var overlay = true
@@ -33,17 +48,30 @@ struct CameraPreview: UIViewRepresentable {
     private var configured = false
     private var active = true
     private var playbackOffset = 0.0
-    private var rawStartedAt = 0.0
+    private var sourceStart = 0.0
+    private var countdownTask: Task<Void, Never>?
+    private var cancelStart = false
+    private var stopping = false
+    private var videoInput: AVCaptureDeviceInput?
+    private var ownsPlayer = false
+    private var audioSettings: TakeSettings?
+    private struct TakeSettings {
+        let music: Double; let voice: Double; let compensation: Double; let overlay: Bool
+    }
+    private struct AudioSegment {
+        let track: AVAssetTrack; let range: CMTimeRange; let at: CMTime; let gain: Float
+    }
     private var savedLevels: (Float, Float) = (1, 0)
     private var interruption: NSObjectProtocol?
     init(player: Player) { self.player = player; super.init() }
-    func prepare() async {
+    func prepare(headphones: Bool) async {
         guard active, !configured else { return }
         defer { busy = false }
         guard await AVCaptureDevice.requestAccess(for: .video), await AVCaptureDevice.requestAccess(for: .audio), active else { status = AppError.permission.localizedDescription; return }
         do {
-            guard let player else { throw AppError.invalidResponse }
-            try player.beginRecording()
+            guard UIApplication.shared.applicationState != .background, let player else { throw AppError.invalidResponse }
+            try player.beginRecording(); ownsPlayer = true
+            sourceStart = player.position; musicLevel = NativeRecordingTimeline.musicLevel(headphones: headphones)
             let audio = AVAudioSession.sharedInstance()
             try audio.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothA2DP])
             try audio.setActive(true)
@@ -54,122 +82,304 @@ struct CameraPreview: UIViewRepresentable {
             capture.automaticallyConfiguresApplicationAudioSession = false
             if capture.canSetSessionPreset(.hd1280x720) { capture.sessionPreset = .hd1280x720 }
             guard capture.canAddInput(videoInput), capture.canAddInput(audioInput), capture.canAddOutput(movie) else { capture.commitConfiguration(); throw AppError.invalidResponse }
-            capture.addInput(videoInput); capture.addInput(audioInput); capture.addOutput(movie)
+            capture.addInput(videoInput); self.videoInput = videoInput; capture.addInput(audioInput); capture.addOutput(movie)
             movie.maxRecordedDuration = CMTime(seconds: min(900, player.duration + 5), preferredTimescale: 600)
             movie.maxRecordedFileSize = 400 * 1024 * 1024
             // Preserve portrait output using the iOS 17 rotation API.
-            if let connection = movie.connection(with: .video), connection.isVideoRotationAngleSupported(90) { connection.videoRotationAngle = 90 }
+            configureConnection()
             capture.commitConfiguration(); configured = true
             let s = capture
             await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in queue.async { s.startRunning(); c.resume() } }
-            guard active else { await stopSession(); return }
-            ready = s.isRunning; status = ready ? "Камера готова. Рекомендуются наушники." : "Камера не запустилась."
-            interruption = NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] _ in Task { @MainActor in self?.stop() } }
-        } catch { status = error.localizedDescription; player?.endRecording() }
+            guard active, UIApplication.shared.applicationState != .background else {
+                await stopSession(); status = "Камера остановлена. Откройте запись заново."; return
+            }
+            ready = s.isRunning; status = ready ? "Камера готова" : "Камера не запустилась."
+            interruption = NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
+                if (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue { Task { @MainActor in self?.stop() } }
+            }
+        } catch { status = error.localizedDescription; if ownsPlayer { player?.endRecording(); ownsPlayer = false } }
     }
-    func start() {
-        guard ready, !busy, !recording, let player, player.bundle != nil else { return }
+    private func configureConnection() {
+        guard let connection = movie.connection(with: .video) else { return }
+        if connection.isVideoRotationAngleSupported(90) { connection.videoRotationAngle = 90 }
+        if connection.isVideoMirroringSupported { connection.automaticallyAdjustsVideoMirroring = false; connection.isVideoMirrored = front }
+    }
+    func flipCamera() {
+        guard active, ready, !busy, !recording, countdown == nil, !starting, raw == nil,
+              let old = videoInput, let camera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: front ? .back : .front) else { return }
         do {
-            if let folder { try? FileManager.default.removeItem(at: folder) }
-            let dir = try makeTempFolder(); folder = dir; raw = nil; result = nil
-            player.rewindForRecording(); savedLevels = (Float(player.effectiveMusic / 100), Float(player.effectiveVocals / 100)); playbackOffset = 0; busy = true
-            status = "Запуск записи…"
-            movie.startRecording(to: dir.appendingPathComponent("recording.mov"), recordingDelegate: self)
+            let next = try AVCaptureDeviceInput(device: camera)
+            capture.beginConfiguration(); capture.removeInput(old)
+            if capture.canAddInput(next) { capture.addInput(next); videoInput = next; front.toggle(); configureConnection(); status = "Камера готова" }
+            else if capture.canAddInput(old) { capture.addInput(old); configureConnection(); status = "Не удалось сменить камеру" }
+            else { ready = false; status = "Камера недоступна" }
+            capture.commitConfiguration()
         } catch { status = error.localizedDescription }
     }
-    func stop() { if movie.isRecording { busy = true; player?.pause(); movie.stopRecording(); status = "Сохранение…" } }
+    func seek(_ value: Double) {
+        guard ready, !busy, !recording, countdown == nil, !starting, raw == nil, let player else { return }
+        player.positionForRecording(value); sourceStart = player.position
+    }
+    func start() {
+        guard active, ready, !busy, !recording, !starting, countdown == nil, raw == nil, let player, player.bundle != nil else { return }
+        guard UIApplication.shared.applicationState == .active else { return }
+        countdown = NativeRecordingTimeline.countdownSeconds
+        status = "Приготовьтесь"
+        countdownTask = Task { [weak self] in
+            guard let self else { return }
+            for n in stride(from: NativeRecordingTimeline.countdownSeconds, through: 1, by: -1) {
+                guard self.active, !Task.isCancelled, UIApplication.shared.applicationState == .active else { self.cancelCountdown(); return }
+                self.countdown = n
+                do { try await Task.sleep(nanoseconds: 1_000_000_000) } catch { return }
+            }
+            self.countdown = nil; self.countdownTask = nil
+            guard self.active, UIApplication.shared.applicationState == .active else { self.status = "Запись отменена"; return }
+            self.startTake()
+        }
+    }
+    private func cancelCountdown() {
+        countdownTask?.cancel(); countdownTask = nil; countdown = nil; status = "Камера готова"
+    }
+    private func startTake() {
+        guard ready, !busy, !recording, !starting, let player else { return }
+        do {
+            if let folder { try? FileManager.default.removeItem(at: folder) }
+            let dir = try makeTempFolder(); folder = dir; raw = nil; result = nil; musicFile = nil; voiceFile = nil
+            player.positionForRecording(sourceStart); sourceStart = player.position
+            savedLevels = (Float(player.effectiveMusic / 100), Float(player.effectiveVocals / 100))
+            audioSettings = TakeSettings(music: musicLevel, voice: micLevel, compensation: compensation, overlay: overlay)
+            playbackOffset = 0; busy = true; starting = true; cancelStart = false; stopping = false
+            movie.maxRecordedDuration = CMTime(seconds: min(900, max(1, player.duration - sourceStart + 2)), preferredTimescale: 600)
+            status = "Запуск записи…"
+            movie.startRecording(to: dir.appendingPathComponent("recording.mov"), recordingDelegate: self)
+        } catch { status = error.localizedDescription; starting = false; busy = false }
+    }
+    func stop() {
+        if countdown != nil { cancelCountdown(); return }
+        if starting { cancelStart = true }
+        if movie.isRecording && !stopping { stopping = true; busy = true; player?.pause(); movie.stopRecording(); status = "Сохранение…" }
+    }
+    func suspendPreview() async {
+        stop()
+        guard ready, !recording, !starting, !busy else { return }
+        ready = false; busy = true
+        await stopSession()
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        busy = false; status = "Камера остановлена. Откройте запись заново."
+    }
     nonisolated func fileOutput(_ output: AVCaptureFileOutput, didStartRecordingTo fileURL: URL, from connections: [AVCaptureConnection]) {
         Task { @MainActor in
-            guard self.active else { self.movie.stopRecording(); return }
-            self.rawStartedAt = max(0, self.movie.recordedDuration.seconds.isFinite ? self.movie.recordedDuration.seconds : 0)
-            self.playbackOffset = self.rawStartedAt + 0.06
-            self.recording = true; self.busy = false; self.status = "Идёт запись"; self.player?.play()
+            guard self.active, !self.cancelStart, UIApplication.shared.applicationState == .active else { self.cancelStart = true; self.stop(); return }
+            let elapsed = self.movie.recordedDuration.seconds
+            self.playbackOffset = max(0, elapsed.isFinite ? elapsed : 0) + NativeRecordingTimeline.scheduledLeadSeconds
+            self.starting = false; self.recording = true; self.busy = false; self.takeStarted = Date(); self.status = "Идёт запись"; self.player?.play()
             if self.player?.playing != true { self.stop() }
         }
     }
     nonisolated func fileOutput(_ output: AVCaptureFileOutput, didFinishRecordingTo outputFileURL: URL, from connections: [AVCaptureConnection], error: Error?) {
         Task { @MainActor in
-            self.player?.pause(); self.recording = false; self.busy = true
+            guard self.active, self.folder?.standardizedFileURL.path == outputFileURL.deletingLastPathComponent().standardizedFileURL.path else { return }
+            self.player?.pause(); self.recording = false; self.starting = false; self.stopping = false; self.takeStarted = nil; self.busy = true
+            await self.stopSession(); self.ready = false
+            // Stop the capture route before presenting a playback preview.
+            let audio = AVAudioSession.sharedInstance()
+            try? audio.setActive(false, options: .notifyOthersOnDeactivation)
+            try? audio.setCategory(.playback, mode: .default)
+            defer { self.busy = false }
             let ns = error as NSError?
-            guard error == nil || ns?.userInfo[AVErrorRecordingSuccessfullyFinishedKey] as? Bool == true else { self.status = error?.localizedDescription ?? "Ошибка записи"; self.busy = false; return }
+            guard !self.cancelStart else { self.status = "Запись отменена"; return }
+            guard error == nil || ns?.userInfo[AVErrorRecordingSuccessfullyFinishedKey] as? Bool == true else { self.status = error?.localizedDescription ?? "Ошибка записи"; return }
             self.raw = outputFileURL; self.status = "Создание MP4…"
-            do { self.result = try await self.export(outputFileURL); self.status = "Видео готово. Проверьте синхронизацию." }
+            do { self.result = try await self.export(outputFileURL); if self.musicFile != nil && self.voiceFile != nil { self.status = "Видео и дорожки готовы. Проверьте синхронизацию." } else { self.status = "Видео готово; не все отдельные дорожки удалось экспортировать." } }
             catch { self.status = "Исходник сохранён. Экспорт: \(error.localizedDescription)" }
-            self.busy = false
         }
     }
     private func export(_ input: URL) async throws -> URL {
-        guard let player, let media = player.bundle, let folder else { throw AppError.invalidResponse }
+        guard let player, let media = player.bundle, let folder, let settings = audioSettings else { throw AppError.invalidResponse }
         let source = AVURLAsset(url: input), composition = AVMutableComposition()
         let duration = try await source.load(.duration)
         guard duration.seconds.isFinite, duration.seconds > 0, let video = try await source.loadTracks(withMediaType: .video).first,
               let destVideo = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else { throw AppError.invalidResponse }
         let videoRange = try await video.load(.timeRange)
+        guard videoRange.duration.seconds.isFinite, videoRange.duration.seconds > 0 else { throw AppError.invalidResponse }
         try destVideo.insertTimeRange(videoRange, of: video, at: .zero)
         let transform = try await video.load(.preferredTransform)
         destVideo.preferredTransform = transform
         var params: [AVAudioMixInputParameters] = []
-        let denom = max(1, micLevel + musicLevel * Double(savedLevels.0 + savedLevels.1))
-        if let mic = try await source.loadTracks(withMediaType: .audio).first, let dest = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
-            let range = try await mic.load(.timeRange)
-            let start = CMTimeMaximum(.zero, range.start - videoRange.start)
-            let length = CMTimeMinimum(range.duration, videoRange.duration - start)
-            if length.seconds > 0 { try dest.insertTimeRange(CMTimeRange(start: range.start, duration: length), of: mic, at: start); let p = AVMutableAudioMixInputParameters(track: dest); p.setVolume(Float(micLevel / denom), at: .zero); params.append(p) }
+        var musicBus: [AudioSegment] = [], voiceBus: [AudioSegment] = []
+        let denom = max(1, settings.voice + settings.music * Double(savedLevels.0 + savedLevels.1))
+        func insert(_ segment: AudioSegment) throws {
+            guard let dest = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else { throw AppError.invalidResponse }
+            try dest.insertTimeRange(segment.range, of: segment.track, at: segment.at)
+            let p = AVMutableAudioMixInputParameters(track: dest); p.setVolume(segment.gain, at: .zero); params.append(p)
         }
-        let shift = playbackOffset + compensation / 1000
+        guard let mic = try await source.loadTracks(withMediaType: .audio).first else { throw AppError.invalidResponse }
+        let micRange = try await mic.load(.timeRange)
+        let micStart = CMTimeMaximum(micRange.start, videoRange.start)
+        let micEnd = CMTimeMinimum(micRange.end, videoRange.end)
+        guard (micEnd - micStart).seconds > 0 else { throw AppError.invalidResponse }
+        let micSegment = AudioSegment(track: mic, range: CMTimeRange(start: micStart, duration: micEnd - micStart), at: micStart - videoRange.start, gain: Float(settings.voice / denom))
+        try insert(micSegment); voiceBus.append(micSegment)
+        let shift = playbackOffset + settings.compensation / 1000
+        // The raw camera includes the microphone. These are separate reconstruction
+        // buses, not isolated microphone DSP or acoustic latency measurements.
         for (url, level) in [(Optional(media.music), savedLevels.0), (media.vocals, savedLevels.1)] {
-            guard let url, level > 0 else { continue }
+            guard let url else { continue }
             let asset = AVURLAsset(url: url)
-            guard let stem = try await asset.loadTracks(withMediaType: .audio).first, let dest = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else { continue }
+            guard let stem = try await asset.loadTracks(withMediaType: .audio).first else { throw AppError.invalidResponse }
             let range = try await stem.load(.timeRange)
-            let sourceOffset = max(0, -shift), destOffset = max(0, shift)
-            let length = min(range.duration.seconds - sourceOffset, videoRange.duration.seconds - destOffset)
-            guard length > 0 else { continue }
-            let rangeStart = range.start + CMTime(seconds: sourceOffset, preferredTimescale: 60000)
-            try dest.insertTimeRange(CMTimeRange(start: rangeStart, duration: CMTime(seconds: length, preferredTimescale: 60000)), of: stem, at: CMTime(seconds: destOffset, preferredTimescale: 60000))
-            let p = AVMutableAudioMixInputParameters(track: dest); p.setVolume(level * Float(musicLevel / denom), at: .zero); params.append(p)
+            guard let part = NativeRecordingTimeline.segment(sourceDuration: range.duration.seconds, videoDuration: videoRange.duration.seconds, start: sourceStart, delay: shift) else { continue }
+            let segment = AudioSegment(track: stem, range: CMTimeRange(start: range.start + CMTime(seconds: part.sourceOffset, preferredTimescale: 60000), duration: CMTime(seconds: part.duration, preferredTimescale: 60000)), at: CMTime(seconds: part.destinationOffset, preferredTimescale: 60000), gain: level * Float(settings.music / denom))
+            try insert(segment); musicBus.append(segment)
         }
         let mix = AVMutableAudioMix(); mix.inputParameters = params
         guard let exporter = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetHighestQuality) else { throw AppError.invalidResponse }
         let output = folder.appendingPathComponent("AnyMinus.mp4")
         exporter.outputURL = output; exporter.outputFileType = .mp4; exporter.audioMix = mix
         exporter.timeRange = CMTimeRange(start: .zero, duration: videoRange.duration)
-        if overlay {
+        do {
             let size = try await video.load(.naturalSize)
             let bounds = CGRect(origin: .zero, size: size).applying(transform).standardized
-            let renderSize = CGSize(width: abs(bounds.width), height: abs(bounds.height))
-            guard renderSize.width > 0, renderSize.height > 0 else { throw AppError.invalidResponse }
+            guard let pixels = NativeRecordingTimeline.portraitSize(width: Double(bounds.width), height: Double(bounds.height)) else { throw AppError.invalidResponse }
+            let renderSize = CGSize(width: CGFloat(pixels.width), height: CGFloat(pixels.height))
+            let scale = max(renderSize.width / bounds.width, renderSize.height / bounds.height)
             let adjusted = transform.concatenating(CGAffineTransform(translationX: -bounds.minX, y: -bounds.minY))
+                .concatenating(CGAffineTransform(scaleX: scale, y: scale))
+                .concatenating(CGAffineTransform(translationX: (renderSize.width - bounds.width * scale) / 2, y: (renderSize.height - bounds.height * scale) / 2))
             destVideo.preferredTransform = .identity
             let layerInstruction = AVMutableVideoCompositionLayerInstruction(assetTrack: destVideo); layerInstruction.setTransform(adjusted, at: .zero)
             let instruction = AVMutableVideoCompositionInstruction(); instruction.timeRange = CMTimeRange(start: .zero, duration: videoRange.duration); instruction.layerInstructions = [layerInstruction]
             let videoComposition = AVMutableVideoComposition(); videoComposition.renderSize = renderSize; videoComposition.frameDuration = CMTime(value: 1, timescale: 30); videoComposition.instructions = [instruction]
             let parent = CALayer(); parent.frame = CGRect(origin: .zero, size: renderSize)
             let videoLayer = CALayer(); videoLayer.frame = parent.bounds; parent.addSublayer(videoLayer)
-            func textLayer(_ value: String, frame: CGRect, fontSize: CGFloat) -> CATextLayer {
-                let layer = CATextLayer(); layer.frame = frame; layer.string = value; layer.fontSize = fontSize; layer.foregroundColor = UIColor.white.cgColor; layer.backgroundColor = UIColor.black.withAlphaComponent(0.55).cgColor; layer.alignmentMode = .center; layer.isWrapped = true; layer.contentsScale = 1; return layer
+            func textLayer(_ value: String, frame: CGRect, fontSize: CGFloat, color: UIColor = .white, align: CATextLayerAlignmentMode = .center, wrapped: Bool = false) -> CATextLayer {
+                let layer = CATextLayer(); layer.frame = frame; layer.string = value; layer.fontSize = fontSize
+                layer.foregroundColor = color.cgColor; layer.alignmentMode = align; layer.isWrapped = wrapped
+                layer.truncationMode = .end; layer.contentsScale = 1; layer.font = "HelveticaNeue-Medium" as CFString
+                return layer
             }
-            let w = renderSize.width, h = renderSize.height
-            let brand = textLayer("AnyMinus · \(player.track?.title ?? "Караоке")", frame: CGRect(x: 0, y: h * 0.90, width: w, height: h * 0.10), fontSize: w * 0.038); parent.addSublayer(brand)
-            let valid = media.lyrics.filter { Double($0.startMs) / 1000 + shift < videoRange.duration.seconds }
+            let w = renderSize.width, h = renderSize.height, margin = w * 0.045
+            let headerShade = CAGradientLayer(); headerShade.frame = CGRect(x: 0, y: h * 0.73, width: w, height: h * 0.27)
+            headerShade.colors = [UIColor.clear.cgColor, UIColor.black.withAlphaComponent(0.82).cgColor]; headerShade.locations = [0, 0.72]; parent.addSublayer(headerShade)
+            if let icon = UIImage(named: "BrandMark")?.cgImage {
+                let logo = CALayer(); logo.frame = CGRect(x: margin, y: h - margin - w * 0.07, width: w * 0.07, height: w * 0.07); logo.contents = icon; logo.cornerRadius = w * 0.013; logo.masksToBounds = true; parent.addSublayer(logo)
+            }
+            let titleSize = w * 0.0624, artistSize = w * 0.0444
+            let titleTop = h * 0.085
+            parent.addSublayer(textLayer(player.track?.title ?? "Караоке", frame: CGRect(x: margin, y: h - titleTop - titleSize * 1.3, width: w - margin * 2, height: titleSize * 1.3), fontSize: titleSize, align: .left))
+            parent.addSublayer(textLayer(player.track?.artist ?? "", frame: CGRect(x: margin, y: h - titleTop - titleSize * 1.3 - artistSize * 1.45, width: w - margin * 2, height: artistSize * 1.3), fontSize: artistSize, color: UIColor(red: 0.87, green: 0.85, blue: 0.91, alpha: 1), align: .left))
+            let lowerShade = CAGradientLayer(); lowerShade.frame = CGRect(x: 0, y: 0, width: w, height: h * (settings.overlay && !media.lyrics.isEmpty ? 0.39 : 0.08))
+            lowerShade.colors = [UIColor.black.withAlphaComponent(0.8).cgColor, UIColor.clear.cgColor]; parent.addSublayer(lowerShade)
+            parent.addSublayer(textLayer("AnyMinus", frame: CGRect(x: margin, y: margin, width: w - margin * 2, height: w * 0.045), fontSize: w * 0.028, color: UIColor.white.withAlphaComponent(0.78), align: .right))
+            let valid = settings.overlay ? media.lyrics : []
+            let clipDuration = videoRange.duration.seconds
+            let activeFrame = CGRect(x: margin, y: h * 0.23, width: w - margin * 2, height: w * 0.17)
+            let nextFrame = CGRect(x: margin, y: h * 0.14, width: w - margin * 2, height: w * 0.13)
+            let accent = UIColor(red: 0.886, green: 0.792, blue: 1, alpha: 1)
+            func visible(_ layer: CALayer, from: Double, to: Double) {
+                guard from.isFinite, to.isFinite, to > from else { return }
+                layer.opacity = 0
+                let fade = CABasicAnimation(keyPath: "opacity"); fade.fromValue = 1; fade.toValue = 1
+                fade.beginTime = AVCoreAnimationBeginTimeAtZero + from; fade.duration = to - from; fade.isRemovedOnCompletion = false
+                layer.add(fade, forKey: "visible"); parent.addSublayer(layer)
+            }
+            func showRows(_ index: Int, from: Double, to: Double, intro: Bool = false) {
+                guard valid.indices.contains(index), to > from else { return }
+                visible(textLayer(valid[index].text, frame: activeFrame, fontSize: w * 0.066, color: intro ? .white : accent, wrapped: true), from: from, to: to)
+                if valid.indices.contains(index + 1) {
+                    visible(textLayer(valid[index+1].text, frame: nextFrame, fontSize: w * 0.0504, color: UIColor.white.withAlphaComponent(0.68), wrapped: true), from: from, to: to)
+                }
+            }
+            if let first = valid.first {
+                let firstTime = NativeRecordingTimeline.lyricTime(startMs: first.startMs, start: sourceStart, delay: shift)
+                let until = min(clipDuration, firstTime)
+                let introStart = max(0, Double(first.startMs) / 1000 >= 5 ? firstTime - 5 : 0)
+                showRows(0, from: introStart, to: until, intro: true)
+                if first.startMs >= 5000 {
+                    for n in 1...5 {
+                        let from = max(0, firstTime - Double(n)), to = min(clipDuration, firstTime - Double(n - 1))
+                        visible(textLayer(String(n), frame: CGRect(x: margin, y: h * 0.34, width: w - margin * 2, height: w * 0.09), fontSize: w * 0.066, color: accent), from: from, to: to)
+                    }
+                }
+            }
             for i in valid.indices {
-                let begin = max(0, Double(valid[i].startMs) / 1000 + shift)
-                let end = i + 1 < valid.count ? min(videoRange.duration.seconds, Double(valid[i+1].startMs) / 1000 + shift) : videoRange.duration.seconds
-                guard end > begin else { continue }
-                let l = textLayer(valid[i].text, frame: CGRect(x: w * 0.035, y: h * 0.09, width: w * 0.93, height: h * 0.16), fontSize: w * 0.052)
-                l.opacity = 0; let fade = CABasicAnimation(keyPath: "opacity"); fade.fromValue = 1; fade.toValue = 1; fade.beginTime = AVCoreAnimationBeginTimeAtZero + begin; fade.duration = end - begin; fade.isRemovedOnCompletion = false; l.add(fade, forKey: "visible"); parent.addSublayer(l)
+                let begin = max(0, NativeRecordingTimeline.lyricTime(startMs: valid[i].startMs, start: sourceStart, delay: shift))
+                let end = i + 1 < valid.count ? min(clipDuration, NativeRecordingTimeline.lyricTime(startMs: valid[i+1].startMs, start: sourceStart, delay: shift)) : clipDuration
+                showRows(i, from: begin, to: end)
             }
             videoComposition.animationTool = AVVideoCompositionCoreAnimationTool(postProcessingAsVideoLayer: videoLayer, in: parent); exporter.videoComposition = videoComposition
         }
         await exporter.export()
-        guard exporter.status == .completed else { throw exporter.error ?? AppError.invalidResponse }; return output
+        guard exporter.status == .completed else { throw exporter.error ?? AppError.invalidResponse }
+        let verified = AVURLAsset(url: output)
+        let exportedDuration = try await verified.load(.duration)
+        guard exportedDuration.seconds.isFinite, exportedDuration.seconds > 0,
+              let picture = try await verified.loadTracks(withMediaType: .video).first,
+              !(try await verified.loadTracks(withMediaType: .audio)).isEmpty else { throw AppError.invalidResponse }
+        let pictureSize = try await picture.load(.naturalSize)
+        let pictureTransform = try await picture.load(.preferredTransform)
+        let pictureBounds = CGRect(origin: .zero, size: pictureSize).applying(pictureTransform).standardized
+        guard pictureBounds.width > 0, pictureBounds.height > 0, abs(pictureBounds.width / pictureBounds.height - 9.0 / 16.0) < 0.01 else { throw AppError.invalidResponse }
+        status = "Экспорт аудиодорожек…"
+        musicFile = try? await exportBus(musicBus, duration: videoRange.duration, to: folder.appendingPathComponent("AnyMinus-music.m4a"))
+        voiceFile = try? await exportBus(voiceBus, duration: videoRange.duration, to: folder.appendingPathComponent("AnyMinus-voice.m4a"))
+        return output
+    }
+    private func exportBus(_ segments: [AudioSegment], duration: CMTime, to output: URL) async throws -> URL {
+        guard !segments.isEmpty else { throw AppError.invalidResponse }
+        let composition = AVMutableComposition()
+        var params: [AVAudioMixInputParameters] = []
+        for segment in segments {
+            guard let dest = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else { throw AppError.invalidResponse }
+            try dest.insertTimeRange(segment.range, of: segment.track, at: segment.at)
+            let end = segment.at + segment.range.duration
+            if end < duration { dest.insertEmptyTimeRange(CMTimeRange(start: end, duration: duration - end)) }
+            let p = AVMutableAudioMixInputParameters(track: dest); p.setVolume(segment.gain, at: .zero); params.append(p)
+        }
+        let mix = AVMutableAudioMix(); mix.inputParameters = params
+        guard let exporter = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetAppleM4A), exporter.supportedFileTypes.contains(.m4a) else { throw AppError.invalidResponse }
+        exporter.outputURL = output; exporter.outputFileType = .m4a; exporter.audioMix = mix
+        exporter.timeRange = CMTimeRange(start: .zero, duration: duration)
+        await exporter.export()
+        guard exporter.status == .completed else { try? FileManager.default.removeItem(at: output); throw exporter.error ?? AppError.invalidResponse }
+        let asset = AVURLAsset(url: output)
+        let actualDuration = try await asset.load(.duration)
+        guard actualDuration.seconds.isFinite, actualDuration.seconds > 0, !(try await asset.loadTracks(withMediaType: .audio)).isEmpty else {
+            try? FileManager.default.removeItem(at: output); throw AppError.invalidResponse
+        }
+        return output
     }
     private func stopSession() async { let s = capture; await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in queue.async { if s.isRunning { s.stopRunning() }; c.resume() } } }
     func shutdown() async {
-        active = false; if movie.isRecording { movie.stopRecording() }; await stopSession(); player?.endRecording()
+        active = false; countdownTask?.cancel(); countdownTask = nil; if movie.isRecording { movie.stopRecording() }; await stopSession(); if ownsPlayer { player?.endRecording(); ownsPlayer = false }
         if let interruption { NotificationCenter.default.removeObserver(interruption) }
         if let folder { try? FileManager.default.removeItem(at: folder) }
     }
+}
+
+// Keep the temporary take alive while a native export/share controller is open.
+// A file picker copies the original files without loading a large video in RAM.
+private struct RecordingFileAction: Identifiable {
+    let id = UUID(); let urls: [URL]
+}
+private struct RecordingDocumentPicker: UIViewControllerRepresentable {
+    let urls: [URL]; let completed: (Bool) -> Void
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        let completed: (Bool) -> Void
+        init(_ completed: @escaping (Bool) -> Void) { self.completed = completed }
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { completed(!urls.isEmpty) }
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { completed(false) }
+    }
+    func makeCoordinator() -> Coordinator { Coordinator(completed) }
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(forExporting: urls, asCopy: true); picker.delegate = context.coordinator; return picker
+    }
+    func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
+}
+private struct RecordingMoviePreview: View {
+    @State private var movie: AVPlayer
+    init(url: URL) { _movie = State(initialValue: AVPlayer(url: url)) }
+    var body: some View { VideoPlayer(player: movie).onDisappear { movie.pause() } }
 }
 
 struct RecordingView: View {
@@ -178,51 +388,185 @@ struct RecordingView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @State private var closing = false
-    @State private var headphones = false
     @State private var confirmed = false
-    @State private var preview: URL?
+    @State private var settings = false
+    @State private var confirmDiscard = false
+    @State private var fileAction: RecordingFileAction?
+    @State private var fileMessage: String?
     init(player: Player) { self.player = player; _recorder = StateObject(wrappedValue: Recorder(player: player)) }
+    private var locked: Bool { closing || recorder.recording || recorder.starting || (confirmed && recorder.busy) }
+    private var editing: Bool { recorder.ready && !locked && recorder.countdown == nil && recorder.raw == nil }
     var body: some View {
+        Group {
+            if !confirmed { survey }
+            else if recorder.raw != nil && !recorder.busy { resultScreen }
+            else { captureScreen }
+        }.amScreen().interactiveDismissDisabled(true)
+            .onChange(of: scenePhase) { _, phase in
+                if phase != .active { recorder.stop() }
+                if phase == .background { Task { await recorder.suspendPreview() } }
+            }
+            .onChange(of: player.playing) { _, playing in if !playing && recorder.recording { recorder.stop() } }
+            .sheet(isPresented: $settings) { soundSettings }
+            .sheet(item: $fileAction) { action in
+                RecordingDocumentPicker(urls: action.urls) { copied in
+                    if copied { fileMessage = "Файлы скопированы" }; fileAction = nil
+                }.interactiveDismissDisabled(true)
+            }
+            .confirmationDialog("Закрыть запись?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                Button("Закрыть и удалить временные файлы", role: .destructive, action: close)
+                Button("Продолжить", role: .cancel) {}
+            } message: { Text("Сохраните видео и дорожки перед закрытием. Уже скопированные файлы не удаляются.") }
+    }
+    private var survey: some View {
+        VStack {
+            HStack { Spacer(); AMIconButton(symbol: "xmark", title: "Закрыть", action: close) }
+            Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Вы в наушниках?").font(.title2.bold())
+                Text("Наушники уменьшают попадание фонограммы в микрофон. При записи на iPhone музыка может звучать иначе, чем обычно. Проверьте результат перед сохранением.").foregroundStyle(AMPalette.muted)
+                HStack(spacing: 10) {
+                    Button { begin(headphones: true) } label: { Text("Да").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary))
+                    Button { begin(headphones: false) } label: { Text("Нет").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary))
+                }
+            }.amCard(radius: 24, padding: 20)
+        }.padding(16)
+    }
+    private var captureScreen: some View {
+        GeometryReader { geo in
+            ZStack {
+                Color.black.ignoresSafeArea()
+                if recorder.ready {
+                    let width = min(geo.size.width, geo.size.height * 9 / 16)
+                    CameraPreview(session: recorder.capture, front: recorder.front)
+                        .frame(width: width, height: width * 16 / 9).clipped()
+
+                }
+                VStack(spacing: 8) {
+                    HStack {
+                        AMIconButton(symbol: "xmark", title: "Закрыть", action: requestClose).disabled(locked || recorder.countdown != nil)
+                        Spacer()
+                        if let takeStarted = recorder.takeStarted {
+                            TimelineView(.periodic(from: takeStarted, by: 1)) { context in
+                                let seconds = Int(max(0, context.date.timeIntervalSince(takeStarted)))
+                                Label(String(format: "%02d:%02d", seconds / 60, seconds % 60), systemImage: "circle.fill").monospacedDigit().foregroundStyle(.white).padding(8).background(AMPalette.record, in: Capsule())
+                            }
+                        }
+                        Spacer()
+                        AMIconButton(symbol: "gearshape", title: "Настройки звука") { settings = true }.disabled(!editing)
+                        AMIconButton(symbol: "camera.rotate", title: "Сменить камеру") { recorder.flipCamera() }.disabled(!editing)
+                    }.padding(8).background(Color.black.opacity(0.68), in: Capsule())
+                    Spacer(minLength: 0)
+                    if let countdown = recorder.countdown {
+                        Text("\(countdown)").font(.system(size: 76, weight: .bold)).monospacedDigit().foregroundStyle(.white).shadow(radius: 8)
+                            .accessibilityLabel("До начала записи: \(countdown)")
+                    } else if recorder.busy && !recorder.recording {
+                        ProgressView(recorder.status).padding(16).background(AMPalette.card, in: RoundedRectangle(cornerRadius: 16))
+                    } else if !recorder.ready {
+                        Text(recorder.status).multilineTextAlignment(.center).padding(16).background(AMPalette.card, in: RoundedRectangle(cornerRadius: 16))
+                    }
+                    Spacer(minLength: 0)
+                    if recorder.ready && recorder.overlay && !player.lyrics.isEmpty && recorder.countdown == nil {
+                        recordingLyrics.frame(maxHeight: max(54, geo.size.height * 0.25)).clipped()
+                    }
+                    if recorder.ready || recorder.recording || recorder.starting {
+                        VStack(spacing: 6) {
+                            if editing {
+                                HStack { Text(time(player.position)); Spacer(); Text(time(player.duration)) }.font(.caption.monospacedDigit())
+                                Slider(value: Binding(get: { player.position }, set: { recorder.seek($0) }), in: 0...max(0.01, player.duration - 0.05)).accessibilityLabel("Начало записи")
+                            }
+                            Button {
+                                if recorder.recording || recorder.starting || recorder.countdown != nil { recorder.stop() } else { recorder.start() }
+                            } label: {
+                                Image(systemName: recorder.recording || recorder.starting || recorder.countdown != nil ? "stop.fill" : "record.circle")
+                                    .font(.system(size: 32, weight: .semibold)).foregroundStyle(.white).frame(width: 68, height: 68)
+                                    .background(AMPalette.record, in: Circle()).overlay { Circle().strokeBorder(.white, lineWidth: 3) }
+                            }.buttonStyle(.plain).disabled(recorder.busy && !recorder.starting).accessibilityLabel(recorder.recording ? "Остановить запись" : recorder.countdown != nil || recorder.starting ? "Отменить запуск" : "Записать видео")
+                            Text(recorder.recording ? "Идёт запись" : recorder.status).font(.caption).multilineTextAlignment(.center)
+                        }.padding(10).background(Color.black.opacity(0.76), in: RoundedRectangle(cornerRadius: 18))
+                    }
+                }.padding(12)
+            }.environment(\.colorScheme, .dark).foregroundStyle(.white)
+        }
+    }
+    private var recordingLyrics: some View {
+        let current = player.activeLine
+        let first = current ?? 0
+        let end = min(player.lyrics.count, first + 3)
+        return VStack(spacing: 3) {
+            if current == nil, let line = player.lyrics.first,
+               let count = NativePlayerParity.introCountdown(position: player.position, firstStartMs: line.startMs, rate: player.speed) {
+                Text("\(count)").font(.title2.bold()).monospacedDigit().foregroundStyle(AMPalette.accent)
+            }
+            ForEach(first..<end, id: \.self) { i in
+                Text(player.lyrics[i].text).font(i == current ? .title2.bold() : .subheadline.weight(.medium))
+                    .foregroundStyle(i == current ? AMPalette.accent : .white.opacity(i == first + 2 ? 0.68 : 0.88))
+                    .multilineTextAlignment(.center).lineLimit(2)
+            }
+        }.frame(maxWidth: .infinity).padding(8).background(Color.black.opacity(0.68), in: RoundedRectangle(cornerRadius: 12)).clipped()
+    }
+    private var resultScreen: some View {
+        VStack(spacing: 10) {
+            HStack {
+                AMIconButton(symbol: "xmark", title: "Закрыть", action: requestClose)
+                Text(recorder.result != nil ? "Видео готово!" : "Исходник записи").font(.title2.bold()).frame(maxWidth: .infinity)
+                Color.clear.frame(width: 44, height: 44).accessibilityHidden(true)
+            }
+            if let url = recorder.result ?? recorder.raw { RecordingMoviePreview(url: url).clipShape(RoundedRectangle(cornerRadius: 16)).frame(maxWidth: .infinity, maxHeight: .infinity).id(url) }
+            ScrollView {
+                VStack(spacing: 10) {
+                    if let result = recorder.result {
+                        HStack(spacing: 8) {
+                            Button { save([result]) } label: { Label("Сохранить видео", systemImage: "arrow.down.to.line").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary))
+                            ShareLink(item: result) { Label("Поделиться", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle())
+                        }
+                        if let music = recorder.musicFile { fileRow("Музыка в записи", url: music) }
+                        if let voice = recorder.voiceFile { fileRow("Голос в записи", url: voice) }
+                        if let music = recorder.musicFile, let voice = recorder.voiceFile {
+                            Button { save([result, music, voice]) } label: { Label("Сохранить видео и дорожки", systemImage: "folder").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary))
+                        }
+                    }
+                    if let raw = recorder.raw { fileRow("Исходник камеры", url: raw) }
+                    Text(recorder.status).font(.caption).foregroundStyle(AMPalette.muted).multilineTextAlignment(.center)
+                    if let fileMessage { Text(fileMessage).font(.caption).foregroundStyle(AMPalette.muted) }
+                    HStack(spacing: 6) { Image("BrandMark").resizable().frame(width: 24, height: 24).clipShape(RoundedRectangle(cornerRadius: 6)); Text("AnyMinus Karaoke").font(.caption.weight(.medium)) }.foregroundStyle(AMPalette.muted)
+                }.padding(.vertical, 4)
+            }.frame(maxHeight: 230)
+        }.padding(12)
+    }
+    private func fileRow(_ name: String, url: URL) -> some View {
+        HStack(spacing: 6) {
+            Text(name).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
+            AMIconButton(symbol: "arrow.down.to.line", title: "Сохранить: \(name)") { save([url]) }
+            ShareLink(item: url) { Image(systemName: "square.and.arrow.up").frame(minWidth: 44, minHeight: 44) }.buttonStyle(.plain).accessibilityLabel("Поделиться: \(name)")
+        }.amCard(radius: 12, padding: 6)
+    }
+    private var soundSettings: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 16) {
-                    if confirmed {
-                        CameraPreview(session: recorder.capture).aspectRatio(3/4, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 20))
-                            .overlay(alignment: .bottom) { LyricsPanel(player: player).padding(10).background(AMPalette.card.opacity(0.92), in: RoundedRectangle(cornerRadius: 16)).padding(8) }
-                            .overlay(alignment: .topTrailing) { if recorder.recording { Label("REC", systemImage: "circle.fill").foregroundStyle(.white).padding(8).background(AMPalette.record, in: Capsule()).padding() } }
-                        Text(recorder.status).font(.footnote)
-                        Button { if recorder.recording { recorder.stop() } else { recorder.start() } } label: { Label(recorder.recording ? "Остановить" : "Записать", systemImage: recorder.recording ? "stop.fill" : "record.circle").frame(maxWidth: .infinity) }
-                            .buttonStyle(AMActionStyle(kind: .record)).disabled(!recorder.ready || recorder.busy)
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("Настройки экспорта").font(.headline)
-                            VStack(alignment: .leading) {
-                                Text("Музыка: \(Int(recorder.musicLevel * 100))%")
-                                Slider(value: $recorder.musicLevel, in: 0...1, step: 0.01).accessibilityLabel("Громкость музыки в видео")
-                                Text("Голос: \(Int(recorder.micLevel * 100))%")
-                                Slider(value: $recorder.micLevel, in: 0...1, step: 0.01).accessibilityLabel("Громкость голоса в видео")
-                                Text("Смещение музыки: \(Int(recorder.compensation)) мс")
-                                Slider(value: $recorder.compensation, in: -500...500, step: 5).accessibilityLabel("Компенсация задержки музыки")
-                                Toggle("Текст и логотип на видео", isOn: $recorder.overlay)
-                            }.disabled(recorder.busy || recorder.recording)
-                        }.amCard()
-                        if let raw = recorder.raw { ShareLink(item: raw) { Label("Сохранить / поделиться исходником", systemImage: "square.and.arrow.up") } }
-                        if let result = recorder.result {
-                            Button("Просмотреть MP4") { preview = result }
-                            ShareLink(item: result) { Label("Сохранить / поделиться MP4", systemImage: "square.and.arrow.up") }
-                        }
-                    } else {
-                        Image(systemName: "headphones").font(.system(size: 56)).padding()
-                        Text("Вы в наушниках?").font(.title2.bold())
-                        Text("Наушники уменьшают попадание фонограммы в микрофон. При записи через динамик возможен повторный захват музыки.").foregroundStyle(.secondary)
-                        Button { headphones = true; begin() } label: { Text("Да").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle())
-                        Button { begin() } label: { Text("Нет").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary))
-                    }
-                }.padding(16).frame(maxWidth: 540).frame(maxWidth: .infinity)
-            }.amScreen().navigationTitle("Видеокараоке").navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { closing = true; Task { await recorder.shutdown(); dismiss() } }.disabled(recorder.recording || (confirmed && recorder.busy) || closing) } }
-        }.interactiveDismissDisabled(true)
-            .onChange(of: scenePhase) { _, phase in if phase != .active { recorder.stop() } }
-            .sheet(isPresented: Binding(get: { preview != nil }, set: { if !$0 { preview = nil } })) { if let preview { VideoPlayer(player: AVPlayer(url: preview)) } }
+                VStack(alignment: .leading, spacing: 14) {
+                    Toggle("Текст на видео", isOn: $recorder.overlay).disabled(player.lyrics.isEmpty).amCard()
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Громкость в записи").font(.headline)
+                        Text("Музыка: \(Int(recorder.musicLevel * 100))%")
+                        Slider(value: $recorder.musicLevel, in: 0...1, step: 0.01).accessibilityLabel("Громкость музыки в записи")
+                        Text("Голос: \(Int(recorder.micLevel * 100))%")
+                        Slider(value: $recorder.micLevel, in: 0...1, step: 0.01).accessibilityLabel("Громкость голоса в записи")
+                    }.amCard()
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Синхронизация").font(.headline)
+                        Text("Поправка музыки: \(Int(recorder.compensation)) мс")
+                        Slider(value: $recorder.compensation, in: -500...500, step: 5).accessibilityLabel("Ручная компенсация задержки музыки")
+                        Text("Ручная поправка применяется при экспорте. Автоматическое измерение задержки в этой реализации не используется.").font(.caption).foregroundStyle(AMPalette.muted)
+                    }.amCard()
+                }.padding(16).disabled(!editing)
+            }.amScreen().navigationTitle("Настройки звука").navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Готово") { settings = false } } }
+        }
     }
-    private func begin() { confirmed = true; Task { await recorder.prepare() } }
+    private func save(_ urls: [URL]) { guard fileAction == nil else { return }; fileAction = .init(urls: urls) }
+    private func time(_ value: Double) -> String { let seconds = Int(max(0, value.isFinite ? value : 0)); return String(format: "%d:%02d", seconds / 60, seconds % 60) }
+    private func begin(headphones: Bool) { confirmed = true; Task { await recorder.prepare(headphones: headphones) } }
+    private func requestClose() { if recorder.raw != nil { confirmDiscard = true } else { close() } }
+    private func close() { guard !locked, fileAction == nil else { return }; closing = true; Task { await recorder.shutdown(); dismiss() } }
 }

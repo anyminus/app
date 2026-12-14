@@ -2,6 +2,34 @@ import XCTest
 @testable import AnyMinus
 
 final class ContractTests: XCTestCase {
+    func testNativeRecordingTimelinePreservesSourcePosition() throws {
+        let at = try XCTUnwrap(NativeRecordingTimeline.segment(sourceDuration: 100, videoDuration: 20, start: 30, delay: 0.1))
+        XCTAssertEqual(at.sourceOffset, 30, accuracy: 1e-8)
+        XCTAssertEqual(at.destinationOffset, 0.1, accuracy: 1e-8); XCTAssertEqual(at.duration, 19.9, accuracy: 1e-8)
+        let intro = try XCTUnwrap(NativeRecordingTimeline.segment(sourceDuration: 10, videoDuration: 4, start: 0, delay: 0.2))
+        XCTAssertEqual(intro.destinationOffset, 0.2, accuracy: 1e-8); XCTAssertEqual(intro.duration, 3.8, accuracy: 1e-8)
+        let negative = try XCTUnwrap(NativeRecordingTimeline.segment(sourceDuration: 10, videoDuration: 20, start: 4, delay: -1))
+        XCTAssertEqual(negative, .init(sourceOffset: 5, destinationOffset: 0, duration: 5))
+        XCTAssertNil(NativeRecordingTimeline.segment(sourceDuration: 10, videoDuration: 5, start: 11, delay: 0))
+        XCTAssertNil(NativeRecordingTimeline.segment(sourceDuration: 10, videoDuration: .infinity, start: 0, delay: 0))
+        XCTAssertEqual(NativeRecordingTimeline.lyricTime(startMs: 32000, start: 30, delay: 0.1), 2.1, accuracy: 1e-8)
+    }
+    func testNativeRecordingPortraitAndPresetBounds() throws {
+        let size = try XCTUnwrap(NativeRecordingTimeline.portraitSize(width: 720, height: 1280))
+        XCTAssertEqual(size.width, 720); XCTAssertEqual(size.height, 1280)
+        let large = try XCTUnwrap(NativeRecordingTimeline.portraitSize(width: 1080, height: 1920))
+        XCTAssertEqual(large.width, 720); XCTAssertEqual(large.height, 1280)
+        let landscape = try XCTUnwrap(NativeRecordingTimeline.portraitSize(width: 1280, height: 720))
+        XCTAssertEqual(landscape.width * 16, landscape.height * 9)
+        XCTAssertLessThanOrEqual(landscape.height, 720)
+        XCTAssertNil(NativeRecordingTimeline.portraitSize(width: .nan, height: 1))
+        XCTAssertEqual(NativeRecordingTimeline.startingPosition(30, duration: 100), 30)
+        XCTAssertEqual(NativeRecordingTimeline.startingPosition(100, duration: 100), 0)
+        XCTAssertEqual(NativeRecordingTimeline.startingPosition(-1, duration: 100), 0)
+        XCTAssertEqual(NativeRecordingTimeline.musicLevel(headphones: true), 0.8)
+        XCTAssertEqual(NativeRecordingTimeline.musicLevel(headphones: false), 1)
+    }
+
     func testNativePerformanceHistoryMigratesWithoutLosingFavorites() throws {
         let data = Data(#"{"favorites":[{"providerTrackId":"42","title":"Song","artist":"A"}],"playlists":[]}"#.utf8)
         var library = try JSONDecoder().decode(LibraryData.self, from: data)

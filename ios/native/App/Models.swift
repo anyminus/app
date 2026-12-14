@@ -810,3 +810,41 @@ enum AMCoachStep: String, CaseIterable, Identifiable {
         }
     }
 }
+
+// Native take timeline. Offsets are estimates/manual corrections, not measured
+// hardware latency. A recording starts at the frozen source-media position.
+enum NativeRecordingTimeline {
+    static let countdownSeconds = 5
+    static let scheduledLeadSeconds = 0.06 // matches Player's explicit AVAudioTime lead
+    static func musicLevel(headphones: Bool) -> Double { headphones ? 0.8 : 1 }
+    static func startingPosition(_ position: Double, duration: Double) -> Double {
+        guard position.isFinite, duration.isFinite, duration > 0 else { return 0 }
+        return position >= duration - 0.025 ? 0 : min(duration, max(0, position))
+    }
+    struct Segment: Equatable {
+        let sourceOffset: Double
+        let destinationOffset: Double
+        let duration: Double
+    }
+    // Preserve the selected song position and pad the start for positive delay.
+    // Negative manual corrections trim the source rather than shifting the camera.
+    static func segment(sourceDuration: Double, videoDuration: Double, start: Double, delay: Double) -> Segment? {
+        guard [sourceDuration, videoDuration, start, delay].allSatisfy(\.isFinite), sourceDuration > 0, videoDuration > 0, start >= 0 else { return nil }
+        let sourceOffset = start + max(0, -delay)
+        let destinationOffset = max(0, delay)
+        let length = min(sourceDuration - sourceOffset, videoDuration - destinationOffset)
+        guard length > 0 else { return nil }
+        return Segment(sourceOffset: sourceOffset, destinationOffset: destinationOffset, duration: length)
+    }
+    // Overlay clock uses the same song origin as the mixed music bus.
+    static func lyricTime(startMs: Int, start: Double, delay: Double) -> Double {
+        Double(startMs) / 1000 - start + delay
+    }
+    // Even exact 9:16 canvas, never upscale the short side or exceed 1280px.
+    static func portraitSize(width: Double, height: Double) -> (width: Int, height: Int)? {
+        guard width.isFinite, height.isFinite, width > 0, height > 0 else { return nil }
+        let units = Int(floor(min(width / 9, height / 16, 80) / 2)) * 2
+        guard units >= 2 else { return nil }
+        return (9 * units, 16 * units)
+    }
+}
