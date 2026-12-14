@@ -1,3 +1,7 @@
+## Cloudflare scoped player coaching promotion — 2026-12-14
+
+Source 5c249058570b6b862e6e720646bcbf7cc78af571; full main CI 49198684190, all four E2E shards successful, production smoke job 151354112806. Target 49809fb7e17fa6455021adc006a13abc5b94ac4d. Preserve independent Cloudflare mixer/recording/player layout. Transplant exact coach, localization, ready radio and private review test blobs (identical pre-change source); apply only verified transport line, coaching CSS rules and appended regression/negative assertions to divergent renderer, stylesheet, player and video tests. Shared geometry helper, button primitives and fixture match; radio eligibility and coach call unchanged. No unrelated main changes or release. Risk medium; existing Cloudflare live smoke required; physical acceptance pending.
+
 ## Mixer horizontal space — owner feedback 2026-12-14
 
 Remove the horizontal padding of the player mixer and the gap between each mute target and the gain control, retaining the existing 44px mute target and full-size labels. Keep both channel labels and their percentages on one line; retain full-width mixer below 410px of actual dock width, two equal 90px steppers until the dock reaches 490px, then 106px. This reclaims space for the label in the previously failing Greek 480px viewport without shrinking type or clipping. Enlarged text scale retains the existing full-width arrangement and overflow policy. Tablet/Liquid inherit the shared CSS. No audio or capture controller changes.

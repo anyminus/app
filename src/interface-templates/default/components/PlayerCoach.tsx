@@ -35,6 +35,12 @@ const STEPS=[
     "message": "Центральная кнопка запускает песню или ставит её на паузу, а ползунок перематывает к любому моменту."
   },
   {
+    "id": "next",
+    "selector": ".karaoke-next-action",
+    "title": "Следующее караоке",
+    "message": "Нажмите кнопку справа от воспроизведения, чтобы перейти к следующему готовому караоке."
+  },
+  {
     "id": "focus",
     "selector": ".transport-left .icon-button",
     "title": "Показать микшер",
@@ -48,7 +54,7 @@ const STEPS=[
   },
   {
     "id": "pitch",
-    "selector": ".karaoke-pitch:not(.karaoke-speed)",
+    "selector": ".karaoke-mix-tools .karaoke-pitch",
     "title": "Тональность и скорость",
     "message": "Подберите тональность под свой голос или измените скорость песни. Эти параметры регулируются независимо."
   },
@@ -61,7 +67,8 @@ const STEPS=[
 ] as const;
 type Step=typeof STEPS[number];
 type Props={hasCover:boolean;timed:boolean;pitchAvailable:boolean;mixerExpanded:boolean;onMixer:(open:boolean)=>void};
-type Position=BubblePlacement&{helpTop:number;helpRight:number};
+type GroupRect={left:number;top:number;width:number;height:number};
+type Position=BubblePlacement&{helpTop:number;helpRight:number;group?:GroupRect};
 export function PlayerCoach({hasCover,timed,pitchAvailable,mixerExpanded,onMixer}:Props){
  const host=useRef<HTMLDivElement>(null),panel=useRef<HTMLElement>(null),help=useRef<HTMLButtonElement>(null);
  const [tour,setTour]=useState<readonly Step[]>([]),[index,setIndex]=useState(0),[position,setPosition]=useState<Position|null>(null);
@@ -69,27 +76,31 @@ export function PlayerCoach({hasCover,timed,pitchAvailable,mixerExpanded,onMixer
  useLayoutEffect(()=>{onMixer(mixer);return()=>onMixer(false)},[mixer,onMixer]);
  function start(){
   const root=host.current?.closest('.karaoke-screen');
-  const items=STEPS.filter(s=>s.id==='cover'?hasCover:s.id==='lyrics'?timed:s.id==='pitch'?pitchAvailable:s.id==='video'||s.id==='quality'?!!root?.querySelector(s.selector+':not(:disabled)'):true);
+  const items=STEPS.filter(s=>s.id==='cover'?hasCover:s.id==='lyrics'?timed:s.id==='pitch'?pitchAvailable:s.id==='video'||s.id==='quality'||s.id==='next'?!!root?.querySelector(s.selector+':not(:disabled)'):true);
   setIndex(0);setTour(items);
  }
  function close(){setTour([]);setIndex(0);requestAnimationFrame(()=>help.current?.focus({preventScroll:true}))}
  useLayoutEffect(()=>{
   const root=host.current?.closest<HTMLElement>('.karaoke-screen'),lyrics=root?.querySelector<HTMLElement>('.karaoke-lyrics');if(!root||!lyrics)return;
-  let target:HTMLElement|null=null;
-  function bind(){const next=step?(step.id==='lyrics'?root!.querySelector<HTMLElement>('.lyric.current')??root!.querySelector<HTMLElement>(step.selector):root!.querySelector<HTMLElement>(step.selector)):null;if(next===target)return;target?.removeAttribute('data-player-coach-target');target=next;target?.setAttribute('data-player-coach-target','true')}
+  let targets:HTMLElement[]=[];
+  function bind(){const next=step?step.id==='pitch'?Array.from(root!.querySelectorAll<HTMLElement>(step.selector)):[step.id==='lyrics'?root!.querySelector<HTMLElement>('.lyric.current')??root!.querySelector<HTMLElement>(step.selector):root!.querySelector<HTMLElement>(step.selector)].filter((el):el is HTMLElement=>!!el):[];if(next.length===targets.length&&next.every((el,i)=>el===targets[i]))return;targets.forEach(el=>el.removeAttribute('data-player-coach-target'));targets=next;targets.forEach(el=>el.setAttribute('data-player-coach-target',step?.id==='pitch'?'group':'true'))}
   function measure(){
    bind();const r=root!.getBoundingClientRect(),l=lyrics!.getBoundingClientRect(),bounds=bubbleBounds(root!);
    const content=panel.current?.querySelector<HTMLElement>('.help-bubble-body');
-   const p=placeHelpBubble(target?helpAnchorRect(target):l,bounds,(content?.scrollHeight??150)+2);
-   const next:Position={...p,left:p.left-r.left,top:p.top-r.top,helpTop:l.top-r.top+3,helpRight:r.right-l.right+3};
-   setPosition(prev=>prev&&prev.side===next.side&&prev.showArrow===next.showArrow&&Math.abs(prev.left-next.left)<.5&&Math.abs(prev.top-next.top)<.5&&Math.abs(prev.width-next.width)<.5&&Math.abs(prev.maxHeight-next.maxHeight)<.5&&Math.abs(prev.arrow-next.arrow)<.5&&Math.abs(prev.helpTop-next.helpTop)<.5&&Math.abs(prev.helpRight-next.helpRight)<.5?prev:next);
+   const rects=targets.map(helpAnchorRect);
+   const anchor=rects.length>1?new DOMRect(Math.min(...rects.map(v=>v.left)),Math.min(...rects.map(v=>v.top)),Math.max(...rects.map(v=>v.right))-Math.min(...rects.map(v=>v.left)),Math.max(...rects.map(v=>v.bottom))-Math.min(...rects.map(v=>v.top))):rects[0]??l;
+   const group=step?.id==='pitch'&&rects.length===2?{left:anchor.left-r.left,top:anchor.top-r.top,width:anchor.width,height:anchor.height}:undefined;
+   const p=placeHelpBubble(anchor,bounds,(content?.scrollHeight??150)+2);
+   const next:Position={...p,left:p.left-r.left,top:p.top-r.top,helpTop:l.top-r.top+3,helpRight:r.right-l.right+3,group};
+   setPosition(prev=>prev&&JSON.stringify(prev.group)===JSON.stringify(next.group)&&prev.side===next.side&&prev.showArrow===next.showArrow&&Math.abs(prev.left-next.left)<.5&&Math.abs(prev.top-next.top)<.5&&Math.abs(prev.width-next.width)<.5&&Math.abs(prev.maxHeight-next.maxHeight)<.5&&Math.abs(prev.arrow-next.arrow)<.5&&Math.abs(prev.helpTop-next.helpTop)<.5&&Math.abs(prev.helpRight-next.helpRight)<.5?prev:next);
   }
   measure();const observer=new ResizeObserver(measure);observer.observe(root);observer.observe(lyrics);if(panel.current)observer.observe(panel.current);
   const frame=requestAnimationFrame(measure);const tracking=step?window.setInterval(measure,120):undefined;window.addEventListener('resize',measure);window.addEventListener('scroll',measure,true);window.visualViewport?.addEventListener('resize',measure);
-  return()=>{cancelAnimationFrame(frame);window.clearInterval(tracking);observer.disconnect();window.removeEventListener('resize',measure);window.removeEventListener('scroll',measure,true);window.visualViewport?.removeEventListener('resize',measure);target?.removeAttribute('data-player-coach-target')};
+  return()=>{cancelAnimationFrame(frame);window.clearInterval(tracking);observer.disconnect();window.removeEventListener('resize',measure);window.removeEventListener('scroll',measure,true);window.visualViewport?.removeEventListener('resize',measure);targets.forEach(el=>el.removeAttribute('data-player-coach-target'))};
  },[step?.id,mixerExpanded,!!step]);
  useLayoutEffect(()=>{if(!step)return;function key(e:KeyboardEvent){if(e.key==='Escape'){e.preventDefault();close()}}window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[step?.id]);
- return <div ref={host} className="player-coach-layer">
+ return <div ref={host} className={"player-coach-layer"+(step?" player-coach-active":"")}>
+  {step?.id==='pitch'&&position?.group&&<div aria-hidden="true" className="player-coach-group-outline" style={position.group}/> }
   {!step&&position&&<button ref={help} type="button" className="player-coach-help" aria-label={trUi('Подсказки плеера')} title={trUi('Подсказки плеера')} style={{top:position.helpTop,right:position.helpRight}} onClick={start}><CircleHelp size={21}/></button>}
   {step&&position&&<aside ref={panel} className="player-coach-panel help-bubble" data-am-edge-block data-side={position.side} data-arrow={String(position.showArrow)} aria-label={trUi('Подсказки плеера')} data-step={step.id} style={{left:position.left,top:position.top,width:position.width,maxHeight:position.maxHeight,'--bubble-arrow':position.arrow+'px'} as CSSProperties}>
    <div className="help-bubble-tail" aria-hidden="true"/><div className="help-bubble-body">

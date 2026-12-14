@@ -1,3 +1,8 @@
+## Player coaching and Next placement — owner feedback 2026-12-14
+
+Keep Play/Pause centered; place the existing opt-in continuous karaoke Next action immediately to its right, before favorite and share, with a specific localized accessible name. Add a dedicated tutorial step when this action is available. The active tutorial layer is above the player header and lyrics, below modal sheets; idle help retains its original priority. Use a solid theme surface for the bubble. Pitch and speed share one measured outline and one combined bubble anchor without changing the controls or mixer layout. Default, Tablet and Liquid inherit the shared renderer. No audio, recording or autoplay-policy change. Regression coverage: player-layout and ready-radio; physical device acceptance pending.
+
+
 ## Mixer horizontal space — owner feedback 2026-12-14
 
 Remove the horizontal padding of the player mixer and the gap between each mute target and the gain control, retaining the existing 44px mute target and full-size labels. Keep both channel labels and their percentages on one line; retain full-width mixer below 410px of actual dock width, two equal 90px steppers until the dock reaches 490px, then 106px. This reclaims space for the label in the previously failing Greek 480px viewport without shrinking type or clipping. Enlarged text scale retains the existing full-width arrangement and overflow policy. Tablet/Liquid inherit the shared CSS. No audio or capture controller changes.
