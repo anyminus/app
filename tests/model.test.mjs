@@ -902,3 +902,115 @@ test('API transport failure preserves status, route and single mutation attempt'
  let calls=0;const api=createDemoApi('https://api.example.test',async()=>{calls++;throw new TypeError('network')});
  await assert.rejects(api.enqueue({providerTrackId:'123',title:'Test',artist:'Artist',durationMs:8000},'synthetic-token'),e=>e.status===0&&e.path==='/demo/karaoke');assert.equal(calls,1);
 });
+
+import {externalLyricsBetaState} from '../src/lyrics.mjs';
+test('external lyric discovery is independent from karaoke admission',()=>{
+ for(const [meta,state] of [
+ [
+  null,
+  "unavailable"
+ ],
+ [
+  {},
+  "unavailable"
+ ],
+ [
+  {
+   "externalLyricsPreflight": "found"
+  },
+  "unavailable"
+ ],
+ [
+  {
+   "externalLyricsPreflight": "found",
+   "externalLyricsEligible": false
+  },
+  "unavailable"
+ ],
+ [
+  {
+   "externalLyricsPreflight": "found",
+   "externalLyricsEligible": true
+  },
+  "found"
+ ],
+ [
+  {
+   "externalLyricsPreflight": "found",
+   "externalLyricsDiscovery": "found",
+   "externalLyricsEligible": true
+  },
+  "found"
+ ],
+ [
+  {
+   "externalLyricsPreflight": "found",
+   "externalLyricsDiscovery": "stored",
+   "externalLyricsEligible": true
+  },
+  "unavailable"
+ ],
+ [
+  {
+   "externalLyricsPreflight": "disabled",
+   "externalLyricsDiscovery": "found",
+   "externalLyricsEligible": false
+  },
+  "found_blocked"
+ ],
+ [
+  {
+   "externalLyricsPreflight": "disabled",
+   "externalLyricsDiscovery": "stored",
+   "externalLyricsEligible": false
+  },
+  "stored"
+ ],
+ [
+  {
+   "externalLyricsPreflight": "disabled",
+   "externalLyricsDiscovery": "found",
+   "externalLyricsEligible": true
+  },
+  "unavailable"
+ ],
+ [
+  {
+   "externalLyricsPreflight": "disabled",
+   "externalLyricsDiscovery": "unavailable",
+   "externalLyricsEligible": false
+  },
+  "unavailable"
+ ],
+ [
+  {
+   "externalLyricsPreflight": "disabled"
+  },
+  "disabled"
+ ],
+ [
+  {
+   "externalLyricsPreflight": "not_found",
+   "externalLyricsDiscovery": "not_found",
+   "externalLyricsEligible": false
+  },
+  "not_found"
+ ],
+ [
+  {
+   "externalLyricsPreflight": "not_found",
+   "externalLyricsDiscovery": "found",
+   "externalLyricsEligible": false
+  },
+  "unavailable"
+ ],
+ [
+  {
+   "externalLyricsPreflight": "unavailable",
+   "externalLyricsDiscovery": "found",
+   "externalLyricsEligible": false
+  },
+  "unavailable"
+ ]
+])assert.equal(externalLyricsBetaState(meta),state,JSON.stringify(meta));
+});

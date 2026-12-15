@@ -26,7 +26,7 @@ import {useKaraokeOutputRoute} from './useKaraokeOutputRoute';
 import {createPlaybackOccurrence} from './playbackAnalytics.mjs';
 import {createOutputWatchdog} from './adaptiveAudio.mjs';
 import {enqueuePlaybackEvent} from './analytics';
-import {normalizeStoredLyrics,retryLyricsStatus,lyricScrollEase,introCountdown,interludeCountdown} from './lyrics.mjs';
+import {normalizeStoredLyrics,retryLyricsStatus,lyricScrollEase,introCountdown,interludeCountdown,externalLyricsBetaState} from './lyrics.mjs';
 import {effectiveVolume} from './mixer.mjs';
 import type {PlaybackSettings} from './sharedPlayback.mjs';
 import {readSongPlayback,saveSongPlayback} from './songPlayback.mjs';
@@ -165,8 +165,7 @@ function useLiveCatalogController({radio,privateReview,creationEnabled=true,crea
    const format=meta.providerLyricsFormat==='LRC'||meta.providerLyricsFormat==='TEXT'||meta.providerLyricsFormat==='NONE'?meta.providerLyricsFormat:providerLyricsHint(meta);
    if(format){setPreviewFormat(format);if(format!=='NONE'||selected.providerLyricsFormat==='NONE')onProviderLyricsResolved?.(format)}
    if(format==='NONE'){
-    const state=meta.externalLyricsPreflight;
-    setExternalPreflight(state==='found'&&meta.externalLyricsEligible===true?'found':state==='not_found'||state==='disabled'?state:'unavailable');
+    setExternalPreflight(externalLyricsBetaState(meta));
    }else if(!format){setPreviewFormat(undefined);setExternalPreflight('unavailable')}
   }catch{if(!disposed)setExternalPreflight('unavailable')}finally{clearTimeout(deadline);if(!disposed)setPreviewChecking(false)}})();
   return()=>{disposed=true;c.abort();clearTimeout(deadline)};
