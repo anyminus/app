@@ -135,7 +135,7 @@ GET /demo/catalog?providerTrackId=<decimal ID> returns the exact public ready ca
 On iOS 15.5 Telegram WebKit, missing `AbortSignal.timeout()` throws before song status/creation reaches the API; `AbortSignal.any()` is also unavailable. Install feature-detected fallbacks at app bootstrap using existing `AbortController`. Preserve native implementations where present, existing request timeouts and user cancellation, and detach combined-signal listeners after cancellation. No API, auth policy, queue, audio or version change. Unit coverage checks timeout, first cancellation and native preservation; E2E removes both static methods before startup and exercises detail and list creation using mocked requests. Physical iOS 15.5 device verification remains pending.
 
 ### Scoped short launch link (2026-12-06)
-The exact Telegram-signed `start_param=1` is also eligible for the existing `/v1/share/launch` report. The server validates the signature and owns its single exceptional mapping. This is not a new ordinary link format, registration mechanism or navigation route. No user identifier is embedded in the client. Backend deployment and acceptance precede the client rollout.
+The exact Telegram-signed `start_param=1` and permanent campaign alias candidates (see [Telegram sharing](telegram-sharing.md#permanent-campaign-link-launches--2026-12-16)) are eligible for the existing `/v1/share/launch` report. The server validates the signature and owns the registered mappings; lexical eligibility is not attribution evidence. This does not change ordinary link generation or navigation. No user identifier is embedded in the client. Backend deployment and acceptance precede the client rollout.
 
 
 ## Mini App lifecycle recovery — owner-approved production fix 2026-12-07
