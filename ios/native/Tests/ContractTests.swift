@@ -1040,3 +1040,36 @@ extension ContractTests {
         XCTAssertNil(policy.next(.init(scope: nil, preference: account.uuidString, account: account.uuidString, appearance: changed, active: true)))
     }
 }
+
+extension ContractTests {
+    func testNativeDisplayNameValidationAndRevisionedMutation() throws {
+        XCTAssertEqual(CloudDisplayName.read([:]), "")
+        XCTAssertEqual(CloudDisplayName.normalize("  Анна 🎤  "), "Анна 🎤")
+        XCTAssertNil(CloudDisplayName.normalize("a\nb"))
+        XCTAssertNil(CloudDisplayName.normalize(String(repeating: "🎤", count: 51)))
+        XCTAssertNil(CloudDisplayName.read([CloudDisplayName.key: "false"]))
+        func snapshot(_ name: String?, revision: Int = 1, capability: Int? = 1, conflict: Bool = false) throws -> CloudLibrarySnapshot {
+            var object: [String: Any] = ["exists": true, "accountId": "12345678-1234-4234-8234-123456789abc", "revision": revision, "values": name.map { [CloudDisplayName.key: $0] } ?? [:], "created": false, "conflict": conflict]
+            if let capability { object["nativeProfileNameWriteVersion"] = capability }
+            return try JSONDecoder().decode(CloudLibrarySnapshot.self, from: JSONSerialization.data(withJSONObject: object))
+        }
+        let base = try snapshot(#""Старое""#)
+        XCTAssertTrue(base.supportsNameWrites)
+        var draft = CloudLibraryDraft(base); draft.displayName = "Новое"
+        let mutation = try CloudLibraryMutation(base: base, draft: draft)
+        XCTAssertEqual(mutation.values, [CloudDisplayName.key: #""Новое""#])
+        XCTAssertTrue(try mutation.accepted(snapshot(#""Новое""#, revision: 2), base: base))
+        XCTAssertFalse(try mutation.accepted(snapshot(#""Старое""#, revision: 2, conflict: true), base: base))
+        XCTAssertThrowsError(try mutation.accepted(snapshot(#""Старое""#, revision: 2), base: base))
+        XCTAssertThrowsError(try mutation.accepted(snapshot(#""Новое""#, revision: 2, capability: nil), base: base))
+        draft.displayName = ""
+        XCTAssertEqual(try CloudLibraryMutation(base: base, draft: draft).values, [CloudDisplayName.key: #""""#])
+        let old = try snapshot(nil, capability: nil)
+        var oldDraft = CloudLibraryDraft(old); oldDraft.displayName = "Name"
+        XCTAssertThrowsError(try CloudLibraryMutation(base: old, draft: oldDraft))
+        let malformed = try snapshot("false")
+        XCTAssertNil(malformed.displayName)
+        var bad = CloudLibraryDraft(malformed); bad.displayName = "Name"
+        XCTAssertThrowsError(try CloudLibraryMutation(base: malformed, draft: bad))
+    }
+}

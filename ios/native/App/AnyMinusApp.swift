@@ -1324,6 +1324,13 @@ struct ProfileScreen: View {
     @Environment(\.openURL) private var openURL
     private var account: NativeAccess? { session.bearer != nil ? session.access : nil }
     private var currentIdentity: NativeAccountIdentity? { account != nil && identityScope == session.version ? identity : nil }
+    private var profileName: String {
+        if let account {
+            if let name = cloud.snapshot(session)?.displayName, !name.isEmpty { return name }
+            return account.name
+        }
+        return "Гость"
+    }
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -1341,7 +1348,7 @@ struct ProfileScreen: View {
                             Image(systemName: "person.crop.circle.fill").font(.system(size: 58, weight: .light)).foregroundStyle(AMPalette.muted).accessibilityHidden(true)
                         }
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(account?.name ?? "Гость").font(.title2.bold())
+                            Text(profileName).font(.title2.bold())
                             if let username = currentIdentity?.username { Text("@\(username)").font(.subheadline).foregroundStyle(AMPalette.muted) }
                             Text(account != nil ? "Telegram · вход подтверждён" : "Гостевой режим · на этом устройстве").font(.caption).foregroundStyle(AMPalette.muted)
                         }
@@ -1357,6 +1364,11 @@ struct ProfileScreen: View {
                     if account != nil {
                         if let currentIdentity {
                             Button { editingIdentity = .init(baseline: currentIdentity, scope: session.version) } label: { Label("Редактировать профиль", systemImage: "pencil").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary))
+                        }
+                        if let base = cloud.snapshot(session), base.supportsNameWrites, base.displayName != nil {
+                            NavigationLink { AMDisplayNameEditor(api: api, base: base, scope: session.version) } label: {
+                                Label("Изменить имя", systemImage: "person.text.rectangle").frame(maxWidth: .infinity)
+                            }.buttonStyle(AMActionStyle(kind: .secondary)).disabled(cloud.busy)
                         }
                         if identityScope == session.version, let identityError {
                             HStack {
@@ -1414,6 +1426,7 @@ struct ProfileScreen: View {
             .task(id: "\(session.version)-\(phase)-\(tabActive)-\(identityRefresh)") { await reloadIdentity() }
     }
     @MainActor private func reloadIdentity() async {
+        guard !Task.isCancelled else { return }
         identity = nil; identityError = nil; identityScope = nil
         guard phase == .active, tabActive, let bearer = session.bearer else { return }
         let scope = session.version, refresh = identityRefresh
@@ -1667,6 +1680,62 @@ struct AMNativeTools: View {
                 Button("Удалить архив", role: .destructive) { orders.clearRecovery() }
             } message: { Text("Серверные заказы и текущая очередь не отменяются. Локальное восстановление выключится до следующего входа.") }
             .sheet(isPresented: $importing) { ImportScreen { importing = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { openLocal() } }.environmentObject(player) }
+    }
+}
+
+struct AMDisplayNameEditor: View {
+    let api: API
+    let base: CloudLibrarySnapshot
+    let scope: UUID
+    @EnvironmentObject private var session: NativeSession
+    @EnvironmentObject private var cloud: NativeCloudLibrary
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
+    @State private var name: String
+    @State private var saving = false
+    @State private var attempted = false
+    @State private var message: String?
+    init(api: API, base: CloudLibrarySnapshot, scope: UUID) {
+        self.api = api; self.base = base; self.scope = scope
+        _name = State(initialValue: base.displayName ?? "")
+    }
+    private var current: Bool {
+        session.version == scope && session.bearer != nil && cloud.snapshot(session) == base
+    }
+    private var clean: String? { CloudDisplayName.normalize(name) }
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                TextField("Имя", text: $name).textInputAutocapitalization(.words).amCard()
+                    .disabled(saving || attempted || !current)
+                Text("Имя будет видно в профиле. Оставьте поле пустым, чтобы использовать подтверждённое имя Telegram. До 100 символов UTF-16.").font(.footnote).foregroundStyle(AMPalette.muted)
+                if clean == nil { Text("Проверьте длину и символы имени.").font(.caption).foregroundStyle(AMPalette.muted) }
+                if !current && !saving && message == nil { Text("Профиль обновился. Откройте редактирование заново.").font(.footnote).foregroundStyle(AMPalette.muted) }
+                if let message { Text(message).font(.footnote).foregroundStyle(AMPalette.muted) }
+                Button {
+                    guard current, !saving, !attempted, phase == .active, let value = clean, value != base.displayName else { return }
+                    saving = true; attempted = true
+                    Task { @MainActor in
+                        defer { saving = false }
+                        guard session.version == scope, session.bearer != nil else { return }
+                        var draft = CloudLibraryDraft(base); draft.displayName = value
+                        do {
+                            let accepted = try await cloud.save(draft, base: base, api: api, session: session)
+                            guard session.version == scope, session.bearer != nil else { return }
+                            if accepted && cloud.snapshot(session)?.displayName == value {
+                                message = "Имя сохранено."; if phase == .active { dismiss() }
+                            } else { message = "Профиль изменился. Откройте редактирование заново." }
+                        } catch {
+                            if session.version == scope { message = "Сохранение не подтверждено. Обновите профиль перед повтором." }
+                        }
+                    }
+                } label: {
+                    if saving { ProgressView("Сохранение…").frame(maxWidth: .infinity) }
+                    else { Text("Сохранить").frame(maxWidth: .infinity) }
+                }.buttonStyle(AMActionStyle()).disabled(!current || saving || attempted || cloud.busy || clean == nil || clean == base.displayName || phase != .active)
+            }.padding(16).frame(maxWidth: 540).frame(maxWidth: .infinity)
+        }.amScreen().navigationTitle("Имя профиля").navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
+            .onChange(of: session.version) { _, value in if value != scope { dismiss() } }
     }
 }
 

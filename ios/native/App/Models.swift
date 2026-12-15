@@ -575,6 +575,24 @@ struct CloudAppearance: Equatable {
         } catch { return nil }
     }
 }
+// Same JSON-string profile key as the web; empty means the verified provider
+// name is displayed. Invalid stored values are not silently overwritten.
+enum CloudDisplayName {
+    static let key = "anyminus:name"
+    static func normalize(_ value: String) -> String? {
+        let clean = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard clean.utf16.count <= 100, !clean.unicodeScalars.contains(where: {
+            CharacterSet.newlines.contains($0) || $0.value < 32 || (127...159).contains($0.value)
+        }) else { return nil }
+        return clean
+    }
+    static func read(_ values: [String: String]) -> String? {
+        guard let raw = values[key] else { return "" }
+        guard raw.utf8.count <= 2048, let value = try? JSONDecoder().decode(String.self, from: Data(raw.utf8)), value.utf16.count <= 100 else { return nil }
+        return normalize(value)
+    }
+}
+
 struct CloudLibrarySnapshot: Decodable, Equatable {
     let exists: Bool
     let accountId: String
@@ -585,10 +603,13 @@ struct CloudLibrarySnapshot: Decodable, Equatable {
     let history: [CloudPerformance]?
     let appearance: CloudAppearance?
     let nativeProfileWriteVersion: Int?
+    let nativeProfileNameWriteVersion: Int?
+    let displayName: String?
     var supportsExtendedWrites: Bool { exists && nativeProfileWriteVersion == 1 }
+    var supportsNameWrites: Bool { exists && nativeProfileNameWriteVersion == 1 }
     let created: Bool
     let conflict: Bool
-    private enum CodingKeys: String, CodingKey { case exists, accountId, revision, values, created, conflict, nativeProfileWriteVersion }
+    private enum CodingKeys: String, CodingKey { case exists, accountId, revision, values, created, conflict, nativeProfileWriteVersion, nativeProfileNameWriteVersion }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         exists = try c.decode(Bool.self, forKey: .exists)
@@ -605,6 +626,8 @@ struct CloudLibrarySnapshot: Decodable, Equatable {
             return try JSONDecoder().decode(type, from: Data(raw.utf8))
         }
         nativeProfileWriteVersion = try? c.decode(Int.self, forKey: .nativeProfileWriteVersion)
+        nativeProfileNameWriteVersion = try? c.decode(Int.self, forKey: .nativeProfileNameWriteVersion)
+        displayName = CloudDisplayName.read(values)
         history = CloudPerformance.read(values["anyminus:real-history"])
         appearance = CloudAppearance.read(values)
         favorites = try decode("anyminus:real-favorites", as: [String].self, fallback: [])
@@ -673,9 +696,10 @@ struct CloudLibraryDraft: Equatable {
     var favoritePlaylists: [String]
     var history: [CloudPerformance]? = nil
     var appearance: CloudAppearance? = nil
+    var displayName: String? = nil
     init(_ snapshot: CloudLibrarySnapshot) {
         favorites = snapshot.favorites; playlists = snapshot.playlists; favoritePlaylists = snapshot.favoritePlaylists
-        history = snapshot.history; appearance = snapshot.appearance
+        history = snapshot.history; appearance = snapshot.appearance; displayName = snapshot.displayName
     }
     mutating func appendPerformances(_ events: [CloudPerformance]) throws {
         guard let old = history, !events.isEmpty, events.count <= 50, old.count + events.count <= 20_000 else { throw AppError.tooLarge }
@@ -749,7 +773,12 @@ struct CloudLibraryMutation: Encodable, Equatable {
                 if appearance.autoScroll != old.autoScroll { guard let value = appearance.autoScroll else { throw AppError.invalidResponse }; patch[CloudAppearance.scrollKey] = try wire(value) }
                 if appearance.brightBackground != old.brightBackground { guard let value = appearance.brightBackground else { throw AppError.invalidResponse }; patch[CloudAppearance.backgroundKey] = try wire(value) }
             }
-        } else if draft.history?.isEmpty == false || draft.appearance?.hasValues == true { throw AppError.invalidResponse }
+            if draft.displayName != base.displayName {
+                guard base.supportsNameWrites, base.displayName != nil, let value = draft.displayName,
+                      CloudDisplayName.normalize(value) == value else { throw AppError.invalidResponse }
+                patch[CloudDisplayName.key] = try wire(value)
+            }
+        } else if draft.history?.isEmpty == false || draft.appearance?.hasValues == true || draft.displayName?.isEmpty == false { throw AppError.invalidResponse }
         values = patch
         guard try JSONEncoder().encode(self).count <= 1_048_576 else { throw AppError.tooLarge }
     }
@@ -764,6 +793,10 @@ struct CloudLibraryMutation: Encodable, Equatable {
         if let text = values[Self.favoritePlaylistsKey], try decoder.decode([String].self, from: Data(text.utf8)) != response.favoritePlaylists { throw AppError.invalidResponse }
         if let text = values[Self.historyKey] {
             guard response.supportsExtendedWrites, let expected = CloudPerformance.read(text), expected == response.history else { throw AppError.invalidResponse }
+        }
+        if let text = values[CloudDisplayName.key] {
+            guard response.supportsNameWrites, let actual = response.displayName,
+                  try decoder.decode(String.self, from: Data(text.utf8)) == actual else { throw AppError.invalidResponse }
         }
         let appearanceKeys = [CloudAppearance.themeKey, CloudAppearance.fontKey, CloudAppearance.scrollKey, CloudAppearance.backgroundKey]
         if appearanceKeys.contains(where: { values[$0] != nil }) {
