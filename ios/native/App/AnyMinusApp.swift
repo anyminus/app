@@ -344,10 +344,19 @@ private enum NativeDeviceKeychain {
     @Published var failure: String?
     @Published private(set) var historyMessage: String?
     private var pendingHistory: [CloudPerformance] = []
+    private var pendingAppearance: NativeAppearanceDelta?
+    private var pendingAppearanceAccount: String?
+    @Published private(set) var appearanceSyncPending = false
+    @Published private(set) var appearanceSyncInFlight = false
+    @Published private(set) var appearanceMessage: String?
     var busy: Bool { state.operation != nil }
     func bind(_ session: NativeSession) {
         let next = session.bearer == nil ? nil : session.version
-        if state.scope != next { state.bind(next); failure = nil; pendingHistory = []; historyMessage = nil }
+        if state.scope != next {
+            state.bind(next); failure = nil; pendingHistory = []; historyMessage = nil
+            pendingAppearance = nil; pendingAppearanceAccount = nil
+            appearanceSyncPending = false; appearanceSyncInFlight = false; appearanceMessage = nil
+        }
     }
     func snapshot(_ session: NativeSession) -> CloudLibrarySnapshot? {
         guard session.bearer != nil, state.scope == session.version else { return nil }; return state.snapshot
@@ -432,6 +441,57 @@ private enum NativeDeviceKeychain {
             historyMessage = "Облачное сохранение истории не подтверждено. Проверьте историю на устройстве; повторной отправки нет."
         }
     }
+    private func appearanceWriteAllowed(_ base: CloudLibrarySnapshot) -> Bool {
+        let defaults = UserDefaults.standard
+        guard base.supportsExtendedWrites, let account = UUID(uuidString: base.accountId),
+              let read = defaults.string(forKey: "anyminus.native.autoAppearanceAccount"),
+              let write = defaults.string(forKey: "anyminus.native.autoAppearanceWriteAccount") else { return false }
+        return UUID(uuidString: read) == account && UUID(uuidString: write) == account
+    }
+    // Called only by deliberate user edits, never by applying remote settings.
+    func queueAppearance(_ change: CloudAppearance, session: NativeSession) {
+        bind(session)
+        guard session.bearer != nil, let base = snapshot(session), appearanceWriteAllowed(base), let current = base.appearance else { return }
+        guard !appearanceSyncInFlight else { appearanceMessage = "Изменение осталось локальным: идёт сохранение настроек."; return }
+        var delta = pendingAppearanceAccount == base.accountId ? pendingAppearance ?? NativeAppearanceDelta(baseline: current) : NativeAppearanceDelta(baseline: current)
+        guard delta.record(change, current: current) else { return }
+        pendingAppearance = delta; pendingAppearanceAccount = base.accountId
+        appearanceSyncPending = true; appearanceMessage = "Настройки ожидают синхронизации."
+    }
+    func cancelAppearance(_ session: NativeSession) {
+        guard state.scope == session.version, !appearanceSyncInFlight else { return }
+        pendingAppearance = nil; pendingAppearanceAccount = nil
+        appearanceSyncPending = false; appearanceMessage = nil
+    }
+    func flushAppearance(api: API, session: NativeSession, expectedScope: UUID) async {
+        guard session.version == expectedScope, session.bearer != nil, state.scope == expectedScope,
+              UIApplication.shared.applicationState == .active, !busy, !appearanceSyncInFlight,
+              let delta = pendingAppearance, let base = snapshot(session), let current = base.appearance else { return }
+        guard pendingAppearanceAccount == base.accountId, appearanceWriteAllowed(base) else { cancelAppearance(session); return }
+        // Never replay an ambiguous POST. The existing save method verifies
+        // the receipt and refreshes the authoritative revision before another writer.
+        pendingAppearance = nil; pendingAppearanceAccount = nil
+        guard let desired = delta.merged(with: current) else {
+            appearanceSyncPending = false; appearanceMessage = "Настройки изменились на другом устройстве. Проверьте текущие значения; автоматической перезаписи нет."; return
+        }
+        if desired == current { appearanceSyncPending = false; appearanceMessage = nil; return }
+        appearanceSyncInFlight = true
+        defer {
+            if state.scope == expectedScope {
+                appearanceSyncInFlight = false; appearanceSyncPending = false
+            }
+        }
+        do {
+            var draft = CloudLibraryDraft(base); draft.appearance = desired
+            let accepted = try await save(draft, base: base, api: api, session: session)
+            guard session.version == expectedScope, state.scope == expectedScope else { return }
+            appearanceMessage = accepted ? "Настройки синхронизированы." : "Настройки изменились. Проверьте актуальные значения; автоматического повтора нет."
+        } catch {
+            guard session.version == expectedScope, state.scope == expectedScope else { return }
+            appearanceMessage = "Синхронизация не подтверждена. Обновите настройки; автоматического повтора нет."
+        }
+    }
+
     func change(api: API, session: NativeSession, expectedScope: UUID, edit: (inout CloudLibraryDraft) -> Void) async -> Bool {
         guard session.version == expectedScope, let base = snapshot(session), base.exists, !busy else { return false }
         var draft = CloudLibraryDraft(base); edit(&draft)
@@ -478,7 +538,7 @@ struct RootView: View {
         let snapshot = cloud.snapshot(session)
         return .init(scope: session.bearer == nil ? nil : session.version, preference: autoAppearanceAccount,
                      account: snapshot?.exists == true ? snapshot?.accountId : nil, appearance: snapshot?.appearance,
-                     active: phase == .active && !showPlayer && !player.recording)
+                     active: phase == .active && !showPlayer && !player.recording && !cloud.appearanceSyncPending)
     }
     var body: some View {
         ZStack {
@@ -526,6 +586,7 @@ struct RootView: View {
         .task(id: "\(session.version)-\(phase)") {
             guard phase == .active else { return }
             while !Task.isCancelled {
+                if !showPlayer && !player.recording { await cloud.flushAppearance(api: api, session: session, expectedScope: session.version) }
                 await orders.poll(api: api, session: session)
                 do { try await Task.sleep(nanoseconds: 10_000_000_000) } catch { return }
             }
@@ -1641,7 +1702,7 @@ struct AMPerformanceHistory: View {
 
 struct AMPrivacyNotice: View {
     var body: some View {
-        ScrollView { Text("Клиент использует запросы к AnyMinus и Telegram для подтверждения аккаунта. Access token хранится только в памяти приложения. При явном выборе сохранения входа ключ и ограниченная сессия хранятся в Keychain этого устройства. Локальный выход удаляет эти данные; для поддерживаемой сохранённой сессии запрашивается отзыв ключа на сервере. Это не удаление аккаунта и не отзыв токенов на других устройствах. Имя пользователя и выбранный аватар сохраняются в аккаунте только после явного сохранения профиля. Облачные избранное и плейлисты загружаются в активной сессии и изменяются только по вашему действию. Гостевые данные не объединяются автоматически. Новые исполнения при подтверждённом аккаунте могут сохраняться в облачной истории, если сервер поддерживает запись; прежняя локальная история не отправляется. Оформление можно явно загрузить из аккаунта или сохранить в нём; по отдельному выбору на устройстве новые подтверждённые настройки одного аккаунта применяются автоматически. Для этого локально хранится идентификатор выбранного аккаунта. Локальная медиатека и история воспроизведения хранятся на устройстве; запись и экспорт осуществляются по вашему выбору. Для восстановления заказов на этом устройстве сохраняются идентификатор подтверждённого аккаунта, публичные названия песен и даты запросов; статус готовности проверяется заново после входа. Архив остаётся на устройстве после выхода и доступен только при повторном подтверждении того же аккаунта. Архив заказов, локальную медиатеку и историю можно удалить в локальных инструментах. Это описание клиента, не утверждённая политика сервиса.").frame(maxWidth: .infinity, alignment: .leading).padding(16) }.amScreen().navigationTitle("Конфиденциальность").toolbar(.visible, for: .navigationBar)
+        ScrollView { Text("Клиент использует запросы к AnyMinus и Telegram для подтверждения аккаунта. Access token хранится только в памяти приложения. При явном выборе сохранения входа ключ и ограниченная сессия хранятся в Keychain этого устройства. Локальный выход удаляет эти данные; для поддерживаемой сохранённой сессии запрашивается отзыв ключа на сервере. Это не удаление аккаунта и не отзыв токенов на других устройствах. Имя пользователя и выбранный аватар сохраняются в аккаунте только после явного сохранения профиля. Облачные избранное и плейлисты загружаются в активной сессии и изменяются только по вашему действию. Гостевые данные не объединяются автоматически. Новые исполнения при подтверждённом аккаунте могут сохраняться в облачной истории, если сервер поддерживает запись; прежняя локальная история не отправляется. Оформление можно явно загрузить из аккаунта или сохранить в нём; по отдельным настройкам одного подтверждённого аккаунта возможны автоматическое применение и отправка только новых изменений. При конфликте или неопределённом результате повторной записи нет. Для этого локально хранятся идентификаторы выбранного аккаунта. Локальная медиатека и история воспроизведения хранятся на устройстве; запись и экспорт осуществляются по вашему выбору. Для восстановления заказов на этом устройстве сохраняются идентификатор подтверждённого аккаунта, публичные названия песен и даты запросов; статус готовности проверяется заново после входа. Архив остаётся на устройстве после выхода и доступен только при повторном подтверждении того же аккаунта. Архив заказов, локальную медиатеку и историю можно удалить в локальных инструментах. Это описание клиента, не утверждённая политика сервиса.").frame(maxWidth: .infinity, alignment: .leading).padding(16) }.amScreen().navigationTitle("Конфиденциальность").toolbar(.visible, for: .navigationBar)
     }
 }
 
@@ -1744,6 +1805,7 @@ struct AMAppearanceSettings: View {
     @EnvironmentObject private var session: NativeSession
     @EnvironmentObject private var cloud: NativeCloudLibrary
     @State private var syncMessage: String?
+    @AppStorage("anyminus.native.autoAppearanceWriteAccount") private var autoAppearanceWriteAccount = ""
     @AppStorage("anyminus.native.autoAppearanceAccount") private var autoAppearanceAccount = ""
     @AppStorage("anyminus.native.theme") private var theme = "dark"
     @AppStorage("anyminus.native.lyricSize") private var lyricSize = 32.0
@@ -1754,19 +1816,25 @@ struct AMAppearanceSettings: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Оформление").font(.headline).accessibilityAddTraits(.isHeader)
                 VStack(spacing: 10) {
-                    Toggle("Яркий фон в плеере", isOn: $coverBackground)
+                    Toggle("Яркий фон в плеере", isOn: Binding(get: { coverBackground }, set: { value in
+                        coverBackground = value; cloud.queueAppearance(.init(brightBackground: value), session: session)
+                    }))
                     Divider()
-                    Button { theme = theme == "dark" ? "light" : "dark" } label: {
+                    Button { theme = theme == "dark" ? "light" : "dark"; cloud.queueAppearance(.init(theme: theme), session: session) } label: {
                         HStack { Label("Сменить тему", systemImage: theme == "dark" ? "sun.max" : "moon"); Spacer(); Text(theme == "dark" ? "Тёмная" : "Светлая").foregroundStyle(AMPalette.muted) }.frame(minHeight: 44)
                     }.buttonStyle(.plain)
-                }.amCard()
+                }.amCard().disabled(cloud.appearanceSyncInFlight)
                 Text("Текст песни").font(.headline).accessibilityAddTraits(.isHeader)
                 VStack(spacing: 10) {
                     HStack { Text("Размер текста"); Spacer(); Text("\(Int(lyricSize)) px").monospacedDigit().foregroundStyle(AMPalette.muted) }
-                    Slider(value: $lyricSize, in: 24...40, step: 1).accessibilityLabel("Размер текста")
+                    Slider(value: Binding(get: { lyricSize }, set: { value in
+                        lyricSize = value; cloud.queueAppearance(.init(font: value), session: session)
+                    }), in: 24...40, step: 1).accessibilityLabel("Размер текста")
                     Divider()
-                    Toggle("Автопрокрутка", isOn: $autoScroll)
-                }.amCard()
+                    Toggle("Автопрокрутка", isOn: Binding(get: { autoScroll }, set: { value in
+                        autoScroll = value; cloud.queueAppearance(.init(autoScroll: value), session: session)
+                    }))
+                }.amCard().disabled(cloud.appearanceSyncInFlight)
                 if session.bearer != nil {
                     Text("Облачные настройки").font(.headline).accessibilityAddTraits(.isHeader)
                     VStack(alignment: .leading, spacing: 10) {
@@ -1777,9 +1845,23 @@ struct AMAppearanceSettings: View {
                             }, set: { enabled in
                                 guard cloud.snapshot(session) == base, session.bearer != nil else { syncMessage = "Обновите настройки аккаунта."; return }
                                 autoAppearanceAccount = enabled ? base.accountId.lowercased() : ""
+                                if !enabled && UUID(uuidString: autoAppearanceWriteAccount) == UUID(uuidString: base.accountId) {
+                                    autoAppearanceWriteAccount = ""; cloud.cancelAppearance(session)
+                                }
                                 syncMessage = enabled ? "Автоматическое применение включено." : "Автоматическое применение отключено."
                             })).disabled(cloud.busy)
-                            Text("Новые подтверждённые настройки этого аккаунта применяются вне полноэкранного плеера. Локальные изменения отправляются в облако только по кнопке сохранения.").font(.caption).foregroundStyle(AMPalette.muted)
+                            if base.supportsExtendedWrites && UUID(uuidString: autoAppearanceAccount) == UUID(uuidString: base.accountId) {
+                                Toggle("Синхронизировать мои изменения автоматически", isOn: Binding(get: {
+                                    UUID(uuidString: autoAppearanceWriteAccount) == UUID(uuidString: base.accountId)
+                                }, set: { enabled in
+                                    guard cloud.snapshot(session) == base, session.bearer != nil else { return }
+                                    autoAppearanceWriteAccount = enabled ? base.accountId.lowercased() : ""
+                                    if !enabled { cloud.cancelAppearance(session) }
+                                    syncMessage = enabled ? "Будут сохраняться только новые изменения." : "Автоматическая отправка отключена."
+                                })).disabled(cloud.busy)
+                            }
+                            Text("При включении автоматической отправки сохраняются только новые изменения, не все настройки устройства. Конфликтующие изменения не перезаписываются. Синхронизация работает вне полноэкранного плеера.").font(.caption).foregroundStyle(AMPalette.muted)
+                            if let message = cloud.appearanceMessage { Text(message).font(.caption).foregroundStyle(AMPalette.muted) }
                             Button("Применить из аккаунта") {
                                 guard cloud.snapshot(session) == base else { syncMessage = "Обновите настройки аккаунта."; return }
                                 if let value = appearance.theme { theme = value }
@@ -1787,7 +1869,7 @@ struct AMAppearanceSettings: View {
                                 if let value = appearance.autoScroll { autoScroll = value }
                                 if let value = appearance.brightBackground { coverBackground = value }
                                 syncMessage = "Настройки аккаунта применены на этом устройстве."
-                            }.buttonStyle(AMActionStyle(kind: .secondary)).disabled(!appearance.hasValues || cloud.busy)
+                            }.buttonStyle(AMActionStyle(kind: .secondary)).disabled(!appearance.hasValues || cloud.busy || cloud.appearanceSyncPending)
                             Button("Сохранить в аккаунт") {
                                 let local = CloudAppearance(theme: theme, font: lyricSize, autoScroll: autoScroll, brightBackground: coverBackground)
                                 let scope = session.version
@@ -1799,7 +1881,7 @@ struct AMAppearanceSettings: View {
                                         if session.version == scope { syncMessage = accepted ? "Настройки сохранены в аккаунте." : "Настройки изменились. Обновите и повторите действие." }
                                     } catch { if session.version == scope { syncMessage = "Сохранение не подтверждено. Обновите настройки перед повтором." } }
                                 }
-                            }.buttonStyle(AMActionStyle()).disabled(!base.supportsExtendedWrites || cloud.busy)
+                            }.buttonStyle(AMActionStyle()).disabled(!base.supportsExtendedWrites || cloud.busy || cloud.appearanceSyncPending)
                             if !base.supportsExtendedWrites { Text("Сервер пока разрешает только чтение этих настроек.").font(.caption).foregroundStyle(AMPalette.muted) }
                         } else { Text("Нет подтверждённых облачных настроек.").font(.footnote).foregroundStyle(AMPalette.muted) }
                         Button("Обновить из облака") { Task { await cloud.reload(api: api, session: session) } }.buttonStyle(AMActionStyle(kind: .secondary)).disabled(cloud.busy)
@@ -2052,6 +2134,8 @@ struct PlayerScreen: View {
     var openSearch: () -> Void = {}
     @EnvironmentObject private var player: Player
     @EnvironmentObject private var library: Library
+    @EnvironmentObject private var session: NativeSession
+    @EnvironmentObject private var cloud: NativeCloudLibrary
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
     @Environment(\.colorScheme) private var colorScheme
@@ -2204,7 +2288,7 @@ struct PlayerScreen: View {
     private func trackHeader(_ track: Track) -> some View {
         HStack(spacing: 2) {
             AMIconButton(symbol: "arrow.left", title: "Назад", action: closePlayer)
-            Button { coverBackground.toggle() } label: { Artwork(api: api, track: track, size: 37) }.buttonStyle(.plain).frame(minWidth: 44, minHeight: 44).accessibilityLabel("Фон из обложки").accessibilityAddTraits(coverBackground ? .isSelected : []).amCoachHighlight(coachStep == .cover)
+            Button { coverBackground.toggle(); cloud.queueAppearance(.init(brightBackground: coverBackground), session: session) } label: { Artwork(api: api, track: track, size: 37) }.buttonStyle(.plain).frame(minWidth: 44, minHeight: 44).accessibilityLabel("Фон из обложки").accessibilityAddTraits(coverBackground ? .isSelected : []).amCoachHighlight(coachStep == .cover)
             VStack(alignment: .leading, spacing: 3) {
                 Text(track.title).font(.body.weight(.semibold)).lineLimit(1)
                 Button { cancelNext(); player.close(); openArtist(track.artist) } label: { Text(track.artist).font(.caption).foregroundStyle(AMPalette.muted).lineLimit(1) }.buttonStyle(.plain).accessibilityLabel("Открыть артиста: \(track.artist)")

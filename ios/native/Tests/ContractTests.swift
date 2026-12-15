@@ -1073,3 +1073,23 @@ extension ContractTests {
         XCTAssertThrowsError(try CloudLibraryMutation(base: malformed, draft: bad))
     }
 }
+
+extension ContractTests {
+    func testNativeAppearanceDeltaPreservesUneditedFieldsAndRejectsConflict() {
+        let original = CloudAppearance(theme: "dark", font: 32, autoScroll: true)
+        var pending = NativeAppearanceDelta(baseline: original)
+        XCTAssertTrue(pending.record(.init(theme: "light"), current: original))
+        XCTAssertTrue(pending.record(.init(theme: "dark"), current: original))
+        XCTAssertTrue(pending.record(.init(theme: "light"), current: original))
+        let remote = CloudAppearance(theme: "dark", font: 36, autoScroll: true, brightBackground: false)
+        XCTAssertTrue(pending.record(.init(autoScroll: false), current: remote))
+        XCTAssertEqual(pending.merged(with: remote), CloudAppearance(theme: "light", font: 36, autoScroll: false, brightBackground: false))
+        XCTAssertNil(pending.merged(with: .init(theme: "dark", font: 36, autoScroll: nil)))
+        XCTAssertEqual(pending.merged(with: .init(theme: "light", font: 36, autoScroll: false)), .init(theme: "light", font: 36, autoScroll: false))
+        XCTAssertFalse(pending.record(.init(font: 90), current: remote))
+        var absent = NativeAppearanceDelta(baseline: .init())
+        XCTAssertTrue(absent.record(.init(font: 32), current: .init()))
+        XCTAssertNil(absent.merged(with: .init(font: 36)))
+        XCTAssertEqual(absent.merged(with: .init(theme: "dark")), .init(theme: "dark", font: 32))
+    }
+}

@@ -1832,3 +1832,29 @@ struct NativeAppearanceAutoApply {
         applied = value; return value
     }
 }
+
+// Compare only user-edited fields with their original confirmed values.
+// An unrelated remote revision is safe; a concurrent edit of the same field
+// is not silently overwritten. Missing fields are distinct from defaults.
+struct NativeAppearanceDelta {
+    private var baseline: CloudAppearance
+    private(set) var desired = CloudAppearance()
+    init(baseline: CloudAppearance) { self.baseline = baseline }
+    mutating func record(_ edit: CloudAppearance, current: CloudAppearance) -> Bool {
+        guard edit.valid, edit.hasValues, current.valid else { return false }
+        if let value = edit.theme { if desired.theme == nil { baseline.theme = current.theme }; desired.theme = value }
+        if let value = edit.font { if desired.font == nil { baseline.font = current.font }; desired.font = value }
+        if let value = edit.autoScroll { if desired.autoScroll == nil { baseline.autoScroll = current.autoScroll }; desired.autoScroll = value }
+        if let value = edit.brightBackground { if desired.brightBackground == nil { baseline.brightBackground = current.brightBackground }; desired.brightBackground = value }
+        return true
+    }
+    func merged(with current: CloudAppearance) -> CloudAppearance? {
+        guard current.valid, desired.valid, desired.hasValues else { return nil }
+        var result = current
+        if let value = desired.theme { guard current.theme == baseline.theme || current.theme == value else { return nil }; result.theme = value }
+        if let value = desired.font { guard current.font == baseline.font || current.font == value else { return nil }; result.font = value }
+        if let value = desired.autoScroll { guard current.autoScroll == baseline.autoScroll || current.autoScroll == value else { return nil }; result.autoScroll = value }
+        if let value = desired.brightBackground { guard current.brightBackground == baseline.brightBackground || current.brightBackground == value else { return nil }; result.brightBackground = value }
+        return result
+    }
+}
