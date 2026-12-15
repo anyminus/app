@@ -2,14 +2,26 @@
 
 # AnyMinus iOS — исходники для Xcode
 
-**0.1.0, сборка 6 (UI-кандидат), 14 декабря 2026 г.** Нативный SwiftUI/AVFoundation-клиент, без WebView, CocoaPods и npm. Минимальный iOS target 17.0, Swift 5 language mode, iPhone/iPad. Сборка предназначена для локальной разработки, не для внешнего TestFlight или App Store.
+**0.1.0, сборка 7 (внутренняя ветка разработки; исходники обновлены 15 декабря 2026 г.).** Нативный SwiftUI/AVFoundation-клиент, без WebView, CocoaPods и npm. Минимальный iOS target 17.0, Swift 5 language mode, iPhone/iPad. Сборка предназначена для локальной разработки, не для внешнего TestFlight или App Store.
+
+## Текущая проверка и остаточный план
+
+Единственный актуальный остаточный план: [профильная документация](../../docs/ios-native.md#profile-editing-candidate-and-consolidated-completion-plan--2026-12-15). Исторические контрольные пункты ниже не являются текущим перечнем отсутствующих функций.
+
+Для локальной проверки точного checkout на Linux с Swift 6.2.1 (Swift 5 language mode) и Python 3 выполните:
+
+```sh
+bash ios/native/Verify-Models.command
+```
+
+Скрипт проверяет синтаксис Swift, собирает только Models.swift как тестовый модуль и запускает все синхронные XCTest из ContractTests.swift. Не подменяет Xcode, Apple SDK, AVFoundation, аппаратные/визуальные тесты или штатный CI. Новый облачный workflow не добавлен.
 
 ## Сборка в Xcode
 
 1. Распакуйте ZIP в macOS, откройте `AnyMinus.xcodeproj`.
 2. TARGETS → AnyMinus → Signing & Capabilities → Automatically manage signing → Personal Team (либо оплаченная Apple Developer Team). `com.anyminus.app` — предварительный Bundle ID, при необходимости выберите уникальный идентификатор своей команды.
 3. Выберите схему AnyMinus и симулятор либо физический iPhone; ⌘B (Build), ⌘R (Run), ⌘U (Test).
-4. Проверьте проект на физическом iPhone, включая Bluetooth/CarPlay, запись, ориентацию, разрешения, микшер, перемотку и системные команды. Для текущей видеозаписи установите Pitch 0 и Tempo 1×. Сохраните MP4 через Share до закрытия экрана записи.
+4. Проверьте проект на физическом iPhone, включая Bluetooth/CarPlay, запись, ориентацию, разрешения, микшер, перемотку и системные команды. Проверьте запись как с Pitch 0 и Tempo 1×, так и с изменённой тональностью и скоростью; последние режимы являются кандидатами и ещё не приняты на устройстве. Сохраните MP4 через Share до закрытия экрана записи.
 
 ```sh
 xcodebuild -version
@@ -21,9 +33,9 @@ xcodebuild -project AnyMinus.xcodeproj -scheme AnyMinus -configuration Debug -de
 
 ### IPA для установки через SideStore без USB-проброса
 
-После установки поддержки iOS в Xcode запустите `Build-IPA.command` (если Finder не разрешает запуск, в Terminal наберите `bash ` и перетащите этот файл в окно Terminal, нажмите Enter). Скрипт собирает Release для `generic/platform=iOS` с отключённой подписью, сохраняет журнал и создаёт `build/AnyMinus-<timestamp>.ipa`. Он не устанавливает приложение, не передаёт данные и не меняет подпись аккаунта. Подписывать и устанавливать IPA нужно через SideStore/Sideloadly. Выполнение скрипта с настоящим Xcode пока не проверено. При ошибке сборки пришлите журнал `build/AnyMinus-<timestamp>.log`.
+После установки поддержки iOS в Xcode запустите `Build-IPA.command` (если Finder не разрешает запуск, в Terminal наберите `bash ` и перетащите этот файл в окно Terminal, нажмите Enter). Скрипт собирает Release для `generic/platform=iOS` с отключённой подписью, сохраняет журнал и создаёт `~/Library/Developer/AnyMinusBuilds/AnyMinus-<timestamp>.ipa`. Он не устанавливает приложение, не передаёт данные и не меняет подпись аккаунта. Подписывать и устанавливать IPA нужно через SideStore/Sideloadly. Выполнение скрипта с настоящим Xcode пока не проверено. При ошибке сборки пришлите журнал `~/Library/Developer/AnyMinusBuilds/AnyMinus-<timestamp>.log`.
 
-## Сборка 6 — фирменный интерфейс SwiftUI
+## Сборка 6 — исторический контрольный пункт интерфейса SwiftUI
 
 Референс — действующие компоненты AnyMinus из ветки `cloudflare-pages` (см. [дизайн-систему](https://github.com/anyminus/app/blob/c631ad0eadd5db446038da00e7a9ded693c7d6be/src/interface-templates/default/styles/design-tokens.css)). Семантические светлая/тёмная палитры, фирменный знак из существующего AppIcon, четыре вкладки с сохранением навигационных стеков, главная с реальным каталогом и локальными плейлистами, поиск с историей текущего сеанса и группировкой артистов по полученным трекам, карточки песен, мини-плеер, полноэкранный плеер с центральной кнопкой 72 pt, трёхстрочный текст, единый Compact Studio с mute, тональностью, скоростью и постоянной сводкой, карточка завершения с реальной рекомендацией и обновлённое оформление записи/профиля/медиатеки. Рекомендации читаются из существующего `/v1/karaoke/recommendations` без создания GPU-задач; переход явный, без autoplay. Публичные обложки ограничены 2 МБ, без cookies/редиректов, downsampling ImageIO и ограниченный кэш в памяти. Сторонних зависимостей нет; нативные Liquid Glass на iOS 26+ при сборке соответствующим SDK, Material/solid fallback, системные haptics iOS 17.
 
