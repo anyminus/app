@@ -993,3 +993,25 @@ extension ContractTests {
         XCTAssertFalse(NativeStoryHandoffReceipt.completeDuration(original: 180, copy: 0))
     }
 }
+
+extension ContractTests {
+    func testNativeReadyInboxScopeAndAcknowledgement() {
+        let a = UUID(), b = UUID(), first = UUID(), second = UUID()
+        var inbox = NativeReadyInbox()
+        inbox.reconcile(scope: a, ready: [first])
+        XCTAssertEqual(inbox.unread(scope: a), 1)
+        inbox.acknowledge(scope: b)
+        XCTAssertEqual(inbox.unread(scope: a), 1)
+        inbox.acknowledge(scope: a)
+        inbox.reconcile(scope: a, ready: [first, second])
+        XCTAssertEqual(inbox.unread(scope: a), 1)
+        inbox.reconcile(scope: a, ready: [first])
+        XCTAssertEqual(inbox.unread(scope: a), 0)
+        inbox.reconcile(scope: b, ready: [first])
+        XCTAssertEqual(inbox.unread(scope: a), 0)
+        XCTAssertEqual(inbox.unread(scope: b), 1)
+        inbox.reconcile(scope: nil, ready: [first])
+        XCTAssertEqual(inbox.unread(scope: b), 0)
+        XCTAssertEqual(inbox.unread(scope: nil), 0)
+    }
+}

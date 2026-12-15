@@ -128,13 +128,22 @@ enum AMTab: String, CaseIterable, Identifiable {
 struct AMTabBar: View {
     @Binding var selected: AMTab
     var select: ((AMTab) -> Void)? = nil
+    var profileUnread: Int = 0
     @Environment(\.dynamicTypeSize) private var textSize
     var body: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: textSize.isAccessibilitySize ? 2 : 4), spacing: 4) {
             ForEach(AMTab.allCases) { tab in
                 Button { if let select { select(tab) } else { selected = tab } } label: {
                     VStack(spacing: 3) {
-                        Image(systemName: tab.symbol).font(.system(size: 20, weight: selected == tab ? .semibold : .regular))
+                        HStack(spacing: 3) {
+                            Image(systemName: tab.symbol).font(.system(size: 20, weight: selected == tab ? .semibold : .regular))
+                            if tab == .profile && profileUnread > 0 {
+                                Text(String(min(profileUnread, 50))).font(.caption2.weight(.bold)).monospacedDigit()
+                                    .padding(.horizontal, 4).padding(.vertical, 1)
+                                    .foregroundStyle(AMPalette.onAccent).background(AMPalette.accent, in: Capsule())
+                                    .accessibilityHidden(true)
+                            }
+                        }
                         Text(tab.title).font(.caption2.weight(.medium)).multilineTextAlignment(.center)
                     }.foregroundStyle(selected == tab ? AMPalette.accent : AMPalette.muted)
                         .frame(maxWidth: .infinity, minHeight: 48)
@@ -142,6 +151,7 @@ struct AMTabBar: View {
                         .background(selected == tab ? AMPalette.accent.opacity(0.13) : Color.clear, in: RoundedRectangle(cornerRadius: 16))
                         .contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel(tab.title)
+                    .accessibilityValue(tab == .profile && profileUnread > 0 ? "Новых караоке: \(profileUnread)" : "")
                     .accessibilityAddTraits(selected == tab ? .isSelected : [])
                     .accessibilityIdentifier("am.tab.\(tab.rawValue)")
             }

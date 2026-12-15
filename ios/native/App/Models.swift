@@ -1752,3 +1752,25 @@ struct NativeIdentityEdit {
         changed && (!changeUsername || username == value.username) && (!changeAvatar || avatar == value.avatar)
     }
 }
+
+// In-app unread ready receipts, strictly scoped to the current session.
+// IDs come from exact ready catalog checks, never raw push payloads.
+struct NativeReadyInbox: Equatable {
+    private(set) var scope: UUID?
+    private var ready: Set<UUID> = []
+    private var seen: Set<UUID> = []
+    mutating func reconcile(scope: UUID?, ready incoming: Set<UUID>) {
+        if self.scope != scope { self.scope = scope; ready = []; seen = [] }
+        guard scope != nil else { return }
+        ready = incoming
+        seen.formIntersection(incoming)
+    }
+    func unread(scope: UUID?) -> Int {
+        guard let scope, self.scope == scope else { return 0 }
+        return ready.subtracting(seen).count
+    }
+    mutating func acknowledge(scope: UUID) {
+        guard self.scope == scope else { return }
+        seen.formUnion(ready)
+    }
+}

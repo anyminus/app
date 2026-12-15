@@ -206,6 +206,7 @@ private enum NativeDeviceKeychain {
 // sent: this client cannot prove that the external bot fallback was delivered.
 @MainActor final class NativeOrders: ObservableObject {
     @Published private(set) var book = NativeOrderBook()
+    @Published private(set) var readyInbox = NativeReadyInbox()
     @Published private(set) var persistenceError: String?
     private var offset = 0
     private var archiveAccount: UUID?
@@ -215,7 +216,7 @@ private enum NativeDeviceKeychain {
     func reset(_ session: NativeSession) {
         let scope = session.bearer == nil ? nil : session.version
         guard book.scope != scope else { return }
-        book.bind(scope); offset = 0; archiveAccount = nil; archiveReadable = false; savedArchiveBytes = nil; recoveryDisabled = false; persistenceError = nil
+        book.bind(scope); refreshReadyInbox(); offset = 0; archiveAccount = nil; archiveReadable = false; savedArchiveBytes = nil; recoveryDisabled = false; persistenceError = nil
     }
     private func archiveURL(_ account: UUID) throws -> URL {
         let base = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
@@ -238,7 +239,7 @@ private enum NativeDeviceKeychain {
                 let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? Int.max
                 guard size <= NativeOrderArchive.maxBytes else { throw AppError.tooLarge }
                 let recovered = try NativeOrderArchive.decode(Data(contentsOf: url), account: account)
-                book.restore(recovered, scope: session.version)
+                book.restore(recovered, scope: session.version); refreshReadyInbox()
             }
             archiveReadable = true; persist(session)
         } catch { persistenceError = "Не удалось восстановить локальные заказы. Новые заказы доступны в текущей сессии." }
@@ -269,13 +270,29 @@ private enum NativeDeviceKeychain {
         guard session.bearer != nil, book.scope == session.version else { return [] }; return book.entries
     }
     func entry(_ track: Track, session: NativeSession) -> NativeOrder? { entries(session).first { $0.id == track.id } }
-    func remove(_ order: NativeOrder, session: NativeSession) { if session.bearer != nil { book.remove(id: order.id, scope: session.version); persist(session) } }
+    func remove(_ order: NativeOrder, session: NativeSession) {
+        guard session.bearer != nil else { return }
+        book.remove(id: order.id, scope: session.version); refreshReadyInbox(); persist(session)
+    }
+    private func refreshReadyInbox() {
+        var next = readyInbox
+        next.reconcile(scope: book.scope, ready: Set(book.entries.filter { $0.phase == .ready }.map(\.requestID)))
+        if next != readyInbox { readyInbox = next }
+    }
+    func unreadReady(_ session: NativeSession) -> Int {
+        readyInbox.unread(scope: session.bearer == nil ? nil : session.version)
+    }
+    func acknowledgeReady(_ session: NativeSession) {
+        guard session.bearer != nil, book.scope == session.version, UIApplication.shared.applicationState == .active else { return }
+        var next = readyInbox; next.acknowledge(scope: session.version)
+        if next != readyInbox { readyInbox = next }
+    }
     private func live(_ session: NativeSession, scope: UUID) -> Bool { session.version == scope && session.bearer != nil && book.scope == scope }
     func submit(_ track: Track, api: API, session: NativeSession) async {
         guard let bearer = session.bearer, UIApplication.shared.applicationState == .active else { return }
         reset(session); let scope = session.version
         guard let requestID = book.begin(track, scope: scope) else { return }
-        persist(session)
+        refreshReadyInbox(); persist(session)
         do {
             let current = try await api.job(track, bearer: bearer)
             guard live(session, scope: scope), !Task.isCancelled, UIApplication.shared.applicationState == .active else { throw CancellationError() }
@@ -299,7 +316,7 @@ private enum NativeDeviceKeychain {
         let receipt = job.state == .ready && job.lyricsFormat == "LRC" && job.karaokeAvailable != false ? try await api.lookupReady(track) : nil
         try Task.checkCancellation()
         guard live(session, scope: scope) else { return }
-        book.apply(id: track.id, scope: scope, requestID: requestID, job: job, receipt: receipt); persist(session)
+        book.apply(id: track.id, scope: scope, requestID: requestID, job: job, receipt: receipt); refreshReadyInbox(); persist(session)
     }
     func poll(api: API, session: NativeSession) async {
         guard let bearer = session.bearer, UIApplication.shared.applicationState == .active else { return }
@@ -465,7 +482,7 @@ struct RootView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 6) {
                 if player.isOriginal, let track = player.track { AMMiniPlayer(api: api, track: track, player: player) { openSong(track) } }
-                AMTabBar(selected: $selected, select: selectTab)
+                AMTabBar(selected: $selected, select: selectTab, profileUnread: orders.unreadReady(session))
             }.padding(.horizontal, 8).padding(.top, 6).padding(.bottom, 4)
                 .background(AMPalette.base)
         }
@@ -1354,7 +1371,10 @@ struct ProfileScreen: View {
                         Divider()
                     }
                     if orders.entries(session).contains(where: { $0.phase == .ready }) {
-                        NavigationLink { AMOrderInbox(api: api, open: open, readyOnly: true) } label: { menuRow("Новые караоке", symbol: "bell.badge") }.buttonStyle(.plain)
+                        NavigationLink { AMOrderInbox(api: api, open: open, readyOnly: true) } label: {
+                            let count = orders.unreadReady(session)
+                            menuRow(count > 0 ? "Новые караоке · \(count)" : "Новые караоке", symbol: "bell.badge")
+                        }.buttonStyle(.plain)
                         Divider()
                     }
                     NavigationLink { AMPrivacyNotice() } label: { menuRow("Конфиденциальность", symbol: "hand.raised") }.buttonStyle(.plain)
@@ -1532,6 +1552,9 @@ struct AMOrderInbox: View {
     let api: API; let open: (Track, Bool) -> Void; let readyOnly: Bool
     @EnvironmentObject private var orders: NativeOrders
     @EnvironmentObject private var session: NativeSession
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.amTabActive) private var tabActive
+    @State private var visible = false
     private var entries: [NativeOrder] { orders.entries(session).filter { ($0.phase == .ready) == readyOnly } }
     var body: some View {
         ScrollView {
@@ -1553,6 +1576,14 @@ struct AMOrderInbox: View {
                 }
             }.padding(16).frame(maxWidth: 540).frame(maxWidth: .infinity)
         }.amScreen().navigationTitle(readyOnly ? "Новые караоке" : "Мои заказы").navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
+            .onAppear { visible = true; acknowledgeIfVisible() }
+            .onDisappear { visible = false }
+            .onChange(of: entries.map(\.requestID)) { _, _ in acknowledgeIfVisible() }
+            .onChange(of: phase) { _, _ in acknowledgeIfVisible() }
+            .onChange(of: tabActive) { _, _ in acknowledgeIfVisible() }
+    }
+    private func acknowledgeIfVisible() {
+        if readyOnly && visible && tabActive && phase == .active { orders.acknowledgeReady(session) }
     }
 }
 
