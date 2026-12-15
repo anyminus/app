@@ -162,3 +162,7 @@ A rejected fetch/XHR or interrupted JSON response keeps the existing ApiError st
 ## Catalog reliability · 2026-12-13
 
 Search may return catalogOnly=true with verified local matches when provider search fails. Show the partial-results status in all five locales. Ready artist lists send artist on each unseeded cursor and still validate credits by artist ID. A cursor can accompany an empty filtered page. Keep exact track and home queries unchanged. The cache checks the prefix size against the current estimate before Blob creation. Failed writes retain the checkpoint cadence and final writes are still attempted.
+
+## External lyrics creation check
+
+For SDK format `NONE`, the track metadata preflight may return `externalLyricsDiscovery` separately from `externalLyricsPreflight` and `externalLyricsEligible`. Candidate discovery without admission, existing stored lyrics or draft, no matching candidate, disabled creation, and an unavailable check have distinct display states. Only `externalLyricsPreflight: "found"` with `externalLyricsEligible: true` and no conflicting discovery state enables creation. Discovery by itself neither starts creation nor marks lyrics published.

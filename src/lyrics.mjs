@@ -1,4 +1,20 @@
 import {t as trUi} from './i18n.mjs';
+/** @param {{externalLyricsPreflight?:unknown,externalLyricsEligible?:unknown,externalLyricsDiscovery?:unknown}|null|undefined} meta
+ * @returns {'found'|'found_blocked'|'stored'|'not_found'|'disabled'|'unavailable'}
+ */
+export function externalLyricsBetaState(meta){
+ const state=meta?.externalLyricsPreflight,discovery=meta?.externalLyricsDiscovery;
+ // Discovery says where text exists, not whether creation is permitted.
+ if(state==='found'&&meta?.externalLyricsEligible===true&&(discovery===undefined||discovery==='found'))return 'found';
+ if(state==='disabled'&&meta?.externalLyricsEligible!==true){
+  if(discovery==='found')return 'found_blocked';
+  if(discovery==='stored')return 'stored';
+  if(discovery===undefined||discovery==='disabled')return 'disabled';
+ }
+ if(state==='not_found'&&meta?.externalLyricsEligible!==true&&(discovery===undefined||discovery==='not_found'))return 'not_found';
+ return 'unavailable';
+}
+
 /** @returns {{state:string,lines:{text:string,startMs:number,endMs:number|null}[],text:string,quality?:{generatedResultId:string,feedbackRequired:boolean}}} */
 export function normalizeStoredLyrics(payload,durationMs){
  if(!payload||!['available','absent','transient_error'].includes(payload.state)||!['LRC','TEXT'].includes(payload.format)||!Array.isArray(payload.lines))throw Error(trUi('Некорректный ответ текста'));
