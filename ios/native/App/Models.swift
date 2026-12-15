@@ -1723,3 +1723,28 @@ struct NativeAccountIdentity: Decodable, Equatable {
         return nil
     }
 }
+
+// Only explicit changed fields are sent; absent and null have different meanings.
+struct NativeIdentityEdit {
+    let username: String?
+    let avatar: Data?
+    let changeUsername: Bool
+    let changeAvatar: Bool
+    init(baseline: NativeAccountIdentity, username: String?, avatar: Data?) throws {
+        if let username, !NativeAccountIdentity.validUsername(username) { throw AppError.invalidResponse }
+        if let avatar, NativeAccountIdentity.avatarBytes("data:image/jpeg;base64," + avatar.base64EncodedString()) != avatar { throw AppError.invalidResponse }
+        self.username = username; self.avatar = avatar
+        changeUsername = baseline.username != username; changeAvatar = baseline.avatar != avatar
+    }
+    var changed: Bool { changeUsername || changeAvatar }
+    func body() throws -> Data {
+        guard changed else { throw AppError.invalidResponse }
+        var values: [String: Any] = [:]
+        if changeUsername { values["username"] = username.map { $0 as Any } ?? NSNull() }
+        if changeAvatar { values["avatar"] = avatar.map { "data:image/jpeg;base64," + $0.base64EncodedString() as Any } ?? NSNull() }
+        return try JSONSerialization.data(withJSONObject: values)
+    }
+    func confirmed(by value: NativeAccountIdentity) -> Bool {
+        changed && (!changeUsername || username == value.username) && (!changeAvatar || avatar == value.avatar)
+    }
+}

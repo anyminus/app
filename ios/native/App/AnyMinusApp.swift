@@ -4,6 +4,8 @@ import AuthenticationServices
 import CryptoKit
 import Security
 import UIKit
+import PhotosUI
+import ImageIO
 
 @MainActor final class Library: ObservableObject {
     @Published private(set) var data = LibraryData()
@@ -1282,6 +1284,7 @@ struct ProfileScreen: View {
     @State private var identityScope: UUID?
     @State private var identityError: String?
     @State private var identityRefresh = UUID()
+    @State private var editingIdentity = false
     @Environment(\.openURL) private var openURL
     private var account: NativeAccess? { session.bearer != nil ? session.access : nil }
     private var currentIdentity: NativeAccountIdentity? { account != nil && identityScope == session.version ? identity : nil }
@@ -1316,6 +1319,9 @@ struct ProfileScreen: View {
                         }
                     }
                     if account != nil {
+                        if currentIdentity != nil {
+                            Button { editingIdentity = true } label: { Label("Редактировать профиль", systemImage: "pencil").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary))
+                        }
                         if identityScope == session.version, let identityError {
                             HStack {
                                 Text(identityError).font(.caption).foregroundStyle(AMPalette.muted)
@@ -1362,6 +1368,12 @@ struct ProfileScreen: View {
         }.amScreen().navigationTitle("").toolbar(.hidden, for: .navigationBar)
             .confirmationDialog("Выйти из текущего аккаунта?", isPresented: $logoutConfirm, titleVisibility: .visible) { Button("Выйти", role: .destructive) { Task { await session.signOut(api: api) } }; Button("Отмена", role: .cancel) {} }
             .alert("Войдите через Telegram", isPresented: $supportLogin) { Button("Войти") { Task { await session.signIn(api: api) } }; Button("Отмена", role: .cancel) {} } message: { Text("Для обращения в поддержку требуется вход.") }
+            .sheet(isPresented: $editingIdentity, onDismiss: { identityRefresh = UUID() }) {
+                if let baseline = currentIdentity {
+                    AMIdentityEditor(api: api, baseline: baseline, scope: session.version)
+                } else { Text("Профиль недоступен.").padding() }
+            }
+            .onChange(of: session.version) { _, _ in editingIdentity = false }
             .task(id: "\(session.version)-\(phase)-\(tabActive)-\(identityRefresh)") { await reloadIdentity() }
     }
     @MainActor private func reloadIdentity() async {
@@ -1382,6 +1394,134 @@ struct ProfileScreen: View {
     }
     private func menuRow(_ title: String, symbol: String) -> some View {
         HStack { Label(title, systemImage: symbol); Spacer(minLength: 4); Image(systemName: "chevron.right").font(.caption).foregroundStyle(AMPalette.muted) }.frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+    }
+}
+
+
+private struct AMIdentityEditor: View {
+    let api: API
+    let baseline: NativeAccountIdentity
+    let scope: UUID
+    @EnvironmentObject private var session: NativeSession
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
+    @State private var username: String
+    @State private var avatar: Data?
+    @State private var selection: PhotosPickerItem?
+    @State private var photoTask: Task<Void, Never>?
+    @State private var saving: Task<Void, Never>?
+    @State private var operation = UUID()
+    @State private var photoOperation = UUID()
+    @State private var failure: String?
+    @State private var uncertain = false
+    init(api: API, baseline: NativeAccountIdentity, scope: UUID) {
+        self.api = api; self.baseline = baseline; self.scope = scope
+        _username = State(initialValue: baseline.username ?? "")
+        _avatar = State(initialValue: baseline.avatar)
+    }
+    private var active: Bool { session.version == scope && session.bearer != nil && phase == .active }
+    private var patch: NativeIdentityEdit? {
+        try? NativeIdentityEdit(baseline: baseline, username: username.isEmpty ? nil : username, avatar: avatar)
+    }
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack {
+                        if let avatar, let image = UIImage(data: avatar) {
+                            Image(uiImage: image).resizable().scaledToFill().frame(width: 84, height: 84).clipShape(Circle())
+                        } else { Image(systemName: "person.crop.circle.fill").font(.system(size: 84)).foregroundStyle(AMPalette.muted) }
+                        VStack(alignment: .leading, spacing: 8) {
+                            PhotosPicker(selection: $selection, matching: .images) { Label("Выбрать фото", systemImage: "photo") }.buttonStyle(AMActionStyle(kind: .secondary))
+                            Button("Удалить аватар", role: .destructive) { cancelPhoto(); selection = nil; avatar = nil }.disabled(avatar == nil && photoTask == nil)
+                        }
+                    }
+                    if photoTask != nil { ProgressView("Подготовка фото…") }
+                    Text("Имя пользователя").font(.headline)
+                    TextField("username", text: $username).textInputAutocapitalization(.never).autocorrectionDisabled().amCard()
+                    Text("5–32 латинских буквы, цифры или подчёркивания. Пустое поле удаляет имя пользователя.").font(.caption).foregroundStyle(AMPalette.muted)
+                    if let failure { Text(failure).font(.subheadline).foregroundStyle(AMPalette.muted) }
+                    Button(action: save) {
+                        if saving != nil { ProgressView("Сохранение…").frame(maxWidth: .infinity) }
+                        else { Text("Сохранить").frame(maxWidth: .infinity) }
+                    }.buttonStyle(AMActionStyle()).disabled(!active || saving != nil || photoTask != nil || uncertain || patch?.changed != true)
+                    Text("Изменения сохраняются в вашем аккаунте AnyMinus. Выбранное фото отправляется только после нажатия «Сохранить».").font(.caption).foregroundStyle(AMPalette.muted)
+                }.padding(16).disabled(saving != nil || uncertain || !active)
+            }.amScreen().navigationTitle("Редактировать профиль").navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() }.disabled(saving != nil) } }
+        }
+        .interactiveDismissDisabled(saving != nil)
+        .onChange(of: selection) { _, item in if let item { prepare(item) } }
+        .onChange(of: session.version) { _, _ in cancelAll(); dismiss() }
+        .onChange(of: phase) { _, phase in
+            if phase != .active && saving != nil {
+                operation = UUID(); saving?.cancel(); saving = nil; uncertain = true
+                failure = "Результат сохранения не подтверждён. Закройте редактор и обновите профиль."
+            }
+        }
+        .onDisappear { cancelAll() }
+    }
+    private func cancelPhoto() { photoOperation = UUID(); photoTask?.cancel(); photoTask = nil }
+    private func cancelAll() { cancelPhoto(); operation = UUID(); saving?.cancel(); saving = nil }
+    private func prepare(_ item: PhotosPickerItem) {
+        cancelPhoto(); failure = nil
+        let token = UUID(); photoOperation = token
+        photoTask = Task {
+            defer { if photoOperation == token { photoTask = nil } }
+            do {
+                guard let data = try await item.loadTransferable(type: Data.self), data.count <= 16_000_000 else { throw AppError.tooLarge }
+                let result = try Self.prepareAvatar(data)
+                guard !Task.isCancelled, photoOperation == token, session.version == scope, session.bearer != nil else { return }
+                avatar = result
+            } catch {
+                if !Task.isCancelled, photoOperation == token, session.version == scope { failure = "Не удалось подготовить фото. Выберите другое изображение." }
+            }
+        }
+    }
+    @MainActor private static func prepareAvatar(_ data: Data) throws -> Data {
+        guard data.count <= 16_000_000, let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let w = properties[kCGImagePropertyPixelWidth] as? NSNumber, let h = properties[kCGImagePropertyPixelHeight] as? NSNumber,
+              w.doubleValue.isFinite, h.doubleValue.isFinite, w.doubleValue > 0, h.doubleValue > 0,
+              w.doubleValue <= 12000, h.doubleValue <= 12000, w.doubleValue * h.doubleValue <= 60_000_000,
+              let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: 512,
+                kCGImageSourceShouldCacheImmediately: true
+              ] as CFDictionary) else { throw AppError.invalidResponse }
+        let image = UIImage(cgImage: thumbnail)
+        let size = CGSize(width: 512, height: 512), format = UIGraphicsImageRendererFormat()
+        format.scale = 1; format.opaque = true
+        let factor = max(size.width / image.size.width, size.height / image.size.height)
+        let width = image.size.width * factor, height = image.size.height * factor
+        let rendered = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            UIColor.black.setFill(); context.fill(CGRect(origin: .zero, size: size))
+            image.draw(in: CGRect(x: (size.width - width) / 2, y: (size.height - height) / 2, width: width, height: height))
+        }
+        for quality: CGFloat in [0.85, 0.7, 0.5, 0.35] {
+            if let jpeg = rendered.jpegData(compressionQuality: quality), jpeg.count <= 131072,
+               NativeAccountIdentity.avatarBytes("data:image/jpeg;base64," + jpeg.base64EncodedString()) == jpeg { return jpeg }
+        }
+        throw AppError.invalidResponse
+    }
+    private func save() {
+        guard active, saving == nil, !uncertain, photoTask == nil, let patch, patch.changed, let bearer = session.bearer else { return }
+        let token = UUID(); operation = token; failure = nil
+        saving = Task {
+            defer { if operation == token { saving = nil } }
+            do {
+                _ = try await api.editAccountIdentity(patch, bearer: bearer)
+                guard !Task.isCancelled, operation == token, active else { return }
+                dismiss()
+            } catch AppError.conflictResponse(_) {
+                if !Task.isCancelled, operation == token, active { failure = "Имя пользователя уже занято. Выберите другое." }
+            } catch {
+                if !Task.isCancelled, operation == token, active {
+                    uncertain = true; failure = "Результат сохранения не подтверждён. Закройте редактор и обновите профиль."
+                }
+            }
+        }
     }
 }
 
@@ -1435,7 +1575,7 @@ struct AMPerformanceHistory: View {
 
 struct AMPrivacyNotice: View {
     var body: some View {
-        ScrollView { Text("Клиент использует запросы к AnyMinus и Telegram для подтверждения аккаунта. Access token хранится только в памяти приложения. При явном выборе сохранения входа ключ и ограниченная сессия хранятся в Keychain этого устройства. Локальный выход удаляет эти данные; это не удаление аккаунта и не отзыв токенов на других устройствах. Облачные избранное и плейлисты загружаются в активной сессии и изменяются только по вашему действию. Гостевые данные не объединяются автоматически. Новые исполнения при подтверждённом аккаунте могут сохраняться в облачной истории, если сервер поддерживает запись; прежняя локальная история не отправляется. Оформление можно явно загрузить из аккаунта или сохранить в нём. Локальная медиатека и история воспроизведения хранятся на устройстве; запись и экспорт осуществляются по вашему выбору. Для восстановления заказов на этом устройстве сохраняются идентификатор подтверждённого аккаунта, публичные названия песен и даты запросов; статус готовности проверяется заново после входа. Архив остаётся на устройстве после выхода и доступен только при повторном подтверждении того же аккаунта. Архив заказов, локальную медиатеку и историю можно удалить в локальных инструментах. Это описание клиента, не утверждённая политика сервиса.").frame(maxWidth: .infinity, alignment: .leading).padding(16) }.amScreen().navigationTitle("Конфиденциальность").toolbar(.visible, for: .navigationBar)
+        ScrollView { Text("Клиент использует запросы к AnyMinus и Telegram для подтверждения аккаунта. Access token хранится только в памяти приложения. При явном выборе сохранения входа ключ и ограниченная сессия хранятся в Keychain этого устройства. Локальный выход удаляет эти данные; для поддерживаемой сохранённой сессии запрашивается отзыв ключа на сервере. Это не удаление аккаунта и не отзыв токенов на других устройствах. Имя пользователя и выбранный аватар сохраняются в аккаунте только после явного сохранения профиля. Облачные избранное и плейлисты загружаются в активной сессии и изменяются только по вашему действию. Гостевые данные не объединяются автоматически. Новые исполнения при подтверждённом аккаунте могут сохраняться в облачной истории, если сервер поддерживает запись; прежняя локальная история не отправляется. Оформление можно явно загрузить из аккаунта или сохранить в нём. Локальная медиатека и история воспроизведения хранятся на устройстве; запись и экспорт осуществляются по вашему выбору. Для восстановления заказов на этом устройстве сохраняются идентификатор подтверждённого аккаунта, публичные названия песен и даты запросов; статус готовности проверяется заново после входа. Архив остаётся на устройстве после выхода и доступен только при повторном подтверждении того же аккаунта. Архив заказов, локальную медиатеку и историю можно удалить в локальных инструментах. Это описание клиента, не утверждённая политика сервиса.").frame(maxWidth: .infinity, alignment: .leading).padding(16) }.amScreen().navigationTitle("Конфиденциальность").toolbar(.visible, for: .navigationBar)
     }
 }
 

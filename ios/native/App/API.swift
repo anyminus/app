@@ -191,6 +191,11 @@ final class API {
     func accountIdentity(bearer: String) async throws -> NativeAccountIdentity {
         try await json(Contract.endpoint(origin, path: "/v1/native/profile/identity"), bearer: bearer)
     }
+    func editAccountIdentity(_ patch: NativeIdentityEdit, bearer: String) async throws -> NativeAccountIdentity {
+        let response: NativeAccountIdentity = try await json(Contract.endpoint(origin, path: "/v1/native/profile/identity"), body: patch.body(), bearer: bearer)
+        guard patch.confirmed(by: response) else { throw AppError.invalidResponse }
+        return response
+    }
     func cloudTrack(id: String, bearer: String) async throws -> Track {
         guard Contract.validID(id) else { throw AppError.invalidResponse }
         let page: CatalogPage = try await json(Contract.endpoint(origin, path: "/demo/catalog", query: [.init(name: "providerTrackId", value: id)]))

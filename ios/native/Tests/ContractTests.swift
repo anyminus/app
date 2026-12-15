@@ -957,3 +957,26 @@ extension ContractTests {
         XCTAssertThrowsError(try JSONDecoder().decode(NativeAccountIdentity.self, from: Data(#"{"username":null}"#.utf8)))
     }
 }
+
+extension ContractTests {
+    func testNativeIdentityEditOnlyChangedFieldsAndReceipt() throws {
+        func identity(_ name: String?) throws -> NativeAccountIdentity {
+            try JSONDecoder().decode(NativeAccountIdentity.self, from: JSONSerialization.data(withJSONObject: ["username": name.map { $0 as Any } ?? NSNull(), "avatar": NSNull()]))
+        }
+        let baseline = try identity("Singer_42")
+        let same = try NativeIdentityEdit(baseline: baseline, username: "Singer_42", avatar: nil)
+        XCTAssertFalse(same.changed)
+        XCTAssertThrowsError(try same.body())
+        let change = try NativeIdentityEdit(baseline: baseline, username: "Singer_43", avatar: nil)
+        let wire = try XCTUnwrap(JSONSerialization.jsonObject(with: change.body()) as? [String: Any])
+        XCTAssertEqual(Set(wire.keys), ["username"])
+        XCTAssertEqual(wire["username"] as? String, "Singer_43")
+        XCTAssertTrue(change.confirmed(by: try identity("Singer_43")))
+        XCTAssertFalse(change.confirmed(by: baseline))
+        let clear = try NativeIdentityEdit(baseline: baseline, username: nil, avatar: nil)
+        let removed = try XCTUnwrap(JSONSerialization.jsonObject(with: clear.body()) as? [String: Any])
+        XCTAssertTrue(removed["username"] is NSNull)
+        XCTAssertThrowsError(try NativeIdentityEdit(baseline: baseline, username: "bad", avatar: nil))
+        XCTAssertThrowsError(try NativeIdentityEdit(baseline: baseline, username: "Singer_42", avatar: Data([1,2,3])))
+    }
+}
