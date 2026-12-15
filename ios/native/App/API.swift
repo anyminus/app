@@ -100,10 +100,11 @@ final class API {
         guard !data.isEmpty, response.expectedContentLength < 0 || data.count == Int(response.expectedContentLength) else { throw AppError.invalidResponse }
         return data
     }
-    func lookupReady(_ track: Track) async throws -> Track? {
-        guard Contract.validID(track.id) else { throw AppError.invalidResponse }
-        let page: CatalogPage = try await json(Contract.endpoint(origin, path: "/demo/catalog", query: [.init(name: "providerTrackId", value: track.id)]))
-        return page.validItems.first(where: { $0.id == track.id && $0.pair != nil })
+    func lookupReady(_ track: Track) async throws -> Track? { try await publicReadyTrack(id: track.id) }
+    func publicReadyTrack(id: String) async throws -> Track? {
+        guard Contract.validID(id) else { throw AppError.invalidResponse }
+        let page: CatalogPage = try await json(Contract.endpoint(origin, path: "/demo/catalog", query: [.init(name: "providerTrackId", value: id)]))
+        return page.validItems.first(where: { $0.id == id && $0.pair != nil })
     }
     func exact(_ track: Track) async throws -> Track {
         guard let item = try await lookupReady(track) else { throw AppError.noPair }; return item

@@ -451,10 +451,12 @@ struct RootView: View {
     @State private var selected: AMTab = .home
     @State private var paths: [AMTab: NavigationPath] = [:]
     @State private var searchFocus: UUID?
+    @State private var showSharedLink = false
+    @State private var pendingShared: NativeSharedSelection?
     var body: some View {
         ZStack {
             page(.home) { stack(.home) { CatalogScreen(api: api, mode: .home, open: open, findSong: { selectTab(.search) }, showProfile: { selectTab(.profile) }, tabActive: selected == .home && (paths[.home]?.isEmpty ?? true)) } }
-            page(.search) { stack(.search) { CatalogScreen(api: api, mode: .search, open: open, searchFocus: searchFocus) } }
+            page(.search) { stack(.search) { CatalogScreen(api: api, mode: .search, open: open, searchFocus: searchFocus, openLink: { showSharedLink = true }) } }
             page(.favorites) { stack(.favorites) { LibraryScreen(api: api, open: open) } }
             page(.profile) { stack(.profile) { ProfileScreen(api: api, openLocal: { showPlayer = true }, open: open, showFavorites: { selectTab(.favorites) }) } }
         }.amScreen()
@@ -498,6 +500,9 @@ struct RootView: View {
                 Task { await cloud.flushHistory(api: api, session: session, expectedScope: scope) }
             }
         }
+        .sheet(isPresented: $showSharedLink, onDismiss: applySharedSelection) {
+            AMOpenSharedLink(api: api) { pendingShared = $0; showSharedLink = false }
+        }
         .fullScreenCover(isPresented: $showPlayer, onDismiss: { if !player.isOriginal { player.close() } }) {
             PlayerScreen(api: api, openArtist: { name in
                 showPlayer = false; push(.artist(name))
@@ -515,6 +520,7 @@ struct RootView: View {
                 case .artistCredit(let credit): CatalogScreen(api: api, mode: .artist(credit.name), open: open, artistCredit: credit)
                 case .playlist(let id): PlaylistScreen(api: api, id: id, open: open)
                 case .cloudPlaylist(let id, let scope): CloudPlaylistScreen(api: api, playlistID: id, sessionVersion: scope, open: open)
+                case .sharedPlaylist(let ids): AMSharedPlaylist(api: api, ids: ids, open: open)
                 }
             }
         }
@@ -532,6 +538,18 @@ struct RootView: View {
     private func push(_ route: AMRoute) {
         var path = paths[selected] ?? NavigationPath(); path.append(route); paths[selected] = path
     }
+    private func applySharedSelection() {
+        guard let choice = pendingShared else { return }
+        pendingShared = nil
+        guard phase == .active, !showPlayer, !player.recording else { return }
+        switch choice {
+        case .track(let track, let playback, let time):
+            player.open(track, api: api, sharedPlayback: playback, sharedTime: time); showPlayer = true
+        case .artist(let name, let id):
+            push(id.map { .artistCredit(ArtistCredit(author_id: $0, name: name)) } ?? .artist(name))
+        case .playlist(let ids): push(.sharedPlaylist(ids))
+        }
+    }
     private func openSong(_ track: Track) {
         if NativePlayerParity.songOpensPlayer(track) { open(track, false) }
         else { push(.track(track)) }
@@ -540,6 +558,98 @@ struct RootView: View {
         guard !player.recording else { return }
         player.open(track, api: api, original: original)
         if !original { showPlayer = true }
+    }
+}
+
+private enum NativeSharedSelection {
+    case track(Track, NativeSharePlayback?, Int?)
+    case artist(String, String?)
+    case playlist([String])
+}
+private struct AMOpenSharedLink: View {
+    let api: API
+    let selected: (NativeSharedSelection) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
+    @State private var input = ""
+    @State private var task: Task<Void, Never>?
+    @State private var operation = UUID()
+    @State private var error: String?
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("Вставьте ссылку на песню, исполнителя или подборку из AnyMinus.").foregroundStyle(AMPalette.muted)
+                    TextField("https://t.me/anyminusbot?startapp=…", text: $input, axis: .vertical)
+                        .lineLimit(2...5).textInputAutocapitalization(.never).autocorrectionDisabled().amCard().disabled(task != nil)
+                    if let error { Text(error).font(.subheadline).foregroundStyle(AMPalette.muted) }
+                    Button(action: resolve) {
+                        if task != nil { ProgressView("Загрузка…").frame(maxWidth: .infinity) }
+                        else { Text("Открыть").frame(maxWidth: .infinity) }
+                    }.buttonStyle(AMActionStyle()).disabled(task != nil || input.isEmpty || phase != .active)
+                }.padding(16)
+            }.amScreen().navigationTitle("Открыть ссылку").navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { cancel(); dismiss() } } }
+        }
+        .onDisappear { cancel() }
+        .onChange(of: phase) { _, value in if value != .active { cancel() } }
+    }
+    private func cancel() { operation = UUID(); task?.cancel(); task = nil }
+    private func resolve() {
+        guard task == nil, phase == .active else { return }
+        guard let target = NativeSharedDestination.parse(input) else { error = "Некорректная или неподдерживаемая ссылка AnyMinus."; return }
+        error = nil
+        switch target {
+        case .artist(let name, let id): selected(.artist(name, id))
+        case .playlist(let ids): selected(.playlist(ids))
+        case .track(let id, let playback, let time):
+            let token = UUID(); operation = token
+            task = Task {
+                defer { if operation == token { task = nil } }
+                do {
+                    let track = try await api.publicReadyTrack(id: id)
+                    guard !Task.isCancelled, operation == token, phase == .active else { return }
+                    guard let track else { error = "Готовое караоке по этой ссылке недоступно."; return }
+                    selected(.track(track, playback, time))
+                } catch {
+                    if !Task.isCancelled, operation == token { self.error = "Не удалось открыть песню. Повторите попытку." }
+                }
+            }
+        }
+    }
+}
+private struct AMSharedPlaylist: View {
+    let api: API
+    let ids: [String]
+    let open: (Track, Bool) -> Void
+    @State private var tracks: [String: Track] = [:]
+    @State private var failures: Set<String> = []
+    @State private var loading = false
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 10) {
+                Text("Общая подборка").font(.title2.bold())
+                ForEach(ids, id: \.self) { id in
+                    if let track = tracks[id] { AMTrackCard(api: api, track: track, open: open) }
+                    else if failures.contains(id) { Text("Караоке недоступно · \(id)").foregroundStyle(AMPalette.muted) }
+                    else { ProgressView().frame(maxWidth: .infinity).padding(6) }
+                }
+                if !failures.isEmpty { Button("Повторить загрузку") { Task { await load() } }.buttonStyle(AMActionStyle(kind: .secondary)).disabled(loading) }
+            }.padding(16)
+        }.amScreen().navigationTitle("Подборка").navigationBarTitleDisplayMode(.inline)
+            .task { await load() }
+    }
+    @MainActor private func load() async {
+        guard !loading else { return }; loading = true
+        defer { loading = false }
+        for id in ids where tracks[id] == nil {
+            if Task.isCancelled { return }
+            do {
+                let item = try await api.publicReadyTrack(id: id)
+                if Task.isCancelled { return }
+                if let item { tracks[id] = item; failures.remove(id) } else { failures.insert(id) }
+            } catch { if !Task.isCancelled { failures.insert(id) } }
+        }
     }
 }
 
@@ -685,6 +795,7 @@ struct CatalogScreen: View {
     var showProfile: () -> Void = {}
     var searchFocus: UUID? = nil
     var artistCredit: ArtistCredit? = nil
+    var openLink: (() -> Void)? = nil
     var tabActive = true
     @Environment(\.scenePhase) private var phase
     @EnvironmentObject private var library: Library
@@ -726,6 +837,7 @@ struct CatalogScreen: View {
                 else if search {
                     Text("Поиск").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
                     AMSearchField(text: $query, submitted: rememberQuery, focusRequest: searchFocus)
+                    if let openLink { Button(action: openLink) { Label("Открыть ссылку AnyMinus", systemImage: "link") }.buttonStyle(AMActionStyle(kind: .plain)) }
                 }
                 if let name = artistName {
                     artistHeader(name)

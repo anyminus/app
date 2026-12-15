@@ -1,4 +1,5 @@
 import Foundation
+import CoreFoundation
 
 struct KaraokeStatus: Codable, Hashable {
     var state: String?
@@ -1600,5 +1601,72 @@ struct NativeStoryHandoffReceipt: Decodable, Equatable {
         components.scheme = "https"; components.host = "t.me"; components.path = "/anyminusbot"
         components.queryItems = [.init(name: "startapp", value: launch)]
         return components.url
+    }
+}
+
+// Public navigation only; no account or credential data.
+enum NativeSharedDestination: Equatable {
+    case track(String, NativeSharePlayback?, Int?)
+    case artist(String, String?)
+    case playlist([String])
+    static func parse(_ text: String) -> Self? {
+        let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard input.utf8.count <= 1024, let url = URLComponents(string: input),
+              url.scheme == "https", url.host == "t.me", url.port == nil,
+              url.user == nil, url.password == nil, url.percentEncodedPath == "/anyminusbot",
+              url.fragment == nil, let items = url.queryItems, items.count == 1,
+              items[0].name == "startapp", let token = items[0].value else { return nil }
+        if token.hasPrefix("track_") {
+            let id = String(token.dropFirst(6))
+            return Contract.validID(id) ? .track(id, nil, nil) : nil
+        }
+        guard token.hasPrefix("am1_"), token.utf8.count <= 475 else { return nil }
+        let encoded = String(token.dropFirst(4))
+        guard Contract.base64URL(encoded), encoded.count % 4 != 1 else { return nil }
+        let base = encoded.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        guard let data = Data(base64Encoded: base + String(repeating: "=", count: (4 - base.count % 4) % 4)),
+              data.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "") == encoded,
+              let value = try? JSONSerialization.jsonObject(with: data), let array = value as? [Any],
+              let kind = array.first as? String else { return nil }
+        switch kind {
+        case "a":
+            guard array.count == 3, let name = array[1] as? String, name.utf16.count <= 500,
+                  !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  name.unicodeScalars.allSatisfy({ $0.value >= 32 && $0.value != 127 }) else { return nil }
+            if array[2] is NSNull { return .artist(name, nil) }
+            guard let id = array[2] as? String, Contract.validID(id) else { return nil }
+            return .artist(name, id)
+        case "p":
+            guard array.count == 2, let ids = array[1] as? [String], (1...30).contains(ids.count),
+                  ids.allSatisfy(Contract.validID), Set(ids).count == ids.count else { return nil }
+            return .playlist(ids)
+        case "t":
+            guard array.count == 4, let id = array[1] as? String, Contract.validID(id) else { return nil }
+            var playback: NativeSharePlayback?, position: Int?
+            if !(array[2] is NSNull) {
+                guard let object = array[2] as? [String: Any],
+                      Set(object.keys) == Set(["music", "vocals", "musicMuted", "vocalsMuted", "pitch", "speed"]),
+                      let music = integer(object["music"]), let vocals = integer(object["vocals"]),
+                      let musicMuted = boolean(object["musicMuted"]), let vocalsMuted = boolean(object["vocalsMuted"]),
+                      let pitch = integer(object["pitch"]), let speed = number(object["speed"]) else { return nil }
+                let candidate = NativeSharePlayback(music: music, vocals: vocals, musicMuted: musicMuted, vocalsMuted: vocalsMuted, pitch: pitch, speed: speed)
+                guard candidate.valid else { return nil }; playback = candidate
+            }
+            if !(array[3] is NSNull) {
+                guard let time = integer(array[3]), (0...900).contains(time) else { return nil }; position = time
+            }
+            guard playback != nil || position != nil else { return nil }
+            return .track(id, playback, position)
+        default: return nil
+        }
+    }
+    private static func number(_ value: Any?) -> Double? {
+        guard let n = value as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID(), n.doubleValue.isFinite else { return nil }
+        return n.doubleValue
+    }
+    private static func integer(_ value: Any?) -> Int? { number(value).flatMap { Int(exactly: $0) } }
+    private static func boolean(_ value: Any?) -> Bool? {
+        guard let n = value as? NSNumber, CFGetTypeID(n) == CFBooleanGetTypeID() else { return nil }
+        return n.boolValue
     }
 }

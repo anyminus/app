@@ -111,7 +111,7 @@ extension EnvironmentValues {
 }
 
 enum AMRoute: Hashable {
-    case track(Track), artist(String), artistCredit(ArtistCredit), playlist(UUID), cloudPlaylist(String, UUID)
+    case track(Track), artist(String), artistCredit(ArtistCredit), playlist(UUID), cloudPlaylist(String, UUID), sharedPlaylist([String])
 }
 
 enum AMTab: String, CaseIterable, Identifiable {

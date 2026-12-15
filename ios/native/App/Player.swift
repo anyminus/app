@@ -88,14 +88,14 @@ import UIKit
             let time = e.positionTime; Task { @MainActor in self?.seek(time) }; return .success
         }; remoteTargets.append((commands.changePlaybackPositionCommand, seekTarget))
     }
-    func open(_ item: Track, api: API, original: Bool = false) {
+    func open(_ item: Track, api: API, original: Bool = false, sharedPlayback: NativeSharePlayback? = nil, sharedTime: Int? = nil) {
         guard !recording else { return }
         if original && isOriginal && track?.id == item.id { toggle(); return }
         close(); track = item; isOriginal = original; playWhenReady = true; loading = true
         if original { originalAPI = api; startOriginalStream(item, api: api); return }
-        download(item, api: api, original: false)
+        download(item, api: api, original: false, sharedPlayback: sharedPlayback, sharedTime: sharedTime)
     }
-    private func download(_ item: Track, api: API, original: Bool) {
+    private func download(_ item: Track, api: API, original: Bool, sharedPlayback: NativeSharePlayback? = nil, sharedTime: Int? = nil) {
         let token = generation
         loadTask = Task { [weak self] in
             do {
@@ -103,8 +103,17 @@ import UIKit
                 guard let self, self.generation == token, !Task.isCancelled else { try? FileManager.default.removeItem(at: result.directory); return }
                 do { try self.install(result, track: item) } catch { try? FileManager.default.removeItem(at: result.directory); throw error }
                 let shouldPlay = self.playWhenReady && UIApplication.shared.applicationState == .active
+                if !original, let value = sharedPlayback, value.valid {
+                    self.music = Double(value.music); self.vocals = Double(value.vocals)
+                    self.musicMuted = value.musicMuted; self.vocalsMuted = value.vocalsMuted
+                    self.pitch = Double(value.pitch); self.speed = value.speed
+                }
+                if !original, let time = sharedTime, (0...900).contains(time) {
+                    self.position = min(Double(time), self.duration); self.anchor = self.position
+                }
                 self.loading = false; self.playWhenReady = false
-                if shouldPlay { self.play() }
+                if shouldPlay && (sharedTime == nil || self.position < self.duration - 0.02) { self.play() }
+                else { self.publishNowPlaying() }
             } catch { guard let self, self.generation == token, !Task.isCancelled else { return }; self.loading = false; self.playWhenReady = false; self.error = error.localizedDescription }
         }
     }

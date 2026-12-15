@@ -913,3 +913,25 @@ extension ContractTests {
         XCTAssertEqual(NativeStoryHandoffReceipt.maxBytes, 30_000_000)
     }
 }
+
+extension ContractTests {
+    func testNativeIncomingShareRoundTripAndBounds() throws {
+        let settings = NativeSharePlayback(music: 80, vocals: 15, musicMuted: false, vocalsMuted: true, pitch: -2, speed: 1.2)
+        let song = try XCTUnwrap(NativeShareLink.track("123", playback: settings, time: 42))
+        XCTAssertEqual(NativeSharedDestination.parse(song.absoluteString), .track("123", settings, 42))
+        XCTAssertEqual(NativeSharedDestination.parse("https://t.me/anyminusbot?startapp=track_123"), .track("123", nil, nil))
+        XCTAssertEqual(NativeSharedDestination.parse(try XCTUnwrap(NativeShareLink.artist("Исполнитель", id: "42")).absoluteString), .artist("Исполнитель", "42"))
+        XCTAssertEqual(NativeSharedDestination.parse(try XCTUnwrap(NativeShareLink.playlist(["2", "1"])).absoluteString), .playlist(["2", "1"]))
+        func link(_ raw: String) -> String {
+            "https://t.me/anyminusbot?startapp=am1_" + Data(raw.utf8).base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+        }
+        XCTAssertNil(NativeSharedDestination.parse(link(#"["t","1",null,true]"#)))
+        XCTAssertNil(NativeSharedDestination.parse(link(#"["t","1",{"music":true,"vocals":1,"musicMuted":false,"vocalsMuted":false,"pitch":0,"speed":1},null]"#)))
+        XCTAssertNil(NativeSharedDestination.parse(link(#"["t","1",null,901]"#)))
+        XCTAssertNil(NativeSharedDestination.parse(link(#"["p",["1","1"]]"#)))
+        XCTAssertNil(NativeSharedDestination.parse(link(#"["t","1",null,null]"#)))
+        XCTAssertNil(NativeSharedDestination.parse("https://t.me/otherbot?startapp=track_123"))
+        XCTAssertNil(NativeSharedDestination.parse("https://t.me/anyminusbot?startapp=track_123&startapp=track_4"))
+        XCTAssertNil(NativeSharedDestination.parse("anyminus-native://telegram-login?code=secret"))
+    }
+}
