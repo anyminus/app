@@ -83,3 +83,23 @@ test('network loss cancels a visible scheduled transition without losing the com
  const {calls}=await setup(page,true);const player=page.getByRole('region',{name:'Плеер караоке'});await player.getByRole('button',{name:'Пауза',exact:true}).click();const next=player.getByRole('button',{name:'Следующее караоке',exact:true});await expect(next).toBeVisible();await expect(player.locator('.transport-right > button').first()).toHaveAttribute('aria-label','Следующее караоке');for(const width of [320,390]){await page.setViewportSize({width,height:844});const n=(await next.boundingBox())!,p=(await player.locator('.play-main').boundingBox())!,f=(await player.getByRole('button',{name:'В любимое',exact:true}).boundingBox())!;expect(n.x).toBeGreaterThanOrEqual(p.x+p.width-1);expect(n.x+n.width).toBeLessThanOrEqual(f.x+1)}
  await player.getByRole('button',{name:'Подсказки плеера',exact:true}).click();const tip=player.locator('.player-coach-panel');await expect(tip).toBeVisible();for(let i=0;i<10&&await tip.getAttribute('data-step')!=='next';i++)await tip.getByRole('button',{name:'Далее',exact:true}).click();await expect(tip).toHaveAttribute('data-step','next');await expect(next).toHaveAttribute('data-player-coach-target','true');await tip.getByRole('button',{name:'Закрыть подсказки',exact:true}).click();expect(calls).toHaveLength(0);await next.click();await expect(page).toHaveURL(/#\/track\/102$/,{timeout:10000});
  });
+
+test('manual Next recovers from a transient recommendation failure using verified catalog rows',async({page})=>{
+ await page.addInitScript(()=>localStorage.setItem('anyminus:karaoke-autoplay-v1','true'));
+ await mockApi(page,'guest',true);
+ await page.route(/^https:\/\/[^/]+\/v1\/karaoke\/recommendations(?:\?|$)/,r=>r.fulfill({status:503,json:{error:'catalog_unavailable'},headers:{'access-control-allow-origin':'*'}}));
+ await page.route(/^https:\/\/[^/]+\/demo\/catalog\?/,async r=>{
+  const url=new URL(r.request().url());
+  if(url.searchParams.get('limit')==='100'&&url.searchParams.has('seed')){
+   const items=songs.map((item,index)=>({...item,pairOperationId:'00000000-0000-4000-8000-'+String(index+1).padStart(12,'0'),karaokeAvailable:index===1,lyricsFormat:index===1?'LRC':'TEXT'}));
+   return r.fulfill({json:{items,nextCursor:null},headers:{'access-control-allow-origin':'*'}});
+  }
+  return r.fallback();
+ });
+ await page.goto('/');
+ await page.getByRole('button',{name:'Test song one',exact:true}).click();
+ const player=page.getByRole('region',{name:'Плеер караоке'});
+ await player.getByRole('button',{name:'Пауза',exact:true}).click();
+ await player.getByRole('button',{name:'Следующее караоке',exact:true}).click();
+ await expect(page).toHaveURL(/#\/track\/102$/,{timeout:15000});
+});

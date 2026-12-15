@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- Display search results before unknown lyric checks; prepare the next ready karaoke during playback with a bounded verified-catalog fallback; hide the parameter summary while the mixer is expanded and fade it in on collapse.
+
 - Move continuous karaoke Next to the right of playback, explain it in the player tutorial, keep coaching above player text, and highlight pitch and speed together.
 
 - Distinguish suspected offline/VPN failures from API reachability errors; retain retry and bounded catalog reads without changing the release version.

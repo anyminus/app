@@ -166,3 +166,7 @@ Search may return catalogOnly=true with verified local matches when provider sea
 ## External lyrics creation check
 
 For SDK format `NONE`, the track metadata preflight may return `externalLyricsDiscovery` separately from `externalLyricsPreflight` and `externalLyricsEligible`. Candidate discovery without admission, existing stored lyrics or draft, no matching candidate, disabled creation, and an unavailable check have distinct display states. Only `externalLyricsPreflight: "found"` with `externalLyricsEligible: true` and no conflicting discovery state enables creation. Discovery by itself neither starts creation nor marks lyrics published.
+
+## Deferred search lyrics and continuous karaoke (2026-12-15)
+
+Search responses with `lyricsDeferred: true` display first; only unknown uncreated rows then use the existing exact-track metadata API, with two concurrent reads and a bounded deadline. Positive/confirmed absence hints are cached briefly; transport errors never become NONE. New queries and navigation abort the old work; only matching current IDs update, and rank/readiness never change. This supersedes older no-per-song browser checks for unknown search capability only. The radio prefetches while an opted-in song plays, consumes a recent verified candidate on Next, and uses one bounded ready-catalog fallback for transient failures (only explicit available synced rows, excluding visited tracks). Creation, playback admission, auth and rate limits are unchanged. Physical latency acceptance pending.

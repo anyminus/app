@@ -1,7 +1,7 @@
 import {isRadioCursor} from './readyRadio.mjs';
 import {t as trUi} from './i18n.mjs';
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {apiOrigin,createDemoApi,normalizeTracks,normalizeArtistCredits,normalizeJob,ApiError,diagnoseNetworkFailure} from './api.mjs';
+import {apiOrigin,createDemoApi,normalizeTracks,normalizeArtistCredits,normalizeJob,ApiError,diagnoseNetworkFailure,providerLyricsHint} from './api.mjs';
 import {trackArtworkUrl,artistArtworkUrl,originalArtworkUrl} from './artwork.mjs';
 import {matchesArtist} from './model.mjs';
 import {fetchWithHomeStartup,homeStartupSeed} from './homeStartup.mjs';
@@ -19,6 +19,39 @@ export async function readReadyKaraokeRecommendations(trackId:string,exclude:str
  if(response?.schemaVersion!==1||(response.nextCursor!==null&&!isRadioCursor(response.nextCursor))||!Array.isArray(response.items)||response.items.length>20)throw Error('invalid ready recommendation response');
  const items=(response.items as unknown[]).filter((item):item is Record<string,unknown>=>!!item&&typeof item==='object'&&'karaokeAvailable' in item&&item.karaokeAvailable===true).map(item=>({...item,durationSeconds:typeof item.durationSeconds==='number'?item.durationSeconds:typeof item.durationMs==='number'?item.durationMs/1000:0}));
  return {items:(normalizeTracks({items},true) as LiveTrack[]).filter(item=>item.pairOperationId),nextCursor:typeof response.nextCursor==='string'?response.nextCursor:null};
+}
+// Fallback is discovery only; accept explicit ready + synced receipts.
+export async function readReadyKaraokeFallback(signal:AbortSignal):Promise<LiveTrack[]>{
+ const payload=await api.catalog(null,signal,crypto.randomUUID(),100);
+ return (normalizeTracks(payload,true) as LiveTrack[]).filter(t=>t.pairOperationId&&t.karaokeAvailable===true&&t.lyricsFormat==='LRC'&&!t.karaokeUnavailableReason);
+}
+const deferredFormats=new Map<string,{format:'LRC'|'TEXT'|'NONE';expires:number}>();
+async function enrichDeferredSearch(tracks:LiveTrack[],signal:AbortSignal,getToken:()=>string|null|undefined,publish:(id:string,format:'LRC'|'TEXT'|'NONE')=>void){
+ const pending=tracks.filter(t=>!t.pairOperationId&&!t.providerLyricsFormat).slice(0,15);
+ if(!pending.length||signal.aborted)return;
+ const deadline=AbortSignal.any([signal,AbortSignal.timeout(60000)]);
+ let index=0,stopped=false;
+ const keyFor=(t:LiveTrack)=>t.providerTrackId+':'+t.durationMs;
+ const unresolved=pending.filter(t=>{const cached=deferredFormats.get(keyFor(t));if(cached&&cached.expires>Date.now()){publish(t.providerTrackId,cached.format);return false}return true});
+ if(!unresolved.length)return;
+ try{
+  const token=getToken()??(await api.auth(deadline)).accessToken;
+  if(typeof token!=='string'||!token||deadline.aborted)return;
+  await Promise.all(Array.from({length:Math.min(2,unresolved.length)},async()=>{
+   while(!deadline.aborted&&!stopped&&index<unresolved.length){
+    const t=unresolved[index++]!;
+    try{
+     const meta=await api.metadata(t.providerTrackId,token,AbortSignal.any([deadline,AbortSignal.timeout(28000)]));
+     if(deadline.aborted||meta?.providerTrackId!==t.providerTrackId)continue;
+     const format=providerLyricsHint(meta);
+     if(format!=='LRC'&&format!=='TEXT'&&format!=='NONE')continue;
+     if(deferredFormats.size>=500)deferredFormats.delete(deferredFormats.keys().next().value!);
+     deferredFormats.set(keyFor(t),{format,expires:Date.now()+(format==='NONE'?120000:600000)});
+     publish(t.providerTrackId,format);
+    }catch(e){if(e instanceof ApiError&&[401,403,429].includes(e.status))stopped=true}
+   }
+  }));
+ }catch{/* Nonblocking: keep unknown, never turn a failed check into absence. */}
 }
 export function isTrackId(id:unknown):id is string{return typeof id==='string'&&/^\d{1,20}$/.test(id)}
 export function useCatalog(query:string|null,artist:string|null=null,authorId?:string,onSearchRequest?:(query:string)=>void,getTelegramToken?:()=>string|null){
@@ -99,6 +132,13 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
     const next=home&&isTrackId(r.nextCursor)?r.nextCursor:null;
     if(home&&seed)homeSnapshot.current={seed,items:tracks,cursor:next,seen:[],loadedAt:Date.now(),pages:1,prefetchStopped:false};
     setItems(tracks);if(query!==null)setArtists(normalizeArtistCredits(r.artists));setCursor(next);
+    if(query!==null&&r.lyricsDeferred===true){
+     setLoading(false);
+     // Wait for the first paint. The route controller also owns deferred work.
+     requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!c.signal.aborted)void enrichDeferredSearch(tracks,c.signal,()=>getTelegramToken?.(),(id,format)=>{
+      if(!c.signal.aborted&&ctrl.current===c)setItems(old=>old.map(t=>t.providerTrackId===id&&!t.pairOperationId&&!t.providerLyricsFormat?{...t,providerLyricsFormat:format}:t));
+     })}));
+    }
    }catch(e){if(!c.signal.aborted)setError(e instanceof Error?e.message:trUi('API недоступен'))}
    finally{if(!c.signal.aborted)setLoading(false)}
   },artist!==null||query===null?0:650);

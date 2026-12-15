@@ -73,3 +73,24 @@ test('opening a song clears the query but preserves submitted search history',as
  await page.getByRole('button',{name:'Назад',exact:true}).click();await expect(input).toHaveValue('');await expect(page.locator('.track-row')).toHaveCount(0);
  await page.getByRole('region',{name:'История поиска'}).getByRole('button',{name:'Test song',exact:true}).click();await expect(input).toHaveValue('Test song');await expect(page.getByRole('button',{name:'Test song two',exact:true})).toBeVisible();
 });
+
+test('search displays songs while deferred lyric checks are pending, then updates the same row',async({page})=>{
+ await mockApi(page);
+ const item={providerTrackId:'901',title:'Deferred song',artist:'Test artist',durationMs:8000};
+ let release!:()=>void;const gate=new Promise<void>(resolve=>{release=resolve});
+ await page.route(/^https:\/\/[^/]+\/demo\/search\?/,r=>r.fulfill({json:{items:[item],nextCursor:null,lyricsDeferred:true},headers:{'Access-Control-Allow-Origin':'*'}}));
+ await page.route(/\/demo\/track-metadata\/901(?:\?|$)/,async r=>{
+  const headers={'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'GET, OPTIONS'};
+  if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers});
+  await gate;await r.fulfill({json:{...item,providerLyricsFormat:'NONE'},headers});
+ });
+ await page.goto('/#/search');
+ await page.getByRole('textbox',{name:'Поиск песни'}).fill('Deferred song');
+ try{
+  const row=page.locator('.track-row').filter({has:page.getByRole('button',{name:'Deferred song',exact:true})});
+  await expect(row).toBeVisible();
+  await expect(row.getByText('Текст отсутствует',{exact:true})).toHaveCount(0);
+  release();await expect(row.getByText('Текст отсутствует',{exact:true})).toBeVisible();
+  await expect(page.locator('.track-row')).toHaveCount(1);
+ }finally{release()}
+});
