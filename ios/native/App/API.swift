@@ -235,7 +235,7 @@ final class API {
     func prepareNativeStory(file: URL, trackID: String, bearer: String) async throws -> NativeStoryHandoffReceipt {
         guard file.isFileURL, file.pathExtension.lowercased() == "mp4", Contract.validID(trackID),
               let size = try FileManager.default.attributesOfItem(atPath: file.path)[.size] as? NSNumber,
-              size.int64Value >= 16, size.int64Value <= NativeStoryHandoffReceipt.maxBytes else { throw AppError.tooLarge }
+              NativeStoryHandoffReceipt.acceptsUpload(bytes: size.int64Value) else { throw AppError.tooLarge }
         let url = try Contract.endpoint(origin, path: "/v1/native/recording-story/upload", query: [.init(name: "trackId", value: trackID)])
         var r = request(url, bearer: bearer)
         r.httpMethod = "POST"; r.timeoutInterval = 120

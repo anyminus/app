@@ -1187,7 +1187,7 @@ struct RecordingView: View {
             .confirmationDialog("Передать видео в Telegram?", isPresented: $storyConsent, titleVisibility: .visible) {
                 Button("Загрузить видео и открыть Telegram") { beginStory() }
                 Button("Отмена", role: .cancel) {}
-            } message: { Text("Готовый MP4 будет временно загружен на сервер AnyMinus на 15 минут. В Telegram откройте редактор Stories под тем же аккаунтом. Публикация не выполняется автоматически.") }
+            } message: { Text("Готовый MP4 будет временно загружен на сервер AnyMinus на 15 минут. Для видео больше 30 МБ приложение попробует подготовить уменьшенную копию без обрезки; оригинал останется без изменений. В Telegram откройте редактор Stories под тем же аккаунтом. Публикация не выполняется автоматически.") }
             .sheet(isPresented: $settings) { soundSettings }
             .sheet(item: $fileAction) { action in
                 RecordingDocumentPicker(urls: action.urls) { copied in
@@ -1317,10 +1317,10 @@ struct RecordingView: View {
                         }.buttonStyle(AMActionStyle(kind: .secondary)).disabled(photoSaving || storyBusy || photoSaved == result || fileAction != nil)
                         if storyAvailable, session.bearer != nil {
                             Button { storyConsent = true } label: {
-                                if storyBusy { ProgressView("Загрузка видео…").frame(maxWidth: .infinity) }
+                                if storyBusy { ProgressView("Подготовка видео…").frame(maxWidth: .infinity) }
                                 else { Label("Открыть редактор Telegram Stories", systemImage: "paperplane").frame(maxWidth: .infinity) }
                             }.buttonStyle(AMActionStyle(kind: .secondary)).disabled(locked || fileAction != nil)
-                            if storyBusy { Button("Отменить загрузку") { storyTask?.cancel() }.buttonStyle(AMActionStyle(kind: .plain)) }
+                            if storyBusy { Button("Отменить") { storyTask?.cancel() }.buttonStyle(AMActionStyle(kind: .plain)) }
                         }
                         if let storyMessage { Text(storyMessage).font(.caption).foregroundStyle(AMPalette.muted) }
                         Text("Также можно сохранить видео в Фото и выбрать ролик в Telegram вручную.").font(.caption).foregroundStyle(AMPalette.muted)
@@ -1450,8 +1450,20 @@ struct RecordingView: View {
         storyBusy = true; storyMessage = nil
         storyTask = Task {
             defer { storyBusy = false; storyTask = nil }
+            var temporary: URL?
+            defer { if let temporary { try? FileManager.default.removeItem(at: temporary) } }
             do {
-                let receipt = try await api.prepareNativeStory(file: file, trackID: track.id, bearer: bearer)
+                let size = (try FileManager.default.attributesOfItem(atPath: file.path)[.size] as? NSNumber)?.int64Value ?? 0
+                var upload = file
+                if size > NativeStoryHandoffReceipt.maxBytes {
+                    storyMessage = "Подготовка уменьшенной копии без обрезки…"
+                    let copy = try await Self.storyCopy(file)
+                    temporary = copy; upload = copy
+                }
+                try Task.checkCancellation()
+                guard scenePhase == .active, session.version == scope, session.bearer != nil, recorder.result == file else { return }
+                storyMessage = "Загрузка подготовленного видео…"
+                let receipt = try await api.prepareNativeStory(file: upload, trackID: track.id, bearer: bearer)
                 guard !Task.isCancelled, scenePhase == .active, session.version == scope, session.bearer != nil,
                       recorder.result == file, let url = receipt.telegramURL() else { return }
                 storyMessage = "Видео подготовлено. В Telegram откройте редактор Stories и подтвердите публикацию."
@@ -1459,11 +1471,58 @@ struct RecordingView: View {
                     if !accepted { storyMessage = "Не удалось открыть Telegram. Сохраните видео в Фото." }
                 }
             } catch {
-                if Task.isCancelled { storyMessage = "Загрузка отменена." }
-                else if case AppError.tooLarge = error { storyMessage = "Видео больше 30 МБ. Сохраните его в Фото для Stories." }
+                if Task.isCancelled { storyMessage = "Подготовка отменена." }
+                else if case AppError.tooLarge = error { storyMessage = "Не удалось уменьшить видео до 30 МБ без обрезки. Сохраните оригинал в Фото для Stories." }
                 else { storyMessage = "Не удалось подготовить Stories. Видео сохранено в приложении." }
             }
         }
+    }
+    // Never modify the completed export. Validate full media duration and
+    // orientation before any reduced copy can leave the device.
+    @MainActor private static func storyCopy(_ input: URL) async throws -> URL {
+        let asset = AVURLAsset(url: input)
+        let duration = try await asset.load(.duration)
+        guard duration.seconds.isFinite, duration.seconds > 0, duration.seconds <= 901,
+              let originalVideo = try await asset.loadTracks(withMediaType: .video).first,
+              let originalAudio = try await asset.loadTracks(withMediaType: .audio).first else { throw AppError.invalidResponse }
+        let sourceVideoDuration = try await originalVideo.load(.timeRange).duration.seconds
+        let sourceAudioDuration = try await originalAudio.load(.timeRange).duration.seconds
+        let sourceSize = try await originalVideo.load(.naturalSize)
+        let sourceTransform = try await originalVideo.load(.preferredTransform)
+        let sourceBounds = CGRect(origin: .zero, size: sourceSize).applying(sourceTransform).standardized
+        guard sourceBounds.width.isFinite, sourceBounds.height.isFinite, sourceBounds.width > 0, sourceBounds.height > 0 else { throw AppError.invalidResponse }
+        for preset in [AVAssetExportPresetMediumQuality, AVAssetExportPresetLowQuality] {
+            try Task.checkCancellation()
+            guard let exporter = AVAssetExportSession(asset: asset, presetName: preset), exporter.supportedFileTypes.contains(.mp4) else { continue }
+            let target = input.deletingLastPathComponent().appendingPathComponent("story-copy-" + UUID().uuidString + ".mp4")
+            var keep = false
+            defer { if !keep { try? FileManager.default.removeItem(at: target) } }
+            exporter.outputURL = target; exporter.outputFileType = .mp4
+            exporter.shouldOptimizeForNetworkUse = true; exporter.fileLengthLimit = NativeStoryHandoffReceipt.maxBytes
+            exporter.timeRange = CMTimeRange(start: .zero, duration: duration)
+            await withTaskCancellationHandler(operation: { await exporter.export() }, onCancel: { exporter.cancelExport() })
+            try Task.checkCancellation()
+            guard exporter.status == .completed,
+                  let size = try? FileManager.default.attributesOfItem(atPath: target.path)[.size] as? NSNumber,
+                  NativeStoryHandoffReceipt.acceptsUpload(bytes: size.int64Value) else { continue }
+            let output = AVURLAsset(url: target)
+            guard let copiedDuration = try? await output.load(.duration),
+                  NativeStoryHandoffReceipt.completeDuration(original: duration.seconds, copy: copiedDuration.seconds),
+                  let copiedVideo = try? await output.loadTracks(withMediaType: .video).first,
+                  let copiedAudio = try? await output.loadTracks(withMediaType: .audio).first,
+                  let videoRange = try? await copiedVideo.load(.timeRange),
+                  let audioRange = try? await copiedAudio.load(.timeRange),
+                  NativeStoryHandoffReceipt.completeDuration(original: sourceVideoDuration, copy: videoRange.duration.seconds),
+                  NativeStoryHandoffReceipt.completeDuration(original: sourceAudioDuration, copy: audioRange.duration.seconds),
+                  let copiedSize = try? await copiedVideo.load(.naturalSize),
+                  let copiedTransform = try? await copiedVideo.load(.preferredTransform) else { continue }
+            let bounds = CGRect(origin: .zero, size: copiedSize).applying(copiedTransform).standardized
+            guard bounds.width.isFinite, bounds.height.isFinite, bounds.width >= 360, bounds.height >= 640,
+                  abs((bounds.width / bounds.height) / (sourceBounds.width / sourceBounds.height) - 1) <= 0.05 else { continue }
+            try Task.checkCancellation()
+            keep = true; return target
+        }
+        throw AppError.tooLarge
     }
     private func savePhoto(_ url: URL) {
         guard !locked, fileAction == nil, recorder.result == url, url.isFileURL, photoSaved != url else { return }

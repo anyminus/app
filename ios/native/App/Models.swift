@@ -1592,6 +1592,10 @@ struct NativeStoryHandoffReceipt: Decodable, Equatable {
     let launch: String
     let expiresAt: Int64
     static let maxBytes: Int64 = 30_000_000
+    static func acceptsUpload(bytes: Int64) -> Bool { (16...maxBytes).contains(bytes) }
+    static func completeDuration(original: Double, copy: Double) -> Bool {
+        original.isFinite && copy.isFinite && original > 0 && original <= 901 && copy > 0 && abs(original - copy) <= min(0.25, original * 0.03)
+    }
     func telegramURL(now: Date = Date()) -> URL? {
         let milliseconds = now.timeIntervalSince1970 * 1000
         guard milliseconds.isFinite, Double(expiresAt) > milliseconds,

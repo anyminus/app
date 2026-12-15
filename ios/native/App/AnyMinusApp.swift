@@ -1284,7 +1284,7 @@ struct ProfileScreen: View {
     @State private var identityScope: UUID?
     @State private var identityError: String?
     @State private var identityRefresh = UUID()
-    @State private var editingIdentity = false
+    @State private var editingIdentity: NativeIdentityEditorContext?
     @Environment(\.openURL) private var openURL
     private var account: NativeAccess? { session.bearer != nil ? session.access : nil }
     private var currentIdentity: NativeAccountIdentity? { account != nil && identityScope == session.version ? identity : nil }
@@ -1319,8 +1319,8 @@ struct ProfileScreen: View {
                         }
                     }
                     if account != nil {
-                        if currentIdentity != nil {
-                            Button { editingIdentity = true } label: { Label("Редактировать профиль", systemImage: "pencil").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary))
+                        if let currentIdentity {
+                            Button { editingIdentity = .init(baseline: currentIdentity, scope: session.version) } label: { Label("Редактировать профиль", systemImage: "pencil").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary))
                         }
                         if identityScope == session.version, let identityError {
                             HStack {
@@ -1368,12 +1368,10 @@ struct ProfileScreen: View {
         }.amScreen().navigationTitle("").toolbar(.hidden, for: .navigationBar)
             .confirmationDialog("Выйти из текущего аккаунта?", isPresented: $logoutConfirm, titleVisibility: .visible) { Button("Выйти", role: .destructive) { Task { await session.signOut(api: api) } }; Button("Отмена", role: .cancel) {} }
             .alert("Войдите через Telegram", isPresented: $supportLogin) { Button("Войти") { Task { await session.signIn(api: api) } }; Button("Отмена", role: .cancel) {} } message: { Text("Для обращения в поддержку требуется вход.") }
-            .sheet(isPresented: $editingIdentity, onDismiss: { identityRefresh = UUID() }) {
-                if let baseline = currentIdentity {
-                    AMIdentityEditor(api: api, baseline: baseline, scope: session.version)
-                } else { Text("Профиль недоступен.").padding() }
+            .sheet(item: $editingIdentity, onDismiss: { identityRefresh = UUID() }) { context in
+                AMIdentityEditor(api: api, baseline: context.baseline, scope: context.scope)
             }
-            .onChange(of: session.version) { _, _ in editingIdentity = false }
+            .onChange(of: session.version) { _, _ in editingIdentity = nil }
             .task(id: "\(session.version)-\(phase)-\(tabActive)-\(identityRefresh)") { await reloadIdentity() }
     }
     @MainActor private func reloadIdentity() async {
@@ -1398,6 +1396,11 @@ struct ProfileScreen: View {
 }
 
 
+private struct NativeIdentityEditorContext: Identifiable {
+    let id = UUID()
+    let baseline: NativeAccountIdentity
+    let scope: UUID
+}
 private struct AMIdentityEditor: View {
     let api: API
     let baseline: NativeAccountIdentity

@@ -980,3 +980,16 @@ extension ContractTests {
         XCTAssertThrowsError(try NativeIdentityEdit(baseline: baseline, username: "Singer_42", avatar: Data([1,2,3])))
     }
 }
+
+extension ContractTests {
+    func testNativeStoryCopyRejectsTruncationAndOversize() {
+        XCTAssertTrue(NativeStoryHandoffReceipt.acceptsUpload(bytes: 30_000_000))
+        XCTAssertFalse(NativeStoryHandoffReceipt.acceptsUpload(bytes: 30_000_001))
+        XCTAssertFalse(NativeStoryHandoffReceipt.acceptsUpload(bytes: 15))
+        XCTAssertTrue(NativeStoryHandoffReceipt.completeDuration(original: 180, copy: 179.85))
+        XCTAssertFalse(NativeStoryHandoffReceipt.completeDuration(original: 180, copy: 179))
+        XCTAssertFalse(NativeStoryHandoffReceipt.completeDuration(original: 1, copy: 0.9))
+        XCTAssertFalse(NativeStoryHandoffReceipt.completeDuration(original: .nan, copy: 1))
+        XCTAssertFalse(NativeStoryHandoffReceipt.completeDuration(original: 180, copy: 0))
+    }
+}
