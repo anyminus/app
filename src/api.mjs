@@ -117,6 +117,7 @@ export function createDemoApi(origin,fetcher=fetch){
  /** @param {{requestId:string,placement:string,locale:string,trackId:string|null,navigation?:string}} input @param {string} token @param {AbortSignal} [signal] */
  recordingVideoSharePrepare:(file,query,token,signal,onUploadProgress)=>call('/v1/recording-share/prepare',{method:'POST',query,body:file,token,signal,onUploadProgress}),
  recordingStoryAccess:(token,signal)=>call('/v1/recording-story/access',{token,signal}),
+ recordingStoryNativeResolve:(launch,token,signal)=>call('/v1/recording-story/native-handoff',{method:'POST',body:{launch},token,signal}),
  recordingStoryUpload:(file,token,signal,onUploadProgress)=>call('/v1/recording-story/upload',{method:'POST',body:file,token,signal,onUploadProgress}),
  recordingDownloadUpload:(file,token,signal,onUploadProgress)=>call('/v1/recording-story/download',{method:'POST',body:file,token,signal,onUploadProgress}),
  sharePrepare:(input,token,signal)=>call('/v1/share/prepare',{method:'POST',body:input,token,signal}),

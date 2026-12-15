@@ -16,6 +16,7 @@ const webApp=()=> (window as TelegramWindow).Telegram?.WebApp;
 const launchInitData=new URLSearchParams(location.hash.slice(1)).get('tgWebAppData')??new URLSearchParams(location.search).get('tgWebAppData')??'';
 const launchStartParam=new URLSearchParams(location.hash.slice(1)).get('tgWebAppStartParam')??new URLSearchParams(location.search).get('tgWebAppStartParam')??'';
 const miniInitData=()=>webApp()?.initData||launchInitData;
+export function readNativeStoryLaunch():string|null {const value=new URLSearchParams(miniInitData()).get('start_param');return value&&/^iosstory_[A-Za-z0-9_-]{100,128}$/u.test(value)?value:null;}
 function routeMiniLaunch(data:string){
  // Public track/artist routing does not authorize any account action.
  if(location.hash.startsWith('#/'))return;

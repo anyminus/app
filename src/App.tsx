@@ -1,5 +1,6 @@
 import {useLyricsReviewAccess} from './lyricsReviewConnection';
 import {FeedbackAuthContext} from './feedbackAuth';
+import {NativeStoryHandoff} from './NativeStoryHandoff';
 import {appViews} from './interface-templates/registries/App';
 import {appendPerformance} from './performanceHistory.mjs';
 import {moveItem} from './order.mjs';
@@ -450,5 +451,5 @@ function AppContent(props:Parameters<typeof useAppController>[0]){
  const TemplateRoot=InterfaceTemplateRoot;
  useInsertionEffect(()=>{activateInterfaceStyles(interfaceTemplate.id)},[interfaceTemplate.id]);
  const View=resolveInterfaceView(interfaceTemplate.id,appViews);
- return <InterfaceTemplateProvider value={interfaceTemplate.id}><HomeShortcutProvider mode={telegram.mode} refreshKey={trackPage?'track':'browse'}><TemplateRoot templateId={interfaceTemplate.id} ref={edgeRoot} className={'app '+theme+(original.track?' has-original-player':'')} data-theme={theme} data-text-scale={uiTextScale} data-channel={anyminusChannel} lang={language}>{landscapeBlocked&&<PortraitNotice/>}<OriginalAudio player={original}/><FeedbackAuthContext.Provider value={model.requestFeedbackAuth}><View {...model}/></FeedbackAuthContext.Provider></TemplateRoot></HomeShortcutProvider></InterfaceTemplateProvider>;
+ return <InterfaceTemplateProvider value={interfaceTemplate.id}><HomeShortcutProvider mode={telegram.mode} refreshKey={trackPage?'track':'browse'}><TemplateRoot templateId={interfaceTemplate.id} ref={edgeRoot} className={'app '+theme+(original.track?' has-original-player':'')} data-theme={theme} data-text-scale={uiTextScale} data-channel={anyminusChannel} lang={language}>{landscapeBlocked&&<PortraitNotice/>}<OriginalAudio player={original}/><FeedbackAuthContext.Provider value={model.requestFeedbackAuth}><View {...model}/></FeedbackAuthContext.Provider><NativeStoryHandoff telegram={telegram}/></TemplateRoot></HomeShortcutProvider></InterfaceTemplateProvider>;
 }
