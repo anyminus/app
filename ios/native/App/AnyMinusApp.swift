@@ -472,6 +472,14 @@ struct RootView: View {
     @State private var searchFocus: UUID?
     @State private var showSharedLink = false
     @State private var pendingShared: NativeSharedSelection?
+    @AppStorage("anyminus.native.autoAppearanceAccount") private var autoAppearanceAccount = ""
+    @State private var appearanceAuto = NativeAppearanceAutoApply()
+    private var appearanceInput: NativeAppearanceAutoInput {
+        let snapshot = cloud.snapshot(session)
+        return .init(scope: session.bearer == nil ? nil : session.version, preference: autoAppearanceAccount,
+                     account: snapshot?.exists == true ? snapshot?.accountId : nil, appearance: snapshot?.appearance,
+                     active: phase == .active && !showPlayer && !player.recording)
+    }
     var body: some View {
         ZStack {
             page(.home) { stack(.home) { CatalogScreen(api: api, mode: .home, open: open, findSong: { selectTab(.search) }, showProfile: { selectTab(.profile) }, tabActive: selected == .home && (paths[.home]?.isEmpty ?? true)) } }
@@ -493,6 +501,17 @@ struct RootView: View {
         }
         .onChange(of: cloud.snapshot(session)?.accountId, initial: true) { _, account in
             orders.bindAccount(session, verifiedAccount: account)
+        }
+        .onChange(of: appearanceInput, initial: true) { _, input in
+            // Only a new, verified remote appearance is applied; unchanged
+            // library revisions cannot override a local adjustment.
+            if let value = appearanceAuto.next(input) {
+                let storage = UserDefaults.standard
+                if let theme = value.theme { storage.set(theme, forKey: "anyminus.native.theme") }
+                if let font = value.font { storage.set(font, forKey: "anyminus.native.lyricSize") }
+                if let scroll = value.autoScroll { storage.set(scroll, forKey: "anyminus.native.autoScroll") }
+                if let background = value.brightBackground { storage.set(background, forKey: "anyminus.native.coverBackground") }
+            }
         }
         .task(id: "cloud-\(session.version)-\(phase)") {
             guard phase == .active, session.bearer != nil else { return }
@@ -1609,7 +1628,7 @@ struct AMPerformanceHistory: View {
 
 struct AMPrivacyNotice: View {
     var body: some View {
-        ScrollView { Text("Клиент использует запросы к AnyMinus и Telegram для подтверждения аккаунта. Access token хранится только в памяти приложения. При явном выборе сохранения входа ключ и ограниченная сессия хранятся в Keychain этого устройства. Локальный выход удаляет эти данные; для поддерживаемой сохранённой сессии запрашивается отзыв ключа на сервере. Это не удаление аккаунта и не отзыв токенов на других устройствах. Имя пользователя и выбранный аватар сохраняются в аккаунте только после явного сохранения профиля. Облачные избранное и плейлисты загружаются в активной сессии и изменяются только по вашему действию. Гостевые данные не объединяются автоматически. Новые исполнения при подтверждённом аккаунте могут сохраняться в облачной истории, если сервер поддерживает запись; прежняя локальная история не отправляется. Оформление можно явно загрузить из аккаунта или сохранить в нём. Локальная медиатека и история воспроизведения хранятся на устройстве; запись и экспорт осуществляются по вашему выбору. Для восстановления заказов на этом устройстве сохраняются идентификатор подтверждённого аккаунта, публичные названия песен и даты запросов; статус готовности проверяется заново после входа. Архив остаётся на устройстве после выхода и доступен только при повторном подтверждении того же аккаунта. Архив заказов, локальную медиатеку и историю можно удалить в локальных инструментах. Это описание клиента, не утверждённая политика сервиса.").frame(maxWidth: .infinity, alignment: .leading).padding(16) }.amScreen().navigationTitle("Конфиденциальность").toolbar(.visible, for: .navigationBar)
+        ScrollView { Text("Клиент использует запросы к AnyMinus и Telegram для подтверждения аккаунта. Access token хранится только в памяти приложения. При явном выборе сохранения входа ключ и ограниченная сессия хранятся в Keychain этого устройства. Локальный выход удаляет эти данные; для поддерживаемой сохранённой сессии запрашивается отзыв ключа на сервере. Это не удаление аккаунта и не отзыв токенов на других устройствах. Имя пользователя и выбранный аватар сохраняются в аккаунте только после явного сохранения профиля. Облачные избранное и плейлисты загружаются в активной сессии и изменяются только по вашему действию. Гостевые данные не объединяются автоматически. Новые исполнения при подтверждённом аккаунте могут сохраняться в облачной истории, если сервер поддерживает запись; прежняя локальная история не отправляется. Оформление можно явно загрузить из аккаунта или сохранить в нём; по отдельному выбору на устройстве новые подтверждённые настройки одного аккаунта применяются автоматически. Для этого локально хранится идентификатор выбранного аккаунта. Локальная медиатека и история воспроизведения хранятся на устройстве; запись и экспорт осуществляются по вашему выбору. Для восстановления заказов на этом устройстве сохраняются идентификатор подтверждённого аккаунта, публичные названия песен и даты запросов; статус готовности проверяется заново после входа. Архив остаётся на устройстве после выхода и доступен только при повторном подтверждении того же аккаунта. Архив заказов, локальную медиатеку и историю можно удалить в локальных инструментах. Это описание клиента, не утверждённая политика сервиса.").frame(maxWidth: .infinity, alignment: .leading).padding(16) }.amScreen().navigationTitle("Конфиденциальность").toolbar(.visible, for: .navigationBar)
     }
 }
 
@@ -1656,6 +1675,7 @@ struct AMAppearanceSettings: View {
     @EnvironmentObject private var session: NativeSession
     @EnvironmentObject private var cloud: NativeCloudLibrary
     @State private var syncMessage: String?
+    @AppStorage("anyminus.native.autoAppearanceAccount") private var autoAppearanceAccount = ""
     @AppStorage("anyminus.native.theme") private var theme = "dark"
     @AppStorage("anyminus.native.lyricSize") private var lyricSize = 32.0
     @AppStorage("anyminus.native.autoScroll") private var autoScroll = true
@@ -1683,6 +1703,14 @@ struct AMAppearanceSettings: View {
                     VStack(alignment: .leading, spacing: 10) {
                         if let base = cloud.snapshot(session), base.exists, let appearance = base.appearance {
                             Text("Загрузите оформление аккаунта на это устройство или явно сохраните текущие настройки в аккаунт.").font(.footnote).foregroundStyle(AMPalette.muted)
+                            Toggle("Применять оформление аккаунта автоматически", isOn: Binding(get: {
+                                UUID(uuidString: autoAppearanceAccount) == UUID(uuidString: base.accountId)
+                            }, set: { enabled in
+                                guard cloud.snapshot(session) == base, session.bearer != nil else { syncMessage = "Обновите настройки аккаунта."; return }
+                                autoAppearanceAccount = enabled ? base.accountId.lowercased() : ""
+                                syncMessage = enabled ? "Автоматическое применение включено." : "Автоматическое применение отключено."
+                            })).disabled(cloud.busy)
+                            Text("Новые подтверждённые настройки этого аккаунта применяются вне полноэкранного плеера. Локальные изменения отправляются в облако только по кнопке сохранения.").font(.caption).foregroundStyle(AMPalette.muted)
                             Button("Применить из аккаунта") {
                                 guard cloud.snapshot(session) == base else { syncMessage = "Обновите настройки аккаунта."; return }
                                 if let value = appearance.theme { theme = value }

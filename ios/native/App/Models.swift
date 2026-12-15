@@ -1774,3 +1774,28 @@ struct NativeReadyInbox: Equatable {
         seen.formUnion(ready)
     }
 }
+
+// Device opt-in to automatically apply confirmed account appearance. No writes
+// to the cloud are made by this policy, and a session change resets the fence.
+struct NativeAppearanceAutoInput: Equatable {
+    let scope: UUID?
+    let preference: String
+    let account: String?
+    let appearance: CloudAppearance?
+    let active: Bool
+    var matches: Bool {
+        guard scope != nil, let preferred = UUID(uuidString: preference), let account,
+              let verified = UUID(uuidString: account) else { return false }
+        return preferred == verified
+    }
+}
+struct NativeAppearanceAutoApply {
+    private var scope: UUID?
+    private var applied: CloudAppearance?
+    mutating func next(_ input: NativeAppearanceAutoInput) -> CloudAppearance? {
+        if scope != input.scope { scope = input.scope; applied = nil }
+        guard input.matches else { applied = nil; return nil }
+        guard input.active, let value = input.appearance, value.valid, value.hasValues, value != applied else { return nil }
+        applied = value; return value
+    }
+}

@@ -1015,3 +1015,28 @@ extension ContractTests {
         XCTAssertEqual(inbox.unread(scope: nil), 0)
     }
 }
+
+extension ContractTests {
+    func testNativeAutomaticAppearanceIsAccountScopedAndDeferred() {
+        let scope = UUID(), account = UUID(), other = UUID()
+        let initial = CloudAppearance(theme: "dark", font: 32)
+        let changed = CloudAppearance(theme: "light", font: 32)
+        var policy = NativeAppearanceAutoApply()
+        func input(_ appearance: CloudAppearance?, active: Bool = true, preferred: String? = nil, current: UUID? = nil, session: UUID? = nil) -> NativeAppearanceAutoInput {
+            .init(scope: session ?? scope, preference: preferred ?? account.uuidString, account: (current ?? account).uuidString.lowercased(), appearance: appearance, active: active)
+        }
+        XCTAssertNil(policy.next(input(initial, preferred: "")))
+        XCTAssertNil(policy.next(input(initial, current: other)))
+        XCTAssertNil(policy.next(input(initial, active: false)))
+        XCTAssertEqual(policy.next(input(initial)), initial)
+        XCTAssertNil(policy.next(input(initial)))
+        XCTAssertNil(policy.next(input(changed, active: false)))
+        XCTAssertEqual(policy.next(input(changed)), changed)
+        XCTAssertNil(policy.next(input(CloudAppearance(font: 90))))
+        XCTAssertNil(policy.next(input(CloudAppearance())))
+        XCTAssertNil(policy.next(input(nil)))
+        XCTAssertNil(policy.next(input(changed)))
+        XCTAssertEqual(policy.next(input(changed, session: UUID())), changed)
+        XCTAssertNil(policy.next(.init(scope: nil, preference: account.uuidString, account: account.uuidString, appearance: changed, active: true)))
+    }
+}
