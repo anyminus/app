@@ -1014,3 +1014,8 @@ test('external lyric discovery is independent from karaoke admission',()=>{
  ]
 ])assert.equal(externalLyricsBetaState(meta),state,JSON.stringify(meta));
 });
+
+test('short campaign aliases are eligible only for signed launch reporting, not ordinary share parsing',()=>{
+ for(const value of ['github','youtube','my-site','abc123']){assert.equal(isTrackedShareLaunch(value),true);assert.equal(parseTrackedShareStart(value),null);}
+ for(const value of ['a','GitHub','track_123','artist_123','promo_v1','start','sh1','github_repo','abcdefghijklm','1abc',null])assert.equal(isTrackedShareLaunch(value),false);
+});
