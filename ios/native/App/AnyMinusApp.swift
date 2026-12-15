@@ -1276,8 +1276,15 @@ struct ProfileScreen: View {
     @EnvironmentObject private var cloud: NativeCloudLibrary
     @State private var logoutConfirm = false
     @State private var supportLogin = false
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.amTabActive) private var tabActive
+    @State private var identity: NativeAccountIdentity?
+    @State private var identityScope: UUID?
+    @State private var identityError: String?
+    @State private var identityRefresh = UUID()
     @Environment(\.openURL) private var openURL
     private var account: NativeAccess? { session.bearer != nil ? session.access : nil }
+    private var currentIdentity: NativeAccountIdentity? { account != nil && identityScope == session.version ? identity : nil }
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -1289,9 +1296,14 @@ struct ProfileScreen: View {
                 }
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 12) {
-                        Image(systemName: "person.crop.circle.fill").font(.system(size: 58, weight: .light)).foregroundStyle(AMPalette.muted).accessibilityHidden(true)
+                        if let bytes = currentIdentity?.avatar, let image = UIImage(data: bytes) {
+                            Image(uiImage: image).resizable().scaledToFill().frame(width: 58, height: 58).clipShape(Circle()).accessibilityHidden(true)
+                        } else {
+                            Image(systemName: "person.crop.circle.fill").font(.system(size: 58, weight: .light)).foregroundStyle(AMPalette.muted).accessibilityHidden(true)
+                        }
                         VStack(alignment: .leading, spacing: 4) {
                             Text(account?.name ?? "Гость").font(.title2.bold())
+                            if let username = currentIdentity?.username { Text("@\(username)").font(.subheadline).foregroundStyle(AMPalette.muted) }
                             Text(account != nil ? "Telegram · вход подтверждён" : "Гостевой режим · на этом устройстве").font(.caption).foregroundStyle(AMPalette.muted)
                         }
                     }
@@ -1304,6 +1316,12 @@ struct ProfileScreen: View {
                         }
                     }
                     if account != nil {
+                        if identityScope == session.version, let identityError {
+                            HStack {
+                                Text(identityError).font(.caption).foregroundStyle(AMPalette.muted)
+                                Button("Повторить") { identityRefresh = UUID() }.buttonStyle(AMActionStyle(kind: .plain))
+                            }
+                        }
                         Text(cloud.snapshot(session)?.supportsExtendedWrites == true ? "Новые исполнения синхронизируются при подтверждённом аккаунте и доступной облачной медиатеке." : "Облачная история доступна для чтения; новые исполнения сохраняются локально.").font(.caption).foregroundStyle(AMPalette.muted)
                         if let message = cloud.historyMessage { Text(message).font(.caption).foregroundStyle(AMPalette.muted) }
                         NavigationLink { AMPerformanceHistory(api: api, open: open) } label: { Label("История на этом устройстве", systemImage: "clock.arrow.circlepath").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary))
@@ -1344,6 +1362,20 @@ struct ProfileScreen: View {
         }.amScreen().navigationTitle("").toolbar(.hidden, for: .navigationBar)
             .confirmationDialog("Выйти из текущего аккаунта?", isPresented: $logoutConfirm, titleVisibility: .visible) { Button("Выйти", role: .destructive) { Task { await session.signOut(api: api) } }; Button("Отмена", role: .cancel) {} }
             .alert("Войдите через Telegram", isPresented: $supportLogin) { Button("Войти") { Task { await session.signIn(api: api) } }; Button("Отмена", role: .cancel) {} } message: { Text("Для обращения в поддержку требуется вход.") }
+            .task(id: "\(session.version)-\(phase)-\(tabActive)-\(identityRefresh)") { await reloadIdentity() }
+    }
+    @MainActor private func reloadIdentity() async {
+        identity = nil; identityError = nil; identityScope = nil
+        guard phase == .active, tabActive, let bearer = session.bearer else { return }
+        let scope = session.version, refresh = identityRefresh
+        do {
+            let value = try await api.accountIdentity(bearer: bearer)
+            guard !Task.isCancelled, session.version == scope, session.bearer != nil, identityRefresh == refresh, phase == .active, tabActive else { return }
+            identity = value; identityScope = scope
+        } catch {
+            guard !Task.isCancelled, session.version == scope, session.bearer != nil, identityRefresh == refresh, phase == .active, tabActive else { return }
+            identityError = "Данные профиля недоступны."; identityScope = scope
+        }
     }
     private func stat(_ title: String, count: Int?, symbol: String) -> some View {
         VStack(alignment: .leading, spacing: 5) { Label(title, systemImage: symbol).font(.caption).foregroundStyle(AMPalette.muted); Text(count.map { String($0) } ?? "—").font(.title2.bold()).monospacedDigit() }.frame(maxWidth: .infinity, alignment: .leading).amCard(padding: 10)

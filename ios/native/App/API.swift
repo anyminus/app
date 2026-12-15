@@ -188,6 +188,9 @@ final class API {
         do { return try await json(Contract.endpoint(origin, path: "/v1/native/profile/account"), body: body, bearer: bearer) }
         catch AppError.http(404) { throw AppError.nativeAuthUnavailable }
     }
+    func accountIdentity(bearer: String) async throws -> NativeAccountIdentity {
+        try await json(Contract.endpoint(origin, path: "/v1/native/profile/identity"), bearer: bearer)
+    }
     func cloudTrack(id: String, bearer: String) async throws -> Track {
         guard Contract.validID(id) else { throw AppError.invalidResponse }
         let page: CatalogPage = try await json(Contract.endpoint(origin, path: "/demo/catalog", query: [.init(name: "providerTrackId", value: id)]))

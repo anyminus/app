@@ -1670,3 +1670,56 @@ enum NativeSharedDestination: Equatable {
         return n.boolValue
     }
 }
+
+// Private identity from the authenticated account RPC. Never accepts remote image URLs.
+struct NativeAccountIdentity: Decodable, Equatable {
+    let username: String?
+    let avatar: Data?
+    private enum CodingKeys: String, CodingKey { case username, avatar }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        guard c.contains(.username), c.contains(.avatar) else { throw AppError.invalidResponse }
+        let name = try c.decodeIfPresent(String.self, forKey: .username)
+        let encoded = try c.decodeIfPresent(String.self, forKey: .avatar)
+        if let name, !Self.validUsername(name) { throw AppError.invalidResponse }
+        username = name
+        if let encoded {
+            guard let image = Self.avatarBytes(encoded) else { throw AppError.invalidResponse }
+            avatar = image
+        } else { avatar = nil }
+    }
+    static func validUsername(_ value: String) -> Bool {
+        (5...32).contains(value.utf8.count) && value.utf8.allSatisfy {
+            (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || $0 == 95
+        }
+    }
+    static func avatarBytes(_ value: String) -> Data? {
+        let prefix = "data:image/jpeg;base64,"
+        guard value.hasPrefix(prefix), value.utf8.count <= prefix.utf8.count + 174764 else { return nil }
+        let payload = String(value.dropFirst(prefix.count))
+        guard let data = Data(base64Encoded: payload), data.base64EncodedString() == payload,
+              (20...131072).contains(data.count) else { return nil }
+        let b = [UInt8](data)
+        guard b[0] == 255, b[1] == 216, b[b.count-2] == 255, b[b.count-1] == 217 else { return nil }
+        var offset = 2, dimensions = false
+        while offset + 3 < b.count {
+            guard b[offset] == 255 else { return nil }
+            offset += 1
+            while offset < b.count && b[offset] == 255 { offset += 1 }
+            guard offset + 2 < b.count else { return nil }
+            let marker = b[offset]; offset += 1
+            if marker == 218 { return dimensions && offset + 2 < b.count ? data : nil }
+            guard marker != 217, marker != 216, marker != 1, !(208...215).contains(marker), marker != 225, marker != 254 else { return nil }
+            let length = Int(b[offset]) * 256 + Int(b[offset+1])
+            guard length >= 2, offset + length <= b.count - 2 else { return nil }
+            if marker == 192 || marker == 194 {
+                guard !dimensions, length >= 8, b[offset+2] == 8 else { return nil }
+                let h = Int(b[offset+3]) * 256 + Int(b[offset+4]), w = Int(b[offset+5]) * 256 + Int(b[offset+6])
+                guard (1...512).contains(h), (1...512).contains(w), b[offset+7] == 3 else { return nil }
+                dimensions = true
+            } else if (192...207).contains(marker) && ![196, 200, 204].contains(marker) { return nil }
+            offset += length
+        }
+        return nil
+    }
+}

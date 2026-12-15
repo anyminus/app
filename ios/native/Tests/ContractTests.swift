@@ -935,3 +935,25 @@ extension ContractTests {
         XCTAssertNil(NativeSharedDestination.parse("anyminus-native://telegram-login?code=secret"))
     }
 }
+
+extension ContractTests {
+    func testNativeAccountIdentityValidatesBoundedJPEGAndPrivateWire() throws {
+        func avatar(_ width: Int, _ height: Int) -> String {
+            let bytes: [UInt8] = [255,216,255,192,0,17,8,UInt8(height>>8),UInt8(height&255),UInt8(width>>8),UInt8(width&255),3,1,17,0,2,17,0,3,17,0,255,218,0,12,3,1,0,2,0,3,0,0,63,0,255,217]
+            return "data:image/jpeg;base64," + Data(bytes).base64EncodedString()
+        }
+        func decode(_ name: Any, _ image: Any) throws -> NativeAccountIdentity {
+            try JSONDecoder().decode(NativeAccountIdentity.self, from: JSONSerialization.data(withJSONObject: ["username":name,"avatar":image]))
+        }
+        let value = try decode("Singer_42", avatar(512,512))
+        XCTAssertEqual(value.username, "Singer_42")
+        XCTAssertNotNil(value.avatar)
+        XCTAssertNil(try decode(NSNull(), NSNull()).avatar)
+        XCTAssertThrowsError(try decode("four", NSNull()))
+        XCTAssertThrowsError(try decode("Имя_123", NSNull()))
+        XCTAssertThrowsError(try decode("Singer", avatar(513,1)))
+        XCTAssertThrowsError(try decode("Singer", "https://example.test/avatar.jpg"))
+        XCTAssertThrowsError(try decode("Singer", "data:image/jpeg;base64,AAAA"))
+        XCTAssertThrowsError(try JSONDecoder().decode(NativeAccountIdentity.self, from: Data(#"{"username":null}"#.utf8)))
+    }
+}
