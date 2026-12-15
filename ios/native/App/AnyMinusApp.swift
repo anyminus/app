@@ -642,6 +642,7 @@ struct RootView: View {
         pendingShared = nil
         guard phase == .active, !showPlayer, !player.recording else { return }
         switch choice {
+        case .home: paths[.home] = NavigationPath(); selectTab(.home)
         case .track(let track, let playback, let time):
             player.open(track, api: api, sharedPlayback: playback, sharedTime: time); showPlayer = true
         case .artist(let name, let id):
@@ -661,6 +662,7 @@ struct RootView: View {
 }
 
 private enum NativeSharedSelection {
+    case home
     case track(Track, NativeSharePlayback?, Int?)
     case artist(String, String?)
     case playlist([String])
@@ -678,7 +680,7 @@ private struct AMOpenSharedLink: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("Вставьте ссылку на песню, исполнителя или подборку из AnyMinus.").foregroundStyle(AMPalette.muted)
+                    Text("Вставьте ссылку на AnyMinus, песню, исполнителя или подборку. Ссылки-приглашения открываются без передачи кода приглашения.").foregroundStyle(AMPalette.muted)
                     TextField("https://t.me/anyminusbot?startapp=…", text: $input, axis: .vertical)
                         .lineLimit(2...5).textInputAutocapitalization(.never).autocorrectionDisabled().amCard().disabled(task != nil)
                     if let error { Text(error).font(.subheadline).foregroundStyle(AMPalette.muted) }
@@ -699,6 +701,7 @@ private struct AMOpenSharedLink: View {
         guard let target = NativeSharedDestination.parse(input) else { error = "Некорректная или неподдерживаемая ссылка AnyMinus."; return }
         error = nil
         switch target {
+        case .home: selected(.home)
         case .artist(let name, let id): selected(.artist(name, id))
         case .playlist(let ids): selected(.playlist(ids))
         case .track(let id, let playback, let time):
@@ -2148,6 +2151,7 @@ struct PlayerScreen: View {
     @State private var backgroundBitmap: UIImage?
     @State private var recording = false
     @State private var feedback: NativeFeedbackContext?
+    @State private var songInvite: AMSharePayload?
     @State private var dragging = false
     @State private var sliderPosition = 0.0
     @State private var nextTrack: Track?
@@ -2168,7 +2172,7 @@ struct PlayerScreen: View {
     private var canRecommend: Bool { player.bundle != nil && player.hasVocals && player.track?.pair != nil && player.track.map { Contract.validRecommendationID($0.id) } == true && !player.recording && !recording && !player.isOriginal }
     private var finished: Bool { player.bundle != nil && player.duration > 0 && player.position >= player.duration - 0.025 && !player.playing }
     private var autoTrigger: UUID? {
-        guard feedback == nil, canRecommend, finished, let finish = player.naturalFinish, finish != cancelledFinish,
+        guard feedback == nil, songInvite == nil, canRecommend, finished, let finish = player.naturalFinish, finish != cancelledFinish,
               NativePlayerParity.canAdvance(enabled: continuous, natural: true, foreground: phase == .active, recording: recording || player.recording, original: player.isOriginal) else { return nil }
         return finish
     }
@@ -2209,9 +2213,10 @@ struct PlayerScreen: View {
         .foregroundStyle(AMPalette.text).tint(AMPalette.accent)
         .fullScreenCover(isPresented: $recording) { RecordingView(player: player, api: api) }
         .sheet(item: $feedback) { context in AMNativeFeedbackSheet(api: api, context: context) }
+        .sheet(item: $songInvite) { item in AMShareSheet(api: api, item: item) }
         .interactiveDismissDisabled(player.recording || recording)
         .onChange(of: player.track?.id, initial: true) { _, id in
-            feedback = nil; closeCoach(); cancelNext(); cancelledFinish = nil; recommendationContinuation = nil
+            feedback = nil; songInvite = nil; closeCoach(); cancelNext(); cancelledFinish = nil; recommendationContinuation = nil
             if let id, Contract.validRecommendationID(id) { visited.removeAll { $0 == id }; visited.append(id) }
         }
         .onChange(of: phase) { _, value in if value != .active { cancelNext(); cancelledFinish = player.naturalFinish } }
@@ -2362,7 +2367,13 @@ struct PlayerScreen: View {
         Button { cancelNext(); player.seek(0); player.play() } label: { Label("Спеть песню заново", systemImage: "play.fill").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle())
     }
     private func shareButton(_ track: Track) -> some View {
-        AMShareButton(api: api, payload: { sharePayload(track, current: false) }) { Label("Поделиться песней", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary))
+        Button {
+            guard phase == .active, finished, !recording, !player.recording, !player.isOriginal, player.track?.id == track.id else { return }
+            // Freeze the invitation before suspending continuous playback.
+            // No pending recommendation can replace the selected song while it is open.
+            cancelledFinish = player.naturalFinish; cancelNext()
+            songInvite = AMSharePayload(subject: .song(track), promotional: true)
+        } label: { Label("Поделиться песней", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary))
     }
     private func sharePayload(_ track: Track, current: Bool) -> AMSharePayload {
         // Snapshot at tap, not while the sheet is open. End-of-song share is a plain link.

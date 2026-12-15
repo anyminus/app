@@ -1093,3 +1093,19 @@ extension ContractTests {
         XCTAssertEqual(absent.merged(with: .init(theme: "dark")), .init(theme: "dark", font: 32))
     }
 }
+
+extension ContractTests {
+    func testNativeInvitationNavigationNeverUsesReferralCodeAsIdentity() throws {
+        let code = String(repeating: "a1", count: 16)
+        XCTAssertEqual(NativeSharedDestination.parse("https://t.me/anyminusbot?startapp"), .home)
+        XCTAssertEqual(NativeSharedDestination.parse("https://t.me/anyminusbot?startapp=sh1_\(code)"), .home)
+        XCTAssertEqual(NativeSharedDestination.parse("https://t.me/anyminusbot?startapp=sh1_\(code)_t_42"), .track("42", nil, nil))
+        let playlist = try XCTUnwrap(NativeShareLink.playlist(["2", "1"]))
+        let token = try XCTUnwrap(URLComponents(url: playlist, resolvingAgainstBaseURL: false)?.queryItems?.first?.value)
+        XCTAssertEqual(NativeSharedDestination.parse("https://t.me/anyminusbot?startapp=sh2_\(code)_\(token)"), .playlist(["2", "1"]))
+        XCTAssertNil(NativeSharedDestination.parse("https://t.me/anyminusbot?startapp=sh1_\(code.uppercased())_t_42"))
+        XCTAssertNil(NativeSharedDestination.parse("https://t.me/anyminusbot?startapp=sh1_\(code)_t_invalid"))
+        XCTAssertNil(NativeSharedDestination.parse("https://t.me/anyminusbot?startapp=sh2_\(code)_track_42"))
+        XCTAssertNil(NativeSharedDestination.parse("https://t.me/anyminusbot?startapp=sh1_\(code)_t_42&ref=bad"))
+    }
+}

@@ -1642,7 +1642,31 @@ struct NativeStoryHandoffReceipt: Decodable, Equatable {
 }
 
 // Public navigation only; no account or credential data.
+// Public navigation only: the invitation code is never stored, attributed,
+// sent to an analytics endpoint or used to select an account.
+enum NativeInvitationNavigation {
+    static func unwrap(_ token: String) -> String? {
+        guard token.utf8.count <= 512 else { return nil }
+        if token.hasPrefix("sh1_") || token.hasPrefix("sh2_") {
+            let code = token.dropFirst(4).prefix(32)
+            guard code.utf8.count == 32, code.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else { return nil }
+            let suffix = token.dropFirst(36)
+            if token.hasPrefix("sh1_") {
+                if suffix.isEmpty { return "" }
+                guard suffix.hasPrefix("_t_") else { return nil }
+                let id = String(suffix.dropFirst(3))
+                guard Contract.validID(id) else { return nil }
+                return "track_" + id
+            }
+            guard suffix.hasPrefix("_am1_") else { return nil }
+            return String(suffix.dropFirst())
+        }
+        return token
+    }
+}
+
 enum NativeSharedDestination: Equatable {
+    case home
     case track(String, NativeSharePlayback?, Int?)
     case artist(String, String?)
     case playlist([String])
@@ -1652,7 +1676,8 @@ enum NativeSharedDestination: Equatable {
               url.scheme == "https", url.host == "t.me", url.port == nil,
               url.user == nil, url.password == nil, url.percentEncodedPath == "/anyminusbot",
               url.fragment == nil, let items = url.queryItems, items.count == 1,
-              items[0].name == "startapp", let token = items[0].value else { return nil }
+              items[0].name == "startapp", let token = NativeInvitationNavigation.unwrap(items[0].value ?? "") else { return nil }
+        if token.isEmpty { return .home }
         if token.hasPrefix("track_") {
             let id = String(token.dropFirst(6))
             return Contract.validID(id) ? .track(id, nil, nil) : nil

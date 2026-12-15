@@ -389,6 +389,7 @@ struct AMSharePayload: Identifiable {
     let subject: Subject
     var playback: NativeSharePlayback? = nil
     var time: Int? = nil
+    var promotional = false
     var title: String { switch subject { case .song: return "Поделиться песней"; case .artist: return "Поделиться артистом"; case .playlist: return "Поделиться подборкой" } }
     func url(includePlayback: Bool, includeTime: Bool) -> URL? {
         switch subject {
@@ -422,6 +423,10 @@ struct AMShareSheet: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack { Text(item.title).font(.title2.bold()); Spacer(); AMIconButton(symbol: "xmark", title: "Закрыть") { dismiss() } }
                 preview
+                if item.promotional {
+                    Text("Пригласите друзей спеть эту песню в AnyMinus. Отправляется только ссылка, без записи и личных данных.").font(.subheadline).foregroundStyle(AMPalette.muted)
+                    Text("Обычная ссылка без статистики приглашений.").font(.caption).foregroundStyle(AMPalette.muted)
+                }
                 if let playback = item.playback {
                     Toggle(isOn: $includePlayback) {
                         VStack(alignment: .leading, spacing: 4) {
@@ -457,7 +462,16 @@ struct AMShareSheet: View {
     @ViewBuilder private var preview: some View {
         switch item.subject {
         case .song(let track):
-            HStack(spacing: 12) { Artwork(api: api, track: track, size: 76); VStack(alignment: .leading, spacing: 4) { Text(track.title).font(.headline); Text(track.artist).font(.subheadline).foregroundStyle(AMPalette.muted) }; Spacer(minLength: 0) }.amCard()
+            if item.promotional {
+                VStack(spacing: 14) {
+                    HStack { Text("ANYMINUS").font(.headline.weight(.black)).tracking(1) + Text(".").foregroundColor(AMPalette.accent); Spacer(); Text("KARAOKE").font(.caption.weight(.semibold)).foregroundStyle(AMPalette.muted) }
+                    Artwork(api: api, track: track, size: 160)
+                    Text(track.title).font(.title2.bold()).multilineTextAlignment(.center)
+                    Text(track.artist).font(.subheadline).foregroundStyle(AMPalette.muted).multilineTextAlignment(.center)
+                }.frame(maxWidth: .infinity).amCard(padding: 16)
+            } else {
+                HStack(spacing: 12) { Artwork(api: api, track: track, size: 76); VStack(alignment: .leading, spacing: 4) { Text(track.title).font(.headline); Text(track.artist).font(.subheadline).foregroundStyle(AMPalette.muted) }; Spacer(minLength: 0) }.amCard()
+            }
         case .artist(let name, let id):
             HStack(spacing: 12) { AMArtistPortrait(api: api, artist: id.map { ArtistCredit(author_id: $0, name: name) }, size: 76); VStack(alignment: .leading, spacing: 4) { Text(name).font(.headline); Text("Артист").font(.subheadline).foregroundStyle(AMPalette.muted) }; Spacer(minLength: 0) }.amCard()
         case .playlist(let name, let ids):
