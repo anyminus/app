@@ -10,7 +10,12 @@ export function parseTrackedShareStart(value){
  return n&&route?{code:n[1],trackId:route.trackId,navigation:n[2]}:null;
 }
 /** @param {unknown} value */
-export function isTrackedShareLaunch(value){return value==='1'||parseTrackedShareStart(value)!==null;}
+export function isTrackedShareLaunch(value){
+ // This is only a reporting eligibility check, not attribution. The backend
+ // must verify Telegram initData and resolve an active registered campaign.
+ const alias=typeof value==='string'&&/^[a-z][a-z0-9-]{1,11}$/.test(value)&&!['home','profile','start','promo','track','artist','playlist','share','sh1','sh2','am1','direct'].includes(value);
+ return value==='1'||alias||parseTrackedShareStart(value)!==null;
+}
 /** @param {string} code @param {string|null} [trackId] @param {string|null} [navigation] */
 export function trackedShareUrl(code,trackId=null,navigation=null){
  if(!/^[0-9a-f]{32}$/.test(code)||!(trackId===null||typeof trackId==='string'&&/^\d{1,20}$/.test(trackId)))return null;

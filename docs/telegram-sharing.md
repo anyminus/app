@@ -82,3 +82,7 @@ The video-result Stories action remains visible but visually inactive for Mini A
 
 ## Friendly Stories waiting feedback (2026-12-06, owner decision)
 The result screen shows friendly localized copy every four seconds, with a short fade and reduced-motion support, tied to actual preparation/compression/upload stages; near-completion copy is limited to real transfer progress >=90%. After requesting the Telegram editor, show a separate waiting message without a percentage: Telegram supplies no editor-open or publication confirmation. After 24 seconds show a stable manual retry/save suggestion, without automatic retries. Existing Save/Share, cancellation, progress values and recording pipeline remain unchanged. Decorative rotating copy is not repeatedly announced to assistive technology; the stable status remains accessible. Five locales, unit and E2E updates; full CI/device acceptance pending.
+
+
+## Permanent campaign link launches — 2026-12-16
+Short public campaign URLs such as `https://t.me/anyminusbot?startapp=github` open the ordinary main Mini App and are eligible for the existing signed launch report. Client-side lexical eligibility (2–12 lowercase letters/digits/hyphens, first character a letter, excluding reserved route names) is not evidence that the campaign exists. The server verifies signed initData and decides attribution, active status, and retention. Unknown aliases have no navigation override; plain/opaque share generation and guest behavior are unchanged. No new personal data is placed in links.
