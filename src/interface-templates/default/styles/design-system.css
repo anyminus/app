@@ -439,3 +439,87 @@ html,body{overscroll-behavior-y:none}
 .ds-practice select{min-height:var(--am-touch);color:var(--text);background:var(--card);border-color:var(--border);border-radius:var(--am-radius-lg);padding-inline:var(--am-space-2)}
 .ds-practice-awards{font-weight:650}
 .ds-practice-actions{display:flex;flex-wrap:wrap;gap:var(--am-space-2)}
+
+/* Compact Studio: one native surface, full-width gain channels, inline steppers.
+   Keep the capture dock and the original media/keyboard events untouched. */
+.karaoke-dock .compact-studio{
+ grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 6px;
+ padding:3px 6px 5px;border:1px solid var(--border);
+ border-radius:var(--am-radius-lg);background:var(--card);
+}
+.karaoke-cover-background-on .karaoke-dock .compact-studio{
+ background:color-mix(in srgb,var(--card) 76%,transparent);
+}
+.karaoke-dock .compact-studio>.mixer{
+ grid-column:1/-1;min-width:0;padding:0;gap:0;
+ background:transparent;border:0;border-radius:0;box-shadow:none;
+}
+.karaoke-dock .compact-studio>.mixer>.mixer-title{display:none!important}
+.karaoke-dock .compact-studio .gain{gap:0}
+.karaoke-dock .compact-studio>.karaoke-pitch{
+ grid-template-columns:minmax(0,1fr);grid-template-rows:auto var(--am-touch);
+ align-content:stretch;align-items:center;justify-items:stretch;
+ min-width:0;padding:0;gap:2px;border:0;border-radius:0;
+ background:transparent;box-shadow:none;
+}
+.karaoke-dock .compact-studio>.karaoke-pitch>.mixer-title{
+ grid-row:1;grid-column:1;font-size:9px;white-space:nowrap;overflow-wrap:normal;
+}
+.karaoke-dock .compact-studio>.karaoke-pitch>.pitch-buttons{
+ grid-row:2;grid-column:1;display:grid;align-items:stretch;gap:0;
+ grid-template-columns:minmax(0,1fr) minmax(32px,1fr) minmax(0,1fr);
+ width:100%;height:var(--am-touch);border-radius:var(--am-radius-sm);background:var(--raised);
+}
+.karaoke-cover-background-on .karaoke-dock .compact-studio>.karaoke-pitch>.pitch-buttons{background:transparent}
+.karaoke-dock .compact-studio>.karaoke-pitch>.pitch-buttons>button:first-child{grid-column:1}
+.karaoke-dock .compact-studio>.karaoke-pitch>.pitch-buttons>button:last-child{grid-column:3}
+.karaoke-dock .compact-studio>.karaoke-pitch>output{
+ grid-column:1;grid-row:2;z-index:1;justify-self:center;align-self:center;
+ font-size:14px;line-height:1;pointer-events:none;white-space:nowrap;color:var(--text);
+}
+.karaoke-dock .player-parameters{
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.65fr) minmax(0,1fr) minmax(0,1fr);
+ gap:2px 6px;margin:0;padding:3px 2px 0;min-width:0;
+ font-variant-numeric:tabular-nums;line-height:1.15;
+}
+.karaoke-dock .player-parameters>div{min-width:0}
+.karaoke-dock .player-parameters dt{
+ margin:0;color:var(--muted);font-size:calc(10px * var(--am-ui-scale,1));overflow-wrap:anywhere;
+}
+.karaoke-dock .player-parameters dd{
+ margin:2px 0 0;color:var(--accent);font-size:calc(11px * var(--am-ui-scale,1));font-weight:650;white-space:nowrap;
+}
+.app:is([data-text-scale="125"],[data-text-scale="150"],[data-text-scale="200"]) .karaoke-dock .compact-studio>.karaoke-pitch>.mixer-title{white-space:normal;overflow-wrap:anywhere}
+.app:is([data-text-scale="150"],[data-text-scale="200"]) .karaoke-dock .player-parameters{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(prefers-contrast:more){
+ .karaoke-dock .compact-studio{border-color:currentColor}
+}
+
+/* Track Action: scoped completion-only composition. Transport geometry is unchanged. */
+.karaoke-lyrics.song-ended{align-items:safe center}
+.karaoke-end-panel{gap:10px;min-width:0}
+.karaoke-next-card{display:grid;min-width:0;gap:0;padding:var(--am-space-4);border-radius:var(--am-radius-lg);background:var(--raised);text-align:start}
+.karaoke-next-row{display:flex;align-items:center;justify-content:space-between;gap:var(--am-space-3);min-width:0;padding-bottom:var(--am-space-3);border-bottom:1px solid var(--border)}
+.karaoke-next-copy{display:grid;gap:2px;min-width:0;flex:1}
+.karaoke-next-copy .metadata,.karaoke-next-message{white-space:normal;overflow-wrap:anywhere}
+.karaoke-next-title{font-size:var(--am-font-section);line-height:1.2;overflow-wrap:anywhere}
+.karaoke-next-trigger{display:grid;place-items:center;flex:none;width:var(--am-touch-comfort);height:var(--am-touch-comfort);padding:0;border-radius:var(--am-radius-lg);background:var(--accent);color:var(--on)}
+.karaoke-next-trigger svg{width:20px;height:20px}
+.karaoke-next-card .setting-row{padding:0;background:transparent;min-height:var(--am-touch-comfort);border-radius:0}
+.karaoke-next-card .setting-row>input{flex:none}
+.karaoke-next-card .karaoke-next-cancel{min-height:var(--am-touch);padding:0;margin:0;text-align:start;white-space:normal;overflow-wrap:anywhere}
+.karaoke-next-message{padding:var(--am-space-2) 0}
+.karaoke-end-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:var(--am-space-2);min-width:0}
+.karaoke-end-panel .karaoke-end-actions>button{margin:0;min-width:0;font-size:var(--am-font-secondary);font-weight:500;justify-content:center;text-align:center;padding-inline:var(--am-button-inset);gap:var(--am-space-2);background:var(--raised);color:var(--text)}
+.karaoke-end-actions>button>span{min-width:0;overflow-wrap:anywhere}
+.karaoke-end-actions svg,.karaoke-end-navigation svg{color:var(--accent)}
+.karaoke-end-navigation-label{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.karaoke-end-navigation{display:grid;min-width:0;background:var(--raised);border-radius:var(--am-radius-lg)}
+.karaoke-end-panel .karaoke-end-navigation>button{display:flex;align-items:center;justify-content:space-between;gap:var(--am-space-2);margin:0;min-width:0;text-align:start;font-weight:500;color:var(--text);background:transparent;border:0;border-radius:0}
+.karaoke-end-panel .karaoke-end-navigation>button:first-child{border-start-start-radius:var(--am-radius-lg);border-start-end-radius:var(--am-radius-lg)}
+.karaoke-end-panel .karaoke-end-navigation>button:last-child{border-end-start-radius:var(--am-radius-lg);border-end-end-radius:var(--am-radius-lg)}
+.karaoke-end-panel .karaoke-end-navigation>button+button{border-top:1px solid var(--border)}
+.karaoke-end-navigation .karaoke-end-artist-name{display:flex;align-items:center;gap:var(--am-space-2);flex:1;min-width:0}
+.karaoke-end-navigation .karaoke-end-artist-name>span{min-width:0;overflow-wrap:anywhere}
+.karaoke-end-navigation .karaoke-end-arrow{display:flex;flex:none}
+.app:is([data-text-scale="125"],[data-text-scale="150"],[data-text-scale="200"]) .karaoke-end-actions{grid-template-columns:minmax(0,1fr)}

@@ -25,7 +25,7 @@ async function setup(page:Page,enabled:boolean,kind:'normal'|'empty'|'paginated'
 }
 test('ready radio advances on natural end once and preserves back to the catalog',async({page})=>{
  const {calls,api}=await setup(page,true,'paginated');
- await expect(page.getByText('Далее:',{exact:false})).toContainText('Test song two',{timeout:15000});
+ await expect(page.locator('.karaoke-next-card .karaoke-next-title')).toHaveText('Test song two',{timeout:15000});
  await expect(page).toHaveURL(/#\/track\/102$/,{timeout:10000});
  await expect(page.getByRole('heading',{name:'Test song two',exact:true})).toBeVisible();
  const player=page.getByRole('region',{name:'Плеер караоке'});

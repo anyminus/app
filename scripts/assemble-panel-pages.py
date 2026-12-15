@@ -22,9 +22,9 @@ def validate(candidate):
         if path.is_symlink():
             raise RuntimeError("Panel symlink rejected")
         if path.is_dir():
-            if rel not in ("assets","performance"): raise RuntimeError("Unexpected panel directory")
+            if rel not in ("assets","performance","sdk"): raise RuntimeError("Unexpected panel directory")
             continue
-        if rel not in ("index.html","performance/index.html","performance/performance.css","performance/performance.js","performance/metrics.js") and not re.fullmatch(r"assets/[A-Za-z0-9_.-]+\.(js|css)",rel):
+        if rel not in ("index.html","performance/index.html","performance/performance.css","performance/performance.js","performance/metrics.js","sdk/index.html","sdk/sdk.js","sdk/sdk.css") and not re.fullmatch(r"assets/[A-Za-z0-9_.-]+\.(js|css)",rel):
             raise RuntimeError("Unexpected panel file: "+rel)
         data=path.read_bytes()
         if not data or len(data)>1_000_000: raise RuntimeError("Invalid asset size")
@@ -35,6 +35,9 @@ def validate(candidate):
     perf={"performance/index.html","performance/performance.css","performance/performance.js","performance/metrics.js"}
     present=set(files)&perf
     if present and present!=perf: raise RuntimeError("Incomplete performance page")
+    sdk={"sdk/index.html","sdk/sdk.js","sdk/sdk.css"}
+    sdk_present=set(files)&sdk
+    if sdk_present and (sdk_present!=sdk or present!=perf): raise RuntimeError("Incomplete SDK diagnostics page")
     compiled={n for n in files if n.startswith("assets/")}
     if "index.html" not in files or len(compiled)!=2 or sum(n.endswith(".js") for n in compiled)!=1 or sum(n.endswith(".css") for n in compiled)!=1:
         raise RuntimeError("Expected index.html and one compiled JS/CSS pair")
@@ -45,6 +48,7 @@ def validate(candidate):
     # app's HTML fallback instead of the panel assets.
     expected={"./"+n for n in compiled}
     if present: expected.add("./performance/")
+    if sdk_present: expected.add("./sdk/")
     if set(refs)!=expected:
         raise RuntimeError("Panel asset references do not match compiled files")
     return len(files)

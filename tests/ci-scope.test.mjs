@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {classify,select,isPanelBootstrap,isTabletPublication,effectiveVisualScope} from '../scripts/ci-scope.mjs';
+import {classify,previousPublication,select,isPanelBootstrap,isTabletPublication,effectiveVisualScope} from '../scripts/ci-scope.mjs';
 test('isolated docs and architecture changes select only relevant checks',()=>{
  assert.equal(classify(['docs/architecture.md','CHANGELOG.md']),'docs');
  assert.equal(classify(['public/architecture/index.html','docs/design-roadmap.md']),'architecture');
@@ -65,22 +65,50 @@ test('fast modes still require prepare and package success, and release depends 
 });
 
 
-test('E2E retry is bounded and the owner-approved history exception is limited to the marked main push',()=>{
+test('full E2E splits recording and other tests exactly once and keeps both diagnostics',()=>{
  const workflow=readFileSync(new URL('../.github/workflows/pages.yml',import.meta.url),'utf8');
  const config=readFileSync(new URL('../playwright.config.ts',import.meta.url),'utf8');
  assert.match(config,/retries:process\.env\.CI\?1:0/);
  assert.match(config,/on-first-retry/);
- assert.match(workflow,/SKIP_LEGACY_HISTORY_ONCE: >-\s+\$\{\{ github\.event_name == 'push'.*github\.ref == 'refs\/heads\/main'.*Temporary-E2E-Exception: legacy-history-686/);
- const excluded=/performance-history\.spec\.ts.*legacy history IDs remain visible without fabricated dates/;
- assert.equal(excluded.test('performance-history.spec.ts:11:1 › legacy history IDs remain visible without fabricated dates'),true);
- assert.equal(excluded.test('performance-history.spec.ts:2:1 › repeated karaoke sessions create distinct history rows'),false);
- assert.equal(excluded.test('video-karaoke.spec.ts › legacy history IDs remain visible without fabricated dates'),false);
- assert.match(workflow,/e2e-diagnostics-shard-/);
- assert.doesNotMatch(workflow,/continue-on-error:.*SKIP_LEGACY_HISTORY_ONCE/);
+ assert.doesNotMatch(workflow,/SKIP_LEGACY_HISTORY_ONCE|Temporary-E2E-Exception|legacy history IDs/);
+ const split=workflow.slice(workflow.indexOf('- name: Run E2E shard'),workflow.indexOf('\n  visual:'));
+ assert.match(split,/e2e-diagnostics-shard-/);
+ const video=split.match(/video='([^']+)'/)[1];
+ const arch=split.match(/architecture='([^']+)'/)[1];
+ const indices=split.match(/video_shards=\(([\d ]+)\)/)[1].split(' ').map(Number);
+ assert.deepEqual(indices.sort(),[1,2,3,4]);
+ assert.match(split,/video_index=\$\{video_shards\[\$\{\{ matrix\.shard \}\}-1\]\}/);
+ const calls=split.split('\n').filter(l=>l.trim().startsWith('npm run test:e2e'));
+ assert.equal(calls.length,2);
+ assert.match(calls[0],/--grep-invert "\$architecture\|\$video".*--shard=\$\{\{ matrix.shard \}\}\/4 --output=test-results\/regular \|\| status=\$\?/);
+ assert.match(calls[1],/--grep "\$video" --grep-invert "\$architecture".*--shard="\$video_index\/4" --output=test-results\/video \|\| status=\$\?/);
+ assert.match(split,/exit "\$status"/);
+ const group=t=>[!new RegExp(arch+'|'+video).test(t),new RegExp(video).test(t)&&!new RegExp(arch).test(t)];
+ assert.deepEqual(group('video-karaoke.spec.ts recording'),[false,true]);
+ assert.deepEqual(group('architecture.spec.ts layout'),[false,false]);
+ assert.deepEqual(group('performance-history.spec.ts legacy history IDs remain visible without fabricated dates'),[true,false]);
+ assert.deepEqual(group('new-feature.spec.ts button'),[true,false]);
 });
 
+test('evidence policy is editorial, without a blanket markdown exemption',()=>{
+ const p='docs/evidence-policy.md';
+ assert.equal(classify([p,'AGENTS.md']),'docs');
+ for(const other of ['docs/unknown.md','docs/releases/v0.9.3.md','src/App.tsx','scripts/ci-scope.mjs','.github/workflows/pages.yml'])
+  assert.equal(classify([p,other]),'full');
+});
 
-
+test('only proven successful docs pushes can bridge a published fast base',()=>{
+ const run=c=>({head_sha:c.repeat(40),head_branch:'main',event:'push',conclusion:'success'});
+ const docs=[{name:'scope',conclusion:'success'},...['prepare','deploy'].map(name=>({name,conclusion:'skipped'}))];
+ const deployed=['scope','prepare','Verify architecture presentation','Application UI matrix / optional Storybook','Package full Pages candidate (not deploy)','assemble','deploy','Production smoke',...[1,2,3,4].map(i=>'build / E2E shard '+i+'/4')].map(name=>({name,conclusion:'success'}));
+ const a=run('a'),b=run('b'),c=run('c');
+ const find=(runs,paths=['docs/evidence-policy.md'],record=docs)=>previousPublication(runs,a.head_sha,r=>r===c?deployed:record,()=>paths);
+ assert.equal(find([a,b,c]),c);
+ for(const paths of [[],['src/App.tsx'],['docs/unknown.md'],['public/panel/index.html'],['.github/workflows/pages.yml']])assert.equal(find([a,c],paths),null);
+ for(const runs of [[a],[b,c],[a,{...b,conclusion:'failure'},c],[{...a,event:'workflow_dispatch'},c],[a,{...b,head_branch:'other'},c]])assert.equal(find(runs),null);
+ assert.equal(find([a,c],undefined,docs.slice(0,1)),null);
+ assert.equal(find([a,c],undefined,[...docs,{name:'other',conclusion:'success'}]),null);
+});
 
 test('matrix grep matches Playwright full titles, not only leaf test titles',()=>{
  const workflow=readFileSync(new URL('../.github/workflows/pages.yml',import.meta.url),'utf8');

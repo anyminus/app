@@ -1,6 +1,7 @@
 // Capture the two processed buses independently, before the shared master limiter.
 // No microphone permission, additional AudioContext or server upload is needed.
 export type StemKind='music'|'voice';
+import {tagRecordingAudio} from './recordingAudioTags.mjs';
 export type StemFile={kind:StemKind;file:File};
 const mp4=['audio/mp4;codecs=mp4a.40.2','audio/mp4'];
 const webm=['audio/webm;codecs=opus','audio/webm'];
@@ -27,7 +28,7 @@ function capture(stream:MediaStream,kind:StemKind,apple:boolean,stamp:number){
  r.onstop=()=>{try{const mime=(parts.find(p=>p.type)?.type||r.mimeType).toLowerCase();const isMp4=mime.includes('mp4'),isWebm=mime.includes('webm');if(!bytes||(!isMp4&&!isWebm)){settle(null);return}const type=isMp4?'audio/mp4':'audio/webm';settle({kind,file:new File(parts,'AnyMinus-'+stamp+'-'+kind+(isMp4?'.m4a':'.webm'),{type})})}catch{settle(null)}};
  return {stop,discard,done,metadata};
 }
-export function startStemCapture(music:MediaStream,voice:MediaStream,apple:boolean){
+export function startStemCapture(music:MediaStream,voice:MediaStream,apple:boolean,identity:{title:string;artist:string;album?:string;releaseYear?:number}){
  const stamp=Date.now(),takes=[capture(music,'music',apple,stamp),capture(voice,'voice',apple,stamp)];
- return {stop(){takes.forEach(t=>t.stop())},discard(){takes.forEach(t=>t.discard())},done:Promise.all(takes.map(t=>t.done)),metadata:takes.map(t=>t.metadata)};
+ return {stop(){takes.forEach(t=>t.stop())},discard(){takes.forEach(t=>t.discard())},done:Promise.all(takes.map(t=>t.done)).then(async files=>{for(const entry of files){if(entry)entry.file=await tagRecordingAudio(entry.file,{...identity,kind:entry.kind});}return files;}),metadata:takes.map(t=>t.metadata)};
 }

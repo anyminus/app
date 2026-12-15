@@ -195,13 +195,17 @@ for(const templateId of ['tablet','liquid'])test('verified '+templateId+' admin 
   })).toBe(true);
  };
  await checkGainLine();
+ const summary=dock.locator('.player-parameters');
+ await expect(summary).toBeVisible();
+ await expect(summary.locator('[data-parameter="vocals"] dd')).toHaveText('100%');
+ await expect(dock.locator('.compact-studio [data-glass-host]')).toHaveCount(0);
  const slider=player.getByRole('slider',{name:'Позиция песни'});await slider.press('Home');const pos=await slider.inputValue();
  await expect(lyrics.getByRole('button',{name:'Tablet first timed line',exact:true})).toBeAttached();
  await expect(player.locator(':scope > .lyric-seek-hint-wrap')).toBeVisible();
  await page.setViewportSize({width:820,height:1180});
  await expect(page.locator('.portrait-notice')).toHaveCount(0);await expect(player).toBeVisible();
  expect(await handle.evaluate(el=>el.isConnected&&el===document.querySelector('.karaoke-screen'))).toBe(true);
- await expect(slider).toHaveValue(pos);await checkGainLine();
+ await expect(slider).toHaveValue(pos);await checkGainLine();await expect(summary.locator('[data-parameter="vocals"] dd')).toHaveText('100%');
  await page.setViewportSize({width:1180,height:820});
  await expect(page.locator('.portrait-notice')).toHaveCount(0);
  await expect(player.getByRole('button',{name:'Воспроизвести',exact:true})).toBeVisible();await checkGainLine();
