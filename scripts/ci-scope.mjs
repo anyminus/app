@@ -5,7 +5,7 @@ import {proveFastScope,verifiedFullJobs,verifiedFastJobs} from './fast-scope.mjs
 
 // Only explicitly isolated paths qualify. Unknown paths, CI, dependencies,
 // app code, shared assets and releases always select full verification.
-const docs = new Set(['AGENTS.md','CHANGELOG.md','docs/architecture.md','docs/design-roadmap.md','docs/design-system.md','docs/pages-previews.md','docs/ui-quality.md','docs/ci-policy.md','docs/product-ux-review.md']);
+const docs = new Set(['AGENTS.md','CHANGELOG.md','docs/architecture.md','docs/design-roadmap.md','docs/design-system.md','docs/pages-previews.md','docs/ui-quality.md','docs/ci-policy.md','docs/evidence-policy.md','docs/product-ux-review.md']);
 const architecture = new Set(['scripts/build-architecture.mjs','tests/e2e/architecture.spec.ts','stories/Architecture.stories.tsx']);
 export function classify(paths) {
   let mode = 'docs';
@@ -32,30 +32,52 @@ export function isTabletPublication(paths,message){
 }
 const command = (cmd,args) => execFileSync(cmd,args,{encoding:'utf8',maxBuffer:32*1024*1024}).trim();
 const git = (...args) => command('git',args);
-// Fast scopes use the last fully verified production ancestor, not a Storybook
-// baseline. Require the immediate predecessor to have actually deployed; failed,
-// pending, mixed, ambiguous or expired evidence falls back to full.
+// A docs-only push does not publish. Cross it only when its job record and
+// the actual diff to its predecessor both prove that application inputs stayed put.
+export function previousPublication(runs,before,jobs,diff){
+ for(let i=0;i<runs.length;i++){
+  const run=runs[i];
+  if(!run||run.head_sha!==before||!/^[a-f0-9]{40}$/.test(before)||run.conclusion!=='success')return null;
+  const list=jobs(run);
+  if(verifiedFullJobs(list)||verifiedFastJobs(list))return run;
+  const next=runs[i+1];
+  if(run.event!=='push'||run.head_branch!=='main'||!next||!/^[a-f0-9]{40}$/.test(next.head_sha)
+    ||list.filter(j=>j.name==='scope'&&j.conclusion==='success').length!==1
+    ||!['prepare','deploy'].every(name=>list.some(j=>j.name===name&&j.conclusion==='skipped'))
+    ||list.some(j=>j.name!=='scope'&&j.conclusion!=='skipped'))return null;
+  const paths=diff(next.head_sha,before);
+  if(!paths.length||classify(paths)!=='docs')return null;
+  before=next.head_sha;
+ }
+ return null;
+}
 function trustedFastBase(env){
  const repo=env.GITHUB_REPOSITORY;
  const workflow=command('gh',['api',`repos/${repo}/actions/runs/${env.GITHUB_RUN_ID}`,'--jq','.workflow_id']);
  const runs=JSON.parse(command('gh',['api',`repos/${repo}/actions/workflows/${workflow}/runs?branch=main&status=completed&per_page=20`])).workflow_runs;
- const previous=runs.filter(r=>r.run_number<Number(env.GITHUB_RUN_NUMBER)).sort((a,b)=>b.run_number-a.run_number)[0];
- if(!previous||previous.head_sha!==env.PUSH_BEFORE||previous.conclusion!=='success')return null;
- const jobs=r=>JSON.parse(command('gh',['api',`repos/${repo}/actions/runs/${r.id}/attempts/${r.run_attempt}/jobs?per_page=100`])).jobs;
+ const earlier=runs.filter(r=>r.run_number<Number(env.GITHUB_RUN_NUMBER)).sort((a,b)=>b.run_number-a.run_number);
+ const cache=new Map();
+ const jobs=r=>{
+  if(!cache.has(r.id))cache.set(r.id,JSON.parse(command('gh',['api',`repos/${repo}/actions/runs/${r.id}/attempts/${r.run_attempt}/jobs?per_page=100`])).jobs);
+  return cache.get(r.id);
+ };
+ const previous=previousPublication(earlier,env.PUSH_BEFORE,jobs,(from,to)=>{
+  git('merge-base','--is-ancestor',from,to);
+  return changedPaths(from,to);
+ });
+ if(!previous)return null;
  const artifacts=JSON.parse(command('gh',['api',`repos/${repo}/actions/runs/${previous.id}/artifacts?per_page=100`])).artifacts;
  if(!artifacts.some(a=>a.name==='github-pages'&&!a.expired))return null;
- const prevJobs=jobs(previous);
- if(!verifiedFullJobs(prevJobs)&&!verifiedFastJobs(prevJobs))return null;
  for(const r of runs.filter(r=>r.conclusion==='success'&&r.run_number<=previous.run_number).sort((a,b)=>b.run_number-a.run_number)){
   if(!/^[a-f0-9]{40}$/.test(r.head_sha))continue;
-  if(!verifiedFullJobs(r.id===previous.id?prevJobs:jobs(r)))continue;
+  if(!verifiedFullJobs(jobs(r)))continue;
   git('merge-base','--is-ancestor',r.head_sha,'HEAD');
   git('merge-base','--is-ancestor',r.head_sha,env.PUSH_BEFORE);
   return {sha:r.head_sha,id:r.id};
  }
  return null;
 }
-const changedPaths=base=>execFileSync('git',['diff','--no-renames','--name-only','-z',base,'HEAD'],{encoding:'utf8',maxBuffer:32*1024*1024}).split('\0').filter(Boolean);
+const changedPaths=(base,to='HEAD')=>execFileSync('git',['diff','--no-renames','--name-only','-z',base,to],{encoding:'utf8',maxBuffer:32*1024*1024}).split('\0').filter(Boolean);
 function validateDemoInputs(env) {
   if(env.DEMO_ONLY==='true'&&(env.ARCHITECTURE_ONLY==='true'||env.PANEL_ONLY==='true'||env.PUBLISH_RELEASE==='true'||env.APPROVE_VISUAL_BASELINE==='true'))throw Error('Conflicting demo publication inputs');
 }

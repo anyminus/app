@@ -1,3 +1,7 @@
+## Unreleased — Track Action
+
+- Redesign finished karaoke actions using the approved concept 01; preserve existing continuous-karaoke behavior and centered transport.
+
 ## Unreleased — recording indicator and Telegram Back (2026-12-07)
 - Centered REC badge with independent elapsed recording time and reduced-motion-aware dot pulse.
 - Restore native Back without intentionally hiding it during Mini App resume.
@@ -7,6 +11,8 @@
 ## Unreleased
 
 - Move continuous karaoke Next to the right of playback, explain it in the player tutorial, keep coaching above player text, and highlight pitch and speed together.
+
+- Distinguish suspected offline/VPN failures from API reachability errors; retain retry and bounded catalog reads without changing the release version.
 
 - Verify exact live Cloudflare source SHA and entry assets through GitHub Actions; retain GitHub Pages artifact smoke and record verifiable production receipts.
 

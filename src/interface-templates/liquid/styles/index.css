@@ -155,7 +155,7 @@
  .app[data-interface-template="liquid"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-transport .play-main{
   width:56px;height:56px;
  }
- .app[data-interface-template="liquid"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-mix-tools{
+ .app[data-interface-template="liquid"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-mix-tools:not(.compact-studio){
   gap:8px;
  }
  .app[data-interface-template="liquid"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-mix-tools>.mixer{padding-inline:0}
@@ -254,4 +254,9 @@
    }
   }
  }
+}
+
+/* Compact Studio owns a single surface; do not reintroduce individual glass cards. */
+.app[data-interface-template="liquid"] .karaoke-dock .compact-studio>:is(.mixer,.ds-stepper){
+ background:transparent;border:0;box-shadow:none;border-radius:0;
 }

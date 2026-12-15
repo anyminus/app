@@ -50,7 +50,7 @@ class PanelPagesTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError,"asset references"): module.validate(src)
     def test_checked_in_panel_resolves_assets_under_each_production_mount(self):
         root=Path(__file__).resolve().parents[1]/"public/panel"
-        self.assertEqual(module.validate(root),7)
+        self.assertEqual(module.validate(root),10)
         refs=module.re.findall(r'(?:src|href)="([^"]+)"',(root/"index.html").read_text())
         for base in ("https://anyminus.github.io/app/panel/","https://anyminus.pages.dev/panel/"):
             with self.subTest(base=base):
@@ -75,6 +75,15 @@ class PanelPagesTests(unittest.TestCase):
             write(src,{"performance/performance.css":"body{}","performance/performance.js":"export {}","performance/metrics.js":"export {}"})
             with (src/"index.html").open("a") as f: f.write('<a href="./performance/">Metrics</a>')
             self.assertEqual(module.validate(src),7)
+    def test_sdk_page_requires_complete_assets_and_session_helper(self):
+        with tempfile.TemporaryDirectory() as t:
+            src=Path(t)
+            candidate(src)
+            write(src,{"sdk/index.html":"page","sdk/sdk.js":"export {}","sdk/sdk.css":"body{}"})
+            with self.assertRaisesRegex(RuntimeError,"Incomplete SDK diagnostics"): module.validate(src)
+            write(src,{"performance/index.html":"page","performance/performance.css":"body{}","performance/performance.js":"export {}","performance/metrics.js":"export {}"})
+            with (src/"index.html").open("a") as f: f.write('<a href="./performance/">Metrics</a><a href="./sdk/">SDK</a>')
+            self.assertEqual(module.validate(src),10)
     def test_missing_previous_site_fails_closed(self):
         with tempfile.TemporaryDirectory() as t:
             root=Path(t)

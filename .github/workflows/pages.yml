@@ -245,16 +245,19 @@ jobs:
         if: needs.scope.outputs.mode == 'full'
         env:
           VITE_GUEST_VISIT_NOTICES_ENABLED: ${{ github.ref == 'refs/heads/main' && 'true' || 'false' }}
-          SKIP_LEGACY_HISTORY_ONCE: >-
-            ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, 'Temporary-E2E-Exception: legacy-history-686') && 'true' || 'false' }}
         shell: bash
         run: |
-          exclude='architecture\.spec\.ts'
-          if [[ "$SKIP_LEGACY_HISTORY_ONCE" == true ]]; then
-            exclude="$exclude|performance-history\.spec\.ts.*legacy history IDs remain visible without fabricated dates"
-            echo 'Owner-approved one-build exception: legacy history IDs remain visible without fabricated dates (run 686 incident).' >> "$GITHUB_STEP_SUMMARY"
-          fi
-          npm run test:e2e -- --grep-invert "$exclude" --fully-parallel --workers=2 --shard=${{ matrix.shard }}/4
+          set -euo pipefail
+          # Two disjoint selections, each spread over the same four runners.
+          # Pair the slowest video range with the lighter second regular shard.
+          video='video-karaoke\.spec\.ts'
+          architecture='architecture\.spec\.ts'
+          video_shards=(3 1 4 2)
+          video_index=${video_shards[${{ matrix.shard }}-1]}
+          status=0
+          npm run test:e2e -- --grep-invert "$architecture|$video" --fully-parallel --workers=2 --shard=${{ matrix.shard }}/4 --output=test-results/regular || status=$?
+          npm run test:e2e -- --grep "$video" --grep-invert "$architecture" --fully-parallel --workers=2 --shard="$video_index/4" --output=test-results/video || status=$?
+          exit "$status"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
