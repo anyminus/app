@@ -219,6 +219,27 @@ final class API {
         let result: NativeRenewedAccess = try await json(Contract.endpoint(origin, path: Contract.nativeAuth + "/renew"), body: body)
         return try result.access(name: name)
     }
+    func nativeStoryAccess(bearer: String) async throws -> Bool {
+        let result: NativeStoryAccess = try await json(Contract.endpoint(origin, path: "/v1/native/recording-story/access"), bearer: bearer)
+        return result.enabled
+    }
+    func prepareNativeStory(file: URL, trackID: String, bearer: String) async throws -> NativeStoryHandoffReceipt {
+        guard file.isFileURL, file.pathExtension.lowercased() == "mp4", Contract.validID(trackID),
+              let size = try FileManager.default.attributesOfItem(atPath: file.path)[.size] as? NSNumber,
+              size.int64Value >= 16, size.int64Value <= NativeStoryHandoffReceipt.maxBytes else { throw AppError.tooLarge }
+        let url = try Contract.endpoint(origin, path: "/v1/native/recording-story/upload", query: [.init(name: "trackId", value: trackID)])
+        var r = request(url, bearer: bearer)
+        r.httpMethod = "POST"; r.timeoutInterval = 120
+        r.setValue("video/mp4", forHTTPHeaderField: "Content-Type")
+        r.setValue("application/json", forHTTPHeaderField: "Accept")
+        let (data, response) = try await session.upload(for: r, fromFile: file)
+        try validate(response, limit: 16_384, types: ["application/json"])
+        guard data.count <= 16_384 else { throw AppError.tooLarge }
+        try Task.checkCancellation()
+        let receipt = try JSONDecoder().decode(NativeStoryHandoffReceipt.self, from: data)
+        guard receipt.telegramURL() != nil else { throw AppError.invalidResponse }
+        return receipt
+    }
     func revokeDevice(token: String, proof: String, at: Int) async throws {
         guard Contract.validRenewalToken(token), proof.utf8.count == 86, Contract.base64URL(proof), at > 0 else { throw AppError.invalidResponse }
         let body = try JSONSerialization.data(withJSONObject: ["renewalToken": token, "proof": proof, "at": at])

@@ -1708,7 +1708,7 @@ struct PlayerScreen: View {
             }.padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 8).frame(maxWidth: 540).frame(maxWidth: .infinity)
         }.background { backgroundView.ignoresSafeArea() }
         .foregroundStyle(AMPalette.text).tint(AMPalette.accent)
-        .fullScreenCover(isPresented: $recording) { RecordingView(player: player) }
+        .fullScreenCover(isPresented: $recording) { RecordingView(player: player, api: api) }
         .sheet(item: $feedback) { context in AMNativeFeedbackSheet(api: api, context: context) }
         .interactiveDismissDisabled(player.recording || recording)
         .onChange(of: player.track?.id, initial: true) { _, id in

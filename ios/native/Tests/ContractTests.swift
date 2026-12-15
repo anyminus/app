@@ -897,3 +897,19 @@ extension ContractTests {
         XCTAssertNil(roundTrip.revocable)
     }
 }
+
+extension ContractTests {
+    func testNativeStoryLaunchBoundedURL() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let code = "iosstory_" + String(repeating: "A", count: 112)
+        let receipt = NativeStoryHandoffReceipt(launch: code, expiresAt: 1_800_000_900_000)
+        let url = try XCTUnwrap(receipt.telegramURL(now: now))
+        XCTAssertEqual(url.host, "t.me")
+        XCTAssertEqual(url.path, "/anyminusbot")
+        XCTAssertEqual(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems, [.init(name: "startapp", value: code)])
+        XCTAssertNil(receipt.telegramURL(now: now.addingTimeInterval(900)))
+        XCTAssertNil(NativeStoryHandoffReceipt(launch: code + "&x=y", expiresAt: receipt.expiresAt).telegramURL(now: now))
+        XCTAssertNil(NativeStoryHandoffReceipt(launch: code, expiresAt: receipt.expiresAt + 100_000).telegramURL(now: now))
+        XCTAssertEqual(NativeStoryHandoffReceipt.maxBytes, 30_000_000)
+    }
+}

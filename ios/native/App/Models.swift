@@ -1585,3 +1585,20 @@ enum NativeDualLayout {
         return (width * margin, height * (1 - pipTop) - h, w, h)
     }
 }
+
+struct NativeStoryAccess: Decodable { let enabled: Bool }
+struct NativeStoryHandoffReceipt: Decodable, Equatable {
+    let launch: String
+    let expiresAt: Int64
+    static let maxBytes: Int64 = 30_000_000
+    func telegramURL(now: Date = Date()) -> URL? {
+        let milliseconds = now.timeIntervalSince1970 * 1000
+        guard milliseconds.isFinite, Double(expiresAt) > milliseconds,
+              Double(expiresAt) <= milliseconds + 960_000,
+              launch.range(of: "^iosstory_[A-Za-z0-9_-]{100,128}$", options: .regularExpression) != nil else { return nil }
+        var components = URLComponents()
+        components.scheme = "https"; components.host = "t.me"; components.path = "/anyminusbot"
+        components.queryItems = [.init(name: "startapp", value: launch)]
+        return components.url
+    }
+}

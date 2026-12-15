@@ -1147,6 +1147,9 @@ private struct RecordingMoviePreview: View {
 
 struct RecordingView: View {
     @ObservedObject var player: Player
+    let api: API
+    @EnvironmentObject private var session: NativeSession
+    @Environment(\.openURL) private var openURL
     @StateObject private var recorder: Recorder
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -1159,8 +1162,13 @@ struct RecordingView: View {
     @State private var photoSaving = false
     @State private var photoSaved: URL?
     @State private var photoMessage: String?
-    init(player: Player) { self.player = player; _recorder = StateObject(wrappedValue: Recorder(player: player)) }
-    private var locked: Bool { closing || photoSaving || recorder.recording || recorder.starting || (confirmed && recorder.busy) }
+    @State private var storyAvailable = false
+    @State private var storyConsent = false
+    @State private var storyBusy = false
+    @State private var storyTask: Task<Void, Never>?
+    @State private var storyMessage: String?
+    init(player: Player, api: API) { self.player = player; self.api = api; _recorder = StateObject(wrappedValue: Recorder(player: player)) }
+    private var locked: Bool { closing || photoSaving || storyBusy || recorder.recording || recorder.starting || (confirmed && recorder.busy) }
     private var editing: Bool { recorder.ready && !locked && recorder.countdown == nil && recorder.raw == nil }
     private var editingSound: Bool { editing || (recorder.raw != nil && !locked && fileAction == nil) }
     var body: some View {
@@ -1170,10 +1178,16 @@ struct RecordingView: View {
             else { captureScreen }
         }.amScreen().interactiveDismissDisabled(true)
             .onChange(of: scenePhase) { _, phase in
-                if phase != .active { recorder.stop() }
+                if phase != .active { recorder.stop(); storyTask?.cancel() }
                 if phase == .background { Task { await recorder.suspendPreview() } }
             }
             .onChange(of: player.playing) { _, playing in if !playing && recorder.recording { recorder.stop() } }
+            .onChange(of: session.version) { _, _ in storyTask?.cancel(); storyAvailable = false; storyMessage = nil }
+            .onDisappear { storyTask?.cancel() }
+            .confirmationDialog("Передать видео в Telegram?", isPresented: $storyConsent, titleVisibility: .visible) {
+                Button("Загрузить видео и открыть Telegram") { beginStory() }
+                Button("Отмена", role: .cancel) {}
+            } message: { Text("Готовый MP4 будет временно загружен на сервер AnyMinus на 15 минут. В Telegram откройте редактор Stories под тем же аккаунтом. Публикация не выполняется автоматически.") }
             .sheet(isPresented: $settings) { soundSettings }
             .sheet(item: $fileAction) { action in
                 RecordingDocumentPicker(urls: action.urls) { copied in
@@ -1285,7 +1299,7 @@ struct RecordingView: View {
     private var resultScreen: some View {
         VStack(spacing: 10) {
             HStack {
-                AMIconButton(symbol: "xmark", title: "Закрыть", action: requestClose).disabled(photoSaving)
+                AMIconButton(symbol: "xmark", title: "Закрыть", action: requestClose).disabled(photoSaving || storyBusy)
                 Text(recorder.result != nil ? "Видео готово!" : "Исходник записи").font(.title2.bold()).frame(maxWidth: .infinity)
                 Color.clear.frame(width: 44, height: 44).accessibilityHidden(true)
             }
@@ -1294,14 +1308,22 @@ struct RecordingView: View {
                 VStack(spacing: 10) {
                     if let result = recorder.result {
                         HStack(spacing: 8) {
-                            Button { save([result]) } label: { Label("Сохранить видео", systemImage: "arrow.down.to.line").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary)).disabled(photoSaving)
-                            ShareLink(item: result) { Label("Поделиться", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle()).disabled(photoSaving)
+                            Button { save([result]) } label: { Label("Сохранить видео", systemImage: "arrow.down.to.line").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle(kind: .secondary)).disabled(photoSaving || storyBusy)
+                            ShareLink(item: result) { Label("Поделиться", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(AMActionStyle()).disabled(photoSaving || storyBusy)
                         }
                         Button { savePhoto(result) } label: {
                             if photoSaving { ProgressView("Сохранение…").frame(maxWidth: .infinity) }
                             else { Label(photoSaved == result ? "Видео сохранено в Фото" : "Сохранить в Фото", systemImage: photoSaved == result ? "checkmark.circle" : "photo.on.rectangle").frame(maxWidth: .infinity) }
-                        }.buttonStyle(AMActionStyle(kind: .secondary)).disabled(photoSaving || photoSaved == result || fileAction != nil)
-                        Text("Для сторис откройте Telegram и выберите сохранённый ролик из Фото. Прямой вызов редактора сторис из нативного приложения не используется.").font(.caption).foregroundStyle(AMPalette.muted)
+                        }.buttonStyle(AMActionStyle(kind: .secondary)).disabled(photoSaving || storyBusy || photoSaved == result || fileAction != nil)
+                        if storyAvailable, session.bearer != nil {
+                            Button { storyConsent = true } label: {
+                                if storyBusy { ProgressView("Загрузка видео…").frame(maxWidth: .infinity) }
+                                else { Label("Открыть редактор Telegram Stories", systemImage: "paperplane").frame(maxWidth: .infinity) }
+                            }.buttonStyle(AMActionStyle(kind: .secondary)).disabled(locked || fileAction != nil)
+                            if storyBusy { Button("Отменить загрузку") { storyTask?.cancel() }.buttonStyle(AMActionStyle(kind: .plain)) }
+                        }
+                        if let storyMessage { Text(storyMessage).font(.caption).foregroundStyle(AMPalette.muted) }
+                        Text("Также можно сохранить видео в Фото и выбрать ролик в Telegram вручную.").font(.caption).foregroundStyle(AMPalette.muted)
                         if let photoMessage { Text(photoMessage).font(.caption).foregroundStyle(AMPalette.muted) }
                         if let music = recorder.musicFile { fileRow("Музыка в записи", url: music) }
                         if let voice = recorder.voiceFile { fileRow("Голос в записи", url: voice) }
@@ -1320,14 +1342,23 @@ struct RecordingView: View {
                     HStack(spacing: 6) { Image("BrandMark").resizable().frame(width: 24, height: 24).clipShape(RoundedRectangle(cornerRadius: 6)); Text("AnyMinus Karaoke").font(.caption.weight(.medium)) }.foregroundStyle(AMPalette.muted)
                 }.padding(.vertical, 4)
             }.frame(maxHeight: 230)
-        }.padding(12).onChange(of: recorder.result) { _, _ in photoSaved = nil; photoMessage = nil }
+        }.padding(12)
+        .onChange(of: recorder.result) { _, _ in photoSaved = nil; photoMessage = nil; storyMessage = nil }
+        .task(id: "\(session.version)-\(recorder.result?.absoluteString ?? "")") {
+            storyAvailable = false
+            guard recorder.result != nil, let bearer = session.bearer, let track = player.track, Contract.validID(track.id) else { return }
+            let scope = session.version
+            let enabled = (try? await api.nativeStoryAccess(bearer: bearer)) == true
+            guard !Task.isCancelled, session.version == scope, session.bearer != nil else { return }
+            storyAvailable = enabled
+        }
     }
     private func fileRow(_ name: String, url: URL) -> some View {
         HStack(spacing: 6) {
             Text(name).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
             AMIconButton(symbol: "arrow.down.to.line", title: "Сохранить: \(name)") { save([url]) }
             ShareLink(item: url) { Image(systemName: "square.and.arrow.up").frame(minWidth: 44, minHeight: 44) }.buttonStyle(.plain).accessibilityLabel("Поделиться: \(name)")
-        }.amCard(radius: 12, padding: 6).disabled(photoSaving)
+        }.amCard(radius: 12, padding: 6).disabled(photoSaving || storyBusy)
     }
     private var soundSettings: some View {
         NavigationStack {
@@ -1412,6 +1443,28 @@ struct RecordingView: View {
         }
     }
     private func latency(_ value: Double?) -> String { value.map { "\(Int($0.rounded())) мс" } ?? "Нет данных" }
+    private func beginStory() {
+        guard !locked, storyAvailable, fileAction == nil, scenePhase == .active, let file = recorder.result,
+              let track = player.track, Contract.validID(track.id), let bearer = session.bearer else { return }
+        let scope = session.version
+        storyBusy = true; storyMessage = nil
+        storyTask = Task {
+            defer { storyBusy = false; storyTask = nil }
+            do {
+                let receipt = try await api.prepareNativeStory(file: file, trackID: track.id, bearer: bearer)
+                guard !Task.isCancelled, scenePhase == .active, session.version == scope, session.bearer != nil,
+                      recorder.result == file, let url = receipt.telegramURL() else { return }
+                storyMessage = "Видео подготовлено. В Telegram откройте редактор Stories и подтвердите публикацию."
+                openURL(url) { accepted in
+                    if !accepted { storyMessage = "Не удалось открыть Telegram. Сохраните видео в Фото." }
+                }
+            } catch {
+                if Task.isCancelled { storyMessage = "Загрузка отменена." }
+                else if case AppError.tooLarge = error { storyMessage = "Видео больше 30 МБ. Сохраните его в Фото для Stories." }
+                else { storyMessage = "Не удалось подготовить Stories. Видео сохранено в приложении." }
+            }
+        }
+    }
     private func savePhoto(_ url: URL) {
         guard !locked, fileAction == nil, recorder.result == url, url.isFileURL, photoSaved != url else { return }
         photoSaving = true; photoMessage = nil
@@ -1431,7 +1484,7 @@ struct RecordingView: View {
             } catch { photoMessage = "Не удалось сохранить в Фото. Исходное видео сохранено в приложении." }
         }
     }
-    private func save(_ urls: [URL]) { guard !photoSaving, fileAction == nil else { return }; fileAction = .init(urls: urls) }
+    private func save(_ urls: [URL]) { guard !photoSaving, !storyBusy, fileAction == nil else { return }; fileAction = .init(urls: urls) }
     private func time(_ value: Double) -> String { let seconds = Int(max(0, value.isFinite ? value : 0)); return String(format: "%d:%02d", seconds / 60, seconds % 60) }
     private func begin(headphones: Bool) { confirmed = true; Task { await recorder.prepare(headphones: headphones) } }
     private func requestClose() { if recorder.raw != nil { confirmDiscard = true } else { close() } }
