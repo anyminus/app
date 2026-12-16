@@ -10,7 +10,8 @@ export const publicPlaylistRequest: PlaylistRequest = (path, init) => fetch(orig
 
 export function usePublishedAdmin(token: string | null, enabled: boolean, routeScope?: string) {
   const request = useMemo<PlaylistRequest>(() => (path, init) => {
-    if (!token || path !== '/v1/playlists/published') return Promise.reject(new Error('Unauthorized'));
+    if (!token || !(path === '/v1/playlists/published' ||
+      (init?.method === 'POST' && (path === '/v1/playlists/provider/search' || path === '/v1/playlists/provider/detail')))) return Promise.reject(new Error('Unauthorized'));
     const headers = new Headers(init?.headers);
     headers.set('Authorization', 'Bearer ' + token);
     return publicPlaylistRequest(path, { ...init, headers });
