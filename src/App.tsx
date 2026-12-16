@@ -296,12 +296,18 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  useEffect(()=>{const handler=()=>{if(tabHistory.current.current!==location.hash)tabHistory.current.markCurrentDetail(!!edgeRoot.current?.querySelector('[data-am-surface="song-detail"]'));tabHistory.current.sync(location.hash);const next=parseRoute(location.hash);if(pendingLaunch.current&&(next.page!=='track'||next.id!==pendingLaunch.current.id))clearLaunch();setRoute(next);setShare(null);setPromotion(null)};window.addEventListener('hashchange',handler);return()=>window.removeEventListener('hashchange',handler)},[]);
  const cacheRef=useRef(cache);cacheRef.current=cache;
  // Same bounded background lyric-hint reader as search; never block collection paint.
+ const collectionHintAttempts=useRef<{key:string;ids:Set<string>}>({key:'',ids:new Set()});
  useEffect(()=>{
+  const key=route.page+':'+route.id;
+  if(collectionHintAttempts.current.key!==key)collectionHintAttempts.current={key,ids:new Set()};
   if(!collectionRows.length)return;
   const controller=new AbortController();
-  const candidates=collectionRows.filter(t=>!cacheRef.current[t.providerTrackId]?.providerLyricsFormat);
+  const attempted=collectionHintAttempts.current.ids;
+  const candidates=collectionRows.filter(t=>!t.pairOperationId&&!t.providerLyricsFormat&&!cacheRef.current[t.providerTrackId]?.providerLyricsFormat&&!attempted.has(t.providerTrackId)).slice(0,15);
+  if(!candidates.length)return;
   const frame=requestAnimationFrame(()=>requestAnimationFrame(()=>{
    if(controller.signal.aborted)return;
+   for(const track of candidates)attempted.add(track.providerTrackId);
    void enrichDeferredSearch(candidates,controller.signal,telegram.getToken,(id,format)=>{
     if(controller.signal.aborted)return;
     const track=candidates.find(t=>t.providerTrackId===id);if(!track)return;
@@ -312,7 +318,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
    });
   }));
   return()=>{controller.abort();cancelAnimationFrame(frame)};
- },[collectionRows,telegram.getToken,setCache]);
+ },[route.page,route.id,collectionRows,telegram.getToken,setCache]);
  const sharedSelection=route.page==='shared-playlist'?parseShareNavigation(route.id):null;
  const sharedTracks=sharedSelection?.kind==='playlist'?sharedSelection.trackIds??[]:[];
  const listMetadataKey=route.page==='shared-playlist'?sharedTracks.join(','):route.page==='public-playlist'?(publishedCollection?.complete===true?'':(publishedCollection?.trackIds??[]).join(',')):route.page==='favorites'?[...new Set([...favorites,...featuredSaved.filter(p=>favoritePlaylists.includes(p.id)).flatMap(p=>p.trackIds)])].join(','):route.page==='history'?[...new Set(history.map(entry=>entry.trackId))].join(','):(route.page==='playlist'||route.page==='collection')&&!(publicExternalId&&publicSelection?.id===route.id&&publicSelection.external?.tracks.length)?(collection?.trackIds??[]).join(','):'';
@@ -458,7 +464,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  async function queueFromRow(t:LiveTrack){
   const id=t.providerTrackId;
   if(!generation.enabled||!api||!isTrackId(id)||t.pairOperationId||queueLocks.current.has(id)||karaokeNotices[id]?.state==='waiting')return;
-  if(t.providerLyricsFormat==='NONE'){open(t);return}
+  if(t.providerLyricsFormat==='NONE'||(!t.providerLyricsFormat&&!telegram.getToken())){open(t);return}
   if(!telegram.getToken()){setAuthRequired(id);return}
   queueLocks.current.add(id);setQueueBusy(old=>({...old,[id]:true}));setQueueErrors(old=>({...old,[id]:''}));
   const signal=AbortSignal.timeout(25000);
@@ -467,10 +473,24 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
    let next=normalizeJob(await api.status(id,token,signal));
    let track=t;
    if(next.state==='none'||canRetryKaraoke(next)){
-    if((!track.providerLyricsFormat||!track.durationMs)&&!(next.state==='failed'&&next.jobId)){const meta=await api.metadata(id,token,signal);if(meta?.providerTrackId!==id)throw Error(trUi('Некорректные метаданные песни'));const hint=providerLyricsHint(meta);track={...track,durationMs:meta.durationMs??track.durationMs,title:meta.title??track.title,artist:meta.artist??track.artist,providerLyricsFormat:hint??track.providerLyricsFormat,externalLyricsEligible:meta.externalLyricsEligible===true};if(hint){confirmRowReady(track);if(hint==='NONE'){open(track);return}}}
+    if((!track.providerLyricsFormat||!track.durationMs)&&!(next.state==='failed'&&next.jobId)){
+     let meta;
+     try{meta=await api.metadata(id,token,signal)}
+     catch(e){
+      // Unknown is not absence. The detail's existing read-only preflight is
+      // the fallback when the lighter metadata endpoint cannot resolve it.
+      if(!track.providerLyricsFormat&&telegram.getToken()===token&&!(e instanceof Error&&'status' in e&&[401,403,429].includes(Number(e.status)))){open(track);return}
+      throw e;
+     }
+     if(meta?.providerTrackId!==id)throw Error(trUi('Некорректные метаданные песни'));
+     const hint=providerLyricsHint(meta);
+     track={...track,durationMs:meta.durationMs??track.durationMs,title:meta.title??track.title,artist:meta.artist??track.artist,providerLyricsFormat:hint??track.providerLyricsFormat,externalLyricsEligible:meta.externalLyricsEligible===true};
+     if(telegram.getToken()!==token)throw Error(trUi('Войдите через Telegram снова'));
+     if(hint){confirmRowReady(track);if(hint==='NONE'){open(track);return}}
+    }
     if(telegramToken!==null&&telegram.getToken()!==token)throw Error(trUi('Войдите через Telegram снова'));
     if(track.providerLyricsFormat==='NONE'){open({...track,externalLyricsEligible:false});return}
-    if(!track.providerLyricsFormat&&!(next.state==='failed'&&next.jobId)){setQueueErrors(old=>({...old,[id]:trUi('Не удалось проверить возможность создания караоке. Попробуйте ещё раз.')}));return}
+    if(!track.providerLyricsFormat&&!(next.state==='failed'&&next.jobId)){open(track);return}
     next=await submitKaraoke(api,next,track,token,signal);
    }
    if(next.state==='queued'||next.state==='running'){watchKaraoke(track);return}
