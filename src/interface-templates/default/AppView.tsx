@@ -89,7 +89,7 @@ export function renderDefaultApp(model:AppViewModel & ExternalPlaylistViewAction
  <div className="artist-profile-actions"><Button variant="primary" disabled={!artistReady.length} onClick={()=>artistReady[0]&&open(artistReady[0])}><AudioLines size={20}/>{trUi("Спеть")}</Button><Button variant="secondary" onClick={()=>shareArtist(route.id)}><Share2 size={20}/>{trUi("Поделиться артистом")}</Button></div>
  <div className="chips artist-tabs" aria-label={trUi("Разделы артиста")}>{([{id:'popular',name:trUi('Популярные песни')},{id:'ready',name:trUi('Готовые караоке')}] as const).map(t=><button key={t.id} aria-pressed={artistTab===t.id} className={artistTab===t.id?'selected':''} onClick={()=>setArtistTab(t.id)}>{t.name}</button>)}</div>
  {artistTab==='ready'?<section className="section">{catalogRows(artistReady)}</section>:<section className="section">
- {artistPopular.items.map(track=>row(track))}
+ {artistPopular.items.map(track=>row(track,undefined,undefined,undefined,artistPopular.loading&&!track.readyObserved))}
  {artistPopular.loading&&(artistPopular.items.length?<LoadingState>{trUi("Загружаем популярные песни…")}</LoadingState>:<TrackSkeleton label={trUi("Загружаем популярные песни…")}/>)}
  {artistPopular.error&&<><ErrorState>{trUi(artistPopular.error)}</ErrorState><Button variant="secondary" onClick={artistPopular.retry}>{trUi("Повторить запрос")}</Button></>}
  {artistPopular.cursor&&!artistPopular.error&&<Button variant="secondary" disabled={artistPopular.loading} onClick={artistPopular.more}>{artistPopular.loading?trUi('Загрузка…'):trUi('Загрузить ещё')}</Button>}

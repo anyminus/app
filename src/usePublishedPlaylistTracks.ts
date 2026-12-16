@@ -15,18 +15,21 @@ export function playlistCatalogTrack(value:unknown,legacyId?:string,legacyReady?
  if(!isTrackId(id)||typeof row.title!=='string'||row.title.length>200||typeof row.artist!=='string'||row.artist.length>200)return null;
  const status=row.karaokeStatus&&typeof row.karaokeStatus==='object'?row.karaokeStatus as Record<string,unknown>:null;
  const pair=status?.state==='ready'?status.pairOperationId:row.pairOperationId;
+ // A source-only preview, or an unverified negative lookup, is not a
+ // readiness receipt and must not erase a verified exact-ID cached pair.
+ const observed=validPairId(pair)&&(status?.state==='ready'||legacyReady!==false);
  const format=typeof row.providerLyricsFormat==='string'&&formats.has(row.providerLyricsFormat)?row.providerLyricsFormat:undefined;
  const item=normalizeTracks({items:[{
   providerTrackId:id,title:row.title,artist:row.artist,artistCredits:row.artistCredits,
-  durationMs:row.durationMs??(typeof row.durationSeconds==='number'?Math.round(row.durationSeconds*1000):undefined),providerLyricsFormat:format,lyrics_info:row.lyrics_info,lyricsSyncAvailable:row.lyricsSyncAvailable,lyricsTextAvailable:row.lyricsTextAvailable,lyricsFormat:status?.lyricsFormat!==undefined?status.lyricsFormat:row.lyricsFormat,coverUrl:row.coverUrl,
+  durationMs:row.durationMs??(typeof row.durationSeconds==='number'?Math.round(row.durationSeconds*1000):undefined),providerLyricsFormat:format,lyrics_info:row.lyrics_info,lyricsSyncAvailable:row.lyricsSyncAvailable,lyricsTextAvailable:row.lyricsTextAvailable,lyricsFormat:observed?(status?.lyricsFormat!==undefined?status.lyricsFormat:row.lyricsFormat):undefined,coverUrl:row.coverUrl,
   externalLyricsEligible:row.externalLyricsEligible??status?.externalLyricsEligible,
-  karaokeStatus:validPairId(pair)&&legacyReady!==false?{
-   state:'ready',pairOperationId:pair,karaokeAvailable:status?.karaokeAvailable??row.karaokeAvailable,
+  karaokeStatus:observed?{
+   state:'ready',pairOperationId:pair,karaokeAvailable:status?.karaokeAvailable??row.karaokeAvailable??(legacyReady===false?false:undefined),
    karaokeUnavailableReason:status?.karaokeUnavailableReason??row.karaokeUnavailableReason,
    externalLyricsEligible:status?.externalLyricsEligible??row.externalLyricsEligible,
    qualityEditorRevisionId:status?.qualityEditorRevisionId??row.qualityEditorRevisionId
   }:undefined,
- }]},false,true)[0] as LiveTrack|undefined;
+ }]},false,observed)[0] as LiveTrack|undefined;
  return item??null;
 }
 

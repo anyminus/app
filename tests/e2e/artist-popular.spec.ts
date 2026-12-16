@@ -118,3 +118,38 @@ test('artist rows keep the standard create action for existing unpublished lyric
  await expect(page).toHaveURL(/#\/artist\/Artist\?author_id=42$/);
  expect(app.enqueued).toBe(0);
 });
+
+
+test('ranked artist metadata renders before the exact-ID status check and stays visible after enrichment',async({page})=>{
+ await mockApi(page);
+ const headers={'Access-Control-Allow-Origin':'*'};
+ const pair='33000000-0000-4000-8000-000000000003';
+ let finish!:()=>void;
+ const gate=new Promise<void>(resolve=>{finish=resolve});
+ let rankedReads=0,statusReads=0;
+ const tracks=[{providerTrackId:'801',title:'Налетела грусть',artist:'Artist',durationMs:180000,providerLyricsFormat:'NONE'},{providerTrackId:'802',title:'Second ranked song',artist:'Artist',durationMs:180000,providerLyricsFormat:'LRC'}];
+ await page.route(/\/demo\/artists\/popular(?:\?|$)/,r=>{
+  rankedReads++;
+  expect(new URL(r.request().url()).searchParams.get('preview')).toBe('1');
+  return r.fulfill({headers,json:{preview:true,artistId:'42',name:'Artist',items:tracks,nextCursor:null}});
+ });
+ await page.route(/\/demo\/artists\/popular\/status\?/,async r=>{
+  statusReads++;
+  expect(new URL(r.request().url()).searchParams.get('ids')).toBe('801,802');
+  await gate;
+  return r.fulfill({headers,json:{items:[{providerTrackId:'801',lyricsFormat:'LRC',karaokeStatus:{state:'ready',pairOperationId:pair,karaokeAvailable:true}},{providerTrackId:'802'}]}});
+ });
+ try{
+  await page.goto('/#/artist/Artist?author_id=42');
+  const rows=page.locator('.track-row');
+  await expect(rows.locator('.track-title')).toHaveText(['Налетела грусть','Second ranked song']);
+  await expect(rows.first().getByRole('button',{name:'В любимое',exact:true})).toBeVisible();
+  await expect(rows.first().getByText('Текст отсутствует',{exact:true})).toHaveCount(0);
+  await expect.poll(()=>statusReads).toBe(1);
+ }finally{finish()}
+ const rows=page.locator('.track-row');
+ await expect(rows.nth(1).getByRole('button',{name:'Создать караоке',exact:true})).toBeVisible();
+ await expect(rows.first().getByRole('button',{name:'Открыть Налетела грусть',exact:true})).toBeVisible();
+ await expect(rows.first().getByText('Текст отсутствует',{exact:true})).toHaveCount(0);
+ expect(rankedReads).toBe(1);
+});
