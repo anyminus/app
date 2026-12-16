@@ -263,3 +263,38 @@ test('older servers without an owner mapping leave the personal home playlist in
   await expect.poll(calls.reads).toBeGreaterThan(0);
   expect(calls.writes()).toBe(0);
 });
+
+test('published source keeps all paginated tracks and behaves like search without metadata fan-out',async({page})=>{
+ const app=await mockApi(page);
+ const playlist={...published,title:'Хиты Нового года',musicCount:83,complete:true};
+ const counts=await mockPublication(page,{revision:1,playlists:[playlist]},false);
+ const requested:number[]=[];
+ const items=Array.from({length:83},(_,i)=>({providerTrackId:String(301+i),title:'Запись '+i,artist:'Исполнитель',durationMs:120000,
+  providerLyricsFormat:i===2?'NONE':i===3?'LRC':'TEXT',
+  karaokeStatus:i===0||i===82?{state:'ready',pairOperationId:'33000000-0000-4000-8000-000000000003',karaokeAvailable:true}:undefined,
+ }));
+ await page.route(/\/demo\/playlists\/public\/[^/]+\/tracks\?/,route=>{
+  expect(route.request().headers().authorization).toBeUndefined();
+  const index=Number(new URL(route.request().url()).searchParams.get('page'));requested.push(index);
+  return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{page:index,nextPage:index===0?1:null,sourceCount:83,readyCount:2,
+    items:index===0?items.slice(0,40):items.slice(40)}});
+ });
+ await page.goto('/#/public-playlist/'+publicId);
+ const list=page.getByRole('region',{name:'Песни плейлиста'});
+ const rows=list.locator('.track-row');
+ await expect(page.getByRole('heading',{name:playlist.title,exact:true})).toBeVisible();
+ await expect(page.getByText('Публичные плейлисты',{exact:true})).toHaveCount(0);
+ await expect(rows).toHaveCount(40);
+ await expect(rows.nth(0).getByRole('button',{name:'Создать караоке',exact:true})).toHaveCount(0);
+ await expect(rows.nth(1).getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
+ await expect(rows.nth(1).getByRole('button',{name:'Слушать оригинал: Запись 1',exact:true})).toBeEnabled();
+ await expect(rows.nth(2).getByRole('button',{name:'Слушать оригинал: Запись 2',exact:true})).toBeEnabled();
+ await expect(rows.nth(2).getByText('Текст отсутствует',{exact:true})).toBeVisible();
+ await expect(rows.nth(3).getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
+ await page.getByRole('button',{name:'Показать ещё песни'}).click();
+ await expect(rows).toHaveCount(83);
+ expect(await rows.locator('.track-title').allTextContents()).toEqual(items.map(row=>row.title));
+ expect(requested).toEqual([0,1]);
+ expect([counts.writes(),app.enqueued]).toEqual([0,0]);
+ expect(app.requests.filter(path=>path.includes('/track-metadata'))).toEqual([]);
+});

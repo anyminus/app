@@ -1,0 +1,76 @@
+import {useCallback,useEffect,useRef,useState} from 'react';
+import {normalizeTracks,validPairId} from './api.mjs';
+import {isTrackId,origin,type LiveTrack} from './catalog';
+import {publicPlaylistUuid} from './publishedPlaylists.mjs';
+
+export type PlaylistCatalogTrack=LiveTrack;
+const formats=new Set(['LRC','TEXT','NONE']);
+const count=(v:unknown):v is number=>Number.isSafeInteger(v)&&typeof v==='number'&&v>=0&&v<=2000;
+
+/** Normalize privileged flags with the exact same decoder used by regular search. */
+export function playlistCatalogTrack(value:unknown,legacyId?:string,legacyReady?:boolean):PlaylistCatalogTrack|null{
+ if(!value||typeof value!=='object')return null;
+ const row=value as Record<string,unknown>;
+ const id=legacyId??row.providerTrackId;
+ if(!isTrackId(id)||typeof row.title!=='string'||row.title.length>200||typeof row.artist!=='string'||row.artist.length>200)return null;
+ const status=row.karaokeStatus&&typeof row.karaokeStatus==='object'?row.karaokeStatus as Record<string,unknown>:null;
+ const pair=status?.state==='ready'?status.pairOperationId:row.pairOperationId;
+ const format=typeof row.providerLyricsFormat==='string'&&formats.has(row.providerLyricsFormat)?row.providerLyricsFormat:undefined;
+ const item=normalizeTracks({items:[{
+  providerTrackId:id,title:row.title,artist:row.artist,artistCredits:row.artistCredits,
+  durationMs:row.durationMs??(typeof row.durationSeconds==='number'?Math.round(row.durationSeconds*1000):undefined),providerLyricsFormat:format,lyricsFormat:row.lyricsFormat,coverUrl:row.coverUrl,
+  karaokeStatus:validPairId(pair)&&legacyReady!==false?{
+   state:'ready',pairOperationId:pair,karaokeAvailable:status?.karaokeAvailable??row.karaokeAvailable,
+   karaokeUnavailableReason:status?.karaokeUnavailableReason??row.karaokeUnavailableReason,
+   externalLyricsEligible:status?.externalLyricsEligible??row.externalLyricsEligible,
+   qualityEditorRevisionId:status?.qualityEditorRevisionId??row.qualityEditorRevisionId
+  }:undefined,
+ }]},false,true)[0] as LiveTrack|undefined;
+ return item??null;
+}
+
+type TrackPage={items:PlaylistCatalogTrack[];nextPage:number|null;sourceCount:number;readyCount:number};
+export function parsePublishedTrackPage(payload:unknown,page:number):TrackPage{
+ if(!payload||typeof payload!=='object')throw Error('invalid playlist page');
+ const data=payload as Record<string,unknown>,{items,nextPage,sourceCount,readyCount}=data;
+ if(data.page!==page||!Array.isArray(items)||items.length>100||!count(sourceCount)||!count(readyCount)||readyCount>sourceCount
+   ||!(nextPage===null||nextPage===page+1&&page<19))throw Error('invalid playlist page');
+ const rows=items.map(item=>playlistCatalogTrack(item));
+ if(rows.some(row=>!row))throw Error('invalid playlist track');
+ return {items:rows as PlaylistCatalogTrack[],nextPage:nextPage as number|null,sourceCount,readyCount};
+}
+type View=TrackPage&{id:string;loading:boolean;error:boolean;page:number};
+export function usePublishedPlaylistTracks(input:string|null){
+ const id=publicPlaylistUuid(input);
+ const [view,setView]=useState<View|null>(null);
+ const active=useRef<{id:string;controller:AbortController}|null>(null);
+ const next=view?.id===id?view:null;
+ const load=useCallback(async(page:number)=>{
+  if(!id||active.current)return;
+  const controller=new AbortController(),key={id,controller};
+  active.current=key;
+  const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(15000)]);
+  setView(old=>old?.id===id?{...old,loading:true,error:false}:{id,items:[],loading:true,error:false,page:-1,nextPage:null,sourceCount:0,readyCount:0});
+  try{
+   const url=new URL('/demo/playlists/public/'+id+'/tracks',origin);
+   url.searchParams.set('page',String(page));
+   const response=await fetch(url,{signal,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
+   if(!response.ok||!response.headers.get('content-type')?.includes('application/json'))throw Error('unavailable playlist');
+   const result=parsePublishedTrackPage(await response.json(),page);
+   if(active.current!==key||controller.signal.aborted)return;
+   setView(old=>{
+    const prior=page>0&&old?.id===id?old.items:[];
+    const seen=new Set(prior.map(row=>row.providerTrackId));
+    const append=result.items.filter(row=>{if(seen.has(row.providerTrackId))return false;seen.add(row.providerTrackId);return true});
+    return {...result,id,items:[...prior,...append],page,loading:false,error:false};
+   });
+  }catch{if(active.current===key&&!controller.signal.aborted)setView(old=>old?.id===id?{...old,loading:false,error:true}:old);}
+  finally{if(active.current===key)active.current=null;}
+ },[id]);
+ useEffect(()=>{
+  if(!id)return;
+  void load(0);
+  return()=>{if(active.current?.id===id){active.current.controller.abort();active.current=null;}};
+ },[id,load]);
+ return {view:next,loading:!!id&&(!next||next.loading),more:()=>{if(next?.nextPage!=null)void load(next.nextPage)},retry:()=>void load(next&&next.page>=0?(next.nextPage??0):0)};
+}

@@ -6,7 +6,7 @@ test('external playlist detail uses the artist hero and ordinary covered rows in
  const state=await mockApi(page);
  const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
  const item={id:'ym-7-8',title:'Зимняя подборка',ticket:'test-ticket-winter',coverUrl:'https://avatars.yandex.net/get-music-content/19/cover/200x200'};
- const tracks=Array.from({length:83},(_,i)=>({id:String(300+i),title:'Строка '+String(i+1).padStart(2,'0'),artist:'Исполнитель',ready:i===0||i===82}));
+ const tracks=Array.from({length:83},(_,i)=>({id:String(300+i),title:'Строка '+String(i+1).padStart(2,'0'),artist:'Исполнитель',ready:i===0||i===82,karaokeStatus:i===0||i===82?{state:'ready',pairOperationId:'33000000-0000-4000-8000-000000000003',karaokeAvailable:true}:undefined,providerLyricsFormat:i===2?'NONE':i===1?'TEXT':undefined}));
  const art='<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="#7923a3"/></svg>';
  const queries:number[]=[];
  await page.route(item.coverUrl,r=>r.fulfill({contentType:'image/svg+xml',body:art,headers:cors}));
@@ -31,14 +31,18 @@ test('external playlist detail uses the artist hero and ordinary covered rows in
  const rows=list.locator('.track-row');
  await expect(rows).toHaveCount(40);
  await expect(rows.nth(0).locator('.cover-button img.cover-image')).toHaveAttribute('src',/\/demo\/artwork\/300$/);
- await expect(rows.nth(0)).toContainText('Готово к караоке');
- await expect(rows.nth(1)).toContainText('Караоке пока не готово');
+ await expect(rows.nth(0).getByRole('button',{name:'Создать караоке',exact:true})).toHaveCount(0);
+ await expect(rows.nth(1).getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
+ await expect(rows.nth(1).getByRole('button',{name:'Слушать оригинал: Строка 02',exact:true})).toBeEnabled();
+ await expect(rows.nth(2).getByRole('button',{name:'Слушать оригинал: Строка 03',exact:true})).toBeEnabled();
+ await expect(rows.nth(2).getByText('Текст отсутствует',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Показать ещё песни'}).click();
  await expect(rows).toHaveCount(83);
  expect(await rows.locator('.track-title').allTextContents()).toEqual(tracks.map(track=>track.title));
- await expect(rows.last()).toContainText('Готово к караоке');
+ await expect(rows.last().getByRole('button',{name:'Создать караоке',exact:true})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Подготовить к публикации'})).toHaveCount(0);
- await expect(page.getByRole('button',{name:'Создать караоке',exact:true})).toHaveCount(0);
+ await expect(page.getByText('Караоке пока не готово',{exact:true})).toHaveCount(0);
+ expect(state.requests.filter(path=>path.includes('/track-metadata'))).toEqual([]);
  expect(queries).toEqual([0,1]);expect(state.enqueued).toBe(0);
 });
 

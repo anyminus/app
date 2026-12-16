@@ -16,7 +16,8 @@ export function parsePublishedPlaylists(value) {
     seen.add(row.id);
     // Never propagate fields outside the public display contract.
     const coverUrl=trustedCover(row.coverUrl);
-    return { id: row.id, title: row.title, trackIds: [...new Set(row.trackIds)], ...(coverUrl?{coverUrl}:{}) };
+    const sourceBacked=row.complete===true&&Number.isSafeInteger(row.musicCount)&&row.musicCount>=row.trackIds.length&&row.musicCount<=2000;
+    return { id: row.id, title: row.title, ...(sourceBacked?{complete:true,musicCount:row.musicCount}:{}), trackIds: [...new Set(row.trackIds)], ...(coverUrl?{coverUrl}:{}) };
   });
 }
 export async function fetchPublishedPlaylists(request, signal) {
@@ -42,20 +43,25 @@ function parseManagement(data) {
     if (!playlistId || !publicId || !publicIds.has(publicId) || seen.has(playlistId) || seenPublic.has(publicId)) throw new Error('Invalid owned publication');
     seen.add(playlistId);
     seenPublic.add(publicId);
-    return { playlistId, publicId };
+    const providerPlaylistId = isProviderId(row.providerPlaylistId) ? row.providerPlaylistId : undefined;
+    return { playlistId, publicId, ...(providerPlaylistId ? {providerPlaylistId} : {}) };
   });
   return { status: 'ready', revision: data.revision, playlists, ownPublications };
 }
-export async function changePublishedPlaylists(request, revision, action, id, signal) {
+export async function changePublishedPlaylists(request, revision, action, id, signal, providerPlaylistId) {
   if (!isRevision(revision) || !isId(id) || !['publish', 'unpublish'].includes(action)) {
     throw new Error('Invalid playlist action');
   }
-  const payload = { action, revision, [action === 'publish' ? 'playlistId' : 'id']: id };
+  if (providerPlaylistId !== undefined && (action !== 'publish' || typeof providerPlaylistId !== 'string'
+    || !/^ym-[1-9][0-9]{0,19}-[1-9][0-9]{0,19}$/.test(providerPlaylistId))) throw new Error('Invalid provider playlist');
+  const payload = { action, revision, [action === 'publish' ? 'playlistId' : 'id']: id,
+    ...(providerPlaylistId === undefined ? {} : {providerPlaylistId}) };
   const response = await request(adminPath, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     cache: 'no-store', signal, body: JSON.stringify(payload),
   });
   if (response.status === 401 || response.status === 403) return 'denied';
+  if (response.status === 429) throw Object.assign(new Error('Rate limited'), { status: 429 });
   if (response.status === 422) return 'noReady';
   if (response.status === 409) {
     const data = await response.json().catch(() => null);
@@ -78,4 +84,105 @@ export function personalHomePlaylists(items, ownPublications, featured) {
   const featuredIds = new Set(featured.map(row => row.id));
   const sources = new Set((ownPublications ?? []).filter(link => featuredIds.has(link.publicId)).map(link => link.playlistId));
   return items.filter(row => !sources.has(row.id));
+}
+
+/** Each phase gets its own bounded child signal; a timed-out POST never disables receipt readback. */
+export async function externalPublicationPhase(lifetime, phase, limitMs, run) {
+  if (lifetime.aborted) throw lifetime.reason;
+  const controller = new AbortController();
+  const cancel = () => controller.abort(lifetime.reason);
+  const started = performance.now();
+  const timeout = setTimeout(() => controller.abort(new Error('Publication phase timeout')), limitMs);
+  lifetime.addEventListener('abort', cancel, {once:true});
+  try { return await run(controller.signal); }
+  finally {
+    clearTimeout(timeout);
+    lifetime.removeEventListener('abort', cancel);
+    const name = 'anyminus.external-publication.' + phase;
+    try {
+      performance.clearMeasures(name);
+      performance.measure(name, {start:started, end:performance.now()});
+    } catch { /* Older browsers need no instrumentation fallback. */ }
+  }
+}
+
+export function waitForPublishedDraft(account, confirmed, signal) {
+  return new Promise((resolve, reject) => {
+    let stop = [];
+    function finish(ok) {
+      for (const unsubscribe of stop) unsubscribe();
+      signal.removeEventListener('abort', aborted);
+      ok ? resolve() : reject(signal.aborted ? signal.reason : new Error('Profile not confirmed'));
+    }
+    function aborted() { finish(false); }
+    function check() {
+      if (signal.aborted) { finish(false); return; }
+      if (confirmed()) { finish(true); return; }
+      if (account.getStatus() === 'conflict' || account.getStatus() === 'offline') finish(false);
+    }
+    stop = [account.subscribeConfirmed(check), account.subscribeStatus(check)];
+    signal.addEventListener('abort', aborted, {once:true});
+    check();
+  });
+}
+
+/** Direct provider action: caller supplies the verified identity, never a partial track array. */
+export async function publishProviderPlaylist(request, providerPlaylistId, signal, existingPublicId) {
+  if (!isProviderId(providerPlaylistId) || (existingPublicId !== undefined && !publicPlaylistUuid(existingPublicId))) {
+    throw new Error('Invalid provider playlist');
+  }
+  const payload = { action:'publish-provider', providerPlaylistId, ...(existingPublicId ? {existingPublicId} : {}) };
+  const response = await request(adminPath, { method:'POST', cache:'no-store', signal,
+    headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+  if (response.status === 401 || response.status === 403) return 'denied';
+  if (response.status === 429) return 'limited';
+  if (response.status === 409) return 'conflict';
+  if (response.status === 422) return 'rejected';
+  if (response.status !== 200 && response.status !== 202) throw new Error('Publication receipt unavailable');
+  const {publication} = await response.json() ?? {};
+  if (publication?.providerPlaylistId !== providerPlaylistId) throw new Error('Invalid receipt');
+  if (response.status === 202 && publication.status === 'pending') {
+    const raw = response.headers.get('retry-after');
+    return { status:'pending', retryAfterMs: raw !== null && /^\d{1,4}$/.test(raw) ? Math.max(500, Number(raw)*1000) : 2000 };
+  }
+  const publicId = publicPlaylistUuid(publication.publicId);
+  if (response.status === 200 && publication.status === 'published' && publicId
+    && (!existingPublicId || publicId === existingPublicId) && Number.isSafeInteger(publication.musicCount)
+    && publication.musicCount > 0) return { status:'published', publicId };
+  throw new Error('Invalid receipt');
+}
+
+function isProviderId(value) {
+  return typeof value === 'string' && /^ym-[1-9][0-9]{0,19}-[1-9][0-9]{0,19}$/.test(value);
+}
+export function delayProviderPublication(ms, signal) {
+  return new Promise((resolve,reject)=>{
+    if (signal.aborted) { reject(signal.reason); return; }
+    const timer=setTimeout(()=>{signal.removeEventListener('abort',cancel);resolve()},ms);
+    function cancel(){clearTimeout(timer);reject(signal.reason)}
+    signal.addEventListener('abort',cancel,{once:true});
+  });
+}
+
+/** A 202 is the only result that permits a repeated idempotent POST. */
+export async function publishProviderUntilSettled(request, providerPlaylistId, signal, existingPublicId) {
+  const end = performance.now() + 45000;
+  for (let attempt=0; attempt<5; attempt++) {
+    const budget = end-performance.now();
+    if (budget <= 0) return {status:'pending'};
+    const result = await externalPublicationPhase(signal,'publish',Math.min(25000,budget),phaseSignal=>
+      publishProviderPlaylist(request,providerPlaylistId,phaseSignal,existingPublicId));
+    if (typeof result === 'string' || result.status === 'published') return result;
+    if (attempt === 4 || performance.now()+result.retryAfterMs >= end) return {status:'pending'};
+    await delayProviderPublication(result.retryAfterMs,signal);
+  }
+  return {status:'pending'};
+}
+export async function readProviderPublication(request,providerPlaylistId,signal,existingPublicId) {
+  if (!isProviderId(providerPlaylistId)) return null;
+  const receipt = await fetchPublishedManagement(request,signal);
+  if (receipt.status!=='ready') return null;
+  const attached = receipt.ownPublications?.find(row=>row.providerPlaylistId===providerPlaylistId
+    && (!existingPublicId||existingPublicId===row.publicId));
+  return attached ? {status:'published',publicId:attached.publicId} : null;
 }
