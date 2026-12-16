@@ -102,7 +102,7 @@ test('source owner confirms; stale revision is reloaded and another approved adm
   await expect(page.getByText('Список обновлён.')).toBeVisible();
   expect(posts[1]).toEqual({ action: 'publish', revision: 2, playlistId: sourceId });
 
-  const otherContext = await browser.newContext();
+  const otherContext = await browser.newContext({ locale: 'ru-RU' });
   try {
     const another = await otherContext.newPage();
     await mockApi(another, 'accepted');
