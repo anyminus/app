@@ -61,7 +61,7 @@ test('open collection publishes on one click despite zero ready, and ambiguous P
  });
  await page.goto('/#/search');
  await page.getByRole('textbox',{name:'Поиск песни'}).fill('Зимние песни');
- await page.getByRole('region',{name:'Подборки',exact:true}).getByRole('button',{name:source.title,exact:true}).click();
+ await page.getByRole('region',{name:'Подборки',exact:true}).locator('.external-playlist-open').filter({hasText:source.title}).click();
  await expect(page).toHaveURL(/#\/collection\/external-ym-7-8$/);
  const button=page.getByRole('button',{name:'Опубликовать для всех',exact:true});
  await expect(button).toBeVisible();
