@@ -86,16 +86,22 @@ for(const status of [200,503]){
 }
 
 for(const status of [429,503]){
- test(`external cards remain visible and non-actionable after a shared ${status} cooldown`,async({page})=>{
+ test(`external cards remain visible and only recheck on an explicit open after a shared ${status} cooldown`,async({page})=>{
   await mockApi(page);
   const items=Array.from({length:6},(_,i)=>({id:'ym-82-'+String(i+1),title:'Группа '+String(i+1),ticket:'rate-test-ticket-'+String(i+1)}));
   const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
-  let attempts=0,previews=0;
+  let attempts=0,previews=0,resolves=0;
   await page.route(/\/demo\/playlists\/external\/search\?/,route=>route.fulfill({json:{playlists:items},headers:cors}));
   await page.route(/\/demo\/playlists\/external\/check$/,route=>{
    if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
    attempts++;
    return route.fulfill({status,headers:{...cors,'Retry-After':'60','Access-Control-Expose-Headers':'Retry-After'}});
+  });
+  await page.route(/\/demo\/playlists\/external\/resolve$/,route=>{
+   if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
+   resolves++;
+   expect(route.request().postDataJSON()).toEqual({id:'ym-82-1'});
+   return route.fulfill({status:503,headers:cors});
   });
   await page.route(/\/demo\/playlists\/external\/preview$/,route=>{previews++;return route.abort()});
   await page.goto('/#/search');
@@ -103,10 +109,15 @@ for(const status of [429,503]){
   const rail=page.getByRole('region',{name:'Подборки',exact:true});
   await expect(rail.locator('.external-playlist-card')).toHaveCount(6);
   await expect(rail.getByText('Состав не подтверждён',{exact:true})).toHaveCount(6);
-  await expect(rail.getByRole('button',{name:/Группа 1/})).toBeDisabled();
+  const unconfirmed=rail.getByRole('button',{name:/Группа 1/});
+  await expect(unconfirmed).toBeEnabled();
   await expect(rail.getByRole('button',{name:/Опубликовать для всех/})).toHaveCount(0);
-  expect(attempts).toBe(1);expect(previews).toBe(0);
+  expect(attempts).toBe(1);expect(previews).toBe(0);expect(resolves).toBe(0);
   await expect(page).toHaveURL(/#\/search$/);
+  await unconfirmed.click();
+  await expect(page).toHaveURL(/#\/collection\/external-ym-82-1$/);
+  await expect.poll(()=>resolves).toBe(1);
+  expect(previews).toBe(0);
  });
 }
 
