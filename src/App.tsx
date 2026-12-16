@@ -21,7 +21,7 @@ import {parsePractice,practiceKey,readPractice} from './localPractice.mjs';
 import {appShareUrl,miniAppShareUrl} from './miniAppLinks.mjs';
 import {parseShareNavigation,encodeSharePlaylist} from './share-navigation.mjs';
 import {nativeShareClient} from './shareReferral.mjs';
-import {trustedCover,trustedExternalArtwork} from './externalPlaylistDiscovery.mjs';
+import {externalRetryAfter,trustedCover,trustedExternalArtwork} from './externalPlaylistDiscovery.mjs';
 import {type SharePlacement} from './AppShareSheet';
 import {AccountProfileStore,guestProfileStorage,useProfileStorage,useProfileStored} from './profileStorage';
 import {AccountProfileGate,useAccountProfileGate} from './AccountProfileGate';
@@ -496,8 +496,25 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
   if(page>0)setExternalPageLoading(true);
   const refreshTicket=fromLink||!!previous&&Date.now()-previous.ticketReceivedAt>12*60*1000;
   let timedOut=false;
-  const timer=setTimeout(()=>{timedOut=true;controller.abort()},refreshTicket?30000:page>0?18000:9000);
-  const post=(path:string,data:object)=>fetch(new URL(path,origin),{method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+  // A cold preview can exceed 9s. One foreground retry shares this bounded deadline.
+  const timer=setTimeout(()=>{timedOut=true;controller.abort()},65000);
+  const send=(path:string,data:object)=>fetch(new URL(path,origin),{method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+  let retried=false;
+  const post=async(path:string,data:object)=>{
+   const first=await send(path,data);
+   if(retried||(first.status!==429&&first.status!==503))return first;
+   const wait=Math.max(3000,externalRetryAfter(first.headers.get('retry-after')));
+   if(wait>30000)return first;
+   retried=true;
+   void first.body?.cancel().catch(()=>{});
+   const signal=controller.signal;
+   await new Promise<void>((resolve,reject)=>{
+    const cancel=()=>{clearTimeout(retryTimer);signal.removeEventListener('abort',cancel);reject(new DOMException('Aborted','AbortError'));};
+    const retryTimer=setTimeout(()=>{signal.removeEventListener('abort',cancel);resolve()},wait);
+    if(signal.aborted)cancel();else signal.addEventListener('abort',cancel,{once:true});
+   });
+   return send(path,data);
+  };
   try{
    let ticket=item.ticket,ticketReceivedAt=previous?.ticketReceivedAt??Date.now();
    let sourceCover=item.coverUrl,sourceArt=item.artworkUrl;

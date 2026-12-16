@@ -77,3 +77,38 @@ test('direct public playlist link resolves one bounded ID and favorites keep onl
  await expect(page.getByRole('button',{name:item.title,exact:true})).toBeVisible();
  expect(state.enqueued).toBe(0);
 });
+
+test('pending collection opens after SDK cooldown and next page retries independently',async({page})=>{
+ const state=await mockApi(page);
+ const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
+ const throttle={...cors,'Retry-After':'3','Access-Control-Expose-Headers':'Retry-After'};
+ const item={id:'ym-7-8',title:'Русский рок 2000-х',ticket:'test-ticket-rock'};
+ const resolveTimes:number[]=[], nextPageTimes:number[]=[], pages:number[]=[];
+ await page.route(/\/demo\/playlists\/external\/search\?/,r=>r.fulfill({json:{playlists:[item]},headers:cors}));
+ await page.route(/\/demo\/playlists\/external\/check$/,r=>r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:cors}):r.fulfill({json:{status:'unconfirmed'},headers:cors}));
+ await page.route(/\/demo\/playlists\/external\/resolve$/,r=>{
+  if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:cors});
+  expect(r.request().postDataJSON()).toEqual({id:item.id});
+  resolveTimes.push(Date.now());
+  return resolveTimes.length===1?r.fulfill({status:429,json:{error:'rate_limited'},headers:throttle}):r.fulfill({json:{...item,status:'music'},headers:cors});
+ });
+ await page.route(/\/demo\/playlists\/external\/preview$/,r=>{
+  if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:cors});
+  const body=r.request().postDataJSON();
+  expect(body.ticket).toBe(item.ticket);
+  const number=body.page??0;
+  pages.push(number);
+  if(number===1){nextPageTimes.push(Date.now());if(nextPageTimes.length===1)return r.fulfill({status:503,json:{error:'source_unavailable'},headers:throttle});}
+  return r.fulfill({json:{page:number,nextPage:number===0?1:null,playlist:{id:item.id,title:item.title,trackIds:[],tracks:[{id:String(300+number),title:'Рок-песня '+number,artist:'Исполнитель',ready:false}]}},headers:cors});
+ });
+ await page.goto('/#/search');
+ await page.getByRole('textbox',{name:'Поиск песни'}).fill('Русский рок');
+ await page.getByRole('region',{name:'Подборки',exact:true}).getByRole('button',{name:/^Русский рок 2000-х(?:$|\s)/}).click();
+ await expect(page.getByText('Рок-песня 0',{exact:true})).toBeVisible({timeout:10000});
+ await page.getByRole('button',{name:'Показать ещё песни'}).click();
+ await expect(page.getByText('Рок-песня 1',{exact:true})).toBeVisible({timeout:10000});
+ await expect(page.getByText('Подборка недоступна.',{exact:true})).toHaveCount(0);
+ expect(resolveTimes).toHaveLength(2);expect(resolveTimes[1]-resolveTimes[0]).toBeGreaterThanOrEqual(2900);
+ expect(pages).toEqual([0,1,1]);expect(nextPageTimes[1]-nextPageTimes[0]).toBeGreaterThanOrEqual(2900);
+ expect(state.enqueued).toBe(0);
+});
