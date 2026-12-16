@@ -1,12 +1,10 @@
 import {useEffect,useRef,useState} from 'react';
 import {origin} from './catalog';
-import {externalRetryAfter,makeExternalCheckQueue,parseExternalCandidates,parseExternalCheck,visibleExternalPlaylists} from './externalPlaylistDiscovery.mjs';
+import {externalRetryAfter,parseExternalCandidates} from './externalPlaylistDiscovery.mjs';
 
 export type ExternalPlaylistCandidate={id:string;title:string;ticket:string;coverUrl?:string;artworkUrl?:string};
 export type VerifiedExternalPlaylist=ExternalPlaylistCandidate&{musicCount?:number};
-type Check={status:'music'|'not_music'|'unconfirmed';musicCount?:number;coverUrl?:string};
-type CheckResult=Check|{retryAfter:number};
-export type ExternalPlaylistRow=ExternalPlaylistCandidate&{status:'pending'|Check['status'];musicCount?:number};
+export type ExternalPlaylistRow=ExternalPlaylistCandidate;
 type Snapshot={key:string;rows:ExternalPlaylistRow[];phase:'loading'|'ready'|'unavailable'};
 const MAX_SEARCH_RETRY_MS=30_000, MIN_SEARCH_RETRY_MS=3_000;
 const GET_TTL=40000;
@@ -46,8 +44,6 @@ export function useExternalPlaylistDiscovery(query:string|null){
  const [resumeVersion,setResumeVersion]=useState(0);
  const searchCooldownUntil=useRef(0);
  const cache=useRef(new Map<string,{until:number;rows:ExternalPlaylistRow[]}>());
- const cooldownUntil=useRef(0);
- const enqueue=useRef<{key:string;push:(items:ExternalPlaylistCandidate[],priority?:boolean)=>void}|null>(null);
  useEffect(()=>{
   let hidden=document.hidden;
   const resuming=()=>{if(!document.hidden&&navigator.onLine!==false)setResumeVersion(v=>v+1)};
@@ -73,35 +69,13 @@ export function useExternalPlaylistDiscovery(query:string|null){
    cache.current.delete(key);cache.current.set(key,{until,rows});
    while(cache.current.size>CACHE_LIMIT){const first=cache.current.keys().next().value;if(first===undefined)break;cache.current.delete(first)}
   };
-  const onUpdate=(id:string|null,check:Check)=>{
-   rows=rows.map(row=>(id===null?row.status==='pending':row.id===id)?{...row,...check}:row);
-   if(id!==null)save(expiry);
-   publish();
-  };
-  let expiry=0;
-  const push=makeExternalCheckQueue({
-   signal,wait:delay,update:onUpdate,maxRetryMs:MAX_SEARCH_RETRY_MS,
-   inspect:async(item:ExternalPlaylistCandidate):Promise<CheckResult>=>{
-    try {
-     const remaining=cooldownUntil.current-Date.now();
-     if(remaining>0)return {retryAfter:remaining};
-     const {response,result}=await request('/demo/playlists/external/check',signal,{ticket:item.ticket});
-     if(response.status===429||response.status===503){
-      const retryAfter=externalRetryAfter(response.headers.get('retry-after'));
-      cooldownUntil.current=Date.now()+retryAfter;
-      return {retryAfter};
-     }
-     return parseExternalCheck(result) as Check;
-    }catch{return {status:'unconfirmed'}}
-   }
-  });
   async function start(){
    const cached=cache.current.get(key);
    // On an explicit retry or expired cache, keep same-query results in view.
    if(cached&&cached.until>Date.now()&&!(snapshot?.key===key&&snapshot.phase==='unavailable')){
-    rows=cached.rows.map(row=>row.status==='unconfirmed'?{...row,status:'pending'}:row);expiry=cached.until;
+    rows=cached.rows;
    }else{
-    if(cached)rows=cached.rows.map(row=>({...row,status:row.status==='not_music'?'not_music':'pending'}));
+    if(cached)rows=cached.rows;
     publish('loading');
     const path='/demo/playlists/external/search?'+new URLSearchParams({q:key}).toString();
     let found=false;
@@ -115,10 +89,10 @@ export function useExternalPlaylistDiscovery(query:string|null){
       const {response,result}=await request(path,signal);
       if(signal.aborted)return;
       if(response.ok&&Array.isArray(result?.playlists)){
-       rows=(parseExternalCandidates(result,origin) as ExternalPlaylistCandidate[]).map(item=>({...item,status:'pending'}));
-       expiry=Date.now()+GET_TTL;save(expiry);found=true;break;
+       rows=parseExternalCandidates(result,origin) as ExternalPlaylistCandidate[];
+       save(Date.now()+GET_TTL);found=true;break;
       }
-      if(response.status!==429&&response.status!==503)break;
+      if(![429,502,503,504].includes(response.status))break;
       const retry=externalRetryAfter(response.headers.get('retry-after'));
       searchCooldownUntil.current=Date.now()+Math.max(MIN_SEARCH_RETRY_MS,retry);
      }catch{
@@ -129,13 +103,11 @@ export function useExternalPlaylistDiscovery(query:string|null){
     if(!found){publish('unavailable');return;}
    }
    if(signal.aborted)return;
-   enqueue.current={key,push};
    publish();
-   push(rows.filter(r=>r.status==='pending').slice(0,4));
   }
   void start();
-  return()=>{enqueue.current=null;controller.abort()};
+  return()=>controller.abort();
  },[key,active,retryVersion,resumeVersion]);
  const current=key&&active&&snapshot?.key===key?snapshot:null;
- return {items:visibleExternalPlaylists(current?.rows??[]) as ExternalPlaylistRow[],isLoading:!!key&&active&&(!current||current.phase==='loading'),discoveryError:current?.phase==='unavailable',retryDiscovery:()=>{if(current?.phase==='unavailable')setRetryVersion(v=>v+1)},prioritize:(item:ExternalPlaylistCandidate,priority=false)=>{if(key&&active&&enqueue.current?.key===key)enqueue.current.push([item],priority)}};
+ return {items:current?.rows??[],isLoading:!!key&&active&&(!current||current.phase==='loading'),discoveryError:current?.phase==='unavailable',retryDiscovery:()=>{if(current?.phase==='unavailable')setRetryVersion(v=>v+1)}};
 }
