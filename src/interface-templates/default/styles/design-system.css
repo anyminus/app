@@ -526,3 +526,10 @@ html,body{overscroll-behavior-y:none}
 .karaoke-end-navigation .karaoke-end-artist-name>span{min-width:0;overflow-wrap:anywhere}
 .karaoke-end-navigation .karaoke-end-arrow{display:flex;flex:none}
 .app:is([data-text-scale="125"],[data-text-scale="150"],[data-text-scale="200"]) .karaoke-end-actions{grid-template-columns:minmax(0,1fr)}
+
+/* Search collections reuse the song interface's horizontally scrolling rail. */
+.playlist-search-rail .playlist-search-card{flex:0 0 12rem;min-width:0;align-items:center;border:1px solid var(--border);border-radius:var(--am-radius-md);padding:var(--am-space-2);background:var(--card)}
+.playlist-search-rail .playlist-open{min-height:var(--am-touch-comfort);min-width:0}
+.playlist-search-rail .playlist-open>div:nth-child(2){min-width:0}
+.playlist-search-rail .playlist-open strong{white-space:normal;overflow-wrap:anywhere}
+.playlist-search-rail:focus-visible,.playlist-search-rail .playlist-open:focus-visible,.playlist-search-rail .playlist-heart:focus-visible{outline-offset:-2px}
