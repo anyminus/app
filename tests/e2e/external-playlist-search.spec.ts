@@ -6,10 +6,12 @@ test('guest sees fast external candidate list, spoken results drop, and verified
  const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
  const music={id:'ym-12-34',title:'Новогодние песни',ticket:'test-ticket-music'};
  const spoken={id:'ym-12-35',title:'Праздничные аудиокниги',ticket:'test-ticket-spoken'};
- let requests=0, release:()=>void=()=>{};
+ let requests=0, release:()=>void=()=>{}, releaseSearch:()=>void=()=>{};
+ const heldSearch=new Promise<void>(resolve=>{releaseSearch=resolve});
  const held=new Promise<void>(resolve=>{release=resolve});
- await page.route(/\/demo\/playlists\/external\/search\?/,route=>{
+ await page.route(/\/demo\/playlists\/external\/search\?/,async route=>{
   expect(route.request().headers().authorization).toBeUndefined();
+  await heldSearch;
   return route.fulfill({json:{playlists:[music,spoken]},headers:cors});
  });
  await page.route(/\/demo\/playlists\/external\/check$/,async route=>{
@@ -27,6 +29,9 @@ test('guest sees fast external candidate list, spoken results drop, and verified
  await page.goto('/#/search');
  await page.getByRole('textbox',{name:'Поиск песни'}).fill('Новогодние');
  const rail=page.getByRole('region',{name:'Плейлисты из Яндекс Музыки',exact:true});
+ await expect(rail.getByRole('status')).toHaveText('Загрузка…');
+ releaseSearch();
+ await expect(rail.getByRole('status')).toHaveCount(0);
  await expect(rail.getByText(music.title,{exact:true})).toBeVisible();
  await expect(rail.getByText(spoken.title,{exact:true})).toBeVisible();
  expect(requests).toBe(0);
@@ -38,3 +43,21 @@ test('guest sees fast external candidate list, spoken results drop, and verified
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus:real-playlists')||'[]'))).toEqual([]);
  expect(state.enqueued).toBe(0);
 });
+
+for(const status of [200,503]){
+ test(`external playlist search ends loading on an empty or failed response (${status})`,async({page})=>{
+  await mockApi(page);
+  let release:()=>void=()=>{};
+  const held=new Promise<void>(resolve=>{release=resolve});
+  await page.route(/\/demo\/playlists\/external\/search\?/,async route=>{
+   await held;
+   await route.fulfill({status,json:{playlists:[]},headers:{'Access-Control-Allow-Origin':'*'}});
+  });
+  await page.goto('/#/search');
+  await page.getByRole('textbox',{name:'Поиск песни'}).fill('Проверка');
+  const rail=page.getByRole('region',{name:'Плейлисты из Яндекс Музыки',exact:true});
+  await expect(rail.getByRole('status')).toBeVisible();
+  release();
+  await expect(rail).toHaveCount(0);
+ });
+}

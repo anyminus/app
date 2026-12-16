@@ -33,19 +33,19 @@ function Card({item,prioritise,open,visibilityRoot}:CardProps){
  </article>;
 }
 export function ExternalPlaylistRail({query,canModerate,onOpen,onAdminReview}:Props){
- const {items,prioritize}=useExternalPlaylistDiscovery(query);
+ const {items,isLoading,prioritize}=useExternalPlaylistDiscovery(query);
  const root=useRef<HTMLDivElement|null>(null);
  const label=trUi('Плейлисты из Яндекс Музыки');
- if(!items.length)return null;
+ if(!items.length&&!isLoading)return null;
  return <section className="ds-artist-rail external-playlist-section" aria-label={label}>
   <h2 className="ds-section-label">{label}</h2>
-  <div ref={root} className="ds-artist-rail-scroll external-playlist-rail" role="group" aria-label={label} tabIndex={0} data-no-edge-back>
+  {isLoading?<p className="body-muted" role="status">{trUi('Загрузка…')}</p>:<div ref={root} className="ds-artist-rail-scroll external-playlist-rail" role="group" aria-label={label} tabIndex={0} data-no-edge-back>
    {items.map(item=><Card key={item.id} item={item} visibilityRoot={root}
      prioritise={urgent=>prioritize(item,urgent)} open={()=>{
       if(item.status!=='music')return;
       const verified:VerifiedExternalPlaylist={id:item.id,title:item.title,ticket:item.ticket,musicCount:item.musicCount};
       if(canModerate&&onAdminReview)onAdminReview(verified);else onOpen(verified);
      }}/>)}
-  </div>
+  </div>}
  </section>;
 }
