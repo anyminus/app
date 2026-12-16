@@ -71,7 +71,7 @@ test('recording admin flag does not grant publishing when the dedicated server r
   const counts = await mockPublication(page, {revision: 0, playlists: []}, false);
   await page.goto('/#/profile');
   await expect.poll(counts.reads).toBeGreaterThan(0);
-  await expect(page.getByText('Публичные плейлисты', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Подборки на главной', { exact: true })).toHaveCount(0);
   await page.goto(collectionPath);
   await expect(page.getByText(own.name, { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Опубликовать для всех' })).toHaveCount(0);
@@ -128,17 +128,17 @@ test('source owner confirms; stale revision is reloaded and another approved adm
         revision: 1, values: {}, conflict: false, created: false }, headers });
     });
     await mockPublication(another, state, true, value => {
-      expect(value).toEqual({ action: 'unpublish', revision: 3, id: publicId });
+      expect(value).toEqual({ action: 'delete', revision: 3, id: publicId });
       state.revision++;
       state.playlists = [];
       return 200;
     }, 'test-other-admin');
     await another.goto(new URL('/#/profile', page.url()).href);
-    await another.getByText('Публичные плейлисты', { exact: true }).click();
+    await another.getByText('Подборки на главной', { exact: true }).click();
     await expect(another).toHaveURL(/#\/public-playlists-admin$/);
-    await another.getByRole('button', { name: 'Снять с публикации: ' + published.title }).click();
-    await another.getByRole('group', { name: 'Снять с публикации' })
-      .getByRole('button', { name: 'Снять с публикации' }).click();
+    await another.getByRole('button', { name: 'Удалить из подборок: ' + published.title }).click();
+    await another.getByRole('group', { name: 'Удалить из подборок' })
+      .getByRole('button', { name: 'Удалить из подборок' }).click();
     await expect(another.getByText('Нет опубликованных плейлистов')).toBeVisible();
   } finally { await otherContext.close(); }
 });
@@ -247,7 +247,7 @@ test('an exact owner mapping shows one public tile and keeps an unrelated same-t
   expect(profile.values['anyminus:real-playlists']).toBe(JSON.stringify([source,unrelated]));
   await page.goto(collectionPath);
   await expect(page.getByText('Опубликовано: '+title,{exact:true})).toBeVisible();
-  await expect(page.getByRole('button',{name:'Снять с публикации',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Скрыть с главной',exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:/^(Опубликовать для всех|Обновить публикацию)$/})).toHaveCount(0);
   expect(calls.writes()).toBe(0);
 });
@@ -262,4 +262,95 @@ test('older servers without an owner mapping leave the personal home playlist in
   await expect(page.locator('.playlist-open').filter({hasText:own.name})).toBeVisible();
   await expect.poll(calls.reads).toBeGreaterThan(0);
   expect(calls.writes()).toBe(0);
+});
+
+test('published source keeps all paginated tracks and behaves like search without metadata fan-out',async({page})=>{
+ const app=await mockApi(page);
+ const playlist={...published,title:'Хиты Нового года',musicCount:83,complete:true};
+ const counts=await mockPublication(page,{revision:1,playlists:[playlist]},false);
+ const requested:number[]=[];
+ const items=Array.from({length:83},(_,i)=>({providerTrackId:String(301+i),title:'Запись '+i,artist:'Исполнитель',durationMs:120000,
+  providerLyricsFormat:i===2?'NONE':i===3?'LRC':'TEXT',
+  karaokeStatus:i===0||i===82?{state:'ready',pairOperationId:'33000000-0000-4000-8000-000000000003',karaokeAvailable:true}:undefined,
+ }));
+ await page.route(/\/demo\/playlists\/public\/[^/]+\/tracks\?/,route=>{
+  expect(route.request().headers().authorization).toBeUndefined();
+  const index=Number(new URL(route.request().url()).searchParams.get('page'));requested.push(index);
+  return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{page:index,nextPage:index===0?1:null,sourceCount:83,readyCount:2,
+    items:index===0?items.slice(0,40):items.slice(40)}});
+ });
+ await page.goto('/#/public-playlist/'+publicId);
+ const list=page.getByRole('region',{name:'Песни плейлиста'});
+ const rows=list.locator('.track-row');
+ await expect(page.getByRole('heading',{name:playlist.title,exact:true})).toBeVisible();
+ await expect(page.getByText('Публичные плейлисты',{exact:true})).toHaveCount(0);
+ await expect(rows).toHaveCount(40);
+ await expect(rows.nth(0).getByRole('button',{name:'Создать караоке',exact:true})).toHaveCount(0);
+ await expect(rows.nth(1).getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
+ await expect(rows.nth(1).getByRole('button',{name:'Слушать оригинал: Запись 1',exact:true})).toBeEnabled();
+ await expect(rows.nth(2).getByRole('button',{name:'Слушать оригинал: Запись 2',exact:true})).toBeEnabled();
+ await expect(rows.nth(2).getByText('Текст отсутствует',{exact:true})).toBeVisible();
+ await expect(rows.nth(3).getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
+ await page.getByRole('button',{name:'Показать ещё песни'}).click();
+ await expect(rows).toHaveCount(83);
+ expect(await rows.locator('.track-title').allTextContents()).toEqual(items.map(row=>row.title));
+ expect(requested).toEqual([0,1]);
+ expect([counts.writes(),app.enqueued]).toEqual([0,0]);
+ expect(app.requests.filter(path=>path.includes('/track-metadata'))).toEqual([]);
+});
+
+test('mobile admin collection title never overlaps eye or trash; only delete asks confirmation',async({page})=>{
+ await mockApi(page,'accepted');
+ await page.setViewportSize({width:320,height:680});
+ const title='Очень длинное название подборки — проверяем, что действия остаются справа и не перекрывают заголовок';
+ const row={...published,title,visible:true};
+ const state={revision:1,playlists:[row]};
+ const requests:Array<Mutation & {visible?:boolean}>=[];
+ await mockPublication(page,state,true,value=>{
+  requests.push(value);
+  state.revision++;
+  if(value.action==='delete')state.playlists=[];
+  else state.playlists=[{...row,visible:(value as Mutation & {visible:boolean}).visible}];
+  return 200;
+ });
+ await page.goto('/#/public-playlists-admin');
+ const item=page.locator('.am-managed-collection');
+ const titleBox=()=>item.locator('.am-managed-collection-name').boundingBox();
+ const actionsBox=()=>item.locator('.am-managed-collection-actions').boundingBox();
+ await expect(item.getByText(title,{exact:true})).toBeVisible();
+ const a=(await titleBox())!,b=(await actionsBox())!;
+ expect(a.x+a.width).toBeLessThanOrEqual(b.x);
+ const hide=item.getByRole('button',{name:'Скрыть с главной: '+title});
+ await hide.click();
+ await expect(item.getByText('Скрыта с главной',{exact:true})).toBeVisible();
+ expect(requests).toEqual([{action:'set-visibility',revision:1,id:publicId,visible:false}]);
+ await item.getByRole('button',{name:'Вернуть на главную: '+title}).click();
+ await expect(item.getByText('На главной',{exact:true})).toBeVisible();
+ expect(requests[1]).toEqual({action:'set-visibility',revision:2,id:publicId,visible:true});
+ const remove=item.getByRole('button',{name:'Удалить из подборок: '+title});
+ await remove.click();
+ expect(requests).toHaveLength(2);
+ const confirm=page.getByRole('group',{name:'Удалить из подборок',exact:true});
+ await expect(confirm.getByText(/ссылка перестанет открываться/)).toBeVisible();
+ await confirm.getByRole('button',{name:'Отмена',exact:true}).click();
+ await expect(item).toBeVisible();
+ expect(requests).toHaveLength(2);
+ await remove.click();
+ await confirm.getByRole('button',{name:'Удалить из подборок',exact:true}).click();
+ await expect(item).toHaveCount(0);
+ expect(requests[2]).toEqual({action:'delete',revision:3,id:publicId});
+});
+
+
+test('a hidden collection has its own public detail even when missing from home',async({page})=>{
+ await mockApi(page);
+ const playlist={...published,title:'Скрытая подборка',musicCount:1,complete:true};
+ const counts=await mockPublication(page,{revision:6,playlists:[]},false);
+ await page.route(/\/demo\/playlists\/public\/[^/]+\/tracks\?/,route=>route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{
+  playlist,page:0,nextPage:null,sourceCount:1,readyCount:0,items:[{providerTrackId:'809',title:'Песня по прямой ссылке',artist:'Артист',providerLyricsFormat:'TEXT'}]
+ }}));
+ await page.goto('/#/public-playlist/'+publicId);
+ await expect(page.getByRole('heading',{name:playlist.title,exact:true})).toBeVisible();
+ await expect(page.getByText('Песня по прямой ссылке',{exact:true})).toBeVisible();
+ expect(counts.writes()).toBe(0);
 });

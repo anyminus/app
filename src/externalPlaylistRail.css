@@ -4,3 +4,6 @@
 
 .external-playlist-open:disabled{opacity:1;cursor:default}
 .collection-card .external-playlist-admin-action{position:absolute;inset-block-start:var(--am-space-2,8px);inset-inline-start:var(--am-space-2,8px);max-width:calc(100% - 2 * var(--am-space-2,8px));min-height:44px;background:#1a1025;color:#fff;border:1px solid #ffffff3d;font-size:.81rem;padding:4px 11px;line-height:1.12;text-align:start}
+
+.collection-card .external-playlist-share-action{position:absolute;z-index:2;inset-inline-end:var(--am-space-2,8px);inset-block-end:var(--am-space-2,8px);display:grid;place-items:center;inline-size:44px;block-size:44px;border-radius:999px;border:1px solid #ffffff38;background:#1a1025e8;color:#fff;padding:0;cursor:pointer}
+.collection-card .external-playlist-share-action:focus-visible{outline:2px solid currentColor;outline-offset:2px}

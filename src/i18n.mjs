@@ -1,10 +1,19 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+"Подборки на главной":["Home collections","Sammlungen auf der Startseite","Colecciones de inicio","Συλλογές στην αρχική"],
+"На главной":["On home","Auf der Startseite","En inicio","Στην αρχική"],
+"Скрыта с главной":["Hidden from home","Auf der Startseite ausgeblendet","Oculta en inicio","Κρυφή από την αρχική"],
+"Скрыть с главной":["Hide from home","Auf der Startseite ausblenden","Ocultar de inicio","Απόκρυψη από την αρχική"],
+"Вернуть на главную":["Show on home","Auf der Startseite anzeigen","Volver a mostrar en inicio","Εμφάνιση στην αρχική"],
+"Удалить из подборок":["Remove from collections","Aus den Sammlungen löschen","Eliminar de las colecciones","Διαγραφή από τις συλλογές"],
+"«{title}» исчезнет из подборок, а ссылка перестанет открываться. Личный плейлист останется.":["“{title}” will be removed from collections and its link will stop working. The private playlist will remain.","„{title}“ wird aus den Sammlungen entfernt und der Link funktioniert nicht mehr. Die private Playlist bleibt erhalten.","«{title}» se eliminará de las colecciones y el enlace dejará de funcionar. La lista privada se conservará.","Η «{title}» θα διαγραφεί από τις συλλογές και ο σύνδεσμος θα πάψει να λειτουργεί. Η ιδιωτική λίστα θα διατηρηθεί."],
+
 "Публичные плейлисты":["Public playlists","Öffentliche Playlists","Listas públicas","Δημόσιες λίστες"],
 "Нет опубликованных плейлистов":["No published playlists","Keine veröffentlichten Playlists","No hay listas publicadas","Δεν υπάρχουν δημοσιευμένες λίστες"],
 "Проверяем состав":["Checking playlist","Playlist wird geprüft","Verificando la lista","Έλεγχος λίστας"],
 "Состав не подтверждён":["Playlist not yet verified","Playlist noch nicht bestätigt","Lista aún sin verificar","Η λίστα δεν έχει επαληθευτεί ακόμη"],
+"Административные функции":["Administration","Verwaltung","Administración","Λειτουργίες διαχείρισης"],
 "Опубликовать для всех":["Publish for everyone","Für alle veröffentlichen","Publicar para todos","Δημοσίευση για όλους"],
 "Снять с публикации":["Unpublish","Veröffentlichung zurücknehmen","Retirar publicación","Κατάργηση δημοσίευσης"],
 "Обновить список":["Refresh list","Liste aktualisieren","Actualizar lista","Ανανέωση λίστας"],
