@@ -10,6 +10,10 @@
 
 ## Unreleased
 
+- Show all verified music tracks in an external playlist; distinguish source tracks from ready karaoke and paginate larger lists.
+
+- Show when the external playlist search is loading, separately from song results and playlist verification.
+
 - Show a thin position indicator beneath horizontally scrollable public collection tiles on Home and in Search.
 
 - Report signed permanent campaign link launches through the existing verified referral route; ordinary sharing and navigation are unchanged.

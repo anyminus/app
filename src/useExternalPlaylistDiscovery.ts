@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {origin} from './catalog';
 import {externalRetryAfter,makeExternalCheckQueue,parseExternalCandidates,parseExternalCheck} from './externalPlaylistDiscovery.mjs';
 
-export type ExternalPlaylistCandidate={id:string;title:string;ticket:string};
+export type ExternalPlaylistCandidate={id:string;title:string;ticket:string;coverUrl?:string;artworkUrl?:string};
 export type VerifiedExternalPlaylist=ExternalPlaylistCandidate&{musicCount?:number};
 type Check={status:'music'|'not_music'|'unconfirmed';musicCount?:number};
 type CheckResult=Check|{retryAfter:number};
@@ -96,10 +96,11 @@ export function useExternalPlaylistDiscovery(query:string|null){
     const search=new URLSearchParams({q:key}).toString();
     try{
      const {response,result}=await request('/demo/playlists/external/search?'+search,signal);
-     if(!response.ok||signal.aborted)return;
-     rows=(parseExternalCandidates(result) as ExternalPlaylistCandidate[]).map(item=>({...item,status:'pending'}));
+     if(signal.aborted)return;
+     if(!response.ok){publish();return}
+     rows=(parseExternalCandidates(result,origin) as ExternalPlaylistCandidate[]).map(item=>({...item,status:'pending'}));
      expiry=Date.now()+GET_TTL;save(expiry);
-    }catch{return}
+    }catch{publish();return}
    }
    if(signal.aborted)return;
    publish();
@@ -108,5 +109,6 @@ export function useExternalPlaylistDiscovery(query:string|null){
   void start();
   return()=>{enqueue.current=null;controller.abort()};
  },[key,active]);
- return {items:key&&active&&snapshot?.key===key?snapshot.rows.filter(r=>r.status==='pending'||r.status==='music'):[],prioritize:(item:ExternalPlaylistCandidate,priority=false)=>{if(key&&active&&enqueue.current?.key===key)enqueue.current.push([item],priority)}};
+ const current=key&&active&&snapshot?.key===key?snapshot:null;
+ return {items:current?.rows.filter(r=>r.status==='pending'||r.status==='music')??[],isLoading:!!key&&active&&!current,prioritize:(item:ExternalPlaylistCandidate,priority=false)=>{if(key&&active&&enqueue.current?.key===key)enqueue.current.push([item],priority)}};
 }

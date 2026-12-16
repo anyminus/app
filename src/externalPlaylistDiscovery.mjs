@@ -1,11 +1,26 @@
 const externalId=/^[A-Za-z0-9_:-]{1,100}$/;
 const signedTicket=/^[\x21-\x7e]{8,4096}$/;
-export function parseExternalCandidates(payload){
+const coverHosts=new Set(['avatars.yandex.net','avatars.mds.yandex.net','avatars-fast.yandex.net']);
+function exactHttps(value){
+ if(typeof value!=='string'||value.length>512||!value.startsWith('https://')||/[\\\s]/.test(value))return null;
+ try{const u=new URL(value);return u.protocol==='https:'&&!u.port&&!u.username&&!u.password&&!u.search&&!u.hash?u:null}catch{return null}
+}
+function trustedCover(value){
+ const u=exactHttps(value);
+ return u&&coverHosts.has(u.hostname)&&/^\/get-music-(?:content|misc|user-playlist|playlist)\/[A-Za-z0-9._~/-]+\/200x200$/.test(u.pathname)&&/^https:\/\/[^/]+\/(?!.*\/(?:\.|\.\.)\/)/.test(value)?u.href:null;
+}
+function trustedExternalArtwork(value,workerOrigin,id){
+ const u=exactHttps(value);
+ const match=u?.pathname.match(/^\/demo\/playlists\/external\/artwork\/(?:winter|rock|quiet|default)\/(ym-\d{1,20}-\d{1,20})\.svg$/);
+ return u&&u.origin===workerOrigin&&match?.[1]===id?u.href:null;
+}
+export function parseExternalCandidates(payload,workerOrigin=''){
  if(!Array.isArray(payload?.playlists))return [];
  const seen=new Set(),out=[];
  for(const item of payload.playlists.slice(0,20)){
   if(!item||typeof item.id!=='string'||!externalId.test(item.id)||seen.has(item.id)||typeof item.title!=='string'||item.title.length>160||/[\p{Cc}\p{Cf}]/u.test(item.title)||!item.title.trim()||typeof item.ticket!=='string'||!signedTicket.test(item.ticket))continue;
-  seen.add(item.id);out.push({id:item.id,title:item.title.normalize('NFC').trim(),ticket:item.ticket});
+  const coverUrl=trustedCover(item.coverUrl),artworkUrl=trustedExternalArtwork(item.artworkUrl,workerOrigin,item.id);
+  seen.add(item.id);out.push({id:item.id,title:item.title.normalize('NFC').trim(),ticket:item.ticket,...(coverUrl&&{coverUrl}),...(artworkUrl&&{artworkUrl})});
  }
  return out;
 }

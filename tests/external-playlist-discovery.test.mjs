@@ -56,3 +56,15 @@ test('Retry-After supports seconds and dates; long server cooldown does not sche
  const push=makeExternalCheckQueue({signal:new AbortController().signal,wait:()=>assert.fail('outside visible retry budget'),inspect:async()=>{inspected++;return {retryAfter:30000}},update:(id,status)=>{result=[id,status]}});
  push([item('a'),item('b')]);await flush();assert.equal(inspected,1);assert.deepEqual(result,[null,{status:'unconfirmed'}]);
 });
+
+test('image URLs must be the canonical provider cover or exact worker artwork for the candidate',()=>{
+ const first=item('ym-7-8');
+ const worker='https://search.anyminus.example';
+ const coverUrl='https://avatars.yandex.net/get-music-user-playlist/13/art/200x200';
+ const artworkUrl=worker+'/demo/playlists/external/artwork/winter/ym-7-8.svg';
+ const read=(cover,art)=>parseExternalCandidates({playlists:[{...first,coverUrl:cover,artworkUrl:art}]},worker)[0];
+ assert.deepEqual(read(coverUrl,artworkUrl),{...first,coverUrl,artworkUrl});
+ assert.deepEqual(read(coverUrl.replace('avatars.yandex.net','avatars.yandex.net.other.test'),artworkUrl.replace('ym-7-8','ym-7-9')),first);
+ assert.deepEqual(read(coverUrl+'?id=private',artworkUrl.replace(worker,'https://other.example')),first);
+ assert.deepEqual(read(coverUrl.replace('200x200','orig'),artworkUrl+'#fake'),first);
+});

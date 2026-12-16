@@ -185,9 +185,9 @@ test('mobile collection shelf uses large flat tiles and safe playlist artwork on
   await expect(next.locator('img')).toHaveCount(0);
   await expect(next.locator('svg,.collection-card-backdrop,.collection-card-icon')).toHaveCount(0);
   const a = (await first.boundingBox())!, b = (await next.boundingBox())!, r = (await rail.boundingBox())!;
-  expect(a.width / 390).toBeGreaterThanOrEqual(.75);
-  expect(a.width / 390).toBeLessThanOrEqual(.80);
-  expect(a.width / a.height).toBeCloseTo(1.75,1);
+  expect(a.width / r.width).toBeGreaterThanOrEqual(.90);
+  expect(a.width / r.width).toBeLessThanOrEqual(.92);
+  expect(a.width / a.height).toBeCloseTo(1.94,1);
   expect(b.x).toBeLessThan(r.x + r.width);
   expect(b.x+b.width).toBeGreaterThan(r.x + r.width);
   expect(await rail.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
