@@ -503,7 +503,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
     if(!resolved.ok||!resolved.headers.get('content-type')?.includes('application/json'))throw Error('playlist unavailable');
     const data=await resolved.json();
     if(data?.id!==item.id||data.status!=='music'||typeof data.ticket!=='string'||!/^[\x21-\x7e]{8,4096}$/.test(data.ticket))throw Error('invalid playlist link');
-    ticket=data.ticket;ticketReceivedAt=Date.now();sourceCover=trustedCover(data.coverUrl)??undefined;sourceArt=trustedExternalArtwork(data.artworkUrl,origin,item.id)??undefined;
+    ticket=data.ticket;ticketReceivedAt=Date.now();sourceCover=trustedCover(data.coverUrl)??undefined;sourceArt=trustedExternalArtwork(data.themedArtworkUrl,origin,item.id)??trustedExternalArtwork(data.artworkUrl,origin,item.id)??undefined;
    }
    const r=await post('/demo/playlists/external/preview',page>0?{ticket,page}:{ticket});
    if(!r.ok||!r.headers.get('content-type')?.includes('application/json'))throw Error('preview unavailable');
@@ -511,7 +511,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
    if(playlist?.id!==item.id||typeof playlist.title!=='string'||playlist.title.length>200||!playlist.title.trim()||!Array.isArray(ids)||ids.length>100||!ids.every(isTrackId))throw Error('invalid preview');
    const ready=new Set<string>(ids);
    const coverUrl=trustedCover(playlist.coverUrl)??trustedCover(sourceCover)??previous?.coverUrl;
-   const artworkUrl=trustedExternalArtwork(playlist.artworkUrl,origin,item.id)??trustedExternalArtwork(sourceArt,origin,item.id)??previous?.artworkUrl;
+   const artworkUrl=trustedExternalArtwork(playlist.themedArtworkUrl,origin,item.id)??trustedExternalArtwork(playlist.artworkUrl,origin,item.id)??trustedExternalArtwork(sourceArt,origin,item.id)??previous?.artworkUrl;
    let external:NonNullable<typeof current>['external']=undefined;
    if(playlist.tracks!==undefined){
     const incoming=playlist.tracks;

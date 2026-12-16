@@ -19,7 +19,7 @@ export function parseExternalCandidates(payload,workerOrigin=''){
  const seen=new Set(),out=[];
  for(const item of payload.playlists.slice(0,20)){
   if(!item||typeof item.id!=='string'||!externalId.test(item.id)||seen.has(item.id)||typeof item.title!=='string'||item.title.length>200||/[\p{Cc}\p{Cf}]/u.test(item.title)||!item.title.trim()||typeof item.ticket!=='string'||!signedTicket.test(item.ticket))continue;
-  const coverUrl=trustedCover(item.coverUrl),artworkUrl=trustedExternalArtwork(item.artworkUrl,workerOrigin,item.id);
+  const coverUrl=trustedCover(item.coverUrl),artworkUrl=trustedExternalArtwork(item.themedArtworkUrl,workerOrigin,item.id)??trustedExternalArtwork(item.artworkUrl,workerOrigin,item.id);
   seen.add(item.id);out.push({id:item.id,title:item.title.normalize('NFC').trim(),ticket:item.ticket,...(coverUrl&&{coverUrl}),...(artworkUrl&&{artworkUrl})});
  }
  return out;

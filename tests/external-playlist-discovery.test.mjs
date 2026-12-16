@@ -20,7 +20,7 @@ test('long SDK titles remain visible and verified check can supply a cover',()=>
  const origin='https://worker.example', id='ym-7-8', coverUrl='https://avatars.yandex.net/get-music-content/123/abc/200x200';
  const artworkUrl=origin+'/demo/playlists/external/artwork/v2/new-year/'+id+'.svg';
  const row={...item(id),title:'Р'.repeat(190),artworkUrl};
- assert.deepEqual(parseExternalCandidates({playlists:[row]},origin),[row]);
+ assert.deepEqual(parseExternalCandidates({playlists:[{...row,artworkUrl:origin+'/demo/playlists/external/artwork/winter/'+id+'.svg',themedArtworkUrl:artworkUrl}]},origin),[row]);
  assert.deepEqual(parseExternalCheck({status:'music',musicCount:3,coverUrl}),{status:'music',musicCount:3,coverUrl});
  assert.deepEqual(parseExternalCheck({status:'music',coverUrl:coverUrl+'?private=1'}),{status:'music'});
 });
