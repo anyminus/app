@@ -188,8 +188,9 @@ test('mobile collection shelf uses large flat tiles and safe playlist artwork on
   await first.scrollIntoViewIfNeeded();
   await expect(first.locator('img')).toHaveAttribute('data-loaded','true');
   await expect(first.locator('img')).toHaveAttribute('data-source','worker');
-  const layout=await first.evaluate(button=>({titleRight:button.querySelector('strong')!.getBoundingClientRect().right,coverLeft:button.querySelector('.collection-card-cover-slot')!.getBoundingClientRect().left}));
-  expect(layout.titleRight).toBeLessThan(layout.coverLeft);
+  const layout=await first.evaluate(button=>{const card=button.getBoundingClientRect(),title=button.querySelector('strong')!.getBoundingClientRect(),cover=button.querySelector('.collection-card-cover-slot')!.getBoundingClientRect();return {fullWidth:title.width/card.width,backdrop:Math.abs(cover.width-card.width)<1&&Math.abs(cover.height-card.height)<1};});
+  expect(layout.fullWidth).toBeGreaterThan(.8);
+  expect(layout.backdrop).toBe(true);
   await expect(first.locator('img')).toHaveAttribute('alt','');
   await expect(first.locator('img')).toHaveAttribute('loading','lazy');
   await expect.poll(() => hits.includes(other.id)).toBe(true);
@@ -217,7 +218,7 @@ test('mobile collection shelf uses large flat tiles and safe playlist artwork on
   await expect.poll(position).toBeLessThan(2);
 });
 
-test('long published collection titles remain fully visible without covering artwork',async({page})=>{
+test('long published collection titles remain fully visible over full-width artwork',async({page})=>{
  await mockApi(page);
  const title='Музыка Санкт-Петербурга: лучшие песни Ленинграда и Сергея Шнурова для всех поколений';
  await mockPublication(page,{revision:1,playlists:[{...published,title}]},false);
@@ -228,9 +229,9 @@ test('long published collection titles remain fully visible without covering art
   await page.setViewportSize({width,height:844});
   const geometry=await card.evaluate(el=>{
    const title=el.querySelector('strong')!,rect=title.getBoundingClientRect(),card=el.getBoundingClientRect(),cover=el.querySelector('.collection-card-cover-slot')!.getBoundingClientRect();
-   return {fullTitle:getComputedStyle(title).webkitLineClamp==='none'&&title.scrollHeight<=title.clientHeight+1&&rect.top>=card.top&&rect.bottom<=card.bottom,clearCover:rect.right<cover.left};
+   return {fullTitle:getComputedStyle(title).webkitLineClamp==='none'&&title.scrollHeight<=title.clientHeight+1&&rect.top>=card.top&&rect.bottom<=card.bottom,fullWidth:rect.width/card.width>.8,backdrop:Math.abs(cover.width-card.width)<1&&Math.abs(cover.height-card.height)<1};
   });
-  expect(geometry).toEqual({fullTitle:true,clearCover:true});
+  expect(geometry).toEqual({fullTitle:true,fullWidth:true,backdrop:true});
  }
 });
 

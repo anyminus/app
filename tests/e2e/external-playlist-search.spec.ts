@@ -46,8 +46,9 @@ test('guest sees candidates without background checks and opens one without a wr
  const first=rail.locator('.collection-card-open').first();
  await expect(first.locator('.collection-card-cover[data-loaded="true"]')).toHaveAttribute('src',coverUrl);
  await expect(first.locator('.collection-card-cover[data-source="worker"]')).toHaveCount(0);
- const order=await first.evaluate(button=>({titleRight:button.querySelector('strong')!.getBoundingClientRect().right,coverLeft:button.querySelector('.collection-card-cover-slot')!.getBoundingClientRect().left}));
- expect(order.titleRight).toBeLessThan(order.coverLeft);
+ const order=await first.evaluate(button=>{const card=button.getBoundingClientRect(),title=button.querySelector('strong')!.getBoundingClientRect(),cover=button.querySelector('.collection-card-cover-slot')!.getBoundingClientRect();return {fullWidth:title.width/card.width,backdrop:Math.abs(cover.width-card.width)<1&&Math.abs(cover.height-card.height)<1};});
+ expect(order.fullWidth).toBeGreaterThan(.8);
+ expect(order.backdrop).toBe(true);
  await expect(first.locator('svg')).toHaveCount(0);
  await expect(rail.locator('.collection-scroll-meter')).toBeVisible();
  const sizes=await first.evaluate(button=>{

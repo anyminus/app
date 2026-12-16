@@ -10,7 +10,7 @@
 
 ## Unreleased
 
-- Show complete collection tile titles without ellipses; let cards grow and keep artwork and publishing/share actions clear of text.
+- Show complete collection tile titles across the full width of the artwork, matching the collection detail hero; use an expanding minimum height and keep publishing, favorite and share actions clear of the title.
 
 - Display complete interactive published collection rows (artwork, title, artist, favorite and share) from stored source metadata immediately; enrich the same rows with verified karaoke and lyric status without waiting for a repeat shelf request.
 
