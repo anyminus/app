@@ -10,7 +10,7 @@
 
 ## Unreleased
 
-- Use the artist hero and standard track rows for playlist details; add stable public sharing and link-only playlist favorites.
+- Use artist components for playlist details, keep unchecked search cards visible, and offer confirmed publishing from the search tile to verified admins.
 
 - Snap collection cards to the leading edge and label the search shelf Collections.
 

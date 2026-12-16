@@ -63,6 +63,7 @@ export class AccountProfileStore implements ProfileStorage {
   window.addEventListener('online',this.foreground);window.addEventListener('focus',this.foreground);document.addEventListener('visibilitychange',this.foreground);
  }
  getItem(key:string){return isProfileKey(key)?(Object.hasOwn(this.pending,key)?this.pending[key].value:this.base[key]??null):guestProfileStorage.getItem(key)}
+ getConfirmedItem(key:string){return !this.stopped&&isProfileKey(key)?this.base[key]??null:null}
  setItem(key:string,value:string){if(this.stopped)return;if(!isProfileKey(key)){guestProfileStorage.setItem(key,value);return}this.edit(key,value)}
  removeItem(key:string){if(this.stopped)return;if(!isProfileKey(key)){guestProfileStorage.removeItem(key);return}this.edit(key,null)}
  private edit(key:string,value:string|null){
