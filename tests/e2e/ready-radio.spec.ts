@@ -45,7 +45,7 @@ test('pause and seek to end never trigger autoplay, manual Next survives empty r
  await player.getByRole('slider',{name:'Позиция песни'}).press('End');
  await expect(page.getByText('Песня закончилась',{exact:true})).toBeVisible();
  expect(calls).toHaveLength(0);
- await player.getByRole('button',{name:'Далее',exact:true}).click();
+ await player.getByRole('button',{name:'Дальше',exact:true}).click();
  await expect(player.getByText('Больше готовых рекомендаций нет',{exact:true})).toBeVisible();
  expect(calls).toHaveLength(1);
  expect(api.enqueued).toBe(0);
@@ -60,7 +60,7 @@ test('autoplay defaults off and a guest can opt in or continue manually',async({
  expect(calls).toHaveLength(0);
  await toggle.click();
  await expect(toggle).toBeChecked();
- await player.getByRole('button',{name:'Далее',exact:true}).click();
+ await player.getByRole('button',{name:'Дальше',exact:true}).click();
  await expect(page).toHaveURL(/#\/track\/102$/,{timeout:10000});
 });
 

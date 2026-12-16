@@ -513,8 +513,8 @@ html,body{overscroll-behavior-y:none}
 .karaoke-next-copy{display:grid;gap:2px;min-width:0;flex:1}
 .karaoke-next-copy .metadata,.karaoke-next-message{white-space:normal;overflow-wrap:anywhere}
 .karaoke-next-title{font-size:var(--am-font-section);line-height:1.2;overflow-wrap:anywhere}
-.karaoke-next-trigger{display:grid;place-items:center;flex:none;width:var(--am-touch-comfort);height:var(--am-touch-comfort);padding:0;border-radius:var(--am-radius-lg);background:var(--accent);color:var(--on)}
-.karaoke-next-trigger svg{width:20px;height:20px}
+.karaoke-next-trigger{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;min-width:var(--am-touch-comfort);height:var(--am-touch-comfort);padding:0 var(--am-space-3);border-radius:999px;background:var(--accent);color:var(--on);font-weight:700;white-space:nowrap}
+.karaoke-next-trigger svg{width:16px;height:16px}
 .karaoke-next-card .setting-row{padding:0;background:transparent;min-height:var(--am-touch-comfort);border-radius:0}
 .karaoke-next-card .setting-row>input{flex:none}
 .karaoke-next-card .karaoke-next-cancel{min-height:var(--am-touch);padding:0;margin:0;text-align:start;white-space:normal;overflow-wrap:anywhere}
