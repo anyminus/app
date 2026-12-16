@@ -11,15 +11,17 @@ test('karaoke fits portrait viewports, blocks mobile landscape and restores cont
  await checkHeader();
  const adjustments=screen.locator('.karaoke-pitch .pitch-buttons button');
  await expect(adjustments).toHaveCount(4);await expect(screen.locator('.ds-stepper')).toHaveCount(2);
- const palette=(el:Element)=>{const s=getComputedStyle(el);return [s.backgroundColor,s.color]};
+ const compact=screen.locator('.karaoke-mix-tools.compact-studio');
+ await expect(compact).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(compact).toHaveCSS('border-top-width','1px');
+ const palette=(el:Element)=>[getComputedStyle(el,'::before').backgroundColor,getComputedStyle(el).color];
  const defaultPalette=await adjustments.first().evaluate(palette);
- const playPalette=await play.evaluate(palette);
+ const playPalette=await play.evaluate(el=>{const s=getComputedStyle(el);return [s.backgroundColor,s.color]});
  expect(defaultPalette).not.toEqual(playPalette);
- await cover.click();await expect(screen).toHaveClass(/karaoke-cover-background-on/);await expect(screen.locator('.karaoke-cover-background img')).toHaveCSS('filter','blur(12px)');await expect(screen.locator('.karaoke-cover-background')).toHaveCSS('opacity','1');
+ await cover.click();await expect(screen).toHaveClass(/karaoke-cover-background-on/);await expect(compact).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(screen.locator('.karaoke-cover-background img')).toHaveCSS('filter','blur(12px)');await expect(screen.locator('.karaoke-cover-background')).toHaveCSS('opacity','1');
  for(const button of await adjustments.all()){
   const appearance=await button.evaluate(el=>{
    const s=getComputedStyle(el),canvas=document.createElement('canvas');canvas.width=canvas.height=1;
-   const ctx=canvas.getContext('2d')!;ctx.fillStyle=s.backgroundColor;ctx.fillRect(0,0,1,1);
+   const ctx=canvas.getContext('2d')!;ctx.fillStyle=getComputedStyle(el,'::before').backgroundColor;ctx.fillRect(0,0,1,1);
    const alpha=ctx.getImageData(0,0,1,1).data[3]/255;
    return {alpha,color:s.color,textColor:getComputedStyle(el.closest('.app')!).color};
   });
@@ -194,6 +196,10 @@ test('pitch and speed stepper buttons stay inside their own panels across viewpo
    for(const panel of await panels.all()){
     const box=await panel.boundingBox();const buttons=await panel.locator('.pitch-buttons > button').all();const left=await buttons[0].boundingBox(),right=await buttons[1].boundingBox();
     expect(box&&left&&right).toBeTruthy();expect(left!.x).toBeGreaterThanOrEqual(box!.x-1);expect(right!.x+right!.width).toBeLessThanOrEqual(box!.x+box!.width+1);expect(left!.x+left!.width).toBeLessThanOrEqual(right!.x+1);expect(Math.abs(left!.y-right!.y)).toBeLessThan(2);expect(Math.abs(left!.width-right!.width)).toBeLessThan(2);expect(left!.height).toBeGreaterThanOrEqual(44);expect(right!.height).toBeGreaterThanOrEqual(44);
+    for(const key of buttons){
+     const visual=await key.evaluate(el=>{const paint=getComputedStyle(el,'::before');return [parseFloat(paint.width),parseFloat(paint.height)]});
+     expect(visual).toEqual([32,32]);expect((await key.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+    }
    }
   }
  }

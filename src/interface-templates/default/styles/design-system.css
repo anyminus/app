@@ -440,15 +440,11 @@ html,body{overscroll-behavior-y:none}
 .ds-practice-awards{font-weight:650}
 .ds-practice-actions{display:flex;flex-wrap:wrap;gap:var(--am-space-2)}
 
-/* Compact Studio: one native surface, full-width gain channels, inline steppers.
-   Keep the capture dock and the original media/keyboard events untouched. */
+/* Compact Studio controls sit over the existing player surface; keep the outline. */
 .karaoke-dock .compact-studio{
  grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 6px;
  padding:3px 6px 5px;border:1px solid var(--border);
- border-radius:var(--am-radius-lg);background:var(--card);
-}
-.karaoke-cover-background-on .karaoke-dock .compact-studio{
- background:color-mix(in srgb,var(--card) 76%,transparent);
+ border-radius:var(--am-radius-lg);background:transparent;
 }
 .karaoke-dock .compact-studio>.mixer{
  grid-column:1/-1;min-width:0;padding:0;gap:0;
@@ -467,10 +463,22 @@ html,body{overscroll-behavior-y:none}
 }
 .karaoke-dock .compact-studio>.karaoke-pitch>.pitch-buttons{
  grid-row:2;grid-column:1;display:grid;align-items:stretch;gap:0;
- grid-template-columns:minmax(0,1fr) minmax(32px,1fr) minmax(0,1fr);
- width:100%;height:var(--am-touch);border-radius:var(--am-radius-sm);background:var(--raised);
+ grid-template-columns:minmax(var(--am-touch),1fr) minmax(0,1fr) minmax(var(--am-touch),1fr);
+ width:100%;height:var(--am-touch);
 }
-.karaoke-cover-background-on .karaoke-dock .compact-studio>.karaoke-pitch>.pitch-buttons{background:transparent}
+/* Compact visible buttons retain the full native touch target and focus outline. */
+.karaoke-dock .compact-studio>.karaoke-pitch>.pitch-buttons>button{
+ position:relative;isolation:isolate;min-width:var(--am-touch);background:transparent;
+}
+.karaoke-dock .compact-studio>.karaoke-pitch>.pitch-buttons>button::before{
+ content:"";position:absolute;inset:50% auto auto 50%;translate:-50% -50%;z-index:-1;
+ width:32px;height:32px;border-radius:var(--am-radius-sm);background:var(--raised);pointer-events:none;
+}
+.karaoke-cover-background-on .karaoke-dock .compact-studio>.karaoke-pitch>.pitch-buttons>button,
+.karaoke-dock .compact-studio>.karaoke-pitch>.pitch-buttons>button:active:not(:disabled){background:transparent}
+.karaoke-dock .compact-studio>.karaoke-pitch>.pitch-buttons>button:active:not(:disabled)::before{background:var(--accent)}
+.karaoke-cover-background-on .karaoke-dock .compact-studio>.karaoke-pitch>.pitch-buttons>button::before{background:var(--am-stepper-artwork)}
+.karaoke-cover-background-on .karaoke-dock .compact-studio>.karaoke-pitch>.pitch-buttons>button:active:not(:disabled)::before{background:var(--am-stepper-artwork-pressed)}
 .karaoke-dock .compact-studio>.karaoke-pitch>.pitch-buttons>button:first-child{grid-column:1}
 .karaoke-dock .compact-studio>.karaoke-pitch>.pitch-buttons>button:last-child{grid-column:3}
 .karaoke-dock .compact-studio>.karaoke-pitch>output{
