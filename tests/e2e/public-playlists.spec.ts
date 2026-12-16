@@ -146,8 +146,9 @@ test('public search has a dedicated collections rail and does not turn a collect
   await page.goto('/#/search');
   await page.getByRole('textbox', {name:'Поиск песни'}).fill('Видимый');
   const collections = page.getByRole('region', {name:'Подборки', exact:true});
-  await expect(collections.getByRole('button', {name: published.title})).toBeVisible();
+  await expect(collections.getByRole('button', {name:'Добавить плейлист в любимое: '+published.title, exact:true})).toBeVisible();
+  await expect(collections.getByRole('button', {name: published.title, exact:true})).toBeVisible();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('anyminus:real-playlists') || '[]'))).toEqual([]);
-  await collections.getByRole('button', {name: published.title}).click();
+  await collections.getByRole('button', {name: published.title, exact:true}).click();
   await expect(page).toHaveURL(new RegExp('#/public-playlist/' + publicId + '$'));
 });
