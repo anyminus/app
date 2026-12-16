@@ -18,7 +18,8 @@ export function playlistCatalogTrack(value:unknown,legacyId?:string,legacyReady?
  const format=typeof row.providerLyricsFormat==='string'&&formats.has(row.providerLyricsFormat)?row.providerLyricsFormat:undefined;
  const item=normalizeTracks({items:[{
   providerTrackId:id,title:row.title,artist:row.artist,artistCredits:row.artistCredits,
-  durationMs:row.durationMs??(typeof row.durationSeconds==='number'?Math.round(row.durationSeconds*1000):undefined),providerLyricsFormat:format,lyricsFormat:row.lyricsFormat,coverUrl:row.coverUrl,
+  durationMs:row.durationMs??(typeof row.durationSeconds==='number'?Math.round(row.durationSeconds*1000):undefined),providerLyricsFormat:format,lyrics_info:row.lyrics_info,lyricsSyncAvailable:row.lyricsSyncAvailable,lyricsTextAvailable:row.lyricsTextAvailable,lyricsFormat:status?.lyricsFormat!==undefined?status.lyricsFormat:row.lyricsFormat,coverUrl:row.coverUrl,
+  externalLyricsEligible:row.externalLyricsEligible??status?.externalLyricsEligible,
   karaokeStatus:validPairId(pair)&&legacyReady!==false?{
    state:'ready',pairOperationId:pair,karaokeAvailable:status?.karaokeAvailable??row.karaokeAvailable,
    karaokeUnavailableReason:status?.karaokeUnavailableReason??row.karaokeUnavailableReason,
