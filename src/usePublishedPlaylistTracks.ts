@@ -45,8 +45,30 @@ type View=TrackPage&{id:string;loading:boolean;error:boolean;page:number};
 export function usePublishedPlaylistTracks(input:string|null){
  const id=publicPlaylistUuid(input);
  const [view,setView]=useState<View|null>(null);
+ const [preview,setPreview]=useState<(TrackPage&{id:string})|null>(null);
  const active=useRef<{id:string;controller:AbortController}|null>(null);
  const next=view?.id===id?view:null;
+ const first=preview?.id===id&&!(next&&next.page>=0)?preview:null;
+ useEffect(()=>{
+  setPreview(null);
+  if(!id)return;
+  const controller=new AbortController();
+  const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(15000)]);
+  const url=new URL('/demo/playlists/public/'+id+'/tracks',origin);
+  url.searchParams.set('page','0');url.searchParams.set('preview','1');
+  void (async()=>{
+   try{
+    const response=await fetch(url,{signal,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
+    if(!response.ok||!response.headers.get('content-type')?.includes('application/json'))return;
+    const payload=await response.json();
+    if(payload?.preview!==true)return;
+    const result=parsePublishedTrackPage(payload,0,id);
+    if(!result.playlist||result.playlist.complete!==true||signal.aborted)return;
+    setPreview({...result,id});
+   }catch{/* Optional fast preview; ordinary detail remains authoritative. */}
+  })();
+  return()=>controller.abort();
+ },[id]);
  const load=useCallback(async(page:number)=>{
   if(!id||active.current)return;
   const controller=new AbortController(),key={id,controller};
@@ -74,5 +96,5 @@ export function usePublishedPlaylistTracks(input:string|null){
   void load(0);
   return()=>{if(active.current?.id===id){active.current.controller.abort();active.current=null;}};
  },[id,load]);
- return {view:next,loading:!!id&&(!next||next.loading),more:()=>{if(next?.nextPage!=null)void load(next.nextPage)},retry:()=>void load(next&&next.page>=0?(next.nextPage??0):0)};
+ return {view:next,preview:first,loading:!!id&&(!next||next.loading),more:()=>{if(next?.nextPage!=null)void load(next.nextPage)},retry:()=>void load(next&&next.page>=0?(next.nextPage??0):0)};
 }

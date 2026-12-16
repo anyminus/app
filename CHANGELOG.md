@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- Display published collection songs from verified source metadata while karaoke availability loads independently; avoid waiting for a repeat shelf request.
+
 - Use artist components for playlist details, keep unchecked search cards visible, and offer confirmed publishing from the search tile to verified admins.
 
 - Snap collection cards to the leading edge and label the search shelf Collections.
