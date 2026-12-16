@@ -306,7 +306,7 @@ test('mobile admin collection title never overlaps eye or trash; only delete ask
  const row={...published,title,visible:true};
  const state={revision:1,playlists:[row]};
  const requests:Array<Mutation & {visible?:boolean}>=[];
- await mockPublication(page,state,value=>{
+ await mockPublication(page,state,true,value=>{
   requests.push(value);
   state.revision++;
   if(value.action==='delete')state.playlists=[];
