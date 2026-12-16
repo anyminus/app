@@ -185,10 +185,39 @@ function CollectionArtwork({ src }: { src: string }) {
 export function PublishedCollectionRail({ items, title, onOpen, renderAction }: {
   items: CollectionCardData[]; title: string; onOpen: (item: CollectionCardData) => void; renderAction?: (item: CollectionCardData) => ReactNode;
 }) {
-  if (!items.length) return null;
+  const railRef = useRef<HTMLDivElement>(null);
+  const meterRef = useRef<HTMLDivElement>(null);
+  const count = items.length;
+  useEffect(() => {
+    const rail = railRef.current;
+    const meter = meterRef.current;
+    if (!rail || !meter) return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const travel = rail.scrollWidth - rail.clientWidth;
+      meter.hidden = travel <= 1;
+      const position = travel > 1 ? Math.min(1, Math.abs(rail.scrollLeft) / travel) : 0;
+      meter.style.setProperty('--collection-scroll-position', String(position));
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    const observer = new ResizeObserver(schedule);
+    observer.observe(rail);
+    rail.addEventListener('scroll', schedule, { passive: true });
+    update();
+    return () => {
+      observer.disconnect();
+      rail.removeEventListener('scroll', schedule);
+      cancelAnimationFrame(frame);
+    };
+  }, [count]);
+
+  if (!count) return null;
   return <section className="ds-artist-rail" aria-label={title}>
     <h2 className="ds-section-label">{title}</h2>
-    <div className="ds-artist-rail-scroll collection-card-rail" data-no-edge-back tabIndex={0} role="group" aria-label={title}>
+    <div ref={railRef} className="ds-artist-rail-scroll collection-card-rail" data-no-edge-back tabIndex={0} role="group" aria-label={title}>
       {items.map(item => {
         // Home provides the raw public UUID; search prefixes the same ID for its own namespace.
         const id = featuredPlaylistId(item.id) ?? publicPlaylistUuid(item.id);
@@ -202,6 +231,7 @@ export function PublishedCollectionRail({ items, title, onOpen, renderAction }: 
         </article>;
       })}
     </div>
+    <div ref={meterRef} className="collection-scroll-meter" aria-hidden="true" hidden />
   </section>;
 }
 

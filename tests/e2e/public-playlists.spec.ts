@@ -191,6 +191,26 @@ test('mobile collection shelf uses large flat tiles and safe playlist artwork on
   expect(b.x).toBeLessThan(r.x + r.width);
   expect(b.x+b.width).toBeGreaterThan(r.x + r.width);
   expect(await rail.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
+  const meter = page.locator('.collection-scroll-meter');
+  await expect(meter).toBeVisible();
+  expect((await meter.boundingBox())!.height).toBe(3);
+  const position = () => meter.evaluate(el => parseFloat(getComputedStyle(el, '::after').insetInlineStart));
+  await expect.poll(position).toBeLessThan(2);
+  await rail.evaluate(el => { el.scrollLeft = el.scrollWidth; });
+  await expect.poll(position).toBeGreaterThan(r.width - 66);
+  await rail.evaluate(el => { el.scrollLeft = 0; });
+  await expect.poll(position).toBeLessThan(2);
+});
+
+test('one visible collection has no horizontal scroll indicator', async ({page}) => {
+  await mockApi(page);
+  await page.setViewportSize({width:390,height:844});
+  await mockPublication(page, {revision: 1, playlists: [published]}, false);
+  await page.goto('/');
+  await expect(page.getByRole('group',{name:'Подборки',exact:true})).toBeVisible();
+  const meter = page.locator('.collection-scroll-meter');
+  await expect(meter).toHaveAttribute('hidden','');
+  await expect(meter).toBeHidden();
 });
 
 
