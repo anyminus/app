@@ -54,7 +54,7 @@ import {activateAudioOutputStorage} from './audioOutputMode';
 import {useOriginalPlayer,OriginalAudio} from './OriginalPlayer';
 import {useGenerationControl} from './generationControl';
 import {generationFailureDelay} from './generation-availability.mjs';
-import {useCatalog,useArtistPopular,lookupTrack,recoverTrackMetadata,loadSavedTrackMetadata,isTrackId,coverFor,artistCoverFor,api,origin,mergedStoredLyricsFormat,type ArtistCredit,type LiveTrack} from './catalog';
+import {useCatalog,useArtistPopular,enrichDeferredSearch,lookupTrack,recoverTrackMetadata,loadSavedTrackMetadata,isTrackId,coverFor,artistCoverFor,api,origin,mergedStoredLyricsFormat,type ArtistCredit,type LiveTrack} from './catalog';
 import {normalizeSearchHistory,rememberSearch} from './searchHistory.mjs';
 import {type LyricsSubscriptions} from './lyricsSubscriptions';
 import {useKaraokeWatch,useKaraokeDeliveryAck,type KaraokeNotice,type KaraokeNotices} from './karaokeNotifications';
@@ -282,7 +282,12 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  const artistTab=artistTabs?.[artistTabKey]==='ready'?'ready':'popular';
  function setArtistTab(tab:'ready'|'popular'){setArtistTabs(old=>Object.fromEntries([[artistTabKey,tab],...Object.entries(old??{}).filter(([key])=>key!==artistTabKey)].slice(0,100)) as Record<string,'ready'|'popular'>)}
  const artistPopular=useArtistPopular(route.page==='artist'&&artistTab==='popular'?route.id:null,route.author_id);
- visibleRows.current=[...catalog.items,...artistPopular.items];
+ const collectionRows=useMemo(()=>{
+  if(route.page==='public-playlist')return publishedTrackPages.view?.items??[];
+  if(route.page==='collection'&&publicSelection?.id===route.id)return publicSelection.external?.tracks.map(item=>item.catalog)??[];
+  return [];
+ },[route.page,route.id,publishedTrackPages.view?.items,publicSelection]);
+ visibleRows.current=[...catalog.items,...artistPopular.items,...collectionRows];
  const remember=useCallback((items:LiveTrack[])=>setCache(old=>{let changed=false;const next={...old};for(const t of items){if(!isTrackId(t.providerTrackId))continue;const prev=next[t.providerTrackId];const val={...t,...(!t.readyObserved?{karaokeAvailable:t.karaokeAvailable??prev?.karaokeAvailable,karaokeUnavailableReason:t.karaokeUnavailableReason??prev?.karaokeUnavailableReason,qualityEditorRevisionId:t.qualityEditorRevisionId??prev?.qualityEditorRevisionId,externalLyricsEligible:t.externalLyricsEligible??prev?.externalLyricsEligible}:{}),providerLyricsFormat:t.providerLyricsFormat??prev?.providerLyricsFormat,lyricsFormat:mergedStoredLyricsFormat(t,prev),artistCredits:t.artistCredits?.length?t.artistCredits:prev?.artistCredits,coverUrl:t.coverUrl!==undefined?t.coverUrl:prev?.coverUrl,durationMs:t.durationMs??prev?.durationMs??null,pairOperationId:t.readyObserved?t.pairOperationId:t.pairOperationId||prev?.pairOperationId||null};if(t.metadataUnavailable&&prev&&!prev.metadataUnavailable){val.title=prev.title;val.artist=prev.artist;val.metadataUnavailable=false}if(!prev||JSON.stringify(prev)!==JSON.stringify(val)){next[t.providerTrackId]=val;changed=true}}return changed?next:old}),[setCache]);
  useEffect(()=>{if(catalog.items.length)remember(catalog.items)},[catalog.items,remember]);
  useEffect(()=>{if(artistPopular.name!==null&&artistPopular.items.length)remember(artistPopular.items)},[artistPopular.name,artistPopular.items,remember]);
@@ -290,6 +295,30 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  useEffect(()=>{if(route.page!=='favorites')setEditingFavorites(false);if(managerPage&&!playlistMode)location.hash='#/profile'},[route.page,managerPage,playlistMode]);
  useEffect(()=>{const handler=()=>{if(tabHistory.current.current!==location.hash)tabHistory.current.markCurrentDetail(!!edgeRoot.current?.querySelector('[data-am-surface="song-detail"]'));tabHistory.current.sync(location.hash);const next=parseRoute(location.hash);if(pendingLaunch.current&&(next.page!=='track'||next.id!==pendingLaunch.current.id))clearLaunch();setRoute(next);setShare(null);setPromotion(null)};window.addEventListener('hashchange',handler);return()=>window.removeEventListener('hashchange',handler)},[]);
  const cacheRef=useRef(cache);cacheRef.current=cache;
+ // Same bounded background lyric-hint reader as search; never block collection paint.
+ const collectionHintAttempts=useRef<{key:string;ids:Set<string>}>({key:'',ids:new Set()});
+ useEffect(()=>{
+  const key=route.page+':'+route.id;
+  if(collectionHintAttempts.current.key!==key)collectionHintAttempts.current={key,ids:new Set()};
+  if(!collectionRows.length)return;
+  const controller=new AbortController();
+  const attempted=collectionHintAttempts.current.ids;
+  const candidates=collectionRows.filter(t=>!t.pairOperationId&&!t.providerLyricsFormat&&!cacheRef.current[t.providerTrackId]?.providerLyricsFormat&&!attempted.has(t.providerTrackId)).slice(0,15);
+  if(!candidates.length)return;
+  const frame=requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   if(controller.signal.aborted)return;
+   for(const track of candidates)attempted.add(track.providerTrackId);
+   void enrichDeferredSearch(candidates,controller.signal,telegram.getToken,(id,format)=>{
+    if(controller.signal.aborted)return;
+    const track=candidates.find(t=>t.providerTrackId===id);if(!track)return;
+    setCache(old=>{
+     const prior=old[id];if(prior?.providerLyricsFormat||prior?.pairOperationId)return old;
+     return {...old,[id]:{...(prior??track),providerLyricsFormat:format}};
+    });
+   });
+  }));
+  return()=>{controller.abort();cancelAnimationFrame(frame)};
+ },[route.page,route.id,collectionRows,telegram.getToken,setCache]);
  const sharedSelection=route.page==='shared-playlist'?parseShareNavigation(route.id):null;
  const sharedTracks=sharedSelection?.kind==='playlist'?sharedSelection.trackIds??[]:[];
  const listMetadataKey=route.page==='shared-playlist'?sharedTracks.join(','):route.page==='public-playlist'?(publishedCollection?.complete===true?'':(publishedCollection?.trackIds??[]).join(',')):route.page==='favorites'?[...new Set([...favorites,...featuredSaved.filter(p=>favoritePlaylists.includes(p.id)).flatMap(p=>p.trackIds)])].join(','):route.page==='history'?[...new Set(history.map(entry=>entry.trackId))].join(','):(route.page==='playlist'||route.page==='collection')&&!(publicExternalId&&publicSelection?.id===route.id&&publicSelection.external?.tracks.length)?(collection?.trackIds??[]).join(','):'';
@@ -359,7 +388,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  const selected=trackPage&&isTrackId(route.id)?cache[route.id]:undefined;
  function watchKaraoke(t:LiveTrack){setKaraokeNotices(old=>{if(old[t.providerTrackId]?.state==='waiting')return old;const bounded=Object.fromEntries(Object.entries(old).filter(([id])=>id!==t.providerTrackId).sort(([,a],[,b])=>b.requestedAt-a.requestedAt).slice(0,49));return {...bounded,[t.providerTrackId]:{track:t,state:'waiting',requestedAt:Date.now()}}})}
  function dismissKaraoke(id:string){setKaraokeNotices(old=>{if(!old[id])return old;const next={...old};delete next[id];return next})}
- const confirmRowReady=useCallback((track:LiveTrack)=>{for(const item of visibleRows.current)if(item.providerTrackId===track.providerTrackId)verifiedRows.current.set(item,{...item,karaokeAvailable:track.karaokeAvailable,karaokeUnavailableReason:track.karaokeUnavailableReason,qualityEditorRevisionId:track.qualityEditorRevisionId,externalLyricsEligible:track.externalLyricsEligible,pairOperationId:track.pairOperationId,lyricsFormat:track.lyricsFormat,readyObserved:true});remember([track])},[remember]);
+ const confirmRowReady=useCallback((track:LiveTrack)=>{for(const item of visibleRows.current)if(item.providerTrackId===track.providerTrackId)verifiedRows.current.set(item,{...item,karaokeAvailable:track.karaokeAvailable,karaokeUnavailableReason:track.karaokeUnavailableReason,qualityEditorRevisionId:track.qualityEditorRevisionId,externalLyricsEligible:track.externalLyricsEligible,pairOperationId:track.pairOperationId,providerLyricsFormat:track.providerLyricsFormat??item.providerLyricsFormat,lyricsFormat:track.lyricsFormat,readyObserved:true});remember([track])},[remember]);
  const updateKaraoke=useCallback((id:string,state:'waiting'|'ready'|'failed',track?:LiveTrack)=>{if(track&&state==='ready')confirmRowReady(track);setKaraokeNotices(old=>{const entry=old[id];if(!entry||entry.state==='ready'||entry.state===state)return old;return {...old,[id]:{...entry,state,track:track??entry.track,...(state==='ready'?{readyAt:Date.now()}:{})}}})},[confirmRowReady,setKaraokeNotices]);
  const orderPhases=useKaraokeWatch(karaokeNotices,trackPage?route.id:null,telegram.getToken,updateKaraoke,anyminusChannel==='production'?release.receive:undefined);
  const karaokePending=Object.values(karaokeNotices).filter(s=>s?.state==='waiting'||s?.state==='failed');
@@ -435,7 +464,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  async function queueFromRow(t:LiveTrack){
   const id=t.providerTrackId;
   if(!generation.enabled||!api||!isTrackId(id)||t.pairOperationId||queueLocks.current.has(id)||karaokeNotices[id]?.state==='waiting')return;
-  if(!t.providerLyricsFormat||t.providerLyricsFormat==='NONE'){open(t);return}
+  if(t.providerLyricsFormat==='NONE'||(!t.providerLyricsFormat&&!telegram.getToken())){open(t);return}
   if(!telegram.getToken()){setAuthRequired(id);return}
   queueLocks.current.add(id);setQueueBusy(old=>({...old,[id]:true}));setQueueErrors(old=>({...old,[id]:''}));
   const signal=AbortSignal.timeout(25000);
@@ -444,9 +473,24 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
    let next=normalizeJob(await api.status(id,token,signal));
    let track=t;
    if(next.state==='none'||canRetryKaraoke(next)){
-    if(!track.durationMs&&!(next.state==='failed'&&next.jobId)){const meta=await api.metadata(id,token,signal);if(meta?.providerTrackId!==id)throw Error(trUi('Некорректные метаданные песни'));const hint=providerLyricsHint(meta);if(hint==='NONE'){open({...track,providerLyricsFormat:'NONE',externalLyricsEligible:false});return}track={...track,durationMs:meta.durationMs,title:meta.title,artist:meta.artist,providerLyricsFormat:hint??track.providerLyricsFormat,externalLyricsEligible:meta.externalLyricsEligible===true};}
+    if((!track.providerLyricsFormat||!track.durationMs)&&!(next.state==='failed'&&next.jobId)){
+     let meta;
+     try{meta=await api.metadata(id,token,signal)}
+     catch(e){
+      // Unknown is not absence. The detail's existing read-only preflight is
+      // the fallback when the lighter metadata endpoint cannot resolve it.
+      if(!track.providerLyricsFormat&&telegram.getToken()===token&&!(e instanceof Error&&'status' in e&&[401,403,429].includes(Number(e.status)))){open(track);return}
+      throw e;
+     }
+     if(meta?.providerTrackId!==id)throw Error(trUi('Некорректные метаданные песни'));
+     const hint=providerLyricsHint(meta);
+     track={...track,durationMs:meta.durationMs??track.durationMs,title:meta.title??track.title,artist:meta.artist??track.artist,providerLyricsFormat:hint??track.providerLyricsFormat,externalLyricsEligible:meta.externalLyricsEligible===true};
+     if(telegram.getToken()!==token)throw Error(trUi('Войдите через Telegram снова'));
+     if(hint){confirmRowReady(track);if(hint==='NONE'){open(track);return}}
+    }
     if(telegramToken!==null&&telegram.getToken()!==token)throw Error(trUi('Войдите через Telegram снова'));
     if(track.providerLyricsFormat==='NONE'){open({...track,externalLyricsEligible:false});return}
+    if(!track.providerLyricsFormat&&!(next.state==='failed'&&next.jobId)){open(track);return}
     next=await submitKaraoke(api,next,track,token,signal);
    }
    if(next.state==='queued'||next.state==='running'){watchKaraoke(track);return}

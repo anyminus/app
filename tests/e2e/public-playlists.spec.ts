@@ -354,3 +354,24 @@ test('a hidden collection has its own public detail even when missing from home'
  await expect(page.getByText('Песня по прямой ссылке',{exact:true})).toBeVisible();
  expect(counts.writes()).toBe(0);
 });
+
+test('published collection resolves unknown lyrics and creates directly without opening the song',async({page})=>{
+ const app=await mockApi(page,'accepted');
+ const playlist={...published,trackIds:['102','999'],musicCount:2,complete:true};
+ await mockPublication(page,{revision:1,playlists:[playlist]},false);
+ await page.route(/\/demo\/playlists\/public\/[^/]+\/tracks\?/,route=>route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{
+  page:0,nextPage:null,sourceCount:2,readyCount:0,items:[
+   {providerTrackId:'102',title:'Available song',artist:'Artist',durationMs:8000},
+   {providerTrackId:'999',title:'Missing song',artist:'Artist',durationMs:8000}
+  ]
+ }}));
+ await page.route(/\/demo\/track-metadata\/999(?:\?.*)?$/,route=>route.fulfill({headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'GET,OPTIONS'},json:{providerTrackId:'999',title:'Missing song',artist:'Artist',durationMs:8000,providerLyricsFormat:'NONE',externalLyricsEligible:false}}));
+ await page.goto('/#/public-playlist/'+publicId);
+ const rows=page.getByRole('region',{name:'Песни плейлиста'}).locator('.track-row');
+ await expect(rows).toHaveCount(2);
+ await expect(rows.nth(1).getByText('Текст отсутствует',{exact:true})).toBeVisible();
+ await expect(rows.nth(1).getByRole('button',{name:'Создать караоке',exact:true})).toHaveCount(0);
+ await rows.nth(0).getByRole('button',{name:'Создать караоке',exact:true}).click();
+ await expect.poll(()=>app.enqueued).toBe(1);
+ await expect(page).toHaveURL(new RegExp('#/public-playlist/'+publicId+'$'));
+});

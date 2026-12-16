@@ -30,6 +30,9 @@ test('external playlist detail uses the artist hero and ordinary covered rows in
  const list=page.getByRole('region',{name:'Песни плейлиста'});
  const rows=list.locator('.track-row');
  await expect(rows).toHaveCount(40);
+ // The initial list does not wait for missing lyric hints; only a bounded
+ // background batch may read metadata, and known/ready rows never need it.
+ expect(state.requests.filter(path=>path.includes('/track-metadata')).length).toBeLessThanOrEqual(15);
  await expect(rows.nth(0).locator('.cover-button img.cover-image')).toHaveAttribute('src',/\/demo\/artwork\/300$/);
  await expect(rows.nth(0).getByRole('button',{name:'Создать караоке',exact:true})).toHaveCount(0);
  await expect(rows.nth(1).getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
@@ -42,7 +45,10 @@ test('external playlist detail uses the artist hero and ordinary covered rows in
  await expect(rows.last().getByRole('button',{name:'Создать караоке',exact:true})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Подготовить к публикации'})).toHaveCount(0);
  await expect(page.getByText('Караоке пока не готово',{exact:true})).toHaveCount(0);
- expect(state.requests.filter(path=>path.includes('/track-metadata'))).toEqual([]);
+ const metadata=state.requests.filter(path=>path.includes('/track-metadata'));
+ expect(metadata.length).toBeLessThanOrEqual(30);
+ expect(new Set(metadata).size).toBe(metadata.length);
+ expect(metadata.every(path=>tracks.some(track=>!track.ready&&!track.providerLyricsFormat&&path.endsWith('/'+track.id)))).toBe(true);
  expect(queries).toEqual([0,1]);expect(state.enqueued).toBe(0);
 });
 
