@@ -46,7 +46,7 @@ export function ExternalPlaylistRail({query,showHeading=true,canModerate,onOpen,
   {showHeading&&<h2 className="ds-section-label">{label}</h2>}
   {isLoading?<p className="body-muted" role="status">{trUi('Загрузка…')}</p>:<><div ref={root} className="ds-artist-rail-scroll collection-card-rail external-playlist-rail" role="group" aria-label={label} tabIndex={0} data-no-edge-back>
    {items.map(item=>{
-    const verified:VerifiedExternalPlaylist|null=item.status==='music'?{id:item.id,title:item.title,ticket:item.ticket,musicCount:item.musicCount}:null;
+    const verified:VerifiedExternalPlaylist|null=item.status==='music'?{id:item.id,title:item.title,ticket:item.ticket,musicCount:item.musicCount,coverUrl:item.coverUrl,artworkUrl:item.artworkUrl}:null;
     return <Card key={item.id} item={item} visibilityRoot={root} prioritise={urgent=>prioritize(item,urgent)}
      open={()=>{if(verified)onOpen(verified)}}
      review={verified&&canModerate&&onAdminReview?()=>onAdminReview(verified):undefined}/>;

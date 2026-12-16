@@ -5,10 +5,11 @@ test('external playlist detail uses the artist hero and ordinary covered rows in
  await page.setViewportSize({width:390,height:844});
  const state=await mockApi(page);
  const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
- const item={id:'ym-7-8',title:'Зимняя подборка',ticket:'test-ticket-winter'};
+ const item={id:'ym-7-8',title:'Зимняя подборка',ticket:'test-ticket-winter',coverUrl:'https://avatars.yandex.net/get-music-content/19/cover/200x200'};
  const tracks=Array.from({length:83},(_,i)=>({id:String(300+i),title:'Строка '+String(i+1).padStart(2,'0'),artist:'Исполнитель',ready:i===0||i===82}));
  const art='<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="#7923a3"/></svg>';
  const queries:number[]=[];
+ await page.route(item.coverUrl,r=>r.fulfill({contentType:'image/svg+xml',body:art,headers:cors}));
  await page.route(/\/demo\/artwork\/\d+(?:\?|$)/,r=>r.fulfill({contentType:'image/svg+xml',body:art,headers:cors}));
  await page.route(/\/demo\/playlists\/external\/search\?/,r=>r.fulfill({json:{playlists:[item]},headers:cors}));
  await page.route(/\/demo\/playlists\/external\/check$/,r=>r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:cors}):r.fulfill({json:{status:'music',musicCount:83},headers:cors}));
@@ -23,6 +24,7 @@ test('external playlist detail uses the artist hero and ordinary covered rows in
  await page.getByRole('textbox',{name:'Поиск песни'}).fill('Зимняя подборка');
  await page.getByRole('region',{name:'Подборки',exact:true}).getByRole('button',{name:/Зимняя подборка.*В источнике: 83/}).click();
  await expect(page.locator('.artist-profile.playlist-profile').getByRole('heading',{name:item.title})).toBeVisible();
+ await expect(page.locator('.playlist-profile .artist-profile-art img')).toHaveAttribute('src',item.coverUrl);
  await expect(page.locator('.playlist-profile-actions').getByRole('button',{name:'В любимое',exact:true})).toBeVisible();
  await expect(page.locator('.playlist-profile-actions').getByRole('button',{name:'Поделиться',exact:true})).toBeVisible();
  const list=page.getByRole('region',{name:'Песни плейлиста'});
