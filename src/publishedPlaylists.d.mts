@@ -1,6 +1,6 @@
 export type PublishedPlaylist = { id: string; title: string; trackIds: string[]; coverUrl?: string; complete?: true; musicCount?: number };
 export type ManagedPublishedPlaylist = PublishedPlaylist & { visible: boolean };
-export type SharedPlaylistMutation = { action:'delete' } | { action:'set-visibility';visible:boolean };
+export type SharedPlaylistMutation = { action:'delete' } | { action:'set-visibility';visible:boolean } | {action:'move';direction:'up'|'down'};
 export type PublishedRevision = number;
 export type PlaylistAdminAction = 'publish' | 'unpublish';
 export type PlaylistRequest = (path: string, init?: RequestInit) => Promise<Response>;

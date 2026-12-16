@@ -6,6 +6,9 @@ const dictionary={
 "Скрыта с главной":["Hidden from home","Auf der Startseite ausgeblendet","Oculta en inicio","Κρυφή από την αρχική"],
 "Скрыть с главной":["Hide from home","Auf der Startseite ausblenden","Ocultar de inicio","Απόκρυψη από την αρχική"],
 "Вернуть на главную":["Show on home","Auf der Startseite anzeigen","Volver a mostrar en inicio","Εμφάνιση στην αρχική"],
+"Изменить порядок":["Change order","Reihenfolge ändern","Cambiar orden","Αλλαγή σειράς"],
+"Переместить вверх":["Move up","Nach oben verschieben","Mover arriba","Μετακίνηση πάνω"],
+"Переместить вниз":["Move down","Nach unten verschieben","Mover abajo","Μετακίνηση κάτω"],
 "Удалить из подборок":["Remove from collections","Aus den Sammlungen löschen","Eliminar de las colecciones","Διαγραφή από τις συλλογές"],
 "«{title}» исчезнет из подборок, а ссылка перестанет открываться. Личный плейлист останется.":["“{title}” will be removed from collections and its link will stop working. The private playlist will remain.","„{title}“ wird aus den Sammlungen entfernt und der Link funktioniert nicht mehr. Die private Playlist bleibt erhalten.","«{title}» se eliminará de las colecciones y el enlace dejará de funcionar. La lista privada se conservará.","Η «{title}» θα διαγραφεί από τις συλλογές και ο σύνδεσμος θα πάψει να λειτουργεί. Η ιδιωτική λίστα θα διατηρηθεί."],
 

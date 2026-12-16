@@ -115,3 +115,20 @@ test('visibility stays private; hide/show/delete have separate signed mutation p
   {action:'delete',revision:4,id},
  ]);
 });
+
+test('moving a shared collection sends a bounded direction and revision, preserves returned order and never retries conflicts',async()=>{
+ const id='22000000-0000-4000-8000-000000000002',other='22000000-0000-4000-8000-000000000003';
+ const calls=[];
+ const reply={revision:4,playlists:[{...row,id:other},{...row,id,visible:false}]};
+ const request=async(path,init)=>{
+  assert.equal(path,'/v1/playlists/published');
+  assert.equal(init.method,'POST');
+  calls.push(JSON.parse(init.body));
+  return calls.length===1?response(reply):response({},409);
+ };
+ const result=await changeSharedPlaylist(request,3,id,{action:'move',direction:'down'});
+ assert.deepEqual(result.playlists.map(item=>[item.id,item.visible]),[[other,true],[id,false]]);
+ assert.equal(await changeSharedPlaylist(request,4,id,{action:'move',direction:'up'}),'conflict');
+ await assert.rejects(()=>changeSharedPlaylist(request,4,id,{action:'move',direction:'sideways'}));
+ assert.deepEqual(calls,[{action:'move',revision:3,id,direction:'down'},{action:'move',revision:4,id,direction:'up'}]);
+});
