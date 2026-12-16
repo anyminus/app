@@ -179,10 +179,14 @@ test('mobile collection shelf uses large flat tiles and safe playlist artwork on
   const next = rail.getByRole('button',{name:other.title,exact:true});
   await first.scrollIntoViewIfNeeded();
   await expect(first.locator('img')).toHaveAttribute('data-loaded','true');
+  await expect(first.locator('img')).toHaveAttribute('data-source','worker');
+  const layout=await first.evaluate(button=>({titleRight:button.querySelector('strong')!.getBoundingClientRect().right,coverLeft:button.querySelector('.collection-card-cover-slot')!.getBoundingClientRect().left}));
+  expect(layout.titleRight).toBeLessThan(layout.coverLeft);
   await expect(first.locator('img')).toHaveAttribute('alt','');
   await expect(first.locator('img')).toHaveAttribute('loading','lazy');
   await expect.poll(() => hits.includes(other.id)).toBe(true);
   await expect(next.locator('img')).toHaveCount(0);
+  await expect(next.locator('.collection-card-cover-slot')).toHaveCSS('background-image',/conic-gradient/);
   await expect(next.locator('svg,.collection-card-backdrop,.collection-card-icon')).toHaveCount(0);
   const a = (await first.boundingBox())!, b = (await next.boundingBox())!, r = (await rail.boundingBox())!;
   expect(a.width / r.width).toBeGreaterThanOrEqual(.90);

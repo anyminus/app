@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Button } from './design-system';
 import { origin } from './catalog';
+import { trustedCover } from './externalPlaylistDiscovery.mjs';
 import {
   changePublishedPlaylists, featuredPlaylistId, fetchPublishedManagement, fetchPublishedPlaylists, publicPlaylistUuid,
   type PlaylistAdminAction, type PlaylistRequest, type PublishedManagement, type PublishedPlaylist,
@@ -173,13 +174,24 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
   </section>;
 }
 
-type CollectionCardData = { id: string; title: string; trackIds: readonly string[] };
+type CollectionCardData = { id: string; title: string; trackIds: readonly string[]; coverUrl?: string | null };
 
-export function CollectionArtwork({ src, kind = 'theme' }: { src: string; kind?: 'theme' | 'cover' }) {
-  const [state, setState] = useState<'loading' | 'loaded' | 'error'>('loading');
-  return state !== 'error' && <img className={kind==='cover'?"collection-card-cover":"collection-card-art"} data-loaded={state === 'loaded'}
-    src={src} alt="" aria-hidden="true" loading="lazy" decoding="async" crossOrigin={kind==='theme'?"anonymous":undefined}
-    referrerPolicy="no-referrer" onLoad={() => setState('loaded')} onError={() => setState('error')} />;
+function CoverImage({src,source,onFail}:{src:string;source:'sdk'|'worker';onFail:()=>void}) {
+  const [loaded,setLoaded]=useState(false);
+  return <img className="collection-card-cover" data-source={source} data-loaded={loaded}
+    src={src} alt="" loading="lazy" decoding="async" draggable={false} referrerPolicy="no-referrer"
+    onLoad={()=>setLoaded(true)} onError={onFail}/>;
+}
+
+// The local square stays painted while loading and after either network source fails.
+export function CollectionCardCover({coverUrl,artworkUrl}:{coverUrl?:string|null;artworkUrl?:string|null}) {
+  const [rejected,setRejected]=useState<string[]>([]);
+  const cover=coverUrl&&!rejected.includes(coverUrl)?coverUrl:null;
+  const artwork=artworkUrl&&!rejected.includes(artworkUrl)?artworkUrl:null;
+  const src=cover??artwork;
+  return <span className="collection-card-cover-slot" aria-hidden="true">
+   {src&&<CoverImage key={src} src={src} source={cover?'sdk':'worker'} onFail={()=>setRejected(old=>[...old,src])}/>}
+  </span>;
 }
 
 export function CollectionRailMeter({railRef,count}:{
@@ -227,10 +239,11 @@ export function PublishedCollectionRail({ items, title, onOpen, renderAction }: 
         // Home provides the raw public UUID; search prefixes the same ID for its own namespace.
         const id = featuredPlaylistId(item.id) ?? publicPlaylistUuid(item.id);
         const artwork = id ? origin + '/demo/playlists/artwork/' + id : null;
+        const cover = trustedCover(item.coverUrl);
         return <article key={item.id} className="collection-card">
-          <button type="button" className="collection-card-open" onClick={() => onOpen(item)}>
-            {artwork && <CollectionArtwork key={artwork} src={artwork} />}
-            <strong>{item.title}</strong>
+          <button type="button" className="collection-card-open collection-card-cover-first" onClick={() => onOpen(item)}>
+            <strong className="collection-card-copy">{item.title}</strong>
+            <CollectionCardCover coverUrl={cover} artworkUrl={artwork}/>
           </button>
           {renderAction && <div className="collection-card-action">{renderAction(item)}</div>}
         </article>;

@@ -1,6 +1,6 @@
 import {useEffect,useRef,type RefObject} from 'react';
 import {Button} from './design-system';
-import {CollectionArtwork,CollectionRailMeter} from './PublishedPlaylists';
+import {CollectionCardCover,CollectionRailMeter} from './PublishedPlaylists';
 import {t as trUi} from './i18n.mjs';
 import {useExternalPlaylistDiscovery,type ExternalPlaylistRow,type VerifiedExternalPlaylist} from './useExternalPlaylistDiscovery';
 import './externalPlaylistRail.css';
@@ -27,13 +27,12 @@ function Card({item,prioritise,open,review,visibilityRoot}:CardProps){
  },[item.id,item.status,visibilityRoot]);
  const pending=item.status==='pending',unconfirmed=item.status==='unconfirmed';
  return <article ref={node} className="collection-card external-playlist-card">
-  <button type="button" className="collection-card-open external-playlist-open" aria-busy={pending||undefined} disabled={unconfirmed} onClick={pending?()=>prioritise(true):open}>
-   {item.artworkUrl&&<CollectionArtwork key={item.artworkUrl} src={item.artworkUrl}/>}
-   {item.coverUrl&&<CollectionArtwork key={'cover-'+item.coverUrl} src={item.coverUrl} kind="cover"/>}
-   <span className="external-playlist-copy">
+  <button type="button" className="collection-card-open collection-card-cover-first external-playlist-open" aria-busy={pending||undefined} disabled={unconfirmed} onClick={pending?()=>prioritise(true):open}>
+   <span className="collection-card-copy external-playlist-copy">
     <strong>{item.title}</strong>
     <span className="external-playlist-status">{pending?trUi('Проверяем состав'):unconfirmed?trUi('Состав не подтверждён'):item.musicCount?trUi('В источнике:')+' '+item.musicCount:trUi('Плейлист')}</span>
    </span>
+   <CollectionCardCover coverUrl={item.coverUrl} artworkUrl={item.artworkUrl}/>
   </button>
   {review&&<Button variant="secondary" className="external-playlist-admin-action" aria-label={trUi('Опубликовать для всех')+': '+item.title} onClick={review}>{trUi('Опубликовать для всех')}</Button>}
  </article>;
