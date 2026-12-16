@@ -440,10 +440,10 @@ html,body{overscroll-behavior-y:none}
 .ds-practice-awards{font-weight:650}
 .ds-practice-actions{display:flex;flex-wrap:wrap;gap:var(--am-space-2)}
 
-/* Compact Studio controls sit over the existing player surface; keep the outline. */
+/* Keep Compact Studio spacing without drawing an outline around the controls. */
 .karaoke-dock .compact-studio{
  grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 6px;
- padding:3px 6px 5px;border:1px solid var(--border);
+ padding:4px 7px 6px;border:0;
  border-radius:var(--am-radius-lg);background:transparent;
 }
 .karaoke-dock .compact-studio>.mixer{
@@ -503,7 +503,6 @@ html,body{overscroll-behavior-y:none}
 .app:is([data-text-scale="125"],[data-text-scale="150"],[data-text-scale="200"]) .karaoke-dock .compact-studio>.karaoke-pitch>.mixer-title{white-space:normal;overflow-wrap:anywhere}
 .app:is([data-text-scale="150"],[data-text-scale="200"]) .karaoke-dock .player-parameters{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(prefers-contrast:more){
- .karaoke-dock .compact-studio{border-color:currentColor}
 }
 
 /* Track Action: scoped completion-only composition. Transport geometry is unchanged. */
