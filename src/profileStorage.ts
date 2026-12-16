@@ -53,6 +53,7 @@ export class AccountProfileStore implements ProfileStorage {
  private conflictKeys=new Set<string>();
  private listeners=new Map<string,Set<Listener>>();
  private statusListeners=new Set<Listener>();
+ private confirmedListeners=new Set<Listener>();
  private status:SyncStatus='saved';
  private stopped=false;private running=false;private timer:ReturnType<typeof setTimeout>|undefined;
  private controller:AbortController|null=null;private delay=1000;
@@ -75,6 +76,7 @@ export class AccountProfileStore implements ProfileStorage {
  subscribe(key:string,listener:Listener){if(!isProfileKey(key))return guestProfileStorage.subscribe(key,listener);let set=this.listeners.get(key);if(!set){set=new Set();this.listeners.set(key,set)}set.add(listener);return()=>{set?.delete(listener)}}
  private emit(key:string){for(const f of this.listeners.get(key)??[])f()}
  subscribeStatus=(listener:Listener)=>{this.statusListeners.add(listener);return()=>{this.statusListeners.delete(listener)}};
+ subscribeConfirmed=(listener:Listener)=>{this.confirmedListeners.add(listener);return()=>{this.confirmedListeners.delete(listener)}};
  getStatus=()=>this.status;
  private setStatus(status:SyncStatus){if(this.status===status)return;this.status=status;for(const f of this.statusListeners)f()}
  private updateStatus(){this.setStatus(this.conflictKeys.size?'conflict':Object.keys(this.pending).length?'saving':'saved')}
@@ -102,6 +104,7 @@ export class AccountProfileStore implements ProfileStorage {
   if(sent&&!next.conflict){for(const [k,e] of Object.entries(sent)){const p=this.pending[k];if(!p)continue;if(p.value===e.value)delete this.pending[k];else this.pending[k]={before:this.base[k]??null,value:p.value}}}
   this.rebase();this.persist();
   for(const k of keys)if(previous.get(k)!==this.getItem(k))this.emit(k);
+  for(const listener of this.confirmedListeners)listener();
  }
  private schedule(ms:number){if(this.stopped||this.timer!==undefined||this.running||!Object.keys(this.pending).some(k=>!this.conflictKeys.has(k)))return;this.timer=setTimeout(()=>{this.timer=undefined;void this.sync(false)},ms)}
  retry=()=>{clearTimeout(this.timer);this.timer=undefined;void this.sync(true)};

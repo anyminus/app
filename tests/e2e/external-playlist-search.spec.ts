@@ -67,23 +67,50 @@ test('guest sees fast external candidate list, spoken results drop, and verified
  expect(state.enqueued).toBe(0);
 });
 
-for(const status of [200,503]){
- test(`external playlist search ends loading on an empty or failed response (${status})`,async({page})=>{
-  await mockApi(page);
-  let release:()=>void=()=>{};
-  const held=new Promise<void>(resolve=>{release=resolve});
-  await page.route(/\/demo\/playlists\/external\/search\?/,async route=>{
-   await held;
-   await route.fulfill({status,json:{playlists:[]},headers:{'Access-Control-Allow-Origin':'*'}});
-  });
-  await page.goto('/#/search');
-  await page.getByRole('textbox',{name:'Поиск песни'}).fill('Проверка');
-  const rail=page.getByRole('region',{name:'Подборки',exact:true});
-  await expect(rail.getByRole('status')).toBeVisible();
-  release();
-  await expect(rail).toHaveCount(0);
+test('empty playlist result clears the rail, but rate-limited discovery remains retryable',async({page})=>{
+ await mockApi(page);
+ let release:()=>void=()=>{};
+ let hits=0;
+ const held=new Promise<void>(resolve=>{release=resolve});
+ const headers={'Access-Control-Allow-Origin':'*','Access-Control-Expose-Headers':'Retry-After'};
+ await page.route(/\/demo\/playlists\/external\/search\?/,async route=>{
+  const q=new URL(route.request().url()).searchParams.get('q');
+  if(q==='русский рок'){
+   hits++;
+   return route.fulfill({status:503,json:{error:{code:'temporarily_unavailable'}},headers:{...headers,'Retry-After':'90'}});
+  }
+  await held;return route.fulfill({json:{playlists:[]},headers});
  });
-}
+ await page.goto('/#/search');
+ const field=page.getByRole('textbox',{name:'Поиск песни'});
+ await field.fill('Проверка');
+ const rail=page.getByRole('region',{name:'Подборки',exact:true});
+ await expect(rail.getByRole('status')).toBeVisible();
+ release();
+ await expect(rail).toHaveCount(0);
+ await field.fill('Русский рок');
+ await expect(rail.getByRole('button',{name:'Повторить запрос',exact:true})).toBeVisible();
+ expect(hits).toBe(1);
+});
+
+test('Russian rock playlist search recovers once after the provider cooldown without hiding the rail',async({page})=>{
+ await mockApi(page);
+ const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Expose-Headers':'Retry-After'};
+ const waits:number[]=[];
+ await page.route(/\/demo\/playlists\/external\/search\?/,route=>{
+  waits.push(Date.now());
+  expect(new URL(route.request().url()).searchParams.get('q')).toBe('русский рок');
+  if(waits.length===1)return route.fulfill({status:429,headers:{...headers,'Retry-After':'3'}});
+  return route.fulfill({json:{playlists:[{id:'ym-18-49',title:'Лучшие песни русского рока',ticket:'rock-fixture-ticket'}]},headers});
+ });
+ await page.route(/\/demo\/playlists\/external\/check$/,route=>route.request().method()==='OPTIONS'?route.fulfill({status:204,headers}):route.fulfill({json:{status:'music',musicCount:149},headers}));
+ await page.goto('/#/search');
+ await page.getByRole('textbox',{name:'Поиск песни'}).fill('Русский рок');
+ const rail=page.getByRole('region',{name:'Подборки',exact:true});
+ await expect(rail.getByRole('status')).toBeVisible();
+ await expect(rail.getByText('Лучшие песни русского рока',{exact:true})).toBeVisible({timeout:12000});
+ expect(waits).toHaveLength(2);expect(waits[1]-waits[0]).toBeGreaterThanOrEqual(2750);
+});
 
 for(const status of [429,503]){
  test(`external cards remain visible and only recheck on an explicit open after a shared ${status} cooldown`,async({page})=>{
