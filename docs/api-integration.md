@@ -176,6 +176,8 @@ Search responses with `lyricsDeferred: true` display first; only unknown uncreat
 
 The search screen shows matches from the active profile locally. Its independent optional `GET /demo/playlists/search?q=...` is public and deliberately sends no account credential, playlist contents, or profile data. The response is JSON `{playlists:[{id,title,trackIds}]}`: only curated public music playlists (not stations, albums, spoken or other non-music collections), unique `id` (UUID or `ym-<uid>-<kind>`), display title up to 120 characters, and 1–100 ordered numeric ready-track IDs per entry. The client treats a missing, invalid, slow, or unavailable response as no additional public matches; song and artist discovery keep their own results and timing. Playlist cards stay in a horizontally scrollable, keyboard-accessible row; songs keep the vertical list. Opening a public collection is read-only. Adding it to favorites is explicit and stores a separate copy in the current profile.
 
+External provider search returns candidates only. Search never checks, resolves or previews collection contents on visibility or reconnect. Cards open by exact ID; verified admins can request publication without a pre-check. Server identity, authorization and music eligibility checks remain mandatory.
+
 ### Admin-published public playlists
 
 The home feed uses guest-safe `GET /demo/playlists/public`. The detail route `#/public-playlist/:publicId` validates that ID against the current feed; it never creates an encoded track-list link. Favorites for admin-published playlists store only the public reference `public-<uuid>` on an explicit heart press. An unpublished reference no longer renders a playlist. Existing provider search items (`ym-…`) retain the preexisting behavior.

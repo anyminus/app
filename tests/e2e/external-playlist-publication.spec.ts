@@ -11,7 +11,7 @@ const payload={action:'publish-provider',providerPlaylistId:source.id};
 test('one click publishes all 149 songs without requesting preview or saving a draft',async({page})=>{
  const profile={...createMockProfileState(),exists:true,revision:1,values:{'anyminus:real-playlists':'[]'}};
  const app=await mockApi(page,'accepted',false,undefined,undefined,profile);
- let writes=0,previews=0,reads=0;
+ let writes=0,previews=0,reads=0,checks=0;
  await page.route(/\/v1\/playlists\/published$/,r=>{
   const req=r.request();
   if(req.method()==='OPTIONS')return r.fulfill({status:204,headers:cors});
@@ -22,7 +22,7 @@ test('one click publishes all 149 songs without requesting preview or saving a d
   return r.fulfill({json:{...published,publication:{status:'published',providerPlaylistId:source.id,publicId,musicCount:149}},headers:cors});
  });
  await page.route(/\/demo\/playlists\/external\/search\?/,r=>r.fulfill({json:{playlists:[source]},headers:cors}));
- await page.route(/\/demo\/playlists\/external\/check$/,r=>r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:cors}):r.fulfill({json:{status:'music',musicCount:149},headers:cors}));
+ await page.route(/\/demo\/playlists\/external\/check$/,r=>r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:cors}):(checks++,r.fulfill({json:{status:'music',musicCount:149},headers:cors})));
  await page.route(/\/demo\/playlists\/external\/preview$/,r=>{previews++;return r.fulfill({status:503,headers:cors})});
  await page.goto('/#/search');
  await page.getByRole('textbox',{name:'Поиск песни'}).fill('Зимние песни');
@@ -35,6 +35,7 @@ test('one click publishes all 149 songs without requesting preview or saving a d
  await expect(page.getByRole('dialog')).toHaveCount(0);
  expect(writes).toBe(1);
  expect(previews).toBe(0);
+ expect(checks).toBe(0);
  expect(reads-before).toBe(0);
  expect(profile.values['anyminus:real-playlists']).toBe('[]');
  expect(app.enqueued).toBe(0);
@@ -54,6 +55,7 @@ test('open collection publishes on one click despite zero ready, and ambiguous P
  });
  await page.route(/\/demo\/playlists\/external\/search\?/,r=>r.fulfill({json:{playlists:[source]},headers:cors}));
  await page.route(/\/demo\/playlists\/external\/check$/,r=>r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:cors}):r.fulfill({json:{status:'music',musicCount:149},headers:cors}));
+ await page.route(/\/demo\/playlists\/external\/resolve$/,r=>r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:cors}):r.fulfill({json:{...source,status:'music'},headers:cors}));
  await page.route(/\/demo\/playlists\/external\/preview$/,r=>{
   if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:cors});
   previews++;

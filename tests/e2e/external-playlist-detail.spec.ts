@@ -13,6 +13,7 @@ test('external playlist detail uses the artist hero and ordinary covered rows in
  await page.route(/\/demo\/artwork\/\d+(?:\?|$)/,r=>r.fulfill({contentType:'image/svg+xml',body:art,headers:cors}));
  await page.route(/\/demo\/playlists\/external\/search\?/,r=>r.fulfill({json:{playlists:[item]},headers:cors}));
  await page.route(/\/demo\/playlists\/external\/check$/,r=>r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:cors}):r.fulfill({json:{status:'music',musicCount:83},headers:cors}));
+ await page.route(/\/demo\/playlists\/external\/resolve$/,r=>r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:cors}):r.fulfill({json:{...item,status:'music'},headers:cors}));
  await page.route(/\/demo\/playlists\/external\/preview$/,r=>{
   if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:cors});
   const body=r.request().postDataJSON();expect(body.ticket).toBe(item.ticket);
@@ -22,7 +23,7 @@ test('external playlist detail uses the artist hero and ordinary covered rows in
  });
  await page.goto('/#/search');
  await page.getByRole('textbox',{name:'Поиск песни'}).fill('Зимняя подборка');
- await page.getByRole('region',{name:'Подборки',exact:true}).getByRole('button',{name:/Зимняя подборка.*В источнике: 83/}).click();
+ await page.getByRole('region',{name:'Подборки',exact:true}).getByRole('button',{name:/^Зимняя подборка/}).click();
  await expect(page.locator('.artist-profile.playlist-profile').getByRole('heading',{name:item.title})).toBeVisible();
  await expect(page.locator('.playlist-profile .artist-profile-art img')).toHaveAttribute('src',item.coverUrl);
  await expect(page.locator('.playlist-profile-actions').getByRole('button',{name:'В любимое',exact:true})).toBeVisible();

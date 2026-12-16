@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {mockApi} from './fixture';
 
-test('guest sees fast external candidate list, spoken results drop, and verified music previews without a write',async({page})=>{
+test('guest sees candidates without background checks and opens one without a write',async({page})=>{
  await page.setViewportSize({width:390,height:844});
  const state=await mockApi(page);
  const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
@@ -10,9 +10,8 @@ test('guest sees fast external candidate list, spoken results drop, and verified
  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="#7533CC"/></svg>';
  await page.route(/\/demo\/playlists\/external\/artwork\/winter\/ym-12-34\.svg$|\/get-music-content\/1234\/collection\/200x200$/,route=>route.fulfill({contentType:'image/svg+xml',body:svg,headers:cors}));
  const spoken={id:'ym-12-35',title:'Праздничные аудиокниги',ticket:'test-ticket-spoken'};
- let requests=0, release:()=>void=()=>{}, releaseSearch:()=>void=()=>{};
+ let requests=0, releaseSearch:()=>void=()=>{};
  const heldSearch=new Promise<void>(resolve=>{releaseSearch=resolve});
- const held=new Promise<void>(resolve=>{release=resolve});
  await page.route(/\/demo\/playlists\/external\/search\?/,async route=>{
   expect(route.request().headers().authorization).toBeUndefined();
   await heldSearch;
@@ -22,9 +21,13 @@ test('guest sees fast external candidate list, spoken results drop, and verified
  await page.route(/\/demo\/playlists\/external\/check$/,async route=>{
   if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
   expect(route.request().headers().authorization).toBeUndefined();
-  await held;
   const {ticket}=route.request().postDataJSON(); requests++;
   return route.fulfill({json:ticket===music.ticket?{status:'music',musicCount:83}:{status:'not_music'},headers:cors});
+ });
+ await page.route(/\/demo\/playlists\/external\/resolve$/,route=>{
+  if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
+  expect(route.request().postDataJSON()).toEqual({id:music.id});
+  return route.fulfill({json:{...music,status:'music'},headers:cors});
  });
  await page.route(/\/demo\/playlists\/external\/preview$/,route=>{
   if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
@@ -57,11 +60,11 @@ test('guest sees fast external candidate list, spoken results drop, and verified
  expect(sizes.share).toBeCloseTo(.91,2);
  expect(sizes.peek).toBeGreaterThan(10);
  expect(sizes.peek).toBeLessThan(35);
- release();
- await expect(rail.getByText(spoken.title,{exact:true})).toHaveCount(0);
- await expect(rail.getByText('В источнике: 83',{exact:true})).toBeVisible();
+ expect(requests).toBe(0);
+ await expect(rail.getByText(spoken.title,{exact:true})).toBeVisible();
  await rail.getByRole('button',{name:/^Новогодние песни/}).click();
  await expect(page.getByText('Test song one',{exact:true})).toBeVisible();
+ expect(requests).toBe(0);
  await expect(page.getByRole('button',{name:'Подготовить к публикации',exact:true})).toHaveCount(0);
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus:real-playlists')||'[]'))).toEqual([]);
  expect(state.enqueued).toBe(0);
@@ -113,7 +116,7 @@ test('Russian rock playlist search recovers once after the provider cooldown wit
 });
 
 for(const status of [429,503]){
- test(`external cards remain visible and only recheck on an explicit open after a shared ${status} cooldown`,async({page})=>{
+ test(`external cards remain visible and never check on search despite a simulated ${status} response`,async({page})=>{
   await mockApi(page);
   const items=Array.from({length:6},(_,i)=>({id:'ym-82-'+String(i+1),title:'Группа '+String(i+1),ticket:'rate-test-ticket-'+String(i+1)}));
   const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
@@ -135,11 +138,11 @@ for(const status of [429,503]){
   await page.getByRole('textbox',{name:'Поиск песни'}).fill('Группа');
   const rail=page.getByRole('region',{name:'Подборки',exact:true});
   await expect(rail.locator('.external-playlist-card')).toHaveCount(6);
-  await expect(rail.getByText('Состав не подтверждён',{exact:true})).toHaveCount(6);
+  await expect(rail.getByText('Плейлист',{exact:true})).toHaveCount(6);
   const unconfirmed=rail.getByRole('button',{name:/^Группа 1(?:\s|$)/});
   await expect(unconfirmed).toBeEnabled();
   await expect(rail.getByRole('button',{name:/Опубликовать для всех/})).toHaveCount(0);
-  expect(attempts).toBe(1);expect(previews).toBe(0);expect(resolves).toBe(0);
+  expect(attempts).toBe(0);expect(previews).toBe(0);expect(resolves).toBe(0);
   await expect(page).toHaveURL(/#\/search$/);
   await unconfirmed.click();
   await expect(page).toHaveURL(/#\/collection\/external-ym-82-1$/);
@@ -176,7 +179,7 @@ test('external playlist covers fall back from SDK to Worker to local art without
 });
 
 
-test('pending collection can be shared or opened and verification resumes on reconnect',async({page})=>{
+test('collection can be shared or opened without verification even on reconnect',async({page})=>{
  await mockApi(page);
  const hit={id:'ym-18-49',title:'Русский рок в дорогу',ticket:'rock-reconnect-ticket'};
  const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
@@ -201,14 +204,15 @@ test('pending collection can be shared or opened and verification resumes on rec
  await page.goto('/#/search');
  await page.getByRole('textbox',{name:'Поиск песни'}).fill('Русский рок');
  const rail=page.getByRole('region',{name:'Подборки',exact:true});
- await expect(rail.getByText('Состав не подтверждён')).toBeVisible();
+ await expect(rail.getByText(hit.title,{exact:true})).toBeVisible();
  await rail.getByRole('button',{name:'Поделиться подборкой: '+hit.title,exact:true}).click();
  await expect.poll(()=>page.evaluate(()=>sessionStorage.getItem('test:rail-share'))).toBe('https://anyminus.pages.dev/#/collection/external-'+hit.id);
  expect(resolves).toBe(0);
  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
- await expect(rail.getByText('В источнике: 6')).toBeVisible();
- expect(checks).toBe(2);
- await rail.getByRole('button',{name:/Русский рок в дорогу.*В источнике/}).click();
+ await expect(rail.getByText(hit.title,{exact:true})).toBeVisible();
+ expect(checks).toBe(0);
+ await rail.getByRole('button',{name:/^Русский рок в дорогу/}).click();
  await expect(page.getByRole('heading',{name:hit.title,exact:true})).toBeVisible();
- expect(resolves).toBe(0);
+ expect(resolves).toBe(1);
+ expect(checks).toBe(0);
 });
