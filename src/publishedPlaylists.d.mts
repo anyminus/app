@@ -1,4 +1,4 @@
-export type PublishedPlaylist = { id: string; title: string; trackIds: string[]; coverUrl?: string };
+export type PublishedPlaylist = { id: string; title: string; trackIds: string[]; coverUrl?: string; complete?: true; musicCount?: number };
 export type PublishedRevision = number;
 export type PlaylistAdminAction = 'publish' | 'unpublish';
 export type PlaylistRequest = (path: string, init?: RequestInit) => Promise<Response>;

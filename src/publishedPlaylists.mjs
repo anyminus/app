@@ -16,7 +16,8 @@ export function parsePublishedPlaylists(value) {
     seen.add(row.id);
     // Never propagate fields outside the public display contract.
     const coverUrl=trustedCover(row.coverUrl);
-    return { id: row.id, title: row.title, trackIds: [...new Set(row.trackIds)], ...(coverUrl?{coverUrl}:{}) };
+    const sourceBacked=row.complete===true&&Number.isSafeInteger(row.musicCount)&&row.musicCount>=row.trackIds.length&&row.musicCount<=2000;
+    return { id: row.id, title: row.title, ...(sourceBacked?{complete:true,musicCount:row.musicCount}:{}), trackIds: [...new Set(row.trackIds)], ...(coverUrl?{coverUrl}:{}) };
   });
 }
 export async function fetchPublishedPlaylists(request, signal) {
