@@ -376,11 +376,20 @@ test('published collection shows stored songs before the shelf or readiness fini
   await page.goto('/#/public-playlist/'+publicId);
   const list=page.getByRole('region',{name:'Песни плейлиста'});
   await expect(page.getByRole('heading',{name:playlist.title,exact:true})).toBeVisible();
-  await expect(list.getByText('Песня из подборки',{exact:true})).toBeVisible();
-  await expect(list.getByRole('button',{name:'Создать караоке',exact:true})).toHaveCount(0);
+  const track=list.locator('.track-row');
+  await expect(track.getByRole('button',{name:'Песня из подборки',exact:true})).toBeVisible();
+  await expect(track.getByRole('link',{name:'Артист',exact:true})).toBeVisible();
+  await expect(track.locator('.cover-slot[data-cover-state="loaded"] img')).toBeVisible();
+  await expect(track.getByRole('button',{name:'В любимое',exact:true})).toBeEnabled();
+  await expect(track.getByRole('button',{name:'Поделиться Песня из подборки',exact:true})).toBeEnabled();
+  await expect(track.getByRole('button',{name:'Создать караоке',exact:true})).toHaveCount(0);
+  await expect(track.getByText('Текст отсутствует',{exact:true})).toHaveCount(0);
+  const originalRow=await track.elementHandle();
   releaseDetail();
-  await expect(list.getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
-  await expect(list.locator('.track-row')).toHaveCount(1);
+  await expect(track.getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
+  await expect(track).toHaveCount(1);
+  expect(await track.evaluate((element,original)=>element===original,originalRow)).toBe(true);
+  await expect(track.locator('.cover-slot[data-cover-state="loaded"] img')).toBeVisible();
  }finally{releaseShelf();releaseDetail()}
 });
 
