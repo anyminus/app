@@ -20,8 +20,9 @@ export function parsePublishedPlaylists(value) {
     return { id: row.id, title: row.title, ...(sourceBacked?{complete:true,musicCount:row.musicCount}:{}), trackIds: [...new Set(row.trackIds)], ...(coverUrl?{coverUrl}:{}) };
   });
 }
-export async function fetchPublishedPlaylists(request, signal) {
-  const response = await request(publicPath, { signal });
+export async function fetchPublishedPlaylists(request, signal, preference, hint) {
+  const suffix=preference===undefined?'':'?audience='+normalizeContentPreference(preference)+(hint==='cis'?'&hint=cis':'');
+  const response = await request(publicPath+suffix, { signal });
   if (!response.ok) throw new Error('Unavailable');
   return parsePublishedPlaylists(await response.json());
 }
@@ -33,7 +34,7 @@ export async function fetchPublishedManagement(request, signal) {
 }
 function parseManagement(data) {
   if (!isRevision(data?.revision)) throw new Error('Invalid revision');
-  const playlists = parsePublishedPlaylists(data).map((row, i) => ({...row, visible: data.playlists[i].visible !== false}));
+  const playlists = parsePublishedPlaylists(data).map((row, i) => ({...row, visible: data.playlists[i].visible !== false,...(['cis','international'].includes(data.playlists[i].audience)?{audience:data.playlists[i].audience}:{})}));
   const own = data.ownPublications;
   if (own === undefined) return { status: 'ready', revision: data.revision, playlists };
   if (!Array.isArray(own) || own.length > 100) throw new Error('Invalid owned publication list');
@@ -191,12 +192,14 @@ export async function readProviderPublication(request,providerPlaylistId,signal,
 export async function changeSharedPlaylist(request, revision, id, operation, signal) {
   if (!isRevision(revision) || !publicPlaylistUuid(id) || !operation
     || (operation.action !== 'delete' && !(operation.action === 'set-visibility' && typeof operation.visible === 'boolean')
-      && !(operation.action === 'move' && (operation.direction === 'up' || operation.direction === 'down')))) {
+      && !(operation.action === 'move' && (operation.direction === 'up' || operation.direction === 'down'))
+      && !(operation.action==='set-audience'&&['all','cis','international'].includes(operation.audience)))) {
     throw new Error('Invalid shared playlist mutation');
   }
   const payload = { action: operation.action, revision, id,
     ...(operation.action === 'set-visibility' ? {visible: operation.visible} : {}),
-    ...(operation.action === 'move' ? {direction:operation.direction} : {}) };
+    ...(operation.action === 'move' ? {direction:operation.direction} : {}),
+    ...(operation.action === 'set-audience' ? {audience:operation.audience} : {}) };
   const response = await request(adminPath, {
     method:'POST', headers:{'Content-Type':'application/json'}, cache:'no-store', signal, body:JSON.stringify(payload),
   });
@@ -204,4 +207,10 @@ export async function changeSharedPlaylist(request, revision, id, operation, sig
   if (response.status === 409) return 'conflict';
   if (!response.ok) throw new Error('Unavailable');
   return parseManagement(await response.json());
+}
+
+export function normalizeContentPreference(value){return value==='cis'||value==='international'?value:'auto'}
+const regionalZones=new Set('Europe/Moscow Europe/Kaliningrad Europe/Kirov Europe/Astrakhan Europe/Volgograd Europe/Saratov Europe/Samara Europe/Ulyanovsk Europe/Minsk Europe/Chisinau Europe/Kyiv Europe/Kiev Europe/Uzhgorod Europe/Zaporozhye Europe/Simferopol Asia/Yekaterinburg Asia/Omsk Asia/Novosibirsk Asia/Barnaul Asia/Tomsk Asia/Novokuznetsk Asia/Krasnoyarsk Asia/Irkutsk Asia/Chita Asia/Yakutsk Asia/Khandyga Asia/Vladivostok Asia/Ust-Nera Asia/Magadan Asia/Sakhalin Asia/Srednekolymsk Asia/Kamchatka Asia/Anadyr Asia/Almaty Asia/Qostanay Asia/Aqtau Asia/Aqtobe Asia/Atyrau Asia/Oral Asia/Qyzylorda Asia/Bishkek Asia/Tashkent Asia/Samarkand Asia/Dushanbe Asia/Ashgabat Asia/Ashkhabad Asia/Yerevan Asia/Baku Asia/Tbilisi'.split(' '));
+export function contentAudienceHint(zone,languages){
+ return regionalZones.has(zone)||languages.some(lang=>typeof lang==='string'&&(/^(ru|be|kk|uk|ky|uz|tg|tk|hy|az|ka)(?:-|$)/i.test(lang)||/-(RU|BY|KZ|AM|AZ|KG|MD|TJ|TM|UZ|UA|GE)(?:-|$)/i.test(lang)))?'cis':undefined;
 }

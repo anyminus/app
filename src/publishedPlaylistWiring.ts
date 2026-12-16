@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { origin } from './catalog';
 import { t } from './i18n.mjs';
-import { fetchPublishedManagement, fetchPublishedPlaylists, type PlaylistRequest, type PublishedPlaylist, type PublishedManagement } from './publishedPlaylists.mjs';
+import { contentAudienceHint, fetchPublishedManagement, fetchPublishedPlaylists, type ContentPreference, type PlaylistRequest, type PublishedPlaylist, type PublishedManagement } from './publishedPlaylists.mjs';
 import { publicPlaylistLabels } from './PublishedPlaylists';
 
 export const publicPlaylistRequest: PlaylistRequest = (path, init) => fetch(origin + path, {
@@ -41,7 +41,7 @@ export function usePublishedAdmin(token: string | null, enabled: boolean, routeS
     retry: () => { setResult(null); setAttempt(value => value + 1); } };
 }
 
-export function usePublishedPlaylistList(key: string | null) {
+export function usePublishedPlaylistList(key: string | null, preference?:ContentPreference) {
   const [result, setResult] = useState<{ key: string; items: PublishedPlaylist[]; error: boolean } | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -60,7 +60,9 @@ export function usePublishedPlaylistList(key: string | null) {
           c.abort();
         }
       }, 12000);
-      void fetchPublishedPlaylists(publicPlaylistRequest, c.signal).then(items => {
+      const telegramLanguage=(window as Window&{Telegram?:{WebApp?:{initDataUnsafe?:{user?:{language_code?:string}}}}}).Telegram?.WebApp?.initDataUnsafe?.user?.language_code;
+      const hint=contentAudienceHint(Intl.DateTimeFormat().resolvedOptions().timeZone,[navigator.language,...(navigator.languages??[]),telegramLanguage]);
+      void fetchPublishedPlaylists(publicPlaylistRequest, c.signal, preference, hint).then(items => {
         if (!c.signal.aborted) setResult({ key, items, error: false });
       }).catch(() => {
         if (!c.signal.aborted) setResult({ key, items: [], error: true });
@@ -83,7 +85,7 @@ export function usePublishedPlaylistList(key: string | null) {
       window.removeEventListener('focus', load);
       window.removeEventListener('online', load);
     };
-  }, [key, attempt]);
+  }, [key, attempt, preference]);
   const current = result?.key === key ? result : null;
   return { items: current?.items ?? [], error: current?.error === true,
     loading: !!key && !current, retry: () => { setResult(null); setAttempt(value => value + 1); } };
@@ -96,6 +98,7 @@ export function localizedPublishedPlaylistLabels() {
     visible: t(publicPlaylistLabels.visible), hidden: t(publicPlaylistLabels.hidden), hide: t(publicPlaylistLabels.hide),
     reorder: t(publicPlaylistLabels.reorder), done: t(publicPlaylistLabels.done),
     moveUp: t(publicPlaylistLabels.moveUp), moveDown: t(publicPlaylistLabels.moveDown),
+    audience:t(publicPlaylistLabels.audience), cis:t(publicPlaylistLabels.cis), international:t(publicPlaylistLabels.international), all:t(publicPlaylistLabels.all),
     show: t(publicPlaylistLabels.show), delete: t(publicPlaylistLabels.delete), empty: t(publicPlaylistLabels.empty), loading: t(publicPlaylistLabels.loading),
     publish: t(publicPlaylistLabels.publish), published: t(publicPlaylistLabels.published), cancel: t(publicPlaylistLabels.cancel),
     retry: t(publicPlaylistLabels.retry), unavailable: t(publicPlaylistLabels.unavailable), denied: t(publicPlaylistLabels.denied),

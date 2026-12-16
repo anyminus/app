@@ -24,7 +24,7 @@ async function mockPublication(page: Page, state: Status, admin: boolean, post?:
     const status = admin ? (req.method() === 'POST' ? (post?.(req.postDataJSON()) ?? 500) : 200) : 403;
     return route.fulfill({ status, headers, json: status === 200 ? state : { error: 'playlist_revision_conflict' } });
   });
-  await page.route(/\/demo\/playlists\/public$/, route => {
+  await page.route(/\/demo\/playlists\/public(?:\?.*)?$/, route => {
     expect(route.request().headers().authorization).toBeUndefined();
     return route.fulfill({ json: { playlists: state.playlists }, headers: { 'Access-Control-Allow-Origin': '*' } });
   });
@@ -413,4 +413,18 @@ test('admin changes shared home order without widening mobile rows; conflict ref
  const rail=page.getByRole('group',{name:'Подборки',exact:true});
  await expect(rail.locator('.collection-card-copy')).toHaveText([second.title,published.title]);
  expect(posts).toHaveLength(2);
+});
+
+test('administrator moves a collection between regional groups',async({page})=>{
+ await mockApi(page,'accepted');
+ const state={revision:1,playlists:[{...published,audience:'all'}]};
+ await mockPublication(page,state,true,value=>{
+  expect(value).toEqual({action:'set-audience',revision:1,id:publicId,audience:'cis'});
+  state.revision++;state.playlists=[{...published,audience:'cis'}];return 200;
+ });
+ await page.goto('/#/public-playlists-admin');
+ await page.getByLabel('Регион контента: '+published.title).selectOption('cis');
+ await expect(page.getByText('Нет опубликованных плейлистов')).toBeVisible();
+ await page.getByRole('button',{name:'СНГ',exact:true}).click();
+ await expect(page.getByLabel('Регион контента: '+published.title)).toHaveValue('cis');
 });

@@ -5,7 +5,7 @@ import { origin } from './catalog';
 import { trustedCover } from './externalPlaylistDiscovery.mjs';
 import {
   changePublishedPlaylists, changeSharedPlaylist, featuredPlaylistId, fetchPublishedManagement, fetchPublishedPlaylists, publicPlaylistUuid,
-  type ManagedPublishedPlaylist, type PlaylistRequest, type PublishedManagement, type PublishedPlaylist,
+  type CollectionAudience, type ManagedPublishedPlaylist, type PlaylistRequest, type PublishedManagement, type PublishedPlaylist,
 } from './publishedPlaylists.mjs';
 
 export const publicPlaylistLabels = {
@@ -20,6 +20,10 @@ export const publicPlaylistLabels = {
   done: 'Готово',
   moveUp: 'Переместить вверх',
   moveDown: 'Переместить вниз',
+  audience: 'Регион контента',
+  cis: 'СНГ',
+  international: 'Международные',
+  all: 'Общие',
   empty: 'Нет опубликованных плейлистов',
   loading: 'Загрузка…',
   publish: 'Опубликовать для всех',
@@ -41,7 +45,7 @@ export const publicPlaylistLabels = {
 type Labels = typeof publicPlaylistLabels;
 type OwnPlaylist = { id: string; title: string; count: number };
 type PublicationChoice = {action:'publish';id:string;title:string;count:number} | {action:'delete';id:string;title:string};
-type PublicationOperation = PublicationChoice | {action:'set-visibility';id:string;title:string;visible:boolean} | {action:'move';id:string;title:string;direction:'up'|'down'};
+type PublicationOperation = PublicationChoice | {action:'set-visibility';id:string;title:string;visible:boolean} | {action:'move';id:string;title:string;direction:'up'|'down'} | {action:'set-audience';id:string;title:string;audience:CollectionAudience};
 type Notice = 'conflict' | 'notConfirmed' | 'saved' | 'capacity' | 'noReady' | null;
 type ManagementState = PublishedManagement | { status: 'loading' | 'error' };
 
@@ -71,6 +75,8 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
   const [notice, setNotice] = useState<Notice>(null);
   const [working, setWorking] = useState(false);
   const [reordering, setReordering] = useState(false);
+  const [audience, setAudience] = useState<CollectionAudience>('all');
+  const regionalRows = state.status==='ready'?state.playlists.filter(row=>(row.audience??'all')===audience):[];
   const active = useRef<AbortController | null>(null);
   const mutations = useRef<AbortController | null>(null);
 
@@ -92,6 +98,7 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
     setNotice(null);
     setWorking(false);
     setReordering(false);
+    setAudience('all');
     void load(controller);
     return () => {
       active.current?.abort();
@@ -170,26 +177,33 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
         {publishedOwn && <Button variant="secondary" disabled={working || choice !== null} onClick={() =>
           toggleVisibility(publishedOwn)}>{publishedOwn.visible?labels.hide:labels.show}</Button>}
       </>}
-      {showSharedList && state.playlists.length > 1 && <Button variant="secondary" disabled={working || choice !== null}
+      {showSharedList && <div className="chips favorites-tabs" role="group" aria-label={labels.audience}>
+        {(['all','cis','international'] as const).map(value=><button type="button" key={value} aria-pressed={audience===value} className={audience===value?'selected':''} disabled={working||choice!==null} onClick={()=>{setAudience(value);setReordering(false)}}>{labels[value]}</button>)}
+      </div>}
+      {showSharedList && regionalRows.length > 1 && <Button variant="secondary" disabled={working || choice !== null}
         onClick={() => setReordering(value=>!value)}>{reordering?labels.done:labels.reorder}</Button>}
-      {showSharedList && (state.playlists.length === 0 ? <p>{labels.empty}</p> :
+      {showSharedList && (regionalRows.length === 0 ? <p>{labels.empty}</p> :
         <ul className="am-managed-collections">
-          {state.playlists.map((playlist,index)=>{
+          {regionalRows.map((playlist,index)=>{
             const visibilityLabel = (playlist.visible?labels.hide:labels.show)+': '+playlist.title;
             return <li className="am-managed-collection" key={playlist.id}>
               <div className="am-managed-collection-name">
                 {onOpen ? <button type="button" className="am-managed-collection-title" onClick={()=>onOpen(playlist)}>{playlist.title}</button> :
                   <strong className="am-managed-collection-title">{playlist.title}</strong>}
                 <span className="metadata">{playlist.visible?labels.visible:labels.hidden}</span>
+                {!reordering&&<select aria-label={labels.audience+': '+playlist.title} value={playlist.audience??'all'} disabled={working||choice!==null}
+                  onChange={event=>void mutate({action:'set-audience',id:playlist.id,title:playlist.title,audience:event.target.value as CollectionAudience})}>
+                  {(['all','cis','international'] as const).map(value=><option key={value} value={value}>{labels[value]}</option>)}
+                </select>}
               </div>
               <div className="am-managed-collection-actions">
-                {reordering && state.playlists.length > 1 ? <>
+                {reordering && regionalRows.length > 1 ? <>
                   <button type="button" aria-label={labels.moveUp+': '+playlist.title} title={labels.moveUp+': '+playlist.title}
                     disabled={working||index===0} onClick={()=>void mutate({action:'move',id:playlist.id,title:playlist.title,direction:'up'})}>
                     <ArrowUp size={21} aria-hidden="true"/>
                   </button>
                   <button type="button" aria-label={labels.moveDown+': '+playlist.title} title={labels.moveDown+': '+playlist.title}
-                    disabled={working||index===state.playlists.length-1} onClick={()=>void mutate({action:'move',id:playlist.id,title:playlist.title,direction:'down'})}>
+                    disabled={working||index===regionalRows.length-1} onClick={()=>void mutate({action:'move',id:playlist.id,title:playlist.title,direction:'down'})}>
                     <ArrowDown size={21} aria-hidden="true"/>
                   </button>
                 </> : <>

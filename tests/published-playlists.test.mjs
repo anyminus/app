@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  changePublishedPlaylists, changeSharedPlaylist, fetchPublishedManagement, fetchPublishedPlaylists,
+  contentAudienceHint, changePublishedPlaylists, changeSharedPlaylist, fetchPublishedManagement, fetchPublishedPlaylists,
   parsePublishedPlaylists, featuredPlaylistId, publicPlaylistUuid, personalHomePlaylists,
 } from '../src/publishedPlaylists.mjs';
 
@@ -131,4 +131,22 @@ test('moving a shared collection sends a bounded direction and revision, preserv
  assert.equal(await changeSharedPlaylist(request,4,id,{action:'move',direction:'up'}),'conflict');
  await assert.rejects(()=>changeSharedPlaylist(request,4,id,{action:'move',direction:'sideways'}));
  assert.deepEqual(calls,[{action:'move',revision:3,id,direction:'down'},{action:'move',revision:4,id,direction:'up'}]);
+});
+
+test('regional home sends only a coarse hint, keeps direct collection lookup unchanged',async()=>{
+ assert.equal(contentAudienceHint('Europe/Moscow',['en-US']),'cis');
+ assert.equal(contentAudienceHint('Europe/Berlin',['ru']),'cis');
+ assert.equal(contentAudienceHint('America/New_York',['en-US']),undefined);
+ const paths=[];
+ const req=async path=>{paths.push(path);return response(data)};
+ await fetchPublishedPlaylists(req,undefined,'auto','cis');
+ await fetchPublishedPlaylists(req,undefined,'international');
+ await fetchPublishedPlaylists(req);
+ assert.deepEqual(paths,['/demo/playlists/public?audience=auto&hint=cis','/demo/playlists/public?audience=international','/demo/playlists/public']);
+ const id='22000000-0000-4000-8000-000000000002';
+ const result=await changeSharedPlaylist(async(_path,init)=>{
+  assert.deepEqual(JSON.parse(init.body),{action:'set-audience',revision:3,id,audience:'cis'});
+  return response({revision:4,playlists:[{...row,id,audience:'cis'}]});
+ },3,id,{action:'set-audience',audience:'cis'});
+ assert.equal(result.playlists[0].audience,'cis');
 });
