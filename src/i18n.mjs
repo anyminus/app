@@ -492,6 +492,7 @@ const dictionary={
  "Подсказки плеера": ["Player tips","Player-Tipps","Consejos del reproductor","Συμβουλές αναπαραγωγής"],
  "Пропустить обучение": ["Skip tutorial","Einführung überspringen","Omitir tutorial","Παράλειψη οδηγού"],
  "Далее": ["Next","Weiter","Siguiente","Επόμενο"],
+ "Дальше": ["Next","Weiter","Siguiente","Επόμενο"],
  "Следующая песня": ["Next song","Nächster Song","Siguiente canción","Επόμενο τραγούδι"],
  "Спеть заново": ["Sing again","Erneut singen","Cantar otra vez","Τραγουδήστε ξανά"],
  "Другие песни": ["More songs","Weitere Songs","Más canciones","Άλλα τραγούδια"],

@@ -6,11 +6,11 @@ type Props={enabled:boolean;onChange:(value:boolean)=>void;state:{phase:string;t
 export function ContinuousKaraokeActions({enabled,onChange,state,message,onNext,onCancel}:Props){
  const waiting=state.phase==='next'&&state.track;
  const label=trUi('Непрерывное караоке');
- const nextLabel=trUi('Далее');
+ const nextLabel=trUi('Дальше');
  return <section className="karaoke-next-card" aria-label={trUi('Что спеть дальше')}>
   <div className="karaoke-next-row">
    <div className="karaoke-next-copy" role="status"><span className="metadata">{trUi('Следующая песня')}</span>{waiting&&<strong className="karaoke-next-title">{waiting.title}</strong>}</div>
-   <button type="button" className="karaoke-next-trigger" aria-label={nextLabel} title={nextLabel} disabled={state.phase==='loading'} onClick={onNext}><SkipForward size={20} fill="currentColor" aria-hidden="true"/></button>
+   <button type="button" className="karaoke-next-trigger" aria-label={nextLabel} title={nextLabel} disabled={state.phase==='loading'} onClick={onNext}><span>{nextLabel}</span><SkipForward size={16} fill="currentColor" aria-hidden="true"/></button>
   </div>
   <label className="setting-row"><span>{label}</span><Switch role="switch" aria-label={label} checked={enabled} onChange={event=>onChange(event.target.checked)}/></label>
   {message&&<p className="metadata karaoke-next-message" role="status">{message}</p>}
