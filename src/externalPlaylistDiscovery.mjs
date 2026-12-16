@@ -11,7 +11,7 @@ export function trustedCover(value){
 }
 export function trustedExternalArtwork(value,workerOrigin,id){
  const u=exactHttps(value);
- const match=u?.pathname.match(/^\/demo\/playlists\/external\/artwork\/(?:winter|rock|quiet|default|v2\/(?:new-year|winter|dance|kids|quiet|rock|romance|retro|summer|general))\/(ym-\d{1,20}-\d{1,20})\.svg$/);
+ const match=u?.pathname.match(/^\/demo\/playlists\/external\/artwork\/(?:winter|rock|quiet|default|v2\/(?:new-year|winter|dance|kids|quiet|rock|romance|retro|summer|folk|default))\/(ym-\d{1,20}-\d{1,20})\.svg$/);
  return u&&u.origin===workerOrigin&&match?.[1]===id?u.href:null;
 }
 export function parseExternalCandidates(payload,workerOrigin=''){
