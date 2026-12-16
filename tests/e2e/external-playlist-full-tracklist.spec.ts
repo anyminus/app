@@ -8,12 +8,13 @@ test('external playlist shows all 83 songs in order while only two are karaoke-r
  const tracks=Array.from({length:83},(_,i)=>({id:String(101+i),title:'Песня из источника '+(i+1),artist:'Исполнитель',ready:i===0||i===82,karaokeStatus:i===0||i===82?{state:'ready',pairOperationId:i===0?'33000000-0000-4000-8000-000000000003':'33000000-0000-4000-8000-000000000005',karaokeAvailable:true}:undefined,providerLyricsFormat:'TEXT'}));
  await page.route(/\/demo\/playlists\/external\/search\?/,route=>route.fulfill({json:{playlists:[item]},headers:cors}));
  await page.route(/\/demo\/playlists\/external\/check$/,route=>route.request().method()==='OPTIONS'?route.fulfill({status:204,headers:cors}):route.fulfill({json:{status:'music',musicCount:83},headers:cors}));
+ await page.route(/\/demo\/playlists\/external\/resolve$/,r=>r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:cors}):r.fulfill({json:{...item,status:'music'},headers:cors}));
  await page.route(/\/demo\/playlists\/external\/preview$/,route=>route.request().method()==='OPTIONS'?route.fulfill({status:204,headers:cors}):route.fulfill({json:{playlist:{id:item.id,title:item.title,trackIds:['101','183'],tracks},page:0,nextPage:null,musicCount:83,unclassifiedCount:0},headers:cors}));
  await page.goto('/#/search');
  await page.getByRole('textbox',{name:'Поиск песни'}).fill('Новогодние');
  const rail=page.getByRole('region',{name:'Подборки',exact:true});
- await expect(rail.getByRole('button',{name:/Хиты Нового года.*83/})).toBeVisible();
- await rail.getByRole('button',{name:/Хиты Нового года.*83/}).click();
+ await expect(rail.getByRole('button',{name:/^Хиты Нового года/})).toBeVisible();
+ await rail.getByRole('button',{name:/^Хиты Нового года/}).click();
  await expect(page.getByText('В источнике: 83 · Готово к караоке: 2',{exact:true})).toBeVisible();
  const list=page.getByRole('region',{name:'Песни плейлиста'});
  await expect(list.locator('.track-row')).toHaveCount(83);
