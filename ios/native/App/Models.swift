@@ -394,12 +394,14 @@ enum AppError: LocalizedError {
         switch (try? JSONDecoder().decode(APIErrorEnvelope.self, from: data))?.error.code {
         case "karaoke_generation_paused": return .generationPaused
         case "lyrics_quality_review": return .lyricsReview
+        case "username_taken": return .usernameTaken
         default: return .http(409)
         }
     }
-    case configuration, invalidQuery, invalidResponse, tooLarge, http(Int), nativeMediaUnavailable, nativeAuthUnavailable, loginCancelled, sessionExpired, generationPaused, lyricsReview, staleMedia, incompatibleAudio, permission, noPair, unsupportedRecording
+    case usernameTaken, configuration, invalidQuery, invalidResponse, tooLarge, http(Int), nativeMediaUnavailable, nativeAuthUnavailable, loginCancelled, sessionExpired, generationPaused, lyricsReview, staleMedia, incompatibleAudio, permission, noPair, unsupportedRecording
     var errorDescription: String? {
         switch self {
+        case .usernameTaken: return "Имя пользователя уже занято. Выберите другое."
         case .configuration: return "Сервер не настроен."
         case .invalidQuery: return "Введите от 2 до 200 символов."
         case .invalidResponse: return "Не удалось проверить ответ сервера."

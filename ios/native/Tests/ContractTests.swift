@@ -2,6 +2,13 @@ import XCTest
 @testable import AnyMinus
 
 final class ContractTests: XCTestCase {
+    func testNativeUsernameTakenDoesNotConflateOtherConflicts() {
+        let taken = Data(#"{"error":{"code":"username_taken"}}"#.utf8)
+        let other = Data(#"{"error":{"code":"profile_conflict"}}"#.utf8)
+        if case .usernameTaken = AppError.conflictResponse(taken) {} else { XCTFail("Expected the typed username conflict") }
+        if case .http(409) = AppError.conflictResponse(other) {} else { XCTFail("Unrelated conflicts must remain generic") }
+    }
+
     func testNativeLyricsPresentationNeverInventsUntimedPlayback() throws {
         func decode(_ value: [String: Any]) throws -> LyricsPayload { try JSONDecoder().decode(LyricsPayload.self, from: JSONSerialization.data(withJSONObject: value)) }
         let text = try decode(["state":"available","format":"TEXT","lines":[],"text":"First\nSecond"])

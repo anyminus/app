@@ -176,7 +176,7 @@ private enum NativeDeviceKeychain {
         guard !busy else { return }
         let stored: NativeDeviceRecord?
         do { if let record { stored = record } else { stored = try NativeDeviceKeychain.load() } }
-        catch { signOut(); if error == nil { error = "Локальный выход выполнен. Не удалось подтвердить отзыв сохранённого ключа." }; return }
+        catch { signOut(); if self.error == nil { self.error = "Локальный выход выполнен. Не удалось подтвердить отзыв сохранённого ключа." }; return }
         signOut()
         guard error == nil, let stored, stored.valid(for: api.origin, now: Date()) else { return }
         guard stored.revocable == true else {
@@ -651,7 +651,7 @@ struct RootView: View {
         }
     }
     private func openSong(_ track: Track) {
-        if NativePlayerParity.songOpensPlayer(track) { open(track, false) }
+        if NativePlayerParity.songOpensPlayer(track) { open(track, original: false) }
         else { push(.track(track)) }
     }
     private func open(_ track: Track, original: Bool) {
@@ -1633,7 +1633,7 @@ private struct AMIdentityEditor: View {
                 _ = try await api.editAccountIdentity(patch, bearer: bearer)
                 guard !Task.isCancelled, operation == token, active else { return }
                 dismiss()
-            } catch AppError.conflictResponse(_) {
+            } catch AppError.usernameTaken {
                 if !Task.isCancelled, operation == token, active { failure = "Имя пользователя уже занято. Выберите другое." }
             } catch {
                 if !Task.isCancelled, operation == token, active {
