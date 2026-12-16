@@ -1,19 +1,25 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Eye, EyeOff, Trash2 } from 'lucide-react';
 import { Button } from './design-system';
 import { origin } from './catalog';
 import { trustedCover } from './externalPlaylistDiscovery.mjs';
 import {
-  changePublishedPlaylists, featuredPlaylistId, fetchPublishedManagement, fetchPublishedPlaylists, publicPlaylistUuid,
-  type PlaylistAdminAction, type PlaylistRequest, type PublishedManagement, type PublishedPlaylist,
+  changePublishedPlaylists, changeSharedPlaylist, featuredPlaylistId, fetchPublishedManagement, fetchPublishedPlaylists, publicPlaylistUuid,
+  type ManagedPublishedPlaylist, type PlaylistRequest, type PublishedManagement, type PublishedPlaylist,
 } from './publishedPlaylists.mjs';
 
 export const publicPlaylistLabels = {
   title: 'Публичные плейлисты',
+  adminTitle: 'Подборки на главной',
+  visible: 'На главной',
+  hidden: 'Скрыта с главной',
+  hide: 'Скрыть с главной',
+  show: 'Вернуть на главную',
+  delete: 'Удалить из подборок',
   empty: 'Нет опубликованных плейлистов',
   loading: 'Загрузка…',
   publish: 'Опубликовать для всех',
   published: 'Опубликовано',
-  unpublish: 'Снять с публикации',
   cancel: 'Отмена',
   retry: 'Обновить список',
   unavailable: 'Не удалось загрузить список.',
@@ -25,12 +31,13 @@ export const publicPlaylistLabels = {
   noReady: 'В этом плейлисте пока нет готовых караоке.',
   confirmPublish: (title: string, count: number) =>
     `«${title}» (${count} песен) появится на главной у всех. Никому в избранное он не добавится.`,
-  confirmUnpublish: (title: string) => `«${title}» будет убран с главной и из публичной выдачи.`,
+  confirmDelete: (title: string) => `«${title}» исчезнет из подборок, а ссылка перестанет открываться. Личный плейлист останется.`,
 };
 
 type Labels = typeof publicPlaylistLabels;
 type OwnPlaylist = { id: string; title: string; count: number };
-type PublicationChoice = { action: PlaylistAdminAction; id: string; title: string; count: number };
+type PublicationChoice = {action:'publish';id:string;title:string;count:number} | {action:'delete';id:string;title:string};
+type PublicationOperation = PublicationChoice | {action:'set-visibility';id:string;title:string;visible:boolean};
 type Notice = 'conflict' | 'notConfirmed' | 'saved' | 'capacity' | 'noReady' | null;
 type ManagementState = PublishedManagement | { status: 'loading' | 'error' };
 
@@ -94,10 +101,10 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
     await load(controller);
   }
 
-  async function confirm() {
-    if (!choice || state.status !== 'ready' || working) return;
-    if (choice.action === 'publish' && (choice.id !== ownPlaylist?.id
-      || choice.title !== ownPlaylist.title || choice.count !== ownPlaylist.count)) {
+  async function mutate(operation:PublicationOperation) {
+    if (state.status !== 'ready' || working) return;
+    if (operation.action === 'publish' && (operation.id !== ownPlaylist?.id
+      || operation.title !== ownPlaylist.title || operation.count !== ownPlaylist.count)) {
       setChoice(null);
       return;
     }
@@ -109,7 +116,9 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
     setChoice(null);
     setNotice(null);
     try {
-      const outcome = await changePublishedPlaylists(request, state.revision, choice.action, choice.id, controller.signal);
+      const outcome = operation.action === 'publish'
+        ? await changePublishedPlaylists(request,state.revision,'publish',operation.id,controller.signal)
+        : await changeSharedPlaylist(request,state.revision,operation.id,operation,controller.signal);
       if (controller.signal.aborted) return;
       if (outcome === 'denied') {
         setState({ status: 'denied' });
@@ -138,9 +147,9 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
     ? state.ownPublications?.find(row => row.playlistId === ownPlaylist.id) : undefined;
   const publishedOwn = state.status === 'ready' && ownLink
     ? state.playlists.find(row => row.id === ownLink.publicId) : undefined;
+  const toggleVisibility=(item:ManagedPublishedPlaylist)=>void mutate({action:'set-visibility',id:item.id,title:item.title,visible:!item.visible});
   if (state.status === 'denied') return <p role="status">{labels.denied}</p>;
-  return <section className="ds-playlists" aria-label={labels.title} aria-busy={working || state.status === 'loading'}>
-    {showSharedList && <h2>{labels.title}</h2>}
+  return <section className="ds-playlists" aria-label={showSharedList?labels.adminTitle:labels.title} aria-busy={working || state.status === 'loading'}>
     {notice && !(notice === 'saved' && publishedOwn) && <p role="status">{labels[notice]}</p>}
     {state.status === 'loading' && <p role="status">{labels.loading}</p>}
     {state.status === 'error' && <>
@@ -149,26 +158,39 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
     </>}
     {state.status === 'ready' && <>
       {ownPlaylist && <>
-        {publishedOwn && <p role="status">{labels.published}: {publishedOwn.title}</p>}
+        {publishedOwn && <p role="status">{publishedOwn.visible?labels.published:labels.hidden}: {publishedOwn.title}</p>}
         {!publishedOwn && <Button variant="secondary" disabled={working || choice !== null || ownPlaylist.count <= 0}
           onClick={() => setChoice({ action: 'publish', ...ownPlaylist })}>{labels.publish}</Button>}
         {publishedOwn && <Button variant="secondary" disabled={working || choice !== null} onClick={() =>
-          setChoice({action:'unpublish', id:publishedOwn.id, title:publishedOwn.title, count:publishedOwn.trackIds.length})}>{labels.unpublish}</Button>}
+          toggleVisibility(publishedOwn)}>{publishedOwn.visible?labels.hide:labels.show}</Button>}
       </>}
-      {showSharedList && (state.playlists.length === 0 ? <p>{labels.empty}</p> : <ul>
-        {state.playlists.map((playlist) => <li key={playlist.id}>
-          {onOpen ? <button type="button" onClick={() => onOpen(playlist)}>{playlist.title}</button> : <span>{playlist.title}</span>}
-          {' '}
-          <button type="button" disabled={working || choice !== null}
-            aria-label={`${labels.unpublish}: ${playlist.title}`}
-            onClick={() => setChoice({ action: 'unpublish', id: playlist.id, title: playlist.title,
-              count: playlist.trackIds.length })}>{labels.unpublish}</button>
-        </li>)}
-      </ul>)}
+      {showSharedList && (state.playlists.length === 0 ? <p>{labels.empty}</p> :
+        <ul className="am-managed-collections">
+          {state.playlists.map(playlist=>{
+            const visibilityLabel = (playlist.visible?labels.hide:labels.show)+': '+playlist.title;
+            return <li className="am-managed-collection" key={playlist.id}>
+              <div className="am-managed-collection-name">
+                {onOpen ? <button type="button" className="am-managed-collection-title" onClick={()=>onOpen(playlist)}>{playlist.title}</button> :
+                  <strong className="am-managed-collection-title">{playlist.title}</strong>}
+                <span className="metadata">{playlist.visible?labels.visible:labels.hidden}</span>
+              </div>
+              <div className="am-managed-collection-actions">
+                <button type="button" aria-label={visibilityLabel} title={visibilityLabel}
+                  disabled={working||choice!==null} onClick={()=>toggleVisibility(playlist)}>
+                  {playlist.visible?<Eye size={21} aria-hidden="true"/>:<EyeOff size={21} aria-hidden="true"/>}
+                </button>
+                <button type="button" aria-label={labels.delete+': '+playlist.title} title={labels.delete+': '+playlist.title}
+                  disabled={working||choice!==null} onClick={()=>setChoice({action:'delete',id:playlist.id,title:playlist.title})}>
+                  <Trash2 size={19} aria-hidden="true"/>
+                </button>
+              </div>
+            </li>;
+          })}
+        </ul>)}
     </>}
-    {choice && <div role="group" aria-label={choice.action === 'publish' ? labels.publish : labels.unpublish}>
-      <p>{choice.action === 'publish' ? (labels.confirmPublish(choice.title, choice.count)) : labels.confirmUnpublish(choice.title)}</p>
-      <Button variant="primary" onClick={() => void confirm()}>{choice.action === 'publish' ? labels.publish : labels.unpublish}</Button>
+    {choice && <div role="group" className="am-managed-collection-confirm" aria-label={choice.action === 'publish' ? labels.publish : labels.delete}>
+      <p>{choice.action === 'publish' ? labels.confirmPublish(choice.title, choice.count) : labels.confirmDelete(choice.title)}</p>
+      <Button variant="primary" onClick={() => void mutate(choice)}>{choice.action === 'publish' ? labels.publish : labels.delete}</Button>
       <Button variant="secondary" onClick={() => setChoice(null)}>{labels.cancel}</Button>
     </div>}
   </section>;

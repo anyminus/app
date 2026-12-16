@@ -1,7 +1,7 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {normalizeTracks,validPairId} from './api.mjs';
 import {isTrackId,origin,type LiveTrack} from './catalog';
-import {publicPlaylistUuid} from './publishedPlaylists.mjs';
+import {publicPlaylistUuid,parsePublishedPlaylists,type PublishedPlaylist} from './publishedPlaylists.mjs';
 
 export type PlaylistCatalogTrack=LiveTrack;
 const formats=new Set(['LRC','TEXT','NONE']);
@@ -29,15 +29,17 @@ export function playlistCatalogTrack(value:unknown,legacyId?:string,legacyReady?
  return item??null;
 }
 
-type TrackPage={items:PlaylistCatalogTrack[];nextPage:number|null;sourceCount:number;readyCount:number};
-export function parsePublishedTrackPage(payload:unknown,page:number):TrackPage{
+type TrackPage={items:PlaylistCatalogTrack[];nextPage:number|null;sourceCount:number;readyCount:number;playlist?:PublishedPlaylist};
+export function parsePublishedTrackPage(payload:unknown,page:number,expectedId?:string):TrackPage{
  if(!payload||typeof payload!=='object')throw Error('invalid playlist page');
  const data=payload as Record<string,unknown>,{items,nextPage,sourceCount,readyCount}=data;
  if(data.page!==page||!Array.isArray(items)||items.length>100||!count(sourceCount)||!count(readyCount)||readyCount>sourceCount
    ||!(nextPage===null||nextPage===page+1&&page<19))throw Error('invalid playlist page');
  const rows=items.map(item=>playlistCatalogTrack(item));
  if(rows.some(row=>!row))throw Error('invalid playlist track');
- return {items:rows as PlaylistCatalogTrack[],nextPage:nextPage as number|null,sourceCount,readyCount};
+ const playlist=data.playlist===undefined?undefined:parsePublishedPlaylists({playlists:[data.playlist]})[0];
+ if(playlist&&expectedId&&playlist.id!==expectedId)throw Error('invalid playlist identity');
+ return {items:rows as PlaylistCatalogTrack[],nextPage:nextPage as number|null,sourceCount,readyCount,playlist};
 }
 type View=TrackPage&{id:string;loading:boolean;error:boolean;page:number};
 export function usePublishedPlaylistTracks(input:string|null){
@@ -56,13 +58,13 @@ export function usePublishedPlaylistTracks(input:string|null){
    url.searchParams.set('page',String(page));
    const response=await fetch(url,{signal,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
    if(!response.ok||!response.headers.get('content-type')?.includes('application/json'))throw Error('unavailable playlist');
-   const result=parsePublishedTrackPage(await response.json(),page);
+   const result=parsePublishedTrackPage(await response.json(),page,id);
    if(active.current!==key||controller.signal.aborted)return;
    setView(old=>{
     const prior=page>0&&old?.id===id?old.items:[];
     const seen=new Set(prior.map(row=>row.providerTrackId));
     const append=result.items.filter(row=>{if(seen.has(row.providerTrackId))return false;seen.add(row.providerTrackId);return true});
-    return {...result,id,items:[...prior,...append],page,loading:false,error:false};
+    return {...result,id,playlist:result.playlist??(old?.id===id?old.playlist:undefined),items:[...prior,...append],page,loading:false,error:false};
    });
   }catch{if(active.current===key&&!controller.signal.aborted)setView(old=>old?.id===id?{...old,loading:false,error:true}:old);}
   finally{if(active.current===key)active.current=null;}

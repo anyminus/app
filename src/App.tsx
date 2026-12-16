@@ -183,8 +183,9 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  const showSavedPublicPlaylists=hasSavedPublicPlaylists&&(route.page==='favorites'||route.page==='profile');
  const publishedList=usePublishedPlaylistList(featuredHome?'home':publicCollectionId?'detail:'+publicCollectionId:showSavedPublicPlaylists?route.page:null);
  const homePlaylists=featuredHome?personalHomePlaylists(playlists,adminCheck.ownPublications,publishedList.items):playlists;
- const publishedCollection=publicCollectionId?publishedList.items.find(item=>item.id===publicCollectionId):undefined;
- const publishedTrackPages=usePublishedPlaylistTracks(publishedCollection?.complete===true?publishedCollection.id:null);
+ const listedCollection=publicCollectionId?publishedList.items.find(item=>item.id===publicCollectionId):undefined;
+ const publishedTrackPages=usePublishedPlaylistTracks(listedCollection?.complete===true||(!listedCollection&&!publishedList.loading)?publicCollectionId:null);
+ const publishedCollection=listedCollection??publishedTrackPages.view?.playlist;
  const featuredSaved=publishedList.items.map(item=>({id:'public-'+item.id,name:item.title,trackIds:item.trackIds}));
  const history=normalizePerformanceHistory(rawHistory);
  const [lyricsSubscriptions,setLyricsSubscriptions]=useStored<LyricsSubscriptions>('lyrics-subscriptions',{});

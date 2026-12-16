@@ -33,7 +33,7 @@ export async function fetchPublishedManagement(request, signal) {
 }
 function parseManagement(data) {
   if (!isRevision(data?.revision)) throw new Error('Invalid revision');
-  const playlists = parsePublishedPlaylists(data);
+  const playlists = parsePublishedPlaylists(data).map((row, i) => ({...row, visible: data.playlists[i].visible !== false}));
   const own = data.ownPublications;
   if (own === undefined) return { status: 'ready', revision: data.revision, playlists };
   if (!Array.isArray(own) || own.length > 100) throw new Error('Invalid owned publication list');
@@ -185,4 +185,21 @@ export async function readProviderPublication(request,providerPlaylistId,signal,
   const attached = receipt.ownPublications?.find(row=>row.providerPlaylistId===providerPlaylistId
     && (!existingPublicId||existingPublicId===row.publicId));
   return attached ? {status:'published',publicId:attached.publicId} : null;
+}
+
+/** Administrative visibility is reversible; deletion is a distinct, explicit action. */
+export async function changeSharedPlaylist(request, revision, id, operation, signal) {
+  if (!isRevision(revision) || !publicPlaylistUuid(id) || !operation
+    || (operation.action !== 'delete' && !(operation.action === 'set-visibility' && typeof operation.visible === 'boolean'))) {
+    throw new Error('Invalid shared playlist mutation');
+  }
+  const payload = { action: operation.action, revision, id,
+    ...(operation.action === 'set-visibility' ? {visible: operation.visible} : {}) };
+  const response = await request(adminPath, {
+    method:'POST', headers:{'Content-Type':'application/json'}, cache:'no-store', signal, body:JSON.stringify(payload),
+  });
+  if (response.status === 401 || response.status === 403) return 'denied';
+  if (response.status === 409) return 'conflict';
+  if (!response.ok) throw new Error('Unavailable');
+  return parseManagement(await response.json());
 }

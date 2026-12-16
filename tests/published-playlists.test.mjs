@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  changePublishedPlaylists, fetchPublishedManagement, fetchPublishedPlaylists,
+  changePublishedPlaylists, changeSharedPlaylist, fetchPublishedManagement, fetchPublishedPlaylists,
   parsePublishedPlaylists, featuredPlaylistId, publicPlaylistUuid, personalHomePlaylists,
 } from '../src/publishedPlaylists.mjs';
 
@@ -32,7 +32,7 @@ test('protected GET keeps revision opaque to caller and does not cache', async (
     assert.equal(init.cache, 'no-store');
     return response(data);
   };
-  assert.deepEqual(await fetchPublishedManagement(request), { status: 'ready', ...data });
+  assert.deepEqual(await fetchPublishedManagement(request), { status: 'ready', ...data, playlists:[{...row,visible:true}] });
   assert.deepEqual(await fetchPublishedManagement(async () => response({}, 403)), { status: 'denied' });
   await assert.rejects(() => fetchPublishedManagement(async () => response({ ...data, revision: -1 })));
 });
@@ -45,7 +45,7 @@ test('publishing sends only the local playlist id and provided revision', async 
     assert.deepEqual(JSON.parse(init.body), { action: 'publish', revision: 2, playlistId: 'local-id' });
     return response(data);
   };
-  assert.deepEqual(await changePublishedPlaylists(request, 2, 'publish', 'local-id'), { status: 'ready', ...data });
+  assert.deepEqual(await changePublishedPlaylists(request, 2, 'publish', 'local-id'), { status: 'ready', ...data, playlists:[{...row,visible:true}] });
 });
 
 test('unpublishing sends only the public id; conflicts are never replayed', async () => {
@@ -94,4 +94,24 @@ test('personal home deduplicates by mapped IDs only when the public row is prese
   assert.deepEqual(personalHomePlaylists(privateRows, undefined, featured), privateRows);
   assert.deepEqual(personalHomePlaylists(privateRows, links, []), privateRows);
   assert.equal(privateRows.length, 2);
+});
+
+test('visibility stays private; hide/show/delete have separate signed mutation payloads',async()=>{
+ const id='22000000-0000-4000-8000-000000000002',calls=[];
+ const managed={...row,id,visible:false};
+ const body={revision:3,playlists:[managed]};
+ assert.equal(parsePublishedPlaylists(body)[0].visible,undefined);
+ const request=async(path,init)=>{
+  assert.equal(path,'/v1/playlists/published');
+  calls.push(JSON.parse(init.body));
+  return response(body);
+ };
+ assert.equal((await changeSharedPlaylist(request,2,id,{action:'set-visibility',visible:false})).playlists[0].visible,false);
+ await changeSharedPlaylist(request,3,id,{action:'set-visibility',visible:true});
+ await changeSharedPlaylist(request,4,id,{action:'delete'});
+ assert.deepEqual(calls,[
+  {action:'set-visibility',revision:2,id,visible:false},
+  {action:'set-visibility',revision:3,id,visible:true},
+  {action:'delete',revision:4,id},
+ ]);
 });
