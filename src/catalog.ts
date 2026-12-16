@@ -26,7 +26,7 @@ export async function readReadyKaraokeFallback(signal:AbortSignal):Promise<LiveT
  return (normalizeTracks(payload,true) as LiveTrack[]).filter(t=>t.pairOperationId&&t.karaokeAvailable===true&&t.lyricsFormat==='LRC'&&!t.karaokeUnavailableReason);
 }
 const deferredFormats=new Map<string,{format:'LRC'|'TEXT'|'NONE';expires:number}>();
-async function enrichDeferredSearch(tracks:LiveTrack[],signal:AbortSignal,getToken:()=>string|null|undefined,publish:(id:string,format:'LRC'|'TEXT'|'NONE')=>void){
+export async function enrichDeferredSearch(tracks:LiveTrack[],signal:AbortSignal,getToken:()=>string|null|undefined,publish:(id:string,format:'LRC'|'TEXT'|'NONE')=>void){
  const pending=tracks.filter(t=>!t.pairOperationId&&!t.providerLyricsFormat).slice(0,15);
  if(!pending.length||signal.aborted)return;
  const deadline=AbortSignal.any([signal,AbortSignal.timeout(60000)]);
