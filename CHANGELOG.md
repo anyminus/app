@@ -134,6 +134,11 @@
 
 - Rework the rejected sliding tab animation using the owner's two recordings: a transient glass lens with two-axis shape recovery, translucent rim and clipped magnified glyphs, followed by the unchanged selected capsule. Preserve reduced motion and navigation; CI/device comparison pending.
 
+## 0.9.4 — collections for every mood
+
+- Find curated music collections on Home and in search, save collections, and share their links.
+- View the complete collection track list and use standard karaoke actions on each song.
+
 ## 0.9.3 — sing, record, share
 
 - Explain recording sound controls inline without changing saved preferences.
