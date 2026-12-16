@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {origin} from './catalog';
-import {externalRetryAfter,makeExternalCheckQueue,parseExternalCandidates,parseExternalCheck} from './externalPlaylistDiscovery.mjs';
+import {externalRetryAfter,makeExternalCheckQueue,parseExternalCandidates,parseExternalCheck,visibleExternalPlaylists} from './externalPlaylistDiscovery.mjs';
 
 export type ExternalPlaylistCandidate={id:string;title:string;ticket:string;coverUrl?:string;artworkUrl?:string};
 export type VerifiedExternalPlaylist=ExternalPlaylistCandidate&{musicCount?:number};
@@ -110,5 +110,5 @@ export function useExternalPlaylistDiscovery(query:string|null){
   return()=>{enqueue.current=null;controller.abort()};
  },[key,active]);
  const current=key&&active&&snapshot?.key===key?snapshot:null;
- return {items:current?.rows.filter(r=>r.status==='pending'||r.status==='music')??[],isLoading:!!key&&active&&!current,prioritize:(item:ExternalPlaylistCandidate,priority=false)=>{if(key&&active&&enqueue.current?.key===key)enqueue.current.push([item],priority)}};
+ return {items:visibleExternalPlaylists(current?.rows??[]) as ExternalPlaylistRow[],isLoading:!!key&&active&&!current,prioritize:(item:ExternalPlaylistCandidate,priority=false)=>{if(key&&active&&enqueue.current?.key===key)enqueue.current.push([item],priority)}};
 }

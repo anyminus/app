@@ -24,6 +24,8 @@ export function parseExternalCandidates(payload,workerOrigin=''){
  }
  return out;
 }
+// Network failures or unknown content never mean this is a podcast/book.
+export function visibleExternalPlaylists(rows){return rows.filter(row=>row.status!=='not_music')}
 export function parseExternalCheck(payload){
  if(payload?.status==='music'){
   const n=payload.musicCount;

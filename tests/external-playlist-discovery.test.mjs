@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {externalRetryAfter,makeExternalCheckQueue,parseExternalCandidates,parseExternalCheck} from '../src/externalPlaylistDiscovery.mjs';
+import {externalRetryAfter,makeExternalCheckQueue,parseExternalCandidates,parseExternalCheck,visibleExternalPlaylists} from '../src/externalPlaylistDiscovery.mjs';
 
 const item=id=>({id,title:'Зимние песни '+id,ticket:'some.ticket-'+id});
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
@@ -67,4 +67,10 @@ test('image URLs must be the canonical provider cover or exact worker artwork fo
  assert.deepEqual(read(coverUrl.replace('avatars.yandex.net','avatars.yandex.net.other.test'),artworkUrl.replace('ym-7-8','ym-7-9')),first);
  assert.deepEqual(read(coverUrl+'?id=private',artworkUrl.replace(worker,'https://other.example')),first);
  assert.deepEqual(read(coverUrl.replace('200x200','orig'),artworkUrl+'#fake'),first);
+});
+
+test('only positive non-music classification hides a search card',()=>{
+ const rows=['pending','music','not_music','unconfirmed','pending'].map((status,i)=>({...item(String(i)),status}));
+ assert.deepEqual(visibleExternalPlaylists(rows).map(row=>row.id),['0','1','3','4']);
+ assert.equal(rows.length,5);
 });
