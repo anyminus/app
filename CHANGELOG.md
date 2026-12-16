@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- Restore the standard Create karaoke action in all catalog lists instead of internal lyric preparation/review labels. Reuse existing orders and keep detailed quality gates in the song card.
+
 - Resolve unknown lyric hints after collection rows paint using the search reader; create eligible karaoke in place and reconcile verified readiness on collection rows while retaining song-detail preflight for missing lyrics.
 
 - Use artist components for playlist details, keep unchecked search cards visible, and offer confirmed publishing from the search tile to verified admins.
