@@ -10,7 +10,7 @@ const collectionPath = '/#/collection/' + sourceId;
 type Status = { revision: number; playlists: typeof published[] };
 type Mutation = { action: string; revision: number; playlistId?: string; id?: string };
 
-async function mockPublication(page: Page, state: Status, admin: boolean, post?: (value: Mutation) => number) {
+async function mockPublication(page: Page, state: Status, admin: boolean, post?: (value: Mutation) => number, adminToken = 'test-telegram-only') {
   let reads = 0;
   let writes = 0;
   await page.route(/\/v1\/playlists\/published$/, async route => {
@@ -20,7 +20,7 @@ async function mockPublication(page: Page, state: Status, admin: boolean, post?:
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
     if (req.method() === 'GET') reads++;
     if (req.method() === 'POST') writes++;
-    expect(req.headers().authorization).toBe('Bearer test-telegram-only');
+    expect(req.headers().authorization).toBe('Bearer ' + adminToken);
     const status = admin ? (req.method() === 'POST' ? (post?.(req.postDataJSON()) ?? 500) : 200) : 403;
     return route.fulfill({ status, headers, json: status === 200 ? state : { error: 'playlist_revision_conflict' } });
   });
@@ -106,13 +106,26 @@ test('source owner confirms; stale revision is reloaded and another approved adm
   try {
     const another = await otherContext.newPage();
     await mockApi(another, 'accepted');
+    await another.route(/\/v1\/auth\/telegram$/, async route => {
+      const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+      return route.fulfill(route.request().method() === 'OPTIONS' ? { status: 204, headers }
+        : { json: { accessToken: 'test-other-admin', expiresIn: 300, tokenType: 'Bearer' }, headers });
+    });
+    await another.route(/\/v1\/profile\/account$/, async route => {
+      const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'content-type, authorization', 'Access-Control-Allow-Methods': 'GET, OPTIONS' };
+      const req = route.request();
+      if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+      expect(req.headers().authorization).toBe('Bearer test-other-admin');
+      return route.fulfill({ json: { exists: true, accountId: '33000000-0000-4000-8000-000000000003',
+        revision: 1, values: {}, conflict: false, created: false }, headers });
+    });
     await mockPublication(another, state, true, value => {
       expect(value).toEqual({ action: 'unpublish', revision: 3, id: publicId });
       state.revision++;
       state.playlists = [];
       return 200;
-    });
-    await another.goto('/#/profile');
+    }, 'test-other-admin');
+    await another.goto(new URL('/#/profile', page.url()).href);
     await another.getByText('Публичные плейлисты', { exact: true }).click();
     await expect(another).toHaveURL(/#\/public-playlists-admin$/);
     await another.getByRole('button', { name: 'Снять с публикации: ' + published.title }).click();
