@@ -38,9 +38,9 @@ Save your finished video, backing track and recorded vocals separately. Send per
 
 Save favorite songs, create playlists and revisit the tracks you've sung. Sign in with Telegram to use your personal profile and save your preferences. Choose a light or dark theme and your preferred interface language.
 
-## ✨ New in 0.9.3
+## ✨ New in 0.9.4
 
-Clearer recording sound settings, fixed clip saving and sharing in Telegram for Windows, and a Back button that remembers where you opened the player.
+Find collections on Home and in search, save your favorites or share them with friends. If a song doesn’t have karaoke yet, request a version from its song card.
 
 ## Get started
 
@@ -61,5 +61,5 @@ Clearer recording sound settings, fixed clip saving and sharing in Telegram for 
 <p align="center">
   <a href="https://t.me/anyminusbot?startapp=github"><b>Start singing</b></a> ·
   <a href="https://t.me/anyminusbot?start=support">Support</a> ·
-  <a href="docs/releases/v0.9.3.en.md">What's new in 0.9.3</a>
+  <a href="docs/releases/v0.9.4.en.md">What's new in 0.9.4</a>
 </p>
