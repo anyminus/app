@@ -143,12 +143,53 @@ test('public search has a dedicated collections rail and does not turn a collect
   await page.route(/\/demo\/playlists\/search\?/, response => response.fulfill({
     json: {playlists: [published]}, headers: {'Access-Control-Allow-Origin': '*'},
   }));
+  await page.route(/\/demo\/playlists\/artwork\//, route => route.fulfill({status:404,headers:{'Access-Control-Allow-Origin':'*'}}));
+  const artwork = page.waitForRequest(req => new URL(req.url()).pathname === '/demo/playlists/artwork/' + publicId);
   await page.goto('/#/search');
   await page.getByRole('textbox', {name:'Поиск песни'}).fill('Видимый');
+  expect((await artwork).headers().authorization).toBeUndefined();
   const collections = page.getByRole('region', {name:'Подборки', exact:true});
   await expect(collections.getByRole('button', {name:'Добавить плейлист в любимое: '+published.title, exact:true})).toBeVisible();
   await expect(collections.getByRole('button', {name: published.title, exact:true})).toBeVisible();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('anyminus:real-playlists') || '[]'))).toEqual([]);
   await collections.getByRole('button', {name: published.title, exact:true}).click();
   await expect(page).toHaveURL(new RegExp('#/public-playlist/' + publicId + '$'));
+});
+
+
+test('mobile collection shelf uses large flat tiles and safe playlist artwork only', async ({page}) => {
+  await mockApi(page);
+  await page.setViewportSize({width:390,height:844});
+  const other = {id:'22000000-0000-4000-8000-000000000003',title:'Следующая подборка',trackIds:['102']};
+  await mockPublication(page, {revision: 1, playlists: [published, other]}, false);
+  const hits: string[] = [];
+  await page.route(/\/demo\/playlists\/artwork\//, route => {
+    const req = route.request();
+    expect(req.headers().authorization).toBeUndefined();
+    expect(req.headers().referer).toBeUndefined();
+    const id = new URL(req.url()).pathname.split('/').at(-1)!;
+    hits.push(id);
+    return id === publicId ? route.fulfill({
+      contentType: 'image/svg+xml', headers:{'Access-Control-Allow-Origin':'*'},
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="700" height="400"><rect width="700" height="400" fill="#45368c"/></svg>',
+    }) : route.fulfill({status:404,headers:{'Access-Control-Allow-Origin':'*'}});
+  });
+  await page.goto('/');
+  const rail = page.getByRole('group',{name:'Подборки',exact:true});
+  const first = rail.getByRole('button',{name: published.title,exact:true});
+  const next = rail.getByRole('button',{name:other.title,exact:true});
+  await first.scrollIntoViewIfNeeded();
+  await expect(first.locator('img')).toHaveAttribute('data-loaded','true');
+  await expect(first.locator('img')).toHaveAttribute('alt','');
+  await expect(first.locator('img')).toHaveAttribute('loading','lazy');
+  await expect.poll(() => hits.includes(other.id)).toBe(true);
+  await expect(next.locator('img')).toHaveCount(0);
+  await expect(next.locator('svg,.collection-card-backdrop,.collection-card-icon')).toHaveCount(0);
+  const a = (await first.boundingBox())!, b = (await next.boundingBox())!, r = (await rail.boundingBox())!;
+  expect(a.width / 390).toBeGreaterThanOrEqual(.75);
+  expect(a.width / 390).toBeLessThanOrEqual(.80);
+  expect(a.width / a.height).toBeCloseTo(1.75,1);
+  expect(b.x).toBeLessThan(r.x + r.width);
+  expect(b.x+b.width).toBeGreaterThan(r.x + r.width);
+  expect(await rail.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
 });

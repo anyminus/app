@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ListMusic } from 'lucide-react';
 import { Button } from './design-system';
 import { origin } from './catalog';
-import { trackArtworkUrl } from './artwork.mjs';
 import {
-  changePublishedPlaylists, fetchPublishedManagement, fetchPublishedPlaylists,
+  changePublishedPlaylists, featuredPlaylistId, fetchPublishedManagement, fetchPublishedPlaylists, publicPlaylistUuid,
   type PlaylistAdminAction, type PlaylistRequest, type PublishedManagement, type PublishedPlaylist,
 } from './publishedPlaylists.mjs';
 
@@ -167,17 +165,11 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
 
 type CollectionCardData = { id: string; title: string; trackIds: readonly string[] };
 
-function CollectionArtwork({ urls }: { urls: string[] }) {
-  const [index, setIndex] = useState(0);
-  const [loaded, setLoaded] = useState(false);
-  const src = urls[index];
-  if (!src) return <ListMusic aria-hidden="true" className="collection-card-icon" />;
-  return <>
-    {loaded ? <img className="collection-card-backdrop" alt="" aria-hidden="true" src={src} /> :
-      <ListMusic aria-hidden="true" className="collection-card-icon" />}
-    <img className="collection-card-art" src={src} alt="" aria-hidden="true" loading="lazy" decoding="async" referrerPolicy="no-referrer"
-      onLoad={() => setLoaded(true)} onError={() => { setLoaded(false); setIndex(i => i + 1); }} />
-  </>;
+function CollectionArtwork({ src }: { src: string }) {
+  const [state, setState] = useState<'loading' | 'loaded' | 'error'>('loading');
+  return state !== 'error' && <img className="collection-card-art" data-loaded={state === 'loaded'}
+    src={src} alt="" aria-hidden="true" loading="lazy" decoding="async" crossOrigin="anonymous"
+    referrerPolicy="no-referrer" onLoad={() => setState('loaded')} onError={() => setState('error')} />;
 }
 
 export function PublishedCollectionRail({ items, title, onOpen, renderAction }: {
@@ -188,11 +180,12 @@ export function PublishedCollectionRail({ items, title, onOpen, renderAction }: 
     <h2 className="ds-section-label">{title}</h2>
     <div className="ds-artist-rail-scroll collection-card-rail" data-no-edge-back tabIndex={0} role="group" aria-label={title}>
       {items.map(item => {
-        // Use the existing SDK-backed track artwork proxy, never remote URLs from user input.
-        const urls = [...new Set(item.trackIds.slice(0, 3))].map(id => trackArtworkUrl(origin, id)).filter((url): url is string => !!url);
+        // Home provides the raw public UUID; search prefixes the same ID for its own namespace.
+        const id = featuredPlaylistId(item.id) ?? publicPlaylistUuid(item.id);
+        const artwork = id ? origin + '/demo/playlists/artwork/' + id : null;
         return <article key={item.id} className="collection-card">
           <button type="button" className="collection-card-open" onClick={() => onOpen(item)}>
-            <CollectionArtwork key={urls.join('|')} urls={urls} />
+            {artwork && <CollectionArtwork key={artwork} src={artwork} />}
             <strong>{item.title}</strong>
           </button>
           {renderAction && <div className="collection-card-action">{renderAction(item)}</div>}
