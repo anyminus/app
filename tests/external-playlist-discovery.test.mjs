@@ -16,6 +16,15 @@ test('external candidates only contain deduplicated clean display metadata and o
  assert.deepEqual(parseExternalCheck({status:'music',musicCount:-1}),{status:'music'});
 });
 
+test('long SDK titles remain visible and verified check can supply a cover',()=>{
+ const origin='https://worker.example', id='ym-7-8', coverUrl='https://avatars.yandex.net/get-music-content/123/abc/200x200';
+ const artworkUrl=origin+'/demo/playlists/external/artwork/v2/new-year/'+id+'.svg';
+ const row={...item(id),title:'Р'.repeat(190),artworkUrl};
+ assert.deepEqual(parseExternalCandidates({playlists:[row]},origin),[row]);
+ assert.deepEqual(parseExternalCheck({status:'music',musicCount:3,coverUrl}),{status:'music',musicCount:3,coverUrl});
+ assert.deepEqual(parseExternalCheck({status:'music',coverUrl:coverUrl+'?private=1'}),{status:'music'});
+});
+ 
 test('serial check queue prevents fan-out and prioritizes an explicitly clicked waiting item',async()=>{
  const signal=new AbortController().signal;
  const starts=[],updates=[],pending=[];

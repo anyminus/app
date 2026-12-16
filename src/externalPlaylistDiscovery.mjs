@@ -11,14 +11,14 @@ export function trustedCover(value){
 }
 export function trustedExternalArtwork(value,workerOrigin,id){
  const u=exactHttps(value);
- const match=u?.pathname.match(/^\/demo\/playlists\/external\/artwork\/(?:winter|rock|quiet|default)\/(ym-\d{1,20}-\d{1,20})\.svg$/);
+ const match=u?.pathname.match(/^\/demo\/playlists\/external\/artwork\/(?:winter|rock|quiet|default|v2\/(?:new-year|winter|dance|kids|quiet|rock|romance|retro|summer|general))\/(ym-\d{1,20}-\d{1,20})\.svg$/);
  return u&&u.origin===workerOrigin&&match?.[1]===id?u.href:null;
 }
 export function parseExternalCandidates(payload,workerOrigin=''){
  if(!Array.isArray(payload?.playlists))return [];
  const seen=new Set(),out=[];
  for(const item of payload.playlists.slice(0,20)){
-  if(!item||typeof item.id!=='string'||!externalId.test(item.id)||seen.has(item.id)||typeof item.title!=='string'||item.title.length>160||/[\p{Cc}\p{Cf}]/u.test(item.title)||!item.title.trim()||typeof item.ticket!=='string'||!signedTicket.test(item.ticket))continue;
+  if(!item||typeof item.id!=='string'||!externalId.test(item.id)||seen.has(item.id)||typeof item.title!=='string'||item.title.length>200||/[\p{Cc}\p{Cf}]/u.test(item.title)||!item.title.trim()||typeof item.ticket!=='string'||!signedTicket.test(item.ticket))continue;
   const coverUrl=trustedCover(item.coverUrl),artworkUrl=trustedExternalArtwork(item.artworkUrl,workerOrigin,item.id);
   seen.add(item.id);out.push({id:item.id,title:item.title.normalize('NFC').trim(),ticket:item.ticket,...(coverUrl&&{coverUrl}),...(artworkUrl&&{artworkUrl})});
  }
@@ -29,7 +29,8 @@ export function visibleExternalPlaylists(rows){return rows.filter(row=>row.statu
 export function parseExternalCheck(payload){
  if(payload?.status==='music'){
   const n=payload.musicCount;
-  return {status:'music',...(Number.isSafeInteger(n)&&n>0?{musicCount:n}:{})};
+  const coverUrl=trustedCover(payload.coverUrl);
+  return {status:'music',...(Number.isSafeInteger(n)&&n>0?{musicCount:n}:{}),...(coverUrl?{coverUrl}:{})};
  }
  return {status:payload?.status==='not_music'?'not_music':'unconfirmed'};
 }

@@ -1,3 +1,5 @@
+import {trustedCover} from './externalPlaylistDiscovery.mjs';
+
 const adminPath = '/v1/playlists/published';
 const publicPath = '/demo/playlists/public';
 const isId = (value) => typeof value === 'string' && value.trim().length > 0;
@@ -13,7 +15,8 @@ export function parsePublishedPlaylists(value) {
     }
     seen.add(row.id);
     // Never propagate fields outside the public display contract.
-    return { id: row.id, title: row.title, trackIds: [...new Set(row.trackIds)] };
+    const coverUrl=trustedCover(row.coverUrl);
+    return { id: row.id, title: row.title, trackIds: [...new Set(row.trackIds)], ...(coverUrl?{coverUrl}:{}) };
   });
 }
 export async function fetchPublishedPlaylists(request, signal) {
