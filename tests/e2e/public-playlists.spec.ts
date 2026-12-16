@@ -36,7 +36,8 @@ test('guest home and direct public ID are read-only; heart saves only a referenc
   const state = { revision: 1, playlists: [published] };
   const counts = await mockPublication(page, state, false);
   await page.goto('/');
-  const rail = page.getByRole('region', { name: 'Публичные плейлисты', exact: true });
+  const rail = page.getByRole('region', { name: 'Подборки', exact: true });
+  await expect(rail.locator('.collection-card-art')).toHaveAttribute('src', /\/demo\/artwork\/101$/);
   await rail.getByRole('button', { name: published.title }).click();
   await expect(page).toHaveURL(new RegExp('#/public-playlist/' + publicId + '$'));
   await expect(page.getByText('Test song one', { exact: true })).toBeVisible();
@@ -133,4 +134,20 @@ test('source owner confirms; stale revision is reloaded and another approved adm
       .getByRole('button', { name: 'Снять с публикации' }).click();
     await expect(another.getByText('Нет опубликованных плейлистов')).toBeVisible();
   } finally { await otherContext.close(); }
+});
+
+
+test('public search has a dedicated collections rail and does not turn a collection into a personal playlist', async ({page}) => {
+  await mockApi(page);
+  await mockPublication(page, {revision: 1, playlists: [published]}, false);
+  await page.route(/\/demo\/playlists\/search\?/, response => response.fulfill({
+    json: {playlists: [published]}, headers: {'Access-Control-Allow-Origin': '*'},
+  }));
+  await page.goto('/#/search');
+  await page.getByRole('textbox', {name:'Поиск песни'}).fill('Видимый');
+  const collections = page.getByRole('region', {name:'Подборки', exact:true});
+  await expect(collections.getByRole('button', {name: published.title})).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('anyminus:real-playlists') || '[]'))).toEqual([]);
+  await collections.getByRole('button', {name: published.title}).click();
+  await expect(page).toHaveURL(new RegExp('#/public-playlist/' + publicId + '$'));
 });

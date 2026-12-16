@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ListMusic } from 'lucide-react';
 import { Button } from './design-system';
+import { origin } from './catalog';
+import { trackArtworkUrl } from './artwork.mjs';
 import {
   changePublishedPlaylists, fetchPublishedManagement, fetchPublishedPlaylists,
   type PlaylistAdminAction, type PlaylistRequest, type PublishedManagement, type PublishedPlaylist,
@@ -163,9 +165,46 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
   </section>;
 }
 
+type CollectionCardData = { id: string; title: string; trackIds: readonly string[] };
+
+function CollectionArtwork({ urls }: { urls: string[] }) {
+  const [index, setIndex] = useState(0);
+  const [loaded, setLoaded] = useState(false);
+  const src = urls[index];
+  if (!src) return <ListMusic aria-hidden="true" className="collection-card-icon" />;
+  return <>
+    {loaded ? <img className="collection-card-backdrop" alt="" aria-hidden="true" src={src} /> :
+      <ListMusic aria-hidden="true" className="collection-card-icon" />}
+    <img className="collection-card-art" src={src} alt="" aria-hidden="true" loading="lazy" decoding="async" referrerPolicy="no-referrer"
+      onLoad={() => setLoaded(true)} onError={() => { setLoaded(false); setIndex(i => i + 1); }} />
+  </>;
+}
+
+export function PublishedCollectionRail({ items, title, onOpen, renderAction }: {
+  items: CollectionCardData[]; title: string; onOpen: (item: CollectionCardData) => void; renderAction?: (item: CollectionCardData) => ReactNode;
+}) {
+  if (!items.length) return null;
+  return <section className="ds-artist-rail" aria-label={title}>
+    <h2 className="ds-section-label">{title}</h2>
+    <div className="ds-artist-rail-scroll collection-card-rail" data-no-edge-back tabIndex={0} role="group" aria-label={title}>
+      {items.map(item => {
+        // Use the existing SDK-backed track artwork proxy, never remote URLs from user input.
+        const urls = [...new Set(item.trackIds.slice(0, 3))].map(id => trackArtworkUrl(origin, id)).filter((url): url is string => !!url);
+        return <article key={item.id} className="collection-card">
+          <button type="button" className="collection-card-open" onClick={() => onOpen(item)}>
+            <CollectionArtwork key={urls.join('|')} urls={urls} />
+            <strong>{item.title}</strong>
+          </button>
+          {renderAction && <div className="collection-card-action">{renderAction(item)}</div>}
+        </article>;
+      })}
+    </div>
+  </section>;
+}
+
 /** Mount on the home screen, with a guest-safe transport (never send admin auth headers). */
-export function PublicPlaylistHomeShelf({ request, onOpen, labels = publicPlaylistLabels }: {
-  request: PlaylistRequest; onOpen: (item: PublishedPlaylist) => void; labels?: Labels;
+export function PublicPlaylistHomeShelf({ request, onOpen, title }: {
+  request: PlaylistRequest; onOpen: (item: CollectionCardData) => void; title: string;
 }) {
   const [items, setItems] = useState<PublishedPlaylist[]>([]);
   useEffect(() => {
@@ -177,15 +216,5 @@ export function PublicPlaylistHomeShelf({ request, onOpen, labels = publicPlayli
     }).catch(() => { /* Keep the rest of the homepage available. */ }).finally(() => clearTimeout(timer));
     return () => { controller.abort(); clearTimeout(timer); };
   }, [request]);
-  if (!items.length) return null;
-  return <section className="ds-artist-rail" aria-label={labels.title}>
-    <h2 className="ds-section-label">{labels.title}</h2>
-    <div className="ds-artist-rail-scroll playlist-search-rail" data-no-edge-back tabIndex={0} role="group" aria-label={labels.title}>
-      {items.map(item => <article key={item.id} className="playlist-list-row playlist-search-card">
-        <button type="button" className="playlist-open" onClick={() => onOpen(item)}>
-          <div className="playlist-cover"><ListMusic aria-hidden="true"/></div><div><strong>{item.title}</strong></div>
-        </button>
-      </article>)}
-    </div>
-  </section>;
+  return <PublishedCollectionRail items={items} title={title} onOpen={onOpen} />;
 }
