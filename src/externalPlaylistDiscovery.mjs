@@ -1,0 +1,66 @@
+const externalId=/^[A-Za-z0-9_:-]{1,100}$/;
+const signedTicket=/^[\x21-\x7e]{8,4096}$/;
+export function parseExternalCandidates(payload){
+ if(!Array.isArray(payload?.playlists))return [];
+ const seen=new Set(),out=[];
+ for(const item of payload.playlists.slice(0,20)){
+  if(!item||typeof item.id!=='string'||!externalId.test(item.id)||seen.has(item.id)||typeof item.title!=='string'||item.title.length>160||/[\p{Cc}\p{Cf}]/u.test(item.title)||!item.title.trim()||typeof item.ticket!=='string'||!signedTicket.test(item.ticket))continue;
+  seen.add(item.id);out.push({id:item.id,title:item.title.normalize('NFC').trim(),ticket:item.ticket});
+ }
+ return out;
+}
+export function parseExternalCheck(payload){
+ if(payload?.status==='music'){
+  const n=payload.musicCount;
+  return {status:'music',...(Number.isSafeInteger(n)&&n>0?{musicCount:n}:{})};
+ }
+ return {status:payload?.status==='not_music'?'not_music':'unconfirmed'};
+}
+export function externalRetryAfter(value,now=Date.now()){
+ if(value===null)return 1500;
+ const raw=value.trim();
+ if(/^\d+$/.test(raw))return Math.max(Number(raw)*1000,500);
+ const n=Date.parse(raw)-now;
+ return Number.isFinite(n)?Math.max(n,500):1500;
+}
+// Strict serial scheduler, cancellation owned by the active render's controller.
+// A server cooldown blocks all pending checks, not just the item that received it.
+export function makeExternalCheckQueue({inspect,update,signal,wait,maxRetryMs=15000}){
+ const queued=new Map(),claimed=new Set();
+ let running=false,halted=false;
+ async function drain(){
+  if(running||halted||signal.aborted)return;
+  running=true;
+  try{
+   while(queued.size&&!signal.aborted){
+    const [id,item]=queued.entries().next().value;
+    queued.delete(id);
+    let result=await inspect(item);
+    if(signal.aborted)return;
+    if(result.retryAfter!==undefined){
+     if(result.retryAfter<=maxRetryMs){
+      await wait(result.retryAfter,signal);
+      if(signal.aborted)return;
+      result=await inspect(item);
+      if(signal.aborted)return;
+     }
+     if(result.retryAfter!==undefined){
+      halted=true;queued.clear();update(null,{status:'unconfirmed'});return;
+     }
+    }
+    update(id,result);
+   }
+  }finally{running=false}
+ }
+ return (items,priority=false)=>{
+  if(halted||signal.aborted)return;
+  const accepted=[];
+  for(const item of items){
+   if(!claimed.has(item.id)){claimed.add(item.id);accepted.push([item.id,item])}
+   else if(priority&&queued.has(item.id)){queued.delete(item.id);accepted.push([item.id,item])}
+  }
+  if(priority&&accepted.length){const rest=[...queued];queued.clear();for(const pair of [...accepted,...rest])queued.set(...pair)}
+  else for(const pair of accepted)queued.set(...pair);
+  void drain();
+ };
+}
