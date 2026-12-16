@@ -1,0 +1,48 @@
+name: iOS Apple SDK verify
+on:
+  push:
+    branches: [ios-native, verify/ios-native-xcode]
+    paths:
+      - 'ios/native/**'
+      - '.github/workflows/ios-native-verify.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-native-sdk-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  apple-sdk:
+    if: github.repository == 'anyminus/app' && (github.ref == 'refs/heads/ios-native' || github.ref == 'refs/heads/verify/ios-native-xcode')
+    runs-on: macos-26
+    timeout-minutes: 18
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - name: Confirm exact source and Apple SDK
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -d "$DEVELOPER_DIR"
+          xcodebuild -version
+          test "$(xcrun --sdk iphoneos --show-sdk-version)" = '26.5'
+          test "$(xcrun --sdk iphonesimulator --show-sdk-version)" = '26.5'
+          plutil -lint ios/native/AnyMinus.xcodeproj/project.pbxproj ios/native/Config/Info.plist ios/native/Config/PrivacyInfo.xcprivacy
+      - name: Compile the release app for iPhone, without signing
+        run: |
+          set -euo pipefail
+          xcodebuild -project ios/native/AnyMinus.xcodeproj -scheme AnyMinus -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/anyminus-device" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Compile simulator app and XCTest target, without launching the app
+        run: |
+          set -euo pipefail
+          xcodebuild -project ios/native/AnyMinus.xcodeproj -scheme AnyMinus -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/anyminus-tests" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build-for-testing
+      - name: Record scope of verification
+        run: |
+          printf 'Source SHA: `%s`. iPhone Release and Simulator XCTest targets compiled. No app, tests, or production endpoints were run. No signing, package upload, visual parity, iPhone, or CarPlay acceptance.\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
