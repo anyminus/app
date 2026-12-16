@@ -536,7 +536,7 @@ html,body{overscroll-behavior-y:none}
 
 /* Editorial cards are public collections, not private playlist rows. */
 .collection-card-rail{scroll-snap-type:x proximity;padding-block:var(--am-space-1)}
-.collection-card{position:relative;flex:0 0 min(78vw,24rem);min-width:0;scroll-snap-align:start}
+.collection-card{position:relative;flex:0 0 min(78vw,384px);min-width:0;scroll-snap-align:start}
 .collection-card-open{isolation:isolate;position:relative;display:flex;align-items:flex-end;text-align:start;width:100%;aspect-ratio:7/4;padding:var(--am-space-4);overflow:hidden;border:0;border-radius:var(--am-radius-lg);background:#372a73;color:#fff;font:inherit;cursor:pointer}
 .collection-card:nth-child(3n+2) .collection-card-open{background:#176052}
 .collection-card:nth-child(3n+3) .collection-card-open{background:#71326e}
