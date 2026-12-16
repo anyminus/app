@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- Snap collection cards to the leading edge and label the search shelf Collections.
+
 - Show all verified music tracks in an external playlist; distinguish source tracks from ready karaoke and paginate larger lists.
 
 - Show when the external playlist search is loading, separately from song results and playlist verification.

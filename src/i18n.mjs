@@ -552,6 +552,7 @@ const dictionary={
  "Обновить публикацию": ["Update publication","Veröffentlichung aktualisieren","Actualizar publicación","Ενημέρωση δημοσίευσης"],
  "Обновить название и список песен уже опубликованной подборки?": ["Update the title and songs in this published collection?","Titel und Songs dieser veröffentlichten Sammlung aktualisieren?","¿Actualizar el título y las canciones de esta colección publicada?","Ενημέρωση τίτλου και τραγουδιών της δημοσιευμένης συλλογής;"],
  "Подборки": ["Collections","Sammlungen","Colecciones","Συλλογές"],
+ "Другие подборки": ["More collections","Weitere Sammlungen","Más colecciones","Περισσότερες συλλογές"],
  "Подборка": ["Collection","Sammlung","Colección","Συλλογή"],
  "Готовые караоке": ["Ready karaoke","Fertige Karaoke-Songs","Karaokes listos","Έτοιμα καραόκε"],
  "Поиск песни": ["Search songs","Songs suchen","Buscar canciones","Αναζήτηση τραγουδιών"],
