@@ -3,7 +3,7 @@ import {createContext,useContext,useCallback,useMemo,useRef,useSyncExternalStore
 import type {SetStateAction} from 'react';
 import {api} from './catalog';
 
-const profileKeys=new Set(['real-favorites','real-history','real-playlists','real-favorite-playlists','search-history-v1','lyrics-subscriptions','karaoke-notifications','theme','name','font','autoscroll','bright-player-background','remember-song-playback','artist-tabs-v1','language','audio-output-mode','karaoke-mixer-collapsed','player-coach-v1','cover-background-coach-v1'].map(k=>'anyminus:'+k));
+const profileKeys=new Set(['real-favorites','real-history','real-playlists','real-favorite-playlists','external-favorite-playlists','search-history-v1','lyrics-subscriptions','karaoke-notifications','theme','name','font','autoscroll','bright-player-background','remember-song-playback','artist-tabs-v1','language','audio-output-mode','karaoke-mixer-collapsed','player-coach-v1','cover-background-coach-v1'].map(k=>'anyminus:'+k));
 export const isProfileKey=(k:string)=>profileKeys.has(k)||/^anyminus:song-playback-v1:[0-9]{1,20}$/.test(k);
 type Values=Record<string,string>;
 type Edits=Record<string,{before:string|null;value:string|null}>;

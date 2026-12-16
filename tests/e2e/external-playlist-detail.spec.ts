@@ -39,3 +39,35 @@ test('external playlist detail uses the artist hero and ordinary covered rows in
  await expect(page.getByRole('button',{name:'Создать караоке',exact:true})).toHaveCount(0);
  expect(queries).toEqual([0,1]);expect(state.enqueued).toBe(0);
 });
+
+test('direct public playlist link resolves one bounded ID and favorites keep only a reference',async({page})=>{
+ const state=await mockApi(page);
+ const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
+ const item={id:'ym-7-8',title:'Зимняя подборка',ticket:'test-ticket-winter',status:'music'};
+ let resolves=0,previews=0;
+ await page.addInitScript(()=>Object.defineProperty(navigator,'share',{configurable:true,value:(data:{url:string})=>{sessionStorage.setItem('test:shared-public-playlist',data.url);return Promise.resolve()}}));
+ await page.route(/\/demo\/playlists\/external\/resolve$/,r=>{
+  if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:cors});
+  expect(r.request().headers().authorization).toBeUndefined();
+  expect(r.request().postDataJSON()).toEqual({id:item.id});
+  resolves++;return r.fulfill({json:item,headers:cors});
+ });
+ await page.route(/\/demo\/playlists\/external\/preview$/,r=>{
+  if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:cors});
+  expect(r.request().postDataJSON()).toEqual({ticket:item.ticket});
+  previews++;return r.fulfill({json:{page:0,nextPage:null,musicCount:1,unclassifiedCount:0,playlist:{id:item.id,title:item.title,trackIds:[],tracks:[{id:'307',title:'Песня из источника',artist:'Исполнитель',ready:false}]}},headers:cors});
+ });
+ await page.goto('/#/collection/external-'+item.id);
+ await expect(page.getByRole('heading',{name:item.title})).toBeVisible();
+ const actions=page.locator('.playlist-profile-actions');
+ await actions.getByRole('button',{name:'В любимое',exact:true}).click();
+ await expect(actions.getByRole('button',{name:'Убрать из любимого',exact:true})).toHaveAttribute('aria-pressed','true');
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus:external-favorite-playlists')||'[]'))).toEqual([{id:item.id,name:item.title}]);
+ await actions.getByRole('button',{name:'Поделиться',exact:true}).click();
+ await expect.poll(()=>page.evaluate(()=>sessionStorage.getItem('test:shared-public-playlist'))).toBe('https://anyminus.pages.dev/#/collection/external-'+item.id);
+ expect([resolves,previews]).toEqual([1,1]);
+ await page.goto('/#/favorites');
+ await page.getByRole('button',{name:/Плейлисты.*1/}).click();
+ await expect(page.getByRole('button',{name:item.title,exact:true})).toBeVisible();
+ expect(state.enqueued).toBe(0);
+});

@@ -5,11 +5,11 @@ function exactHttps(value){
  if(typeof value!=='string'||value.length>512||!value.startsWith('https://')||/[\\\s]/.test(value))return null;
  try{const u=new URL(value);return u.protocol==='https:'&&!u.port&&!u.username&&!u.password&&!u.search&&!u.hash?u:null}catch{return null}
 }
-function trustedCover(value){
+export function trustedCover(value){
  const u=exactHttps(value);
  return u&&coverHosts.has(u.hostname)&&/^\/get-music-(?:content|misc|user-playlist|playlist)\/[A-Za-z0-9._~/-]+\/200x200$/.test(u.pathname)&&/^https:\/\/[^/]+\/(?!.*\/(?:\.|\.\.)\/)/.test(value)?u.href:null;
 }
-function trustedExternalArtwork(value,workerOrigin,id){
+export function trustedExternalArtwork(value,workerOrigin,id){
  const u=exactHttps(value);
  const match=u?.pathname.match(/^\/demo\/playlists\/external\/artwork\/(?:winter|rock|quiet|default)\/(ym-\d{1,20}-\d{1,20})\.svg$/);
  return u&&u.origin===workerOrigin&&match?.[1]===id?u.href:null;

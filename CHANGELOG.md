@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- Use the artist hero and standard track rows for playlist details; add stable public sharing and link-only playlist favorites.
+
 - Snap collection cards to the leading edge and label the search shelf Collections.
 
 - Show all verified music tracks in an external playlist; distinguish source tracks from ready karaoke and paginate larger lists.
