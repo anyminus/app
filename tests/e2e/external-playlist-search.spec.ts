@@ -60,7 +60,7 @@ test('guest sees fast external candidate list, spoken results drop, and verified
  release();
  await expect(rail.getByText(spoken.title,{exact:true})).toHaveCount(0);
  await expect(rail.getByText('В источнике: 83',{exact:true})).toBeVisible();
- await rail.getByRole('button',{name:/Новогодние песни/}).click();
+ await rail.getByRole('button',{name:/^Новогодние песни/}).click();
  await expect(page.getByText('Test song one',{exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Подготовить к публикации',exact:true})).toHaveCount(0);
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus:real-playlists')||'[]'))).toEqual([]);
@@ -136,7 +136,7 @@ for(const status of [429,503]){
   const rail=page.getByRole('region',{name:'Подборки',exact:true});
   await expect(rail.locator('.external-playlist-card')).toHaveCount(6);
   await expect(rail.getByText('Состав не подтверждён',{exact:true})).toHaveCount(6);
-  const unconfirmed=rail.getByRole('button',{name:/Группа 1/});
+  const unconfirmed=rail.getByRole('button',{name:/^Группа 1(?:\s|$)/});
   await expect(unconfirmed).toBeEnabled();
   await expect(rail.getByRole('button',{name:/Опубликовать для всех/})).toHaveCount(0);
   expect(attempts).toBe(1);expect(previews).toBe(0);expect(resolves).toBe(0);
