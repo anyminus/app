@@ -1,0 +1,12 @@
+export type PublishedPlaylist = { id: string; title: string; trackIds: string[] };
+export type PublishedRevision = number;
+export type PlaylistAdminAction = 'publish' | 'unpublish';
+export type PlaylistRequest = (path: string, init?: RequestInit) => Promise<Response>;
+export type PublishedManagement =
+  | { status: 'denied' }
+  | { status: 'ready'; revision: PublishedRevision; playlists: PublishedPlaylist[] };
+
+export function parsePublishedPlaylists(value: unknown): PublishedPlaylist[];
+export function fetchPublishedPlaylists(request: PlaylistRequest, signal?: AbortSignal): Promise<PublishedPlaylist[]>;
+export function fetchPublishedManagement(request: PlaylistRequest, signal?: AbortSignal): Promise<PublishedManagement>;
+export function changePublishedPlaylists(request: PlaylistRequest, revision: PublishedRevision, action: PlaylistAdminAction, id: string, signal?: AbortSignal): Promise<'denied' | 'conflict' | Extract<PublishedManagement, { status: 'ready' }>>;

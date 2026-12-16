@@ -1,0 +1,9 @@
+# Public playlists: client integration
+
+The standalone module does not add routes or activate writes by itself.
+
+- Profile: render the management route for an active, verified full admin only. Mount `PublicPlaylistManagement` with that session's non-secret identity and a stable authenticated fetch callback. Reuse normal Profile back/return navigation; clear the scope when auth refreshes, logs out, denies access, or changes account. Protected GET/POST remain server-authoritative; do not retry mutations in the transport.
+- Owned playlist details: pass the server-synced owned playlist's `{id, title, count}` and `showSharedList={false}`. Do not pass an imported search result, a public playlist ID, a friend’s playlist, or an unsynced local playlist. The only write from this view is an explicit confirmation; backend reads the authenticated caller’s canonical list.
+- Home: mount `PublicPlaylistHomeShelf` with a stable guest-safe fetch and public-playlist navigation. Use a public route that resolves the current public ID from the API, **not** a durable shared-playlist link containing the track IDs; otherwise unpublication can be bypassed using that link. Do not copy search or featured results into private playlists/favorites as a side effect. Heart only on an explicit click.
+- Wire the localized labels through the existing locale layer. The exported strings are Russian defaults; translate before integrating a non-Russian locale.
+- Include `node --test tests/published-playlists.test.mjs` in the integrated CI target (this branch intentionally does not touch the shared npm test script). Verify with two distinct full admins plus guest/non-admin against an isolated backend: source ownership, publish visibility, homepage order/scroll, absence of auto-favorites, refresh on conflict without write replay, stale links after removal, and immediate revocation.
