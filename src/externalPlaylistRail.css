@@ -1,0 +1,5 @@
+.external-playlist-rail{align-items:stretch}
+.external-playlist-card{flex:0 0 min(13rem,78vw);min-width:0;display:flex}
+.external-playlist-open{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:var(--am-space-2,8px);width:100%;min-height:110px;padding:var(--am-space-3,12px);text-align:left;border:1px solid var(--border);border-radius:var(--am-radius-md,12px);background:var(--card);color:var(--text);cursor:pointer}
+.external-playlist-name{font-weight:700;overflow-wrap:anywhere}
+.external-playlist-rail:focus-visible,.external-playlist-open:focus-visible{outline-offset:-2px}

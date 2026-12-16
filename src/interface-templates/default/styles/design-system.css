@@ -440,15 +440,11 @@ html,body{overscroll-behavior-y:none}
 .ds-practice-awards{font-weight:650}
 .ds-practice-actions{display:flex;flex-wrap:wrap;gap:var(--am-space-2)}
 
-/* Compact Studio: one native surface, full-width gain channels, inline steppers.
-   Keep the capture dock and the original media/keyboard events untouched. */
+/* Compact Studio controls sit over the existing player surface; keep the outline. */
 .karaoke-dock .compact-studio{
  grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 6px;
  padding:3px 6px 5px;border:1px solid var(--border);
- border-radius:var(--am-radius-lg);background:var(--card);
-}
-.karaoke-cover-background-on .karaoke-dock .compact-studio{
- background:color-mix(in srgb,var(--card) 76%,transparent);
+ border-radius:var(--am-radius-lg);background:transparent;
 }
 .karaoke-dock .compact-studio>.mixer{
  grid-column:1/-1;min-width:0;padding:0;gap:0;
@@ -467,10 +463,22 @@ html,body{overscroll-behavior-y:none}
 }
 .karaoke-dock .compact-studio>.karaoke-pitch>.pitch-buttons{
  grid-row:2;grid-column:1;display:grid;align-items:stretch;gap:0;
- grid-template-columns:minmax(0,1fr) minmax(32px,1fr) minmax(0,1fr);
- width:100%;height:var(--am-touch);border-radius:var(--am-radius-sm);background:var(--raised);
+ grid-template-columns:minmax(var(--am-touch),1fr) minmax(0,1fr) minmax(var(--am-touch),1fr);
+ width:100%;height:var(--am-touch);
 }
-.karaoke-cover-background-on .karaoke-dock .compact-studio>.karaoke-pitch>.pitch-buttons{background:transparent}
+/* Compact visible buttons retain the full native touch target and focus outline. */
+.karaoke-dock .compact-studio>.karaoke-pitch>.pitch-buttons>button{
+ position:relative;isolation:isolate;min-width:var(--am-touch);background:transparent;
+}
+.karaoke-dock .compact-studio>.karaoke-pitch>.pitch-buttons>button::before{
+ content:"";position:absolute;inset:50% auto auto 50%;translate:-50% -50%;z-index:-1;
+ width:32px;height:32px;border-radius:var(--am-radius-sm);background:var(--raised);pointer-events:none;
+}
+.karaoke-cover-background-on .karaoke-dock .compact-studio>.karaoke-pitch>.pitch-buttons>button,
+.karaoke-dock .compact-studio>.karaoke-pitch>.pitch-buttons>button:active:not(:disabled){background:transparent}
+.karaoke-dock .compact-studio>.karaoke-pitch>.pitch-buttons>button:active:not(:disabled)::before{background:var(--accent)}
+.karaoke-cover-background-on .karaoke-dock .compact-studio>.karaoke-pitch>.pitch-buttons>button::before{background:var(--am-stepper-artwork)}
+.karaoke-cover-background-on .karaoke-dock .compact-studio>.karaoke-pitch>.pitch-buttons>button:active:not(:disabled)::before{background:var(--am-stepper-artwork-pressed)}
 .karaoke-dock .compact-studio>.karaoke-pitch>.pitch-buttons>button:first-child{grid-column:1}
 .karaoke-dock .compact-studio>.karaoke-pitch>.pitch-buttons>button:last-child{grid-column:3}
 .karaoke-dock .compact-studio>.karaoke-pitch>output{
@@ -533,3 +541,24 @@ html,body{overscroll-behavior-y:none}
 .playlist-search-rail .playlist-open>div:nth-child(2){min-width:0}
 .playlist-search-rail .playlist-open strong{white-space:normal;overflow-wrap:anywhere}
 .playlist-search-rail:focus-visible,.playlist-search-rail .playlist-open:focus-visible,.playlist-search-rail .playlist-heart:focus-visible{outline-offset:-2px}
+
+/* Editorial cards are public collections, not private playlist rows. */
+/* Keep a visible, consistent indicator even when the OS fades its overlay scrollbar. */
+.collection-card-rail{scroll-snap-type:x proximity;padding-block:var(--am-space-1);scrollbar-width:none}
+.collection-card-rail::-webkit-scrollbar{display:none}
+.collection-scroll-meter{--collection-scroll-thumb:min(64px,24%);position:relative;height:3px;pointer-events:none}
+.collection-scroll-meter::after{content:"";position:absolute;inset-block:0;inset-inline-start:calc((100% - var(--collection-scroll-thumb)) * var(--collection-scroll-position,0));width:var(--collection-scroll-thumb);border-radius:999px;background:var(--muted);opacity:.72}
+.collection-card-rail>.collection-card{position:relative;flex:0 0 min(78vw,384px);min-width:0;padding:0;scroll-snap-align:start}
+.collection-card-open{isolation:isolate;position:relative;display:flex;align-items:flex-end;text-align:start;width:100%;aspect-ratio:7/4;padding:var(--am-space-4);overflow:hidden;border:0;border-radius:var(--am-radius-lg);background:#372a73;color:#fff;font:inherit;cursor:pointer}
+.collection-card:nth-child(3n+2) .collection-card-open{background:#176052}
+.collection-card:nth-child(3n+3) .collection-card-open{background:#71326e}
+/* Flat artwork fallback drawn under the public image; never request a track cover. */
+.collection-card-open::before,.collection-card-open::after{content:"";position:absolute;pointer-events:none}
+.collection-card-open::before{inset-inline-end:-7%;inset-block-start:-39%;width:61%;aspect-ratio:1;border:clamp(1rem,5vw,2.4rem) solid rgba(255,255,255,.16);border-radius:50%;z-index:-3}
+.collection-card-open::after{inset-inline-end:15%;inset-block-start:18%;width:24%;aspect-ratio:1;background:rgba(255,255,255,.13);border-radius:12%;transform:rotate(21deg);z-index:-3}
+.collection-card-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:-2;opacity:0}
+.collection-card-art[data-loaded="true"]{opacity:1}
+.collection-card-open strong{font-size:clamp(1.35rem,6.1vw,2rem);line-height:1.04;font-weight:800;letter-spacing:-.02em;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 2px 6px #140b2e,0 1px 2px #140b2e}
+.collection-card-action{position:absolute;inset-block-start:var(--am-space-2);inset-inline-end:var(--am-space-2)}
+.collection-card-action button{color:#fff;background:#211934}
+.collection-card-rail:focus-visible,.collection-card-open:focus-visible{outline-offset:-3px}

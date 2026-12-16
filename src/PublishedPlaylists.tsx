@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import { ListMusic } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from './design-system';
+import { origin } from './catalog';
 import {
-  changePublishedPlaylists, fetchPublishedManagement, fetchPublishedPlaylists,
+  changePublishedPlaylists, featuredPlaylistId, fetchPublishedManagement, fetchPublishedPlaylists, publicPlaylistUuid,
   type PlaylistAdminAction, type PlaylistRequest, type PublishedManagement, type PublishedPlaylist,
 } from './publishedPlaylists.mjs';
 
@@ -11,6 +11,7 @@ export const publicPlaylistLabels = {
   empty: 'Нет опубликованных плейлистов',
   loading: 'Загрузка…',
   publish: 'Опубликовать для всех',
+  published: 'Опубликовано',
   unpublish: 'Снять с публикации',
   cancel: 'Отмена',
   retry: 'Обновить список',
@@ -132,18 +133,27 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
       if (!controller.signal.aborted) setWorking(false);
     }
   }
+  const ownLink = state.status === 'ready' && ownPlaylist
+    ? state.ownPublications?.find(row => row.playlistId === ownPlaylist.id) : undefined;
+  const publishedOwn = state.status === 'ready' && ownLink
+    ? state.playlists.find(row => row.id === ownLink.publicId) : undefined;
   if (state.status === 'denied') return <p role="status">{labels.denied}</p>;
   return <section className="ds-playlists" aria-label={labels.title} aria-busy={working || state.status === 'loading'}>
     {showSharedList && <h2>{labels.title}</h2>}
-    {notice && <p role="status">{labels[notice]}</p>}
+    {notice && !(notice === 'saved' && publishedOwn) && <p role="status">{labels[notice]}</p>}
     {state.status === 'loading' && <p role="status">{labels.loading}</p>}
     {state.status === 'error' && <>
       <p role="status">{labels.unavailable}</p>
       <Button variant="secondary" disabled={working} onClick={() => void refresh()}>{labels.retry}</Button>
     </>}
     {state.status === 'ready' && <>
-      {ownPlaylist && <Button variant="secondary" disabled={working || choice !== null || ownPlaylist.count <= 0}
-        onClick={() => setChoice({ action: 'publish', ...ownPlaylist })}>{labels.publish}</Button>}
+      {ownPlaylist && <>
+        {publishedOwn && <p role="status">{labels.published}: {publishedOwn.title}</p>}
+        {!publishedOwn && <Button variant="secondary" disabled={working || choice !== null || ownPlaylist.count <= 0}
+          onClick={() => setChoice({ action: 'publish', ...ownPlaylist })}>{labels.publish}</Button>}
+        {publishedOwn && <Button variant="secondary" disabled={working || choice !== null} onClick={() =>
+          setChoice({action:'unpublish', id:publishedOwn.id, title:publishedOwn.title, count:publishedOwn.trackIds.length})}>{labels.unpublish}</Button>}
+      </>}
       {showSharedList && (state.playlists.length === 0 ? <p>{labels.empty}</p> : <ul>
         {state.playlists.map((playlist) => <li key={playlist.id}>
           {onOpen ? <button type="button" onClick={() => onOpen(playlist)}>{playlist.title}</button> : <span>{playlist.title}</span>}
@@ -156,16 +166,78 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
       </ul>)}
     </>}
     {choice && <div role="group" aria-label={choice.action === 'publish' ? labels.publish : labels.unpublish}>
-      <p>{choice.action === 'publish' ? labels.confirmPublish(choice.title, choice.count) : labels.confirmUnpublish(choice.title)}</p>
+      <p>{choice.action === 'publish' ? (labels.confirmPublish(choice.title, choice.count)) : labels.confirmUnpublish(choice.title)}</p>
       <Button variant="primary" onClick={() => void confirm()}>{choice.action === 'publish' ? labels.publish : labels.unpublish}</Button>
       <Button variant="secondary" onClick={() => setChoice(null)}>{labels.cancel}</Button>
     </div>}
   </section>;
 }
 
+type CollectionCardData = { id: string; title: string; trackIds: readonly string[] };
+
+function CollectionArtwork({ src }: { src: string }) {
+  const [state, setState] = useState<'loading' | 'loaded' | 'error'>('loading');
+  return state !== 'error' && <img className="collection-card-art" data-loaded={state === 'loaded'}
+    src={src} alt="" aria-hidden="true" loading="lazy" decoding="async" crossOrigin="anonymous"
+    referrerPolicy="no-referrer" onLoad={() => setState('loaded')} onError={() => setState('error')} />;
+}
+
+export function PublishedCollectionRail({ items, title, onOpen, renderAction }: {
+  items: CollectionCardData[]; title: string; onOpen: (item: CollectionCardData) => void; renderAction?: (item: CollectionCardData) => ReactNode;
+}) {
+  const railRef = useRef<HTMLDivElement>(null);
+  const meterRef = useRef<HTMLDivElement>(null);
+  const count = items.length;
+  useEffect(() => {
+    const rail = railRef.current;
+    const meter = meterRef.current;
+    if (!rail || !meter) return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const travel = rail.scrollWidth - rail.clientWidth;
+      meter.hidden = travel <= 1;
+      const position = travel > 1 ? Math.min(1, Math.abs(rail.scrollLeft) / travel) : 0;
+      meter.style.setProperty('--collection-scroll-position', String(position));
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    const observer = new ResizeObserver(schedule);
+    observer.observe(rail);
+    rail.addEventListener('scroll', schedule, { passive: true });
+    update();
+    return () => {
+      observer.disconnect();
+      rail.removeEventListener('scroll', schedule);
+      cancelAnimationFrame(frame);
+    };
+  }, [count]);
+
+  if (!count) return null;
+  return <section className="ds-artist-rail" aria-label={title}>
+    <h2 className="ds-section-label">{title}</h2>
+    <div ref={railRef} className="ds-artist-rail-scroll collection-card-rail" data-no-edge-back tabIndex={0} role="group" aria-label={title}>
+      {items.map(item => {
+        // Home provides the raw public UUID; search prefixes the same ID for its own namespace.
+        const id = featuredPlaylistId(item.id) ?? publicPlaylistUuid(item.id);
+        const artwork = id ? origin + '/demo/playlists/artwork/' + id : null;
+        return <article key={item.id} className="collection-card">
+          <button type="button" className="collection-card-open" onClick={() => onOpen(item)}>
+            {artwork && <CollectionArtwork key={artwork} src={artwork} />}
+            <strong>{item.title}</strong>
+          </button>
+          {renderAction && <div className="collection-card-action">{renderAction(item)}</div>}
+        </article>;
+      })}
+    </div>
+    <div ref={meterRef} className="collection-scroll-meter" aria-hidden="true" hidden />
+  </section>;
+}
+
 /** Mount on the home screen, with a guest-safe transport (never send admin auth headers). */
-export function PublicPlaylistHomeShelf({ request, onOpen, labels = publicPlaylistLabels }: {
-  request: PlaylistRequest; onOpen: (item: PublishedPlaylist) => void; labels?: Labels;
+export function PublicPlaylistHomeShelf({ request, onOpen, title }: {
+  request: PlaylistRequest; onOpen: (item: CollectionCardData) => void; title: string;
 }) {
   const [items, setItems] = useState<PublishedPlaylist[]>([]);
   useEffect(() => {
@@ -177,15 +249,5 @@ export function PublicPlaylistHomeShelf({ request, onOpen, labels = publicPlayli
     }).catch(() => { /* Keep the rest of the homepage available. */ }).finally(() => clearTimeout(timer));
     return () => { controller.abort(); clearTimeout(timer); };
   }, [request]);
-  if (!items.length) return null;
-  return <section className="ds-artist-rail" aria-label={labels.title}>
-    <h2 className="ds-section-label">{labels.title}</h2>
-    <div className="ds-artist-rail-scroll playlist-search-rail" data-no-edge-back tabIndex={0} role="group" aria-label={labels.title}>
-      {items.map(item => <article key={item.id} className="playlist-list-row playlist-search-card">
-        <button type="button" className="playlist-open" onClick={() => onOpen(item)}>
-          <div className="playlist-cover"><ListMusic aria-hidden="true"/></div><div><strong>{item.title}</strong></div>
-        </button>
-      </article>)}
-    </div>
-  </section>;
+  return <PublishedCollectionRail items={items} title={title} onOpen={onOpen} />;
 }

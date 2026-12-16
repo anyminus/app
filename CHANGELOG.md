@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- Show a thin position indicator beneath horizontally scrollable public collection tiles on Home and in Search.
+
 - Report signed permanent campaign link launches through the existing verified referral route; ordinary sharing and navigation are unchanged.
 
 - Display search results before unknown lyric checks; prepare the next ready karaoke during playback with a bounded verified-catalog fallback; hide the parameter summary while the mixer is expanded and fade it in on collapse.

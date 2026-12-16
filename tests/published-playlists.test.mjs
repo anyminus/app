@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   changePublishedPlaylists, fetchPublishedManagement, fetchPublishedPlaylists,
-  parsePublishedPlaylists, featuredPlaylistId, publicPlaylistUuid,
+  parsePublishedPlaylists, featuredPlaylistId, publicPlaylistUuid, personalHomePlaylists,
 } from '../src/publishedPlaylists.mjs';
 
 const row = { id: 'public-id', title: 'Новогодние песни', trackIds: ['12', '34'] };
@@ -84,4 +84,14 @@ test('capacity and absence of ready songs are not revision conflicts', async () 
   const request = async () => response({error:'playlist_capacity'}, 409);
   assert.equal(await changePublishedPlaylists(request, 3, 'publish', 'local-id'), 'capacity');
   assert.equal(await changePublishedPlaylists(async () => response({}, 422), 3, 'publish', 'local-id'), 'noReady');
+});
+
+test('personal home deduplicates by mapped IDs only when the public row is present', () => {
+  const privateRows = [{id:'local-a', name:'same'}, {id:'local-b', name:'same'}];
+  const featured = [{id:'public-a', title:'renamed'}];
+  const links = [{playlistId:'local-a', publicId:'public-a'}, {playlistId:'local-b', publicId:'removed'}];
+  assert.deepEqual(personalHomePlaylists(privateRows, links, featured), [privateRows[1]]);
+  assert.deepEqual(personalHomePlaylists(privateRows, undefined, featured), privateRows);
+  assert.deepEqual(personalHomePlaylists(privateRows, links, []), privateRows);
+  assert.equal(privateRows.length, 2);
 });
