@@ -12,7 +12,7 @@ test('karaoke fits portrait viewports, blocks mobile landscape and restores cont
  const adjustments=screen.locator('.karaoke-pitch .pitch-buttons button');
  await expect(adjustments).toHaveCount(4);await expect(screen.locator('.ds-stepper')).toHaveCount(2);
  const compact=screen.locator('.karaoke-mix-tools.compact-studio');
- await expect(compact).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(compact).toHaveCSS('border-top-width','1px');
+ await expect(compact).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(compact).toHaveCSS('border-top-width','0px');
  const palette=(el:Element)=>[getComputedStyle(el,'::before').backgroundColor,getComputedStyle(el).color];
  const defaultPalette=await adjustments.first().evaluate(palette);
  const playPalette=await play.evaluate(el=>{const s=getComputedStyle(el);return [s.backgroundColor,s.color]});

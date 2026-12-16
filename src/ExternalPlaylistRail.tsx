@@ -1,5 +1,5 @@
 import {useEffect,useRef,type RefObject} from 'react';
-import {ListMusic} from 'lucide-react';
+import {CollectionArtwork,CollectionRailMeter} from './PublishedPlaylists';
 import {t as trUi} from './i18n.mjs';
 import {useExternalPlaylistDiscovery,type ExternalPlaylistRow,type VerifiedExternalPlaylist} from './useExternalPlaylistDiscovery';
 import './externalPlaylistRail.css';
@@ -24,28 +24,31 @@ function Card({item,prioritise,open,visibilityRoot}:CardProps){
   return()=>observer.disconnect();
  },[item.id,item.status,visibilityRoot]);
  const pending=item.status==='pending';
- return <article ref={node} className="external-playlist-card">
-  <button type="button" className="external-playlist-open" aria-busy={pending||undefined} onClick={pending?()=>prioritise(true):open}>
-   <ListMusic aria-hidden="true" size={23}/>
-   <span className="external-playlist-name">{item.title}</span>
-   <span className="metadata">{pending?trUi('Проверяем состав'):item.musicCount?item.musicCount+trUi(' треков'):trUi('Плейлист')}</span>
+ return <article ref={node} className="collection-card external-playlist-card">
+  <button type="button" className="collection-card-open external-playlist-open" aria-busy={pending||undefined} onClick={pending?()=>prioritise(true):open}>
+   {item.artworkUrl&&<CollectionArtwork key={item.artworkUrl} src={item.artworkUrl}/>}
+   {item.coverUrl&&<CollectionArtwork key={'cover-'+item.coverUrl} src={item.coverUrl} kind="cover"/>}
+   <span className="external-playlist-copy">
+    <strong>{item.title}</strong>
+    <span className="external-playlist-status">{pending?trUi('Проверяем состав'):item.musicCount?trUi('В источнике:')+' '+item.musicCount:trUi('Плейлист')}</span>
+   </span>
   </button>
  </article>;
 }
 export function ExternalPlaylistRail({query,canModerate,onOpen,onAdminReview}:Props){
- const {items,prioritize}=useExternalPlaylistDiscovery(query);
+ const {items,isLoading,prioritize}=useExternalPlaylistDiscovery(query);
  const root=useRef<HTMLDivElement|null>(null);
  const label=trUi('Плейлисты из Яндекс Музыки');
- if(!items.length)return null;
+ if(!items.length&&!isLoading)return null;
  return <section className="ds-artist-rail external-playlist-section" aria-label={label}>
   <h2 className="ds-section-label">{label}</h2>
-  <div ref={root} className="ds-artist-rail-scroll external-playlist-rail" role="group" aria-label={label} tabIndex={0} data-no-edge-back>
+  {isLoading?<p className="body-muted" role="status">{trUi('Загрузка…')}</p>:<><div ref={root} className="ds-artist-rail-scroll collection-card-rail external-playlist-rail" role="group" aria-label={label} tabIndex={0} data-no-edge-back>
    {items.map(item=><Card key={item.id} item={item} visibilityRoot={root}
      prioritise={urgent=>prioritize(item,urgent)} open={()=>{
       if(item.status!=='music')return;
       const verified:VerifiedExternalPlaylist={id:item.id,title:item.title,ticket:item.ticket,musicCount:item.musicCount};
       if(canModerate&&onAdminReview)onAdminReview(verified);else onOpen(verified);
      }}/>)}
-  </div>
+  </div><CollectionRailMeter railRef={root} count={items.length}/></>}
  </section>;
 }

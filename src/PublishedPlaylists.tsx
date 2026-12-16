@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Button } from './design-system';
 import { origin } from './catalog';
 import {
@@ -175,19 +175,17 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
 
 type CollectionCardData = { id: string; title: string; trackIds: readonly string[] };
 
-function CollectionArtwork({ src }: { src: string }) {
+export function CollectionArtwork({ src, kind = 'theme' }: { src: string; kind?: 'theme' | 'cover' }) {
   const [state, setState] = useState<'loading' | 'loaded' | 'error'>('loading');
-  return state !== 'error' && <img className="collection-card-art" data-loaded={state === 'loaded'}
-    src={src} alt="" aria-hidden="true" loading="lazy" decoding="async" crossOrigin="anonymous"
+  return state !== 'error' && <img className={kind==='cover'?"collection-card-cover":"collection-card-art"} data-loaded={state === 'loaded'}
+    src={src} alt="" aria-hidden="true" loading="lazy" decoding="async" crossOrigin={kind==='theme'?"anonymous":undefined}
     referrerPolicy="no-referrer" onLoad={() => setState('loaded')} onError={() => setState('error')} />;
 }
 
-export function PublishedCollectionRail({ items, title, onOpen, renderAction }: {
-  items: CollectionCardData[]; title: string; onOpen: (item: CollectionCardData) => void; renderAction?: (item: CollectionCardData) => ReactNode;
+export function CollectionRailMeter({railRef,count}:{
+  railRef:RefObject<HTMLDivElement|null>;count:number;
 }) {
-  const railRef = useRef<HTMLDivElement>(null);
   const meterRef = useRef<HTMLDivElement>(null);
-  const count = items.length;
   useEffect(() => {
     const rail = railRef.current;
     const meter = meterRef.current;
@@ -203,17 +201,24 @@ export function PublishedCollectionRail({ items, title, onOpen, renderAction }: 
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update);
     };
-    const observer = new ResizeObserver(schedule);
-    observer.observe(rail);
+    const observer = typeof ResizeObserver==='function' ? new ResizeObserver(schedule) : null;
+    observer?.observe(rail);
     rail.addEventListener('scroll', schedule, { passive: true });
     update();
     return () => {
-      observer.disconnect();
+      observer?.disconnect();
       rail.removeEventListener('scroll', schedule);
       cancelAnimationFrame(frame);
     };
-  }, [count]);
+  }, [railRef,count]);
+  return <div ref={meterRef} className="collection-scroll-meter" aria-hidden="true" hidden />;
+}
 
+export function PublishedCollectionRail({ items, title, onOpen, renderAction }: {
+  items: CollectionCardData[]; title: string; onOpen: (item: CollectionCardData) => void; renderAction?: (item: CollectionCardData) => ReactNode;
+}) {
+  const railRef = useRef<HTMLDivElement>(null);
+  const count = items.length;
   if (!count) return null;
   return <section className="ds-artist-rail" aria-label={title}>
     <h2 className="ds-section-label">{title}</h2>
@@ -231,7 +236,7 @@ export function PublishedCollectionRail({ items, title, onOpen, renderAction }: 
         </article>;
       })}
     </div>
-    <div ref={meterRef} className="collection-scroll-meter" aria-hidden="true" hidden />
+    <CollectionRailMeter railRef={railRef} count={count} />
   </section>;
 }
 
