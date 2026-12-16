@@ -3,7 +3,7 @@ import {createContext,useContext,useCallback,useMemo,useRef,useSyncExternalStore
 import type {SetStateAction} from 'react';
 import {api} from './catalog';
 
-const profileKeys=new Set(['real-favorites','real-history','real-playlists','real-favorite-playlists','search-history-v1','lyrics-subscriptions','karaoke-notifications','theme','name','font','autoscroll','bright-player-background','remember-song-playback','artist-tabs-v1','language','audio-output-mode','karaoke-mixer-collapsed','player-coach-v1','cover-background-coach-v1'].map(k=>'anyminus:'+k));
+const profileKeys=new Set(['real-favorites','real-history','real-playlists','real-favorite-playlists','external-favorite-playlists','search-history-v1','lyrics-subscriptions','karaoke-notifications','theme','name','font','autoscroll','bright-player-background','remember-song-playback','artist-tabs-v1','language','audio-output-mode','karaoke-mixer-collapsed','player-coach-v1','cover-background-coach-v1'].map(k=>'anyminus:'+k));
 export const isProfileKey=(k:string)=>profileKeys.has(k)||/^anyminus:song-playback-v1:[0-9]{1,20}$/.test(k);
 type Values=Record<string,string>;
 type Edits=Record<string,{before:string|null;value:string|null}>;
@@ -63,6 +63,7 @@ export class AccountProfileStore implements ProfileStorage {
   window.addEventListener('online',this.foreground);window.addEventListener('focus',this.foreground);document.addEventListener('visibilitychange',this.foreground);
  }
  getItem(key:string){return isProfileKey(key)?(Object.hasOwn(this.pending,key)?this.pending[key].value:this.base[key]??null):guestProfileStorage.getItem(key)}
+ getConfirmedItem(key:string){return !this.stopped&&isProfileKey(key)?this.base[key]??null:null}
  setItem(key:string,value:string){if(this.stopped)return;if(!isProfileKey(key)){guestProfileStorage.setItem(key,value);return}this.edit(key,value)}
  removeItem(key:string){if(this.stopped)return;if(!isProfileKey(key)){guestProfileStorage.removeItem(key);return}this.edit(key,null)}
  private edit(key:string,value:string|null){

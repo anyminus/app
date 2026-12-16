@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- Use artist components for playlist details, keep unchecked search cards visible, and offer confirmed publishing from the search tile to verified admins.
+
 - Snap collection cards to the leading edge and label the search shelf Collections.
 
 - Show all verified music tracks in an external playlist; distinguish source tracks from ready karaoke and paginate larger lists.
