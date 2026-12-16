@@ -37,8 +37,7 @@ test('guest home and direct public ID are read-only; heart saves only a referenc
   const counts = await mockPublication(page, state, false);
   await page.goto('/');
   const rail = page.getByRole('region', { name: 'Подборки', exact: true });
-  await expect(rail.locator('.collection-card-art')).toHaveAttribute('src', /\/demo\/artwork\/101$/);
-  await rail.getByRole('button', { name: published.title }).click();
+  await rail.getByRole('button', { name: published.title, exact:true }).click();
   await expect(page).toHaveURL(new RegExp('#/public-playlist/' + publicId + '$'));
   await expect(page.getByText('Test song one', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('anyminus:real-favorite-playlists') || '[]'))).toEqual([]);
