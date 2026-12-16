@@ -94,6 +94,8 @@ export function localizedPublishedPlaylistLabels() {
     ...publicPlaylistLabels,
     title: t(publicPlaylistLabels.title), adminTitle: t(publicPlaylistLabels.adminTitle),
     visible: t(publicPlaylistLabels.visible), hidden: t(publicPlaylistLabels.hidden), hide: t(publicPlaylistLabels.hide),
+    reorder: t(publicPlaylistLabels.reorder), done: t(publicPlaylistLabels.done),
+    moveUp: t(publicPlaylistLabels.moveUp), moveDown: t(publicPlaylistLabels.moveDown),
     show: t(publicPlaylistLabels.show), delete: t(publicPlaylistLabels.delete), empty: t(publicPlaylistLabels.empty), loading: t(publicPlaylistLabels.loading),
     publish: t(publicPlaylistLabels.publish), published: t(publicPlaylistLabels.published), cancel: t(publicPlaylistLabels.cancel),
     retry: t(publicPlaylistLabels.retry), unavailable: t(publicPlaylistLabels.unavailable), denied: t(publicPlaylistLabels.denied),

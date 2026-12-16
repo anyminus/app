@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Eye, EyeOff, Trash2 } from 'lucide-react';
+import { ArrowUp, ArrowDown, Eye, EyeOff, Trash2 } from 'lucide-react';
 import { Button } from './design-system';
 import { origin } from './catalog';
 import { trustedCover } from './externalPlaylistDiscovery.mjs';
@@ -16,6 +16,10 @@ export const publicPlaylistLabels = {
   hide: 'Скрыть с главной',
   show: 'Вернуть на главную',
   delete: 'Удалить из подборок',
+  reorder: 'Изменить порядок',
+  done: 'Готово',
+  moveUp: 'Переместить вверх',
+  moveDown: 'Переместить вниз',
   empty: 'Нет опубликованных плейлистов',
   loading: 'Загрузка…',
   publish: 'Опубликовать для всех',
@@ -37,7 +41,7 @@ export const publicPlaylistLabels = {
 type Labels = typeof publicPlaylistLabels;
 type OwnPlaylist = { id: string; title: string; count: number };
 type PublicationChoice = {action:'publish';id:string;title:string;count:number} | {action:'delete';id:string;title:string};
-type PublicationOperation = PublicationChoice | {action:'set-visibility';id:string;title:string;visible:boolean};
+type PublicationOperation = PublicationChoice | {action:'set-visibility';id:string;title:string;visible:boolean} | {action:'move';id:string;title:string;direction:'up'|'down'};
 type Notice = 'conflict' | 'notConfirmed' | 'saved' | 'capacity' | 'noReady' | null;
 type ManagementState = PublishedManagement | { status: 'loading' | 'error' };
 
@@ -66,6 +70,7 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
   const [choice, setChoice] = useState<PublicationChoice | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const [working, setWorking] = useState(false);
+  const [reordering, setReordering] = useState(false);
   const active = useRef<AbortController | null>(null);
   const mutations = useRef<AbortController | null>(null);
 
@@ -86,6 +91,7 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
     setChoice(null);
     setNotice(null);
     setWorking(false);
+    setReordering(false);
     void load(controller);
     return () => {
       active.current?.abort();
@@ -164,9 +170,11 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
         {publishedOwn && <Button variant="secondary" disabled={working || choice !== null} onClick={() =>
           toggleVisibility(publishedOwn)}>{publishedOwn.visible?labels.hide:labels.show}</Button>}
       </>}
+      {showSharedList && state.playlists.length > 1 && <Button variant="secondary" disabled={working || choice !== null}
+        onClick={() => setReordering(value=>!value)}>{reordering?labels.done:labels.reorder}</Button>}
       {showSharedList && (state.playlists.length === 0 ? <p>{labels.empty}</p> :
         <ul className="am-managed-collections">
-          {state.playlists.map(playlist=>{
+          {state.playlists.map((playlist,index)=>{
             const visibilityLabel = (playlist.visible?labels.hide:labels.show)+': '+playlist.title;
             return <li className="am-managed-collection" key={playlist.id}>
               <div className="am-managed-collection-name">
@@ -175,6 +183,16 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
                 <span className="metadata">{playlist.visible?labels.visible:labels.hidden}</span>
               </div>
               <div className="am-managed-collection-actions">
+                {reordering && state.playlists.length > 1 ? <>
+                  <button type="button" aria-label={labels.moveUp+': '+playlist.title} title={labels.moveUp+': '+playlist.title}
+                    disabled={working||index===0} onClick={()=>void mutate({action:'move',id:playlist.id,title:playlist.title,direction:'up'})}>
+                    <ArrowUp size={21} aria-hidden="true"/>
+                  </button>
+                  <button type="button" aria-label={labels.moveDown+': '+playlist.title} title={labels.moveDown+': '+playlist.title}
+                    disabled={working||index===state.playlists.length-1} onClick={()=>void mutate({action:'move',id:playlist.id,title:playlist.title,direction:'down'})}>
+                    <ArrowDown size={21} aria-hidden="true"/>
+                  </button>
+                </> : <>
                 <button type="button" aria-label={visibilityLabel} title={visibilityLabel}
                   disabled={working||choice!==null} onClick={()=>toggleVisibility(playlist)}>
                   {playlist.visible?<Eye size={21} aria-hidden="true"/>:<EyeOff size={21} aria-hidden="true"/>}
@@ -183,6 +201,7 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
                   disabled={working||choice!==null} onClick={()=>setChoice({action:'delete',id:playlist.id,title:playlist.title})}>
                   <Trash2 size={19} aria-hidden="true"/>
                 </button>
+                </>}
               </div>
             </li>;
           })}

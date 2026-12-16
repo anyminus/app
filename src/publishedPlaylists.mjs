@@ -190,11 +190,13 @@ export async function readProviderPublication(request,providerPlaylistId,signal,
 /** Administrative visibility is reversible; deletion is a distinct, explicit action. */
 export async function changeSharedPlaylist(request, revision, id, operation, signal) {
   if (!isRevision(revision) || !publicPlaylistUuid(id) || !operation
-    || (operation.action !== 'delete' && !(operation.action === 'set-visibility' && typeof operation.visible === 'boolean'))) {
+    || (operation.action !== 'delete' && !(operation.action === 'set-visibility' && typeof operation.visible === 'boolean')
+      && !(operation.action === 'move' && (operation.direction === 'up' || operation.direction === 'down')))) {
     throw new Error('Invalid shared playlist mutation');
   }
   const payload = { action: operation.action, revision, id,
-    ...(operation.action === 'set-visibility' ? {visible: operation.visible} : {}) };
+    ...(operation.action === 'set-visibility' ? {visible: operation.visible} : {}),
+    ...(operation.action === 'move' ? {direction:operation.direction} : {}) };
   const response = await request(adminPath, {
     method:'POST', headers:{'Content-Type':'application/json'}, cache:'no-store', signal, body:JSON.stringify(payload),
   });
