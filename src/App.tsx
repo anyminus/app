@@ -177,7 +177,6 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  const [externalPublicationStage,setExternalPublicationStage]=useState<'publish'|'readback'|null>(null);
  const externalPublicationRequest=useRef<AbortController|null>(null);
  useEffect(()=>()=>{externalPublicationRequest.current?.abort();externalPublicationRequest.current=null;setExternalPublicationBusy(false);setExternalPublishingId(null);setLocallyPublishedProviderIds([]);setExternalPublicationStage(null)},[route.page,route.id,publicationAdminScope]);
- useEffect(()=>{setExternalPublicationChoice(null);setExternalPublicationBusy(false)},[route.page,publicationAdminScope]);
  const publicationSource=synced&&ownCollection?{id:ownCollection.id,title:ownCollection.name,count:ownCollection.trackIds.length}:undefined;
  const publicCollectionId=route.page==='public-playlist'?publicPlaylistUuid(route.id):null;
  const hasSavedPublicPlaylists=favoritePlaylists.some(id=>!!featuredPlaylistId(id))||savedExternalPlaylists.length>0;
