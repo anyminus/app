@@ -36,8 +36,8 @@ test('guest home and direct public ID are read-only; heart saves only a referenc
   const state = { revision: 1, playlists: [published] };
   const counts = await mockPublication(page, state, false);
   await page.goto('/');
-  const rail = page.getByRole('region', { name: 'Публичные плейлисты', exact: true });
-  await rail.getByRole('button', { name: published.title }).click();
+  const rail = page.getByRole('region', { name: 'Подборки', exact: true });
+  await rail.getByRole('button', { name: published.title, exact:true }).click();
   await expect(page).toHaveURL(new RegExp('#/public-playlist/' + publicId + '$'));
   await expect(page.getByText('Test song one', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('anyminus:real-favorite-playlists') || '[]'))).toEqual([]);
@@ -133,4 +133,98 @@ test('source owner confirms; stale revision is reloaded and another approved adm
       .getByRole('button', { name: 'Снять с публикации' }).click();
     await expect(another.getByText('Нет опубликованных плейлистов')).toBeVisible();
   } finally { await otherContext.close(); }
+});
+
+
+test('public search has a dedicated collections rail and does not turn a collection into a personal playlist', async ({page}) => {
+  await mockApi(page);
+  await mockPublication(page, {revision: 1, playlists: [published]}, false);
+  await page.route(/\/demo\/playlists\/search\?/, response => response.fulfill({
+    json: {playlists: [published]}, headers: {'Access-Control-Allow-Origin': '*'},
+  }));
+  await page.route(/\/demo\/playlists\/artwork\//, route => route.fulfill({status:404,headers:{'Access-Control-Allow-Origin':'*'}}));
+  const artwork = page.waitForRequest(req => new URL(req.url()).pathname === '/demo/playlists/artwork/' + publicId);
+  await page.goto('/#/search');
+  await page.getByRole('textbox', {name:'Поиск песни'}).fill('Видимый');
+  expect((await artwork).headers().authorization).toBeUndefined();
+  const collections = page.getByRole('region', {name:'Подборки', exact:true});
+  await expect(collections.getByRole('button', {name:'Добавить плейлист в любимое: '+published.title, exact:true})).toBeVisible();
+  await expect(collections.getByRole('button', {name: published.title, exact:true})).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('anyminus:real-playlists') || '[]'))).toEqual([]);
+  await collections.getByRole('button', {name: published.title, exact:true}).click();
+  await expect(page).toHaveURL(new RegExp('#/public-playlist/' + publicId + '$'));
+});
+
+
+test('mobile collection shelf uses large flat tiles and safe playlist artwork only', async ({page}) => {
+  await mockApi(page);
+  await page.setViewportSize({width:390,height:844});
+  const other = {id:'22000000-0000-4000-8000-000000000003',title:'Следующая подборка',trackIds:['102']};
+  await mockPublication(page, {revision: 1, playlists: [published, other]}, false);
+  const hits: string[] = [];
+  await page.route(/\/demo\/playlists\/artwork\//, route => {
+    const req = route.request();
+    expect(req.headers().authorization).toBeUndefined();
+    expect(req.headers().referer).toBeUndefined();
+    const id = new URL(req.url()).pathname.split('/').at(-1)!;
+    hits.push(id);
+    return id === publicId ? route.fulfill({
+      contentType: 'image/svg+xml', headers:{'Access-Control-Allow-Origin':'*'},
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="700" height="400"><rect width="700" height="400" fill="#45368c"/></svg>',
+    }) : route.fulfill({status:404,headers:{'Access-Control-Allow-Origin':'*'}});
+  });
+  await page.goto('/');
+  const rail = page.getByRole('group',{name:'Подборки',exact:true});
+  const first = rail.getByRole('button',{name: published.title,exact:true});
+  const next = rail.getByRole('button',{name:other.title,exact:true});
+  await first.scrollIntoViewIfNeeded();
+  await expect(first.locator('img')).toHaveAttribute('data-loaded','true');
+  await expect(first.locator('img')).toHaveAttribute('alt','');
+  await expect(first.locator('img')).toHaveAttribute('loading','lazy');
+  await expect.poll(() => hits.includes(other.id)).toBe(true);
+  await expect(next.locator('img')).toHaveCount(0);
+  await expect(next.locator('svg,.collection-card-backdrop,.collection-card-icon')).toHaveCount(0);
+  const a = (await first.boundingBox())!, b = (await next.boundingBox())!, r = (await rail.boundingBox())!;
+  expect(a.width / 390).toBeGreaterThanOrEqual(.75);
+  expect(a.width / 390).toBeLessThanOrEqual(.80);
+  expect(a.width / a.height).toBeCloseTo(1.75,1);
+  expect(b.x).toBeLessThan(r.x + r.width);
+  expect(b.x+b.width).toBeGreaterThan(r.x + r.width);
+  expect(await rail.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
+});
+
+
+test('an exact owner mapping shows one public tile and keeps an unrelated same-title personal playlist', async ({page}) => {
+  const title='Переименованная подборка';
+  const unrelated={...own,id:'11000000-0000-4000-8000-000000000004',name:title};
+  const source={...own,name:title};
+  const profile={...createMockProfileState(),exists:true,revision:2,
+    values:{'anyminus:real-playlists':JSON.stringify([source,unrelated])}};
+  await mockApi(page,'accepted',false,undefined,undefined,profile);
+  const state={revision:2,playlists:[{...published,title}],ownPublications:[{playlistId:sourceId,publicId}]};
+  const calls=await mockPublication(page,state,true);
+  await page.goto('/');
+  const featured=page.getByRole('region',{name:'Подборки',exact:true});
+  await expect(featured.getByRole('button',{name:title,exact:true})).toHaveCount(1);
+  const personal=page.locator('.playlist-list-row').filter({hasText:title}).filter({has:page.locator('.playlist-open')});
+  await expect(personal).toHaveCount(1);
+  await expect.poll(calls.reads).toBeGreaterThan(0);
+  expect(profile.values['anyminus:real-playlists']).toBe(JSON.stringify([source,unrelated]));
+  await page.goto(collectionPath);
+  await expect(page.getByText('Опубликовано: '+title,{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Снять с публикации',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:/^(Опубликовать для всех|Обновить публикацию)$/})).toHaveCount(0);
+  expect(calls.writes()).toBe(0);
+});
+
+test('older servers without an owner mapping leave the personal home playlist intact', async ({page}) => {
+  await mockApi(page,'accepted',false,undefined,undefined,{
+    ...createMockProfileState(),exists:true,revision:1,values:{'anyminus:real-playlists':JSON.stringify([own])},
+  });
+  const calls=await mockPublication(page,{revision:1,playlists:[{...published,title:own.name}]},true);
+  await page.goto('/');
+  await expect(page.getByRole('region',{name:'Подборки',exact:true}).getByRole('button',{name:own.name,exact:true})).toBeVisible();
+  await expect(page.locator('.playlist-open').filter({hasText:own.name})).toBeVisible();
+  await expect.poll(calls.reads).toBeGreaterThan(0);
+  expect(calls.writes()).toBe(0);
 });
