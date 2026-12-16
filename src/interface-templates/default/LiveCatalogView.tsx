@@ -81,7 +81,7 @@ export function renderDefaultLiveCatalog(model:LiveCatalogViewModel){
  <PlayerRouteDiagnostics {...outputRoute}/>
  {!songEnded&&radio?.available&&nextMessage&&<p className="metadata" role="status">{nextMessage}</p>}
  {error&&<ErrorState inline className="karaoke-error">{trUi(error)}</ErrorState>}
- {!videoMode&&<dl className="player-parameters">{[
+ {!videoMode&&!mixerExpanded&&<dl className="player-parameters">{[
   {key:'music',label:trUi('Музыка'),value:effectiveVolume(mixer.music,mixer.musicMuted)+'%'},
   {key:'vocals',label:trUi('Голос артиста'),value:effectiveVolume(mixer.vocals,mixer.vocalsMuted)+'%'},
   {key:'pitch',label:trUi('Тональность'),value:pitch>0?'+'+pitch:String(pitch)},

@@ -1,0 +1,136 @@
+import { test, expect, type Page } from '@playwright/test';
+import { createMockProfileState, mockApi } from './fixture';
+
+const sourceId = '11000000-0000-4000-8000-000000000001';
+const publicId = '22000000-0000-4000-8000-000000000002';
+const published = { id: publicId, title: 'Видимый всем', trackIds: ['101'] };
+const own = { id: sourceId, name: 'Мой новогодний', trackIds: ['101'] };
+const collectionPath = '/#/collection/' + sourceId;
+
+type Status = { revision: number; playlists: typeof published[] };
+type Mutation = { action: string; revision: number; playlistId?: string; id?: string };
+
+async function mockPublication(page: Page, state: Status, admin: boolean, post?: (value: Mutation) => number, adminToken = 'test-telegram-only') {
+  let reads = 0;
+  let writes = 0;
+  await page.route(/\/v1\/playlists\/published$/, async route => {
+    const req = route.request();
+    const headers = { 'Access-Control-Allow-Origin': req.headers().origin || 'http://127.0.0.1:4173',
+      'Access-Control-Allow-Headers': 'content-type, authorization', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    if (req.method() === 'GET') reads++;
+    if (req.method() === 'POST') writes++;
+    expect(req.headers().authorization).toBe('Bearer ' + adminToken);
+    const status = admin ? (req.method() === 'POST' ? (post?.(req.postDataJSON()) ?? 500) : 200) : 403;
+    return route.fulfill({ status, headers, json: status === 200 ? state : { error: 'playlist_revision_conflict' } });
+  });
+  await page.route(/\/demo\/playlists\/public$/, route => {
+    expect(route.request().headers().authorization).toBeUndefined();
+    return route.fulfill({ json: { playlists: state.playlists }, headers: { 'Access-Control-Allow-Origin': '*' } });
+  });
+  return { reads: () => reads, writes: () => writes };
+}
+
+test('guest home and direct public ID are read-only; heart saves only a reference', async ({ page }) => {
+  await mockApi(page);
+  const state = { revision: 1, playlists: [published] };
+  const counts = await mockPublication(page, state, false);
+  await page.goto('/');
+  const rail = page.getByRole('region', { name: 'Публичные плейлисты', exact: true });
+  await rail.getByRole('button', { name: published.title }).click();
+  await expect(page).toHaveURL(new RegExp('#/public-playlist/' + publicId + '$'));
+  await expect(page.getByText('Test song one', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('anyminus:real-favorite-playlists') || '[]'))).toEqual([]);
+  await page.getByRole('button', { name: 'Добавить плейлист в любимое: ' + published.title }).click();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('anyminus:real-favorite-playlists') || '[]'))).toEqual(['public-' + publicId]);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('anyminus:real-playlists') || '[]'))).toEqual([]);
+  await expect(page.getByRole('button', { name: 'Поделиться подборкой' })).toHaveCount(0);
+  state.playlists = [];
+  await page.reload();
+  await expect(page.getByText('Подборка недоступна.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Test song one', { exact: true })).toHaveCount(0);
+  expect(counts.reads() + counts.writes()).toBe(0);
+});
+
+test('recording admin flag does not grant publishing when the dedicated server route denies it', async ({ page }) => {
+  await mockApi(page, 'accepted', false, undefined, undefined, {
+    ...createMockProfileState(), exists: true, revision: 1,
+    values: { 'anyminus:real-playlists': JSON.stringify([own]) },
+  });
+  await page.route(/\/v1\/recording-story\/access$/, route => route.fulfill(route.request().method() === 'OPTIONS'
+    ? { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization' } }
+    : { json: { admin: true }, headers: { 'Access-Control-Allow-Origin': '*' } }));
+  const counts = await mockPublication(page, {revision: 0, playlists: []}, false);
+  await page.goto('/#/profile');
+  await expect.poll(counts.reads).toBeGreaterThan(0);
+  await expect(page.getByText('Публичные плейлисты', { exact: true })).toHaveCount(0);
+  await page.goto(collectionPath);
+  await expect(page.getByText(own.name, { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Опубликовать для всех' })).toHaveCount(0);
+  await page.goto('/#/public-playlists-admin');
+  await expect(page.getByText('У вас больше нет доступа к управлению плейлистами.')).toBeVisible();
+  expect(counts.writes()).toBe(0);
+});
+
+test('source owner confirms; stale revision is reloaded and another approved admin can remove', async ({ page, browser }) => {
+  const state: Status = { revision: 1, playlists: [] };
+  const posts: Mutation[] = [];
+  await mockApi(page, 'accepted', false, undefined, undefined, {
+    ...createMockProfileState(), exists: true, revision: 1,
+    values: { 'anyminus:real-playlists': JSON.stringify([own]) },
+  });
+  await mockPublication(page, state, true, value => {
+    posts.push(value);
+    if (value.revision !== state.revision) return 409;
+    state.revision++;
+    state.playlists = [published];
+    return 200;
+  });
+  await page.goto(collectionPath);
+  const publish = page.getByRole('button', { name: 'Опубликовать для всех', exact: true });
+  await publish.click();
+  const confirm = page.getByRole('group', { name: 'Опубликовать для всех' });
+  await expect(confirm.getByText(/появится на главной у всех/)).toBeVisible();
+  expect(posts).toHaveLength(0);
+  state.revision = 2;
+  await confirm.getByRole('button', { name: 'Опубликовать для всех' }).click();
+  await expect(page.getByText(/Другой администратор обновил список/)).toBeVisible();
+  await expect(publish).toBeEnabled();
+  expect(posts).toEqual([{ action: 'publish', revision: 1, playlistId: sourceId }]);
+  await publish.click();
+  await confirm.getByRole('button', { name: 'Опубликовать для всех' }).click();
+  await expect(page.getByText('Список обновлён.')).toBeVisible();
+  expect(posts[1]).toEqual({ action: 'publish', revision: 2, playlistId: sourceId });
+
+  const otherContext = await browser.newContext({ locale: 'ru-RU' });
+  try {
+    const another = await otherContext.newPage();
+    await mockApi(another, 'accepted');
+    await another.route(/\/v1\/auth\/telegram$/, async route => {
+      const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+      return route.fulfill(route.request().method() === 'OPTIONS' ? { status: 204, headers }
+        : { json: { accessToken: 'test-other-admin', expiresIn: 300, tokenType: 'Bearer' }, headers });
+    });
+    await another.route(/\/v1\/profile\/account$/, async route => {
+      const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'content-type, authorization', 'Access-Control-Allow-Methods': 'GET, OPTIONS' };
+      const req = route.request();
+      if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+      expect(req.headers().authorization).toBe('Bearer test-other-admin');
+      return route.fulfill({ json: { exists: true, accountId: '33000000-0000-4000-8000-000000000003',
+        revision: 1, values: {}, conflict: false, created: false }, headers });
+    });
+    await mockPublication(another, state, true, value => {
+      expect(value).toEqual({ action: 'unpublish', revision: 3, id: publicId });
+      state.revision++;
+      state.playlists = [];
+      return 200;
+    }, 'test-other-admin');
+    await another.goto(new URL('/#/profile', page.url()).href);
+    await another.getByText('Публичные плейлисты', { exact: true }).click();
+    await expect(another).toHaveURL(/#\/public-playlists-admin$/);
+    await another.getByRole('button', { name: 'Снять с публикации: ' + published.title }).click();
+    await another.getByRole('group', { name: 'Снять с публикации' })
+      .getByRole('button', { name: 'Снять с публикации' }).click();
+    await expect(another.getByText('Нет опубликованных плейлистов')).toBeVisible();
+  } finally { await otherContext.close(); }
+});

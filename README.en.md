@@ -10,7 +10,7 @@
 
 <p align="center">Your favorite songs with the original music, vertical karaoke videos, and Stories — right in Telegram.</p>
 
-<p align="center"><a href="https://t.me/anyminusbot?startapp"><b>▶ Open AnyMinus in Telegram</b></a></p>
+<p align="center"><a href="https://t.me/anyminusbot?startapp=github"><b>▶ Open AnyMinus in Telegram</b></a></p>
 
 ---
 
@@ -44,7 +44,7 @@ Clearer recording sound settings, fixed clip saving and sharing in Telegram for 
 
 ## Get started
 
-1. [Open AnyMinus in Telegram](https://t.me/anyminusbot?startapp).
+1. [Open AnyMinus in Telegram](https://t.me/anyminusbot?startapp=github).
 2. Find your favorite song and choose karaoke.
 3. Adjust the sound, sing and record your performances.
 
@@ -59,7 +59,7 @@ Clearer recording sound settings, fixed clip saving and sharing in Telegram for 
 <p align="center"><b>Your song. Your voice. Your performance.</b></p>
 
 <p align="center">
-  <a href="https://t.me/anyminusbot?startapp"><b>Start singing</b></a> ·
+  <a href="https://t.me/anyminusbot?startapp=github"><b>Start singing</b></a> ·
   <a href="https://t.me/anyminusbot?start=support">Support</a> ·
   <a href="docs/releases/v0.9.3.en.md">What's new in 0.9.3</a>
 </p>

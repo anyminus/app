@@ -135,7 +135,7 @@ GET /demo/catalog?providerTrackId=<decimal ID> returns the exact public ready ca
 On iOS 15.5 Telegram WebKit, missing `AbortSignal.timeout()` throws before song status/creation reaches the API; `AbortSignal.any()` is also unavailable. Install feature-detected fallbacks at app bootstrap using existing `AbortController`. Preserve native implementations where present, existing request timeouts and user cancellation, and detach combined-signal listeners after cancellation. No API, auth policy, queue, audio or version change. Unit coverage checks timeout, first cancellation and native preservation; E2E removes both static methods before startup and exercises detail and list creation using mocked requests. Physical iOS 15.5 device verification remains pending.
 
 ### Scoped short launch link (2026-12-06)
-The exact Telegram-signed `start_param=1` is also eligible for the existing `/v1/share/launch` report. The server validates the signature and owns its single exceptional mapping. This is not a new ordinary link format, registration mechanism or navigation route. No user identifier is embedded in the client. Backend deployment and acceptance precede the client rollout.
+The exact Telegram-signed `start_param=1` and permanent campaign alias candidates (see [Telegram sharing](telegram-sharing.md#permanent-campaign-link-launches--2026-12-16)) are eligible for the existing `/v1/share/launch` report. The server validates the signature and owns the registered mappings; lexical eligibility is not attribution evidence. This does not change ordinary link generation or navigation. No user identifier is embedded in the client. Backend deployment and acceptance precede the client rollout.
 
 
 ## Mini App lifecycle recovery — owner-approved production fix 2026-12-07
@@ -166,3 +166,18 @@ Search may return catalogOnly=true with verified local matches when provider sea
 ## External lyrics creation check
 
 For SDK format `NONE`, the track metadata preflight may return `externalLyricsDiscovery` separately from `externalLyricsPreflight` and `externalLyricsEligible`. Candidate discovery without admission, existing stored lyrics or draft, no matching candidate, disabled creation, and an unavailable check have distinct display states. Only `externalLyricsPreflight: "found"` with `externalLyricsEligible: true` and no conflicting discovery state enables creation. Discovery by itself neither starts creation nor marks lyrics published.
+
+## Deferred search lyrics and continuous karaoke (2026-12-15)
+
+Search responses with `lyricsDeferred: true` display first; only unknown uncreated rows then use the existing exact-track metadata API, with two concurrent reads and a bounded deadline. Positive/confirmed absence hints are cached briefly; transport errors never become NONE. New queries and navigation abort the old work; only matching current IDs update, and rank/readiness never change. This supersedes older no-per-song browser checks for unknown search capability only. The radio prefetches while an opted-in song plays, consumes a recent verified candidate on Next, and uses one bounded ready-catalog fallback for transient failures (only explicit available synced rows, excluding visited tracks). Creation, playback admission, auth and rate limits are unchanged. Physical latency acceptance pending.
+
+
+### Public playlist discovery
+
+The search screen shows matches from the active profile locally. Its independent optional `GET /demo/playlists/search?q=...` is public and deliberately sends no account credential, playlist contents, or profile data. The response is JSON `{playlists:[{id,title,trackIds}]}`: only curated public music playlists (not stations, albums, spoken or other non-music collections), unique `id` (UUID or `ym-<uid>-<kind>`), display title up to 120 characters, and 1–100 ordered numeric ready-track IDs per entry. The client treats a missing, invalid, slow, or unavailable response as no additional public matches; song and artist discovery keep their own results and timing. Playlist cards stay in a horizontally scrollable, keyboard-accessible row; songs keep the vertical list. Opening a public collection is read-only. Adding it to favorites is explicit and stores a separate copy in the current profile.
+
+### Admin-published public playlists
+
+The home feed uses guest-safe `GET /demo/playlists/public`. The detail route `#/public-playlist/:publicId` validates that ID against the current feed; it never creates an encoded track-list link. Favorites for admin-published playlists store only the public reference `public-<uuid>` on an explicit heart press. An unpublished reference no longer renders a playlist. Existing provider search items (`ym-…`) retain the preexisting behavior.
+
+The profile menu and an owned collection's publishing control require a successful authenticated `GET /v1/playlists/published`, separate from other admin grants. Ownership candidates are limited to server-synced profile lists with an authored UUID; the server decides the current role, ownership and ready-track eligibility. Confirmed `POST /v1/playlists/published` sends `{action:"publish", revision, playlistId}` or `{action:"unpublish", revision, id}`. Success returns the new `{revision,playlists}`; a revision conflict refreshes without automatic write replay. Server failure or role revocation does not authorize an alternative write path.
