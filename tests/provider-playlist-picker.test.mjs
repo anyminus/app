@@ -50,3 +50,8 @@ test('invalid input issues no request; limits, denial and errors are never repla
   assert.deepEqual(await getProviderPlaylist(request, id), { state: 'error' });
   assert.equal(calls, 3);
 });
+
+
+test('an omitted provider count is not presented as zero or discarded',async()=>{
+  assert.deepEqual(await searchProviderPlaylists(async()=>response({playlists:[{id,title,trackCount:null}]}),'новогодние'),{state:'ok',playlists:[{id,title,trackCount:null}]});
+});

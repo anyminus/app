@@ -21,7 +21,7 @@ export const providerPickerCopy = {
   saved: 'Черновик сохранён. Плейлист не опубликован и не добавлен в любимое.',
   saveError: 'Не удалось подтвердить сохранение. Проверьте список черновиков перед повтором.',
   candidates: 'Варианты из Яндекс Музыки',
-  preview: (name: string, n: number) => `${name} (позиций в источнике: ${n})`,
+  preview: (name: string, n: number | null) => n===null?name:`${name} (позиций в источнике: ${n})`,
   counts: (ready: number, total: number) => `Готовых караоке с таймкодами: ${ready} из ${total} песен.`,
 };
 
@@ -67,7 +67,7 @@ function ScopedPicker({ request, onSaveDraft, labels = providerPickerCopy }: Pro
       c.abort();
       lock.current = null;
       setStatus('error');
-    }, 12000);
+    }, kind==='detail'?21000:12000);
     setSelected(null);
     if (kind === 'search') setResults([]);
     setStatus(kind === 'search' ? 'searching' : 'checking');

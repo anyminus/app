@@ -2,7 +2,7 @@ const searchPath = '/v1/playlists/provider/search';
 const detailPath = '/v1/playlists/provider/detail';
 const providerId = /^ym-\d{1,20}-\d{1,20}$/;
 const trackId = /^\d{1,20}$/;
-const title = (x) => typeof x === 'string' && x.length <= 120 && !!x.trim() && !/[\p{Cc}\p{Cf}]/u.test(x);
+const title = (x) => typeof x === 'string' && x.length <= 200 && !!x.trim() && !/[\p{Cc}\p{Cf}]/u.test(x);
 const count = (x) => Number.isSafeInteger(x) && x >= 0;
 
 export async function searchProviderPlaylists(request, query, signal) {
@@ -14,7 +14,7 @@ export async function searchProviderPlaylists(request, query, signal) {
   if (!Array.isArray(rows) || rows.length > 100) return { state: 'unknown' };
   const seen = new Set();
   for (const row of rows) {
-    if (typeof row?.id !== 'string' || !providerId.test(row.id) || !title(row.title) || !count(row.trackCount) || seen.has(row.id)) return { state: 'unknown' };
+    if (typeof row?.id !== 'string' || !providerId.test(row.id) || !title(row.title) || (row.trackCount !== null && !count(row.trackCount)) || seen.has(row.id)) return { state: 'unknown' };
     seen.add(row.id);
   }
   return { state: 'ok', playlists: rows.map(row => ({ id: row.id, title: row.title, trackCount: row.trackCount })) };
