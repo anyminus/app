@@ -1,21 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
 import { origin } from './catalog';
 import { t } from './i18n.mjs';
-import { fetchPublishedManagement, fetchPublishedPlaylists, type PlaylistRequest, type PublishedPlaylist } from './publishedPlaylists.mjs';
+import { fetchPublishedManagement, fetchPublishedPlaylists, type PlaylistRequest, type PublishedPlaylist, type PublishedManagement } from './publishedPlaylists.mjs';
 import { publicPlaylistLabels } from './PublishedPlaylists';
 
 export const publicPlaylistRequest: PlaylistRequest = (path, init) => fetch(origin + path, {
   ...init, credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', cache: 'no-store',
 });
 
-export function usePublishedAdmin(token: string | null, enabled: boolean) {
+export function usePublishedAdmin(token: string | null, enabled: boolean, routeScope?: string) {
   const request = useMemo<PlaylistRequest>(() => (path, init) => {
     if (!token || path !== '/v1/playlists/published') return Promise.reject(new Error('Unauthorized'));
     const headers = new Headers(init?.headers);
     headers.set('Authorization', 'Bearer ' + token);
     return publicPlaylistRequest(path, { ...init, headers });
   }, [token]);
-  const [result, setResult] = useState<{ token: string; state: 'ready' | 'denied' | 'error' } | null>(null);
+  const [result, setResult] = useState<{ token: string; state: 'ready' | 'denied' | 'error'; scope?: string; ownPublications?: Extract<PublishedManagement, {status:'ready'}>['ownPublications'] } | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     setResult(null);
@@ -23,18 +23,20 @@ export function usePublishedAdmin(token: string | null, enabled: boolean) {
     const c = new AbortController();
     const timer = setTimeout(() => {
       if (!c.signal.aborted) {
-        setResult({ token, state: 'error' });
+        setResult({ token, scope: routeScope, state: 'error' });
         c.abort();
       }
     }, 12000);
     void fetchPublishedManagement(request, c.signal).then(result => {
-      if (!c.signal.aborted) setResult({ token, state: result.status });
+      if (!c.signal.aborted) setResult({ token, scope: routeScope, state: result.status, ownPublications: result.status === 'ready' ? result.ownPublications : undefined });
     }).catch(() => {
-      if (!c.signal.aborted) setResult({ token, state: 'error' });
+      if (!c.signal.aborted) setResult({ token, scope: routeScope, state: 'error' });
     }).finally(() => clearTimeout(timer));
     return () => { c.abort(); clearTimeout(timer); };
-  }, [token, enabled, request, attempt]);
-  return { request, state: !enabled || !token ? 'denied' as const : result?.token === token ? result.state : 'loading' as const,
+  }, [token, enabled, request, attempt, routeScope]);
+  const current = result?.token === token && result?.scope === routeScope ? result : null;
+  return { request, state: !enabled || !token ? 'denied' as const : current?.state ?? 'loading' as const,
+    ownPublications: enabled && token ? current?.ownPublications : undefined,
     retry: () => { setResult(null); setAttempt(value => value + 1); } };
 }
 
@@ -90,7 +92,7 @@ export function localizedPublishedPlaylistLabels() {
   return {
     ...publicPlaylistLabels,
     title: t(publicPlaylistLabels.title), empty: t(publicPlaylistLabels.empty), loading: t(publicPlaylistLabels.loading),
-    publish: t(publicPlaylistLabels.publish), unpublish: t(publicPlaylistLabels.unpublish), cancel: t(publicPlaylistLabels.cancel),
+    publish: t(publicPlaylistLabels.publish), published: t(publicPlaylistLabels.published), unpublish: t(publicPlaylistLabels.unpublish), cancel: t(publicPlaylistLabels.cancel),
     retry: t(publicPlaylistLabels.retry), unavailable: t(publicPlaylistLabels.unavailable), denied: t(publicPlaylistLabels.denied),
     conflict: t(publicPlaylistLabels.conflict), notConfirmed: t(publicPlaylistLabels.notConfirmed), saved: t(publicPlaylistLabels.saved),
     capacity: t(publicPlaylistLabels.capacity), noReady: t(publicPlaylistLabels.noReady),

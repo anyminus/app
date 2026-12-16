@@ -29,7 +29,19 @@ export async function fetchPublishedManagement(request, signal) {
 }
 function parseManagement(data) {
   if (!isRevision(data?.revision)) throw new Error('Invalid revision');
-  return { status: 'ready', revision: data.revision, playlists: parsePublishedPlaylists(data) };
+  const playlists = parsePublishedPlaylists(data);
+  const own = data.ownPublications;
+  if (own === undefined) return { status: 'ready', revision: data.revision, playlists };
+  if (!Array.isArray(own) || own.length > 100) throw new Error('Invalid owned publication list');
+  const publicIds = new Set(playlists.map(row => row.id)), seen = new Set(), seenPublic = new Set();
+  const ownPublications = own.map(row => {
+    const playlistId = publicPlaylistUuid(row?.playlistId), publicId = publicPlaylistUuid(row?.publicId);
+    if (!playlistId || !publicId || !publicIds.has(publicId) || seen.has(playlistId) || seenPublic.has(publicId)) throw new Error('Invalid owned publication');
+    seen.add(playlistId);
+    seenPublic.add(publicId);
+    return { playlistId, publicId };
+  });
+  return { status: 'ready', revision: data.revision, playlists, ownPublications };
 }
 export async function changePublishedPlaylists(request, revision, action, id, signal) {
   if (!isRevision(revision) || !isId(id) || !['publish', 'unpublish'].includes(action)) {
@@ -56,4 +68,11 @@ export function publicPlaylistUuid(id) {
 }
 export function featuredPlaylistId(id) {
   return typeof id === 'string' && id.startsWith('public-') ? publicPlaylistUuid(id.slice(7)) : null;
+}
+
+/** Hide only private rows proven to have an active public counterpart on this shelf. */
+export function personalHomePlaylists(items, ownPublications, featured) {
+  const featuredIds = new Set(featured.map(row => row.id));
+  const sources = new Set((ownPublications ?? []).filter(link => featuredIds.has(link.publicId)).map(link => link.playlistId));
+  return items.filter(row => !sources.has(row.id));
 }
