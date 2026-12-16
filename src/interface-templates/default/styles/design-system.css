@@ -557,7 +557,7 @@ html,body{overscroll-behavior-y:none}
 .collection-card-open::before,.collection-card-open::after{content:"";position:absolute;pointer-events:none}
 .collection-card-open::before{inset-inline-end:-7%;inset-block-start:-39%;width:61%;aspect-ratio:1;border:clamp(1rem,5vw,2.4rem) solid rgba(255,255,255,.16);border-radius:50%;z-index:-3}
 .collection-card-open::after{inset-inline-end:15%;inset-block-start:18%;width:24%;aspect-ratio:1;background:rgba(255,255,255,.13);border-radius:12%;transform:rotate(21deg);z-index:-3}
-.collection-card-open strong{font-size:clamp(1.35rem,6.1vw,2rem);line-height:1.04;font-weight:800;letter-spacing:-.02em;overflow-wrap:anywhere;display:block;white-space:normal;text-shadow:0 2px 6px #140b2e,0 1px 2px #140b2e}
+.collection-card-open strong{font-size:clamp(1.35rem,6.1vw,2rem);line-height:1.2;font-weight:800;letter-spacing:-.02em;overflow-wrap:anywhere;display:block;white-space:normal;text-shadow:0 2px 6px #140b2e,0 1px 2px #140b2e}
 .collection-card-action{position:absolute;inset-block-start:var(--am-space-2);inset-inline-end:var(--am-space-2)}
 .collection-card-action button{color:#fff;background:#211934}
 .collection-card-rail:focus-visible,.collection-card-open:focus-visible{outline-offset:-3px}
