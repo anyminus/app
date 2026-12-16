@@ -275,7 +275,9 @@ test('published source keeps all paginated tracks and behaves like search withou
  }));
  await page.route(/\/demo\/playlists\/public\/[^/]+\/tracks\?/,route=>{
   expect(route.request().headers().authorization).toBeUndefined();
-  const index=Number(new URL(route.request().url()).searchParams.get('page'));requested.push(index);
+  const params=new URL(route.request().url()).searchParams;
+  if(params.has('preview'))return route.fulfill({status:404,headers:{'Access-Control-Allow-Origin':'*'}});
+  const index=Number(params.get('page'));requested.push(index);
   return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{page:index,nextPage:index===0?1:null,sourceCount:83,readyCount:2,
     items:index===0?items.slice(0,40):items.slice(40)}});
  });
@@ -353,6 +355,33 @@ test('a hidden collection has its own public detail even when missing from home'
  await expect(page.getByRole('heading',{name:playlist.title,exact:true})).toBeVisible();
  await expect(page.getByText('Песня по прямой ссылке',{exact:true})).toBeVisible();
  expect(counts.writes()).toBe(0);
+});
+
+
+test('published collection shows stored songs before the shelf or readiness finishes',async({page})=>{
+ await mockApi(page);
+ const playlist={...published,title:'Быстрая подборка',musicCount:1,complete:true};
+ const headers={'Access-Control-Allow-Origin':'*'};
+ let releaseShelf!:()=>void,releaseDetail!:()=>void;
+ const shelf=new Promise<void>(resolve=>{releaseShelf=resolve});
+ const detail=new Promise<void>(resolve=>{releaseDetail=resolve});
+ await page.route(/\/demo\/playlists\/public$/,async route=>{await shelf;return route.fulfill({headers,json:{playlists:[playlist]}})});
+ await page.route(/\/demo\/playlists\/public\/[^/]+\/tracks\?/,async route=>{
+  expect(route.request().headers().authorization).toBeUndefined();
+  const preview=new URL(route.request().url()).searchParams.get('preview')==='1';
+  if(!preview)await detail;
+  return route.fulfill({headers,json:{playlist,page:0,nextPage:null,sourceCount:1,readyCount:0,...(preview?{preview:true}:{}),items:[{providerTrackId:'801',title:'Песня из подборки',artist:'Артист',...(!preview?{providerLyricsFormat:'TEXT'}:{})}]}});
+ });
+ try{
+  await page.goto('/#/public-playlist/'+publicId);
+  const list=page.getByRole('region',{name:'Песни плейлиста'});
+  await expect(page.getByRole('heading',{name:playlist.title,exact:true})).toBeVisible();
+  await expect(list.getByText('Песня из подборки',{exact:true})).toBeVisible();
+  await expect(list.getByRole('button',{name:'Создать караоке',exact:true})).toHaveCount(0);
+  releaseDetail();
+  await expect(list.getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
+  await expect(list.locator('.track-row')).toHaveCount(1);
+ }finally{releaseShelf();releaseDetail()}
 });
 
 test('published collection resolves unknown lyrics and creates directly without opening the song',async({page})=>{
