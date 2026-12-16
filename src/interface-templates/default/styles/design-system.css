@@ -543,7 +543,11 @@ html,body{overscroll-behavior-y:none}
 .playlist-search-rail:focus-visible,.playlist-search-rail .playlist-open:focus-visible,.playlist-search-rail .playlist-heart:focus-visible{outline-offset:-2px}
 
 /* Editorial cards are public collections, not private playlist rows. */
-.collection-card-rail{scroll-snap-type:x proximity;padding-block:var(--am-space-1)}
+/* Keep a visible, consistent indicator even when the OS fades its overlay scrollbar. */
+.collection-card-rail{scroll-snap-type:x proximity;padding-block:var(--am-space-1);scrollbar-width:none}
+.collection-card-rail::-webkit-scrollbar{display:none}
+.collection-scroll-meter{--collection-scroll-thumb:min(64px,24%);position:relative;height:3px;pointer-events:none}
+.collection-scroll-meter::after{content:"";position:absolute;inset-block:0;inset-inline-start:calc((100% - var(--collection-scroll-thumb)) * var(--collection-scroll-position,0));width:var(--collection-scroll-thumb);border-radius:999px;background:var(--muted);opacity:.72}
 .collection-card-rail>.collection-card{position:relative;flex:0 0 min(78vw,384px);min-width:0;padding:0;scroll-snap-align:start}
 .collection-card-open{isolation:isolate;position:relative;display:flex;align-items:flex-end;text-align:start;width:100%;aspect-ratio:7/4;padding:var(--am-space-4);overflow:hidden;border:0;border-radius:var(--am-radius-lg);background:#372a73;color:#fff;font:inherit;cursor:pointer}
 .collection-card:nth-child(3n+2) .collection-card-open{background:#176052}
