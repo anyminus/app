@@ -94,3 +94,65 @@ test('search displays songs while deferred lyric checks are pending, then update
   await expect(page.locator('.track-row')).toHaveCount(1);
  }finally{release()}
 });
+
+test('search finds current-profile playlists without waiting for songs or public discovery',async({page})=>{
+ await mockApi(page);
+ await page.setViewportSize({width:320,height:664});
+ await page.addInitScript(()=>localStorage.setItem('anyminus:real-playlists',JSON.stringify([{id:'holiday',name:'Новогодняя Ёлка',trackIds:['101']},{id:'other',name:'Summer list',trackIds:['102']}])));
+ await page.route(/\/demo\/playlists\/search\?/,route=>route.fulfill({status:404,headers:{'Access-Control-Allow-Origin':'*'}}));
+ await page.goto('/#/search');
+ await page.getByRole('textbox',{name:'Поиск песни'}).fill('елка новогодняя');
+ const lists=page.getByRole('region',{name:'Плейлисты',exact:true});
+ await expect(lists.getByRole('button',{name:/Новогодняя Ёлка.*треков/})).toBeVisible();
+ await expect(lists.getByText('Summer list')).toHaveCount(0);
+ await lists.getByRole('button',{name:/Новогодняя Ёлка.*треков/}).click();
+ await expect(page).toHaveURL(/#\/collection\/holiday$/);
+ await expect(page.getByText('Новогодняя Ёлка',{exact:true})).toBeVisible();
+});
+
+test('public playlists never block songs and save into the profile only on explicit favorite',async({page})=>{
+ await mockApi(page);
+ let release!:()=>void;
+ const gate=new Promise<void>(resolve=>{release=resolve});
+ await page.route(/\/demo\/playlists\/search\?/,async route=>{
+  expect(route.request().headers().authorization).toBeUndefined();
+  expect(new URL(route.request().url()).searchParams.get('q')).toBe('Test song');
+  await gate;
+  await route.fulfill({json:{playlists:[
+   {id:'ym-77-4',title:'Holiday songs',trackIds:['102','101','102']},
+   {id:'ym-77-5',title:'Invalid listing',trackIds:['not-a-track']},
+  ]},headers:{'Access-Control-Allow-Origin':'*'}});
+ });
+ await page.goto('/#/search');
+ const input=page.getByRole('textbox',{name:'Поиск песни'}),lists=page.getByRole('region',{name:'Плейлисты',exact:true});
+ await input.fill('Test song');
+ try{
+  await expect(page.getByRole('button',{name:'Test song one',exact:true})).toBeVisible();
+  await expect(lists).toHaveCount(0);
+  release();
+  await expect(lists.getByText('Holiday songs',{exact:true})).toBeVisible();
+  await expect(lists.getByText('Invalid listing')).toHaveCount(0);
+  await lists.getByRole('button',{name:/Holiday songs.*треков/}).click();
+  await expect(page).toHaveURL(/#\/collection\/public-ym-77-4$/);
+  await expect(page.getByText('Holiday songs',{exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus:real-playlists')||'[]'))).toEqual([]);
+  await page.getByRole('button',{name:'Добавить плейлист в любимое: Holiday songs'}).click();
+  await page.getByRole('navigation').getByRole('button',{name:'Любимое',exact:true}).click();
+  await page.getByRole('button',{name:'Плейлисты · 1'}).click();
+  await expect(page.getByText('Holiday songs',{exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus:real-playlists')||'[]')[0]?.trackIds)).toEqual(['102','101']);
+ }finally{release()}
+});
+
+test('playlist cards scroll on the horizontal axis without changing the song list',async({page})=>{
+ await mockApi(page);await page.setViewportSize({width:320,height:664});
+ await page.addInitScript(()=>localStorage.setItem('anyminus:real-playlists',JSON.stringify(Array.from({length:5},(_,i)=>({id:'s'+i,name:'Test song playlist '+i,trackIds:['101']})))));
+ await page.route(/\/demo\/playlists\/search\?/,route=>route.fulfill({status:404,headers:{'Access-Control-Allow-Origin':'*'}}));
+ await page.goto('/#/search');await page.getByRole('textbox',{name:'Поиск песни'}).fill('Test song');
+ const rail=page.getByRole('group',{name:'Плейлисты',exact:true});
+ await expect(rail.locator('.playlist-search-card')).toHaveCount(5);
+ expect(await rail.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
+ await rail.getByRole('button',{name:/Test song playlist 4.*треков/}).focus();
+ await expect.poll(()=>rail.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0);
+ await expect(page.getByRole('button',{name:'Test song one',exact:true})).toBeVisible();
+});

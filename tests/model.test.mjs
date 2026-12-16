@@ -1019,3 +1019,15 @@ test('short campaign aliases are eligible only for signed launch reporting, not 
  for(const value of ['github','youtube','my-site','abc123']){assert.equal(isTrackedShareLaunch(value),true);assert.equal(parseTrackedShareStart(value),null);}
  for(const value of ['a','GitHub','track_123','artist_123','promo_v1','start','sh1','github_repo','abcdefghijklm','1abc',null])assert.equal(isTrackedShareLaunch(value),false);
 });
+
+import {findProfilePlaylists,readPublicPlaylists} from '../src/playlistSearch.mjs';
+test('match profile playlists across letter variants and word order',()=>{
+ const rows=[{id:'one',name:'Новогодняя Ёлка',trackIds:['1']},{id:'two',name:'Summer',trackIds:['2']}];
+ assert.deepEqual(findProfilePlaylists(rows,'ёлка новогодняя'),[rows[0]]);
+ assert.deepEqual(findProfilePlaylists(rows,'Е'),[]);
+});
+test('public playlist discovery only trusts bounded IDs, ordered tracks and plain titles',()=>{
+ const valid={id:'ym-77-4',title:'Holiday',trackIds:['3','2','3']};
+ assert.deepEqual(readPublicPlaylists({playlists:[valid,valid,{id:'https://example.test',title:'bad',trackIds:['3']},{...valid,id:'ym-77-5',trackIds:['evil']},{...valid,id:'ym-77-6',title:'Bad\nname'}]}),[{id:'public-ym-77-4',name:'Holiday',trackIds:['3','2']}]);
+ assert.deepEqual(readPublicPlaylists({playlists:Array(21).fill(valid)}),[]);
+});
