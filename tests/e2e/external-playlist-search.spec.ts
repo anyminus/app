@@ -174,3 +174,41 @@ test('external playlist covers fall back from SDK to Worker to local art without
  await expect(cards.last().locator('img')).toHaveCount(0);
  await expect(cards.last().locator('.collection-card-cover-slot')).toHaveCSS('background-image',/conic-gradient/);
 });
+
+
+test('pending collection can be shared or opened and verification resumes on reconnect',async({page})=>{
+ await mockApi(page);
+ const hit={id:'ym-18-49',title:'Русский рок в дорогу',ticket:'rock-reconnect-ticket'};
+ const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
+ let checks=0,resolves=0;
+ await page.addInitScript(()=>Object.defineProperty(navigator,'share',{configurable:true,value:(x:{url:string})=>{sessionStorage.setItem('test:rail-share',x.url);return Promise.resolve()}}));
+ await page.route(/\/demo\/playlists\/external\/search\?/,r=>r.fulfill({json:{playlists:[hit]},headers:cors}));
+ await page.route(/\/demo\/playlists\/external\/check$/,r=>{
+  if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:cors});
+  checks++;
+  if(checks===1)return r.abort('internetdisconnected');
+  return r.fulfill({json:{status:'music',musicCount:6},headers:cors});
+ });
+ await page.route(/\/demo\/playlists\/external\/resolve$/,r=>{
+  if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:cors});
+  resolves++;expect(r.request().postDataJSON()).toEqual({id:hit.id});
+  return r.fulfill({json:{...hit,status:'music'},headers:cors});
+ });
+ await page.route(/\/demo\/playlists\/external\/preview$/,r=>{
+  if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:cors});
+  return r.fulfill({json:{playlist:{id:hit.id,title:hit.title,trackIds:[],tracks:[{id:'57',title:'Песня',artist:'Артист',ready:false}]},page:0,nextPage:null,musicCount:1},headers:cors});
+ });
+ await page.goto('/#/search');
+ await page.getByRole('textbox',{name:'Поиск песни'}).fill('Русский рок');
+ const rail=page.getByRole('region',{name:'Подборки',exact:true});
+ await expect(rail.getByText('Состав не подтверждён')).toBeVisible();
+ await rail.getByRole('button',{name:'Поделиться подборкой: '+hit.title,exact:true}).click();
+ await expect.poll(()=>page.evaluate(()=>sessionStorage.getItem('test:rail-share'))).toBe('https://anyminus.pages.dev/#/collection/external-'+hit.id);
+ expect(resolves).toBe(0);
+ await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+ await expect(rail.getByText('В источнике: 6')).toBeVisible();
+ expect(checks).toBe(2);
+ await rail.getByRole('button',{name:/Русский рок в дорогу.*В источнике/}).click();
+ await expect(page.getByRole('heading',{name:hit.title,exact:true})).toBeVisible();
+ expect(resolves).toBe(0);
+});

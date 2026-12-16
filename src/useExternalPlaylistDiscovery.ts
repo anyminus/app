@@ -43,14 +43,22 @@ export function useExternalPlaylistDiscovery(query:string|null){
  const [active,setActive]=useState(true);
  const [snapshot,setSnapshot]=useState<Snapshot|null>(null);
  const [retryVersion,setRetryVersion]=useState(0);
+ const [resumeVersion,setResumeVersion]=useState(0);
  const searchCooldownUntil=useRef(0);
  const cache=useRef(new Map<string,{until:number;rows:ExternalPlaylistRow[]}>());
  const cooldownUntil=useRef(0);
  const enqueue=useRef<{key:string;push:(items:ExternalPlaylistCandidate[],priority?:boolean)=>void}|null>(null);
  useEffect(()=>{
-  const update=()=>setActive(!document.hidden);
-  document.addEventListener('visibilitychange',update);update();
-  return()=>document.removeEventListener('visibilitychange',update);
+  let hidden=document.hidden;
+  const resuming=()=>{if(!document.hidden&&navigator.onLine!==false)setResumeVersion(v=>v+1)};
+  const update=()=>{const now=document.hidden;setActive(!now);if(hidden&&!now)resuming();hidden=now};
+  const pageshow=(event:PageTransitionEvent)=>{if(event.persisted)resuming()};
+  document.addEventListener('visibilitychange',update);
+  window.addEventListener('online',resuming);
+  window.addEventListener('pageshow',pageshow);
+  setActive(!hidden);
+  return()=>{document.removeEventListener('visibilitychange',update);window.removeEventListener('online',resuming);window.removeEventListener('pageshow',pageshow)};
+
  },[]);
  useEffect(()=>{
   if(!key||!active||document.hidden)return;
@@ -72,7 +80,7 @@ export function useExternalPlaylistDiscovery(query:string|null){
   };
   let expiry=0;
   const push=makeExternalCheckQueue({
-   signal,wait:delay,update:onUpdate,
+   signal,wait:delay,update:onUpdate,maxRetryMs:MAX_SEARCH_RETRY_MS,
    inspect:async(item:ExternalPlaylistCandidate):Promise<CheckResult>=>{
     try {
      const remaining=cooldownUntil.current-Date.now();
@@ -91,7 +99,7 @@ export function useExternalPlaylistDiscovery(query:string|null){
    const cached=cache.current.get(key);
    // On an explicit retry or expired cache, keep same-query results in view.
    if(cached&&cached.until>Date.now()&&!(snapshot?.key===key&&snapshot.phase==='unavailable')){
-    rows=cached.rows;expiry=cached.until;
+    rows=cached.rows.map(row=>row.status==='unconfirmed'?{...row,status:'pending'}:row);expiry=cached.until;
    }else{
     if(cached)rows=cached.rows.map(row=>({...row,status:row.status==='not_music'?'not_music':'pending'}));
     publish('loading');
@@ -127,7 +135,7 @@ export function useExternalPlaylistDiscovery(query:string|null){
   }
   void start();
   return()=>{enqueue.current=null;controller.abort()};
- },[key,active,retryVersion]);
+ },[key,active,retryVersion,resumeVersion]);
  const current=key&&active&&snapshot?.key===key?snapshot:null;
  return {items:visibleExternalPlaylists(current?.rows??[]) as ExternalPlaylistRow[],isLoading:!!key&&active&&(!current||current.phase==='loading'),discoveryError:current?.phase==='unavailable',retryDiscovery:()=>{if(current?.phase==='unavailable')setRetryVersion(v=>v+1)},prioritize:(item:ExternalPlaylistCandidate,priority=false)=>{if(key&&active&&enqueue.current?.key===key)enqueue.current.push([item],priority)}};
 }
