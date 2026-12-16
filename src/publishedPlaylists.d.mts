@@ -4,7 +4,7 @@ export type PlaylistAdminAction = 'publish' | 'unpublish';
 export type PlaylistRequest = (path: string, init?: RequestInit) => Promise<Response>;
 export type PublishedManagement =
   | { status: 'denied' }
-  | { status: 'ready'; revision: PublishedRevision; playlists: PublishedPlaylist[] };
+  | { status: 'ready'; revision: PublishedRevision; playlists: PublishedPlaylist[]; ownPublications?: Array<{playlistId:string;publicId:string}> };
 
 export function parsePublishedPlaylists(value: unknown): PublishedPlaylist[];
 export function fetchPublishedPlaylists(request: PlaylistRequest, signal?: AbortSignal): Promise<PublishedPlaylist[]>;

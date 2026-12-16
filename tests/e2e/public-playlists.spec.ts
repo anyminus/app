@@ -192,3 +192,27 @@ test('mobile collection shelf uses large flat tiles and safe playlist artwork on
   expect(b.x+b.width).toBeGreaterThan(r.x + r.width);
   expect(await rail.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
 });
+
+
+test('a renamed private draft offers update, not publish again; confirmation targets the same source', async ({page}) => {
+  await mockApi(page, 'accepted', false, undefined, undefined, {
+    ...createMockProfileState(), exists:true, revision:1,
+    values:{'anyminus:real-playlists':JSON.stringify([{...own,name:'Новое частное название'}])}
+  });
+  const state={revision:1,playlists:[published],ownPublications:[{playlistId:sourceId,publicId}]};
+  const calls:Mutation[]=[];
+  await mockPublication(page,state,true,value=>{
+    calls.push(value);
+    state.revision=2;
+    state.playlists=[{...published,title:'Новое частное название'}];
+    return 200;
+  });
+  await page.goto(collectionPath);
+  await expect(page.getByText('Опубликовано: '+published.title,{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Опубликовать для всех',exact:true})).toHaveCount(0);
+  await page.getByRole('button',{name:'Обновить публикацию',exact:true}).click();
+  expect(calls).toEqual([]);
+  await page.getByRole('group',{name:'Обновить публикацию'}).getByRole('button',{name:'Обновить публикацию',exact:true}).click();
+  await expect(page.getByText('Опубликовано: Новое частное название',{exact:true})).toBeVisible();
+  expect(calls).toEqual([{action:'publish',revision:1,playlistId:sourceId}]);
+});

@@ -90,7 +90,7 @@ export function localizedPublishedPlaylistLabels() {
   return {
     ...publicPlaylistLabels,
     title: t(publicPlaylistLabels.title), empty: t(publicPlaylistLabels.empty), loading: t(publicPlaylistLabels.loading),
-    publish: t(publicPlaylistLabels.publish), unpublish: t(publicPlaylistLabels.unpublish), cancel: t(publicPlaylistLabels.cancel),
+    publish: t(publicPlaylistLabels.publish), update: t(publicPlaylistLabels.update), published: t(publicPlaylistLabels.published), confirmUpdate:t(publicPlaylistLabels.confirmUpdate), unpublish: t(publicPlaylistLabels.unpublish), cancel: t(publicPlaylistLabels.cancel),
     retry: t(publicPlaylistLabels.retry), unavailable: t(publicPlaylistLabels.unavailable), denied: t(publicPlaylistLabels.denied),
     conflict: t(publicPlaylistLabels.conflict), notConfirmed: t(publicPlaylistLabels.notConfirmed), saved: t(publicPlaylistLabels.saved),
     capacity: t(publicPlaylistLabels.capacity), noReady: t(publicPlaylistLabels.noReady),

@@ -548,6 +548,8 @@ const dictionary={
  "Найти плейлисты": ["Find playlists","Playlists finden","Buscar listas","Εύρεση λιστών αναπαραγωγής"],
  "Мои плейлисты": ["My playlists","Meine Playlists","Mis listas","Οι λίστες μου"],
  "Песня, артист или подборка": ["Song, artist or collection","Song, Künstler oder Sammlung","Canción, artista o colección","Τραγούδι, καλλιτέχνης ή συλλογή"],
+ "Обновить публикацию": ["Update publication","Veröffentlichung aktualisieren","Actualizar publicación","Ενημέρωση δημοσίευσης"],
+ "Обновить название и список песен уже опубликованной подборки?": ["Update the title and songs in this published collection?","Titel und Songs dieser veröffentlichten Sammlung aktualisieren?","¿Actualizar el título y las canciones de esta colección publicada?","Ενημέρωση τίτλου και τραγουδιών της δημοσιευμένης συλλογής;"],
  "Подборки": ["Collections","Sammlungen","Colecciones","Συλλογές"],
  "Подборка": ["Collection","Sammlung","Colección","Συλλογή"],
  "Готовые караоке": ["Ready karaoke","Fertige Karaoke-Songs","Karaokes listos","Έτοιμα καραόκε"],

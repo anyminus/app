@@ -11,6 +11,9 @@ export const publicPlaylistLabels = {
   empty: 'Нет опубликованных плейлистов',
   loading: 'Загрузка…',
   publish: 'Опубликовать для всех',
+  update: 'Обновить публикацию',
+  published: 'Опубликовано',
+  confirmUpdate: 'Обновить название и список песен уже опубликованной подборки?',
   unpublish: 'Снять с публикации',
   cancel: 'Отмена',
   retry: 'Обновить список',
@@ -132,6 +135,11 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
       if (!controller.signal.aborted) setWorking(false);
     }
   }
+  const ownLink = state.status === 'ready' && ownPlaylist
+    ? state.ownPublications?.find(row => row.playlistId === ownPlaylist.id) : undefined;
+  const publishedOwn = state.status === 'ready' && ownLink
+    ? state.playlists.find(row => row.id === ownLink.publicId) : undefined;
+  const publishLabel = publishedOwn ? labels.update : labels.publish;
   if (state.status === 'denied') return <p role="status">{labels.denied}</p>;
   return <section className="ds-playlists" aria-label={labels.title} aria-busy={working || state.status === 'loading'}>
     {showSharedList && <h2>{labels.title}</h2>}
@@ -142,8 +150,13 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
       <Button variant="secondary" disabled={working} onClick={() => void refresh()}>{labels.retry}</Button>
     </>}
     {state.status === 'ready' && <>
-      {ownPlaylist && <Button variant="secondary" disabled={working || choice !== null || ownPlaylist.count <= 0}
-        onClick={() => setChoice({ action: 'publish', ...ownPlaylist })}>{labels.publish}</Button>}
+      {ownPlaylist && <>
+        {publishedOwn && <p role="status">{labels.published}: {publishedOwn.title}</p>}
+        <Button variant="secondary" disabled={working || choice !== null || ownPlaylist.count <= 0}
+          onClick={() => setChoice({ action: 'publish', ...ownPlaylist })}>{publishLabel}</Button>
+        {publishedOwn && <Button variant="secondary" disabled={working || choice !== null} onClick={() =>
+          setChoice({action:'unpublish', id:publishedOwn.id, title:publishedOwn.title, count:publishedOwn.trackIds.length})}>{labels.unpublish}</Button>}
+      </>}
       {showSharedList && (state.playlists.length === 0 ? <p>{labels.empty}</p> : <ul>
         {state.playlists.map((playlist) => <li key={playlist.id}>
           {onOpen ? <button type="button" onClick={() => onOpen(playlist)}>{playlist.title}</button> : <span>{playlist.title}</span>}
@@ -155,9 +168,9 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
         </li>)}
       </ul>)}
     </>}
-    {choice && <div role="group" aria-label={choice.action === 'publish' ? labels.publish : labels.unpublish}>
-      <p>{choice.action === 'publish' ? labels.confirmPublish(choice.title, choice.count) : labels.confirmUnpublish(choice.title)}</p>
-      <Button variant="primary" onClick={() => void confirm()}>{choice.action === 'publish' ? labels.publish : labels.unpublish}</Button>
+    {choice && <div role="group" aria-label={choice.action === 'publish' ? publishLabel : labels.unpublish}>
+      <p>{choice.action === 'publish' ? (publishedOwn ? labels.confirmUpdate : labels.confirmPublish(choice.title, choice.count)) : labels.confirmUnpublish(choice.title)}</p>
+      <Button variant="primary" onClick={() => void confirm()}>{choice.action === 'publish' ? publishLabel : labels.unpublish}</Button>
       <Button variant="secondary" onClick={() => setChoice(null)}>{labels.cancel}</Button>
     </div>}
   </section>;
