@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {origin} from './catalog';
 import {externalRetryAfter,makeExternalCheckQueue,parseExternalCandidates,parseExternalCheck} from './externalPlaylistDiscovery.mjs';
 
-export type ExternalPlaylistCandidate={id:string;title:string;ticket:string};
+export type ExternalPlaylistCandidate={id:string;title:string;ticket:string;coverUrl?:string;artworkUrl?:string};
 export type VerifiedExternalPlaylist=ExternalPlaylistCandidate&{musicCount?:number};
 type Check={status:'music'|'not_music'|'unconfirmed';musicCount?:number};
 type CheckResult=Check|{retryAfter:number};
@@ -98,7 +98,7 @@ export function useExternalPlaylistDiscovery(query:string|null){
      const {response,result}=await request('/demo/playlists/external/search?'+search,signal);
      if(signal.aborted)return;
      if(!response.ok){publish();return}
-     rows=(parseExternalCandidates(result) as ExternalPlaylistCandidate[]).map(item=>({...item,status:'pending'}));
+     rows=(parseExternalCandidates(result,origin) as ExternalPlaylistCandidate[]).map(item=>({...item,status:'pending'}));
      expiry=Date.now()+GET_TTL;save(expiry);
     }catch{publish();return}
    }
