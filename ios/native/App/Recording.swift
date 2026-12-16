@@ -529,7 +529,8 @@ private final class NativeDualCapture: NSObject, AVCaptureDataOutputSynchronizer
         try engine.start()
         let host = mach_absolute_time() + AVAudioTime.hostTime(forSeconds: 2.3)
         captured.arm(host: host)
-        node.scheduleBuffer(probe, at: nil, options: [])
+        // Schedule before play; the async overload waits for the scheduled buffer.
+        node.scheduleBuffer(probe, at: nil, options: [], completionHandler: nil)
         node.play(at: AVAudioTime(hostTime: host))
         let deadline = AVAudioTime.seconds(forHostTime: host) + Double(plan.count) / Double(NativeAcousticProbe.rate) + 0.4
         while AVAudioTime.seconds(forHostTime: mach_absolute_time()) < deadline {
