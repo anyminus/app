@@ -158,7 +158,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  const synced=useSyncExternalStore(accountStore?.subscribeStatus??emptySyncSubscribe,accountStore?.getStatus??emptySyncSnapshot,emptySyncSnapshot)==='saved';
  const isPlaylistAdminRoute=route.page==='public-playlists-admin';
  const featuredHome=route.page==='home'||route.page==='live';
- const adminCheck=usePublishedAdmin(telegram.getToken(),route.page==='profile'||isPlaylistAdminRoute||!!ownCollection||(featuredHome&&playlists.some(p=>publicPlaylistUuid(p.id)))||(route.page==='collection'&&route.id.startsWith('public-ym-')),route.page);
+ const adminCheck=usePublishedAdmin(telegram.getToken(),route.page==='profile'||isPlaylistAdminRoute||!!ownCollection||(featuredHome&&playlists.some(p=>publicPlaylistUuid(p.id)))||(route.page==='collection'&&route.id.startsWith('external-ym-')),route.page);
  const publicationAdminScope=adminCheck.state==='ready'?accountStore?.accountId??null:null;
  const publicationSource=synced&&ownCollection?{id:ownCollection.id,title:ownCollection.name,count:ownCollection.trackIds.length}:undefined;
  const publicCollectionId=route.page==='public-playlist'?publicPlaylistUuid(route.id):null;
@@ -478,7 +478,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
    const {playlist}=await r.json();const ids=playlist?.trackIds;
    if(playlist?.id!==item.id||typeof playlist.title!=='string'||playlist.title.length>200||!/[^\s]/.test(playlist.title)||!Array.isArray(ids)||ids.length>100||!ids.every(isTrackId))throw Error('invalid preview');
    if(controller.signal.aborted)return;
-   const id='public-'+item.id;
+   const id='external-'+item.id;
    setPublicSelection({id,name:playlist.title,trackIds:[...new Set<string>(ids)]});
    navigate('collection',id);
   }catch{if(!controller.signal.aborted)notify(trUi('Не удалось загрузить список.'));}
