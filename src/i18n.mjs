@@ -5,6 +5,7 @@ const dictionary={
 "Нет опубликованных плейлистов":["No published playlists","Keine veröffentlichten Playlists","No hay listas publicadas","Δεν υπάρχουν δημοσιευμένες λίστες"],
 "Проверяем состав":["Checking playlist","Playlist wird geprüft","Verificando la lista","Έλεγχος λίστας"],
 "Состав не подтверждён":["Playlist not yet verified","Playlist noch nicht bestätigt","Lista aún sin verificar","Η λίστα δεν έχει επαληθευτεί ακόμη"],
+"Административные функции":["Administration","Verwaltung","Administración","Λειτουργίες διαχείρισης"],
 "Опубликовать для всех":["Publish for everyone","Für alle veröffentlichen","Publicar para todos","Δημοσίευση για όλους"],
 "Снять с публикации":["Unpublish","Veröffentlichung zurücknehmen","Retirar publicación","Κατάργηση δημοσίευσης"],
 "Обновить список":["Refresh list","Liste aktualisieren","Actualizar lista","Ανανέωση λίστας"],
