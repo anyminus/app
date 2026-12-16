@@ -1,4 +1,5 @@
 import {moveItem} from './order.mjs';
+import {featuredPlaylistId} from './publishedPlaylists.mjs';
 export function registerProfileTap(previous,now){return previous.count===0||now-previous.startedAt>4000?{count:1,startedAt:now}:{count:Math.min(5,previous.count+1),startedAt:previous.startedAt}}
 export function normalizeName(name){return name.trim().slice(0,60)}
 export function addPlaylist(list,id,name){const clean=normalizeName(name);return clean&&!list.some(p=>p.id===id)?[...list,{id,name:clean,trackIds:[]}]:list}
@@ -10,4 +11,4 @@ export function removeTrack(list,id,trackId){return list.map(p=>p.id===id?{...p,
 export function movePlaylistTrack(list,id,from,to){return list.map(p=>p.id===id?{...p,trackIds:moveItem(p.trackIds,from,to)}:p)}
 
 export function toggleFavoritePlaylist(ids,id){return ids.includes(id)?ids.filter(v=>v!==id):[id,...ids]}
-export function pruneFavoritePlaylists(ids,list){const valid=new Set(list.map(p=>p.id));const next=ids.filter(id=>valid.has(id));return next.length===ids.length?ids:next}
+export function pruneFavoritePlaylists(ids,list){const valid=new Set(list.map(p=>p.id));const next=ids.filter(id=>valid.has(id)||featuredPlaylistId(id));return next.length===ids.length?ids:next}
