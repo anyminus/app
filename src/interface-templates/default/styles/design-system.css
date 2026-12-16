@@ -513,8 +513,8 @@ html,body{overscroll-behavior-y:none}
 .karaoke-next-copy{display:grid;gap:2px;min-width:0;flex:1}
 .karaoke-next-copy .metadata,.karaoke-next-message{white-space:normal;overflow-wrap:anywhere}
 .karaoke-next-title{font-size:var(--am-font-section);line-height:1.2;overflow-wrap:anywhere}
-.karaoke-next-trigger{display:grid;place-items:center;flex:none;width:var(--am-touch-comfort);height:var(--am-touch-comfort);padding:0;border-radius:var(--am-radius-lg);background:var(--accent);color:var(--on)}
-.karaoke-next-trigger svg{width:20px;height:20px}
+.karaoke-next-trigger{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;min-width:var(--am-touch-comfort);height:var(--am-touch-comfort);padding:0 var(--am-space-3);border-radius:999px;background:var(--accent);color:var(--on);font-weight:700;white-space:nowrap}
+.karaoke-next-trigger svg{width:16px;height:16px}
 .karaoke-next-card .setting-row{padding:0;background:transparent;min-height:var(--am-touch-comfort);border-radius:0}
 .karaoke-next-card .setting-row>input{flex:none}
 .karaoke-next-card .karaoke-next-cancel{min-height:var(--am-touch);padding:0;margin:0;text-align:start;white-space:normal;overflow-wrap:anywhere}
@@ -543,11 +543,13 @@ html,body{overscroll-behavior-y:none}
 
 /* Editorial cards are public collections, not private playlist rows. */
 /* Keep a visible, consistent indicator even when the OS fades its overlay scrollbar. */
-.collection-card-rail{scroll-snap-type:x proximity;padding-block:var(--am-space-1);scrollbar-width:none}
+.collection-card-rail{--collection-rail-card-width:min(91%,456px);scroll-snap-type:x mandatory;scroll-padding-inline:0;padding-block:var(--am-space-1);scrollbar-width:none}
 .collection-card-rail::-webkit-scrollbar{display:none}
 .collection-scroll-meter{--collection-scroll-thumb:min(64px,24%);position:relative;height:3px;pointer-events:none}
 .collection-scroll-meter::after{content:"";position:absolute;inset-block:0;inset-inline-start:calc((100% - var(--collection-scroll-thumb)) * var(--collection-scroll-position,0));width:var(--collection-scroll-thumb);border-radius:999px;background:var(--muted);opacity:.72}
-.collection-card-rail>.collection-card{position:relative;flex:0 0 min(91%,456px);min-width:0;padding:0;scroll-snap-align:start}
+.collection-card-rail>.collection-card{position:relative;flex:0 0 var(--collection-rail-card-width);min-width:0;padding:0;scroll-snap-align:start;scroll-snap-stop:always}
+/* The last tile needs room to snap flush with the same leading edge. */
+.collection-card-rail:has(>.collection-card:nth-child(2))::after{content:"";flex:0 0 max(0px,calc(100% - var(--collection-rail-card-width) - var(--am-space-2)))}
 .collection-card-open{isolation:isolate;position:relative;display:flex;align-items:flex-end;text-align:start;width:100%;aspect-ratio:1.94;box-sizing:border-box;padding:var(--am-space-4);overflow:hidden;border:0;border-radius:var(--am-radius-lg);background:#372a73;color:#fff;font:inherit;cursor:pointer}
 .collection-card:nth-child(3n+2) .collection-card-open{background:#176052}
 .collection-card:nth-child(3n+3) .collection-card-open{background:#71326e}

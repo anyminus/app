@@ -33,7 +33,7 @@ test('guest sees fast external candidate list, spoken results drop, and verified
  });
  await page.goto('/#/search');
  await page.getByRole('textbox',{name:'Поиск песни'}).fill('Новогодние');
- const rail=page.getByRole('region',{name:'Плейлисты из Яндекс Музыки',exact:true});
+ const rail=page.getByRole('region',{name:'Подборки',exact:true});
  await expect(rail.getByRole('status')).toHaveText('Загрузка…');
  releaseSearch();
  await expect(rail.getByRole('status')).toHaveCount(0);
@@ -76,7 +76,7 @@ for(const status of [200,503]){
   });
   await page.goto('/#/search');
   await page.getByRole('textbox',{name:'Поиск песни'}).fill('Проверка');
-  const rail=page.getByRole('region',{name:'Плейлисты из Яндекс Музыки',exact:true});
+  const rail=page.getByRole('region',{name:'Подборки',exact:true});
   await expect(rail.getByRole('status')).toBeVisible();
   release();
   await expect(rail).toHaveCount(0);

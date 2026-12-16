@@ -191,6 +191,8 @@ test('mobile collection shelf uses large flat tiles and safe playlist artwork on
   expect(b.x).toBeLessThan(r.x + r.width);
   expect(b.x+b.width).toBeGreaterThan(r.x + r.width);
   expect(await rail.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
+  await expect(rail).toHaveCSS('scroll-snap-type','x mandatory');
+  await expect(rail.locator('.collection-card').first()).toHaveCSS('scroll-snap-stop','always');
   const meter = page.locator('.collection-scroll-meter');
   await expect(meter).toBeVisible();
   expect((await meter.boundingBox())!.height).toBe(3);
@@ -198,6 +200,7 @@ test('mobile collection shelf uses large flat tiles and safe playlist artwork on
   await expect.poll(position).toBeLessThan(2);
   await rail.evaluate(el => { el.scrollLeft = el.scrollWidth; });
   await expect.poll(position).toBeGreaterThan(r.width - 66);
+  await expect.poll(async()=>Math.abs((await next.boundingBox())!.x-r.x)).toBeLessThan(2);
   await rail.evaluate(el => { el.scrollLeft = 0; });
   await expect.poll(position).toBeLessThan(2);
 });

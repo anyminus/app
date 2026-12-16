@@ -6,6 +6,7 @@ import './externalPlaylistRail.css';
 
 type Props={
  query:string|null;
+ showHeading?:boolean;
  canModerate?:boolean;
  onOpen:(item:VerifiedExternalPlaylist)=>void;
  onAdminReview?:(item:VerifiedExternalPlaylist)=>void;
@@ -35,13 +36,13 @@ function Card({item,prioritise,open,visibilityRoot}:CardProps){
   </button>
  </article>;
 }
-export function ExternalPlaylistRail({query,canModerate,onOpen,onAdminReview}:Props){
+export function ExternalPlaylistRail({query,showHeading=true,canModerate,onOpen,onAdminReview}:Props){
  const {items,isLoading,prioritize}=useExternalPlaylistDiscovery(query);
  const root=useRef<HTMLDivElement|null>(null);
- const label=trUi('Плейлисты из Яндекс Музыки');
+ const label=trUi(showHeading?'Подборки':'Другие подборки');
  if(!items.length&&!isLoading)return null;
  return <section className="ds-artist-rail external-playlist-section" aria-label={label}>
-  <h2 className="ds-section-label">{label}</h2>
+  {showHeading&&<h2 className="ds-section-label">{label}</h2>}
   {isLoading?<p className="body-muted" role="status">{trUi('Загрузка…')}</p>:<><div ref={root} className="ds-artist-rail-scroll collection-card-rail external-playlist-rail" role="group" aria-label={label} tabIndex={0} data-no-edge-back>
    {items.map(item=><Card key={item.id} item={item} visibilityRoot={root}
      prioritise={urgent=>prioritize(item,urgent)} open={()=>{
