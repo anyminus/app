@@ -69,3 +69,10 @@ export function publicPlaylistUuid(id) {
 export function featuredPlaylistId(id) {
   return typeof id === 'string' && id.startsWith('public-') ? publicPlaylistUuid(id.slice(7)) : null;
 }
+
+/** Hide only private rows proven to have an active public counterpart on this shelf. */
+export function personalHomePlaylists(items, ownPublications, featured) {
+  const featuredIds = new Set(featured.map(row => row.id));
+  const sources = new Set((ownPublications ?? []).filter(link => featuredIds.has(link.publicId)).map(link => link.playlistId));
+  return items.filter(row => !sources.has(row.id));
+}

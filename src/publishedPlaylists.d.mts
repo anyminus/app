@@ -12,3 +12,5 @@ export function fetchPublishedManagement(request: PlaylistRequest, signal?: Abor
 export function changePublishedPlaylists(request: PlaylistRequest, revision: PublishedRevision, action: PlaylistAdminAction, id: string, signal?: AbortSignal): Promise<'denied' | 'conflict' | 'capacity' | 'noReady' | Extract<PublishedManagement, { status: 'ready' }>>;
 export function publicPlaylistUuid(id: unknown): string | null;
 export function featuredPlaylistId(id: unknown): string | null;
+
+export function personalHomePlaylists<T extends {id:string}>(items: readonly T[], ownPublications: ReadonlyArray<{playlistId:string;publicId:string}> | undefined, featured: ReadonlyArray<{id:string}>): T[];

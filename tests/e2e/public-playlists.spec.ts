@@ -194,25 +194,37 @@ test('mobile collection shelf uses large flat tiles and safe playlist artwork on
 });
 
 
-test('a renamed private draft offers update, not publish again; confirmation targets the same source', async ({page}) => {
-  await mockApi(page, 'accepted', false, undefined, undefined, {
-    ...createMockProfileState(), exists:true, revision:1,
-    values:{'anyminus:real-playlists':JSON.stringify([{...own,name:'Новое частное название'}])}
-  });
-  const state={revision:1,playlists:[published],ownPublications:[{playlistId:sourceId,publicId}]};
-  const calls:Mutation[]=[];
-  await mockPublication(page,state,true,value=>{
-    calls.push(value);
-    state.revision=2;
-    state.playlists=[{...published,title:'Новое частное название'}];
-    return 200;
-  });
+test('an exact owner mapping shows one public tile and keeps an unrelated same-title personal playlist', async ({page}) => {
+  const title='Переименованная подборка';
+  const unrelated={...own,id:'11000000-0000-4000-8000-000000000004',name:title};
+  const source={...own,name:title};
+  const profile={...createMockProfileState(),exists:true,revision:2,
+    values:{'anyminus:real-playlists':JSON.stringify([source,unrelated])}};
+  await mockApi(page,'accepted',false,undefined,undefined,profile);
+  const state={revision:2,playlists:[{...published,title}],ownPublications:[{playlistId:sourceId,publicId}]};
+  const calls=await mockPublication(page,state,true);
+  await page.goto('/');
+  const featured=page.getByRole('region',{name:'Подборки',exact:true});
+  await expect(featured.getByRole('button',{name:title,exact:true})).toHaveCount(1);
+  const personal=page.locator('.playlist-list-row').filter({hasText:title}).filter({has:page.locator('.playlist-open')});
+  await expect(personal).toHaveCount(1);
+  await expect.poll(calls.reads).toBeGreaterThan(0);
+  expect(profile.values['anyminus:real-playlists']).toBe(JSON.stringify([source,unrelated]));
   await page.goto(collectionPath);
-  await expect(page.getByText('Опубликовано: '+published.title,{exact:true})).toBeVisible();
-  await expect(page.getByRole('button',{name:'Опубликовать для всех',exact:true})).toHaveCount(0);
-  await page.getByRole('button',{name:'Обновить публикацию',exact:true}).click();
-  expect(calls).toEqual([]);
-  await page.getByRole('group',{name:'Обновить публикацию'}).getByRole('button',{name:'Обновить публикацию',exact:true}).click();
-  await expect(page.getByText('Опубликовано: Новое частное название',{exact:true})).toBeVisible();
-  expect(calls).toEqual([{action:'publish',revision:1,playlistId:sourceId}]);
+  await expect(page.getByText('Опубликовано: '+title,{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Снять с публикации',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:/^(Опубликовать для всех|Обновить публикацию)$/})).toHaveCount(0);
+  expect(calls.writes()).toBe(0);
+});
+
+test('older servers without an owner mapping leave the personal home playlist intact', async ({page}) => {
+  await mockApi(page,'accepted',false,undefined,undefined,{
+    ...createMockProfileState(),exists:true,revision:1,values:{'anyminus:real-playlists':JSON.stringify([own])},
+  });
+  const calls=await mockPublication(page,{revision:1,playlists:[{...published,title:own.name}]},true);
+  await page.goto('/');
+  await expect(page.getByRole('region',{name:'Подборки',exact:true}).getByRole('button',{name:own.name,exact:true})).toBeVisible();
+  await expect(page.locator('.playlist-open').filter({hasText:own.name})).toBeVisible();
+  await expect.poll(calls.reads).toBeGreaterThan(0);
+  expect(calls.writes()).toBe(0);
 });
