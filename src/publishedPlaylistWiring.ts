@@ -92,13 +92,15 @@ export function usePublishedPlaylistList(key: string | null) {
 export function localizedPublishedPlaylistLabels() {
   return {
     ...publicPlaylistLabels,
-    title: t(publicPlaylistLabels.title), empty: t(publicPlaylistLabels.empty), loading: t(publicPlaylistLabels.loading),
-    publish: t(publicPlaylistLabels.publish), published: t(publicPlaylistLabels.published), unpublish: t(publicPlaylistLabels.unpublish), cancel: t(publicPlaylistLabels.cancel),
+    title: t(publicPlaylistLabels.title), adminTitle: t(publicPlaylistLabels.adminTitle),
+    visible: t(publicPlaylistLabels.visible), hidden: t(publicPlaylistLabels.hidden), hide: t(publicPlaylistLabels.hide),
+    show: t(publicPlaylistLabels.show), delete: t(publicPlaylistLabels.delete), empty: t(publicPlaylistLabels.empty), loading: t(publicPlaylistLabels.loading),
+    publish: t(publicPlaylistLabels.publish), published: t(publicPlaylistLabels.published), cancel: t(publicPlaylistLabels.cancel),
     retry: t(publicPlaylistLabels.retry), unavailable: t(publicPlaylistLabels.unavailable), denied: t(publicPlaylistLabels.denied),
     conflict: t(publicPlaylistLabels.conflict), notConfirmed: t(publicPlaylistLabels.notConfirmed), saved: t(publicPlaylistLabels.saved),
     capacity: t(publicPlaylistLabels.capacity), noReady: t(publicPlaylistLabels.noReady),
     confirmPublish: (title: string, count: number) => t('Плейлист «{title}» ({count}) появится на главной у всех. В него войдут только готовые караоке. Никому в избранное он не добавится.')
       .replace(/\{title\}|\{count\}/g, match => match === '{title}' ? title : String(count)),
-    confirmUnpublish: (title: string) => t('«{title}» будет убран с главной и из публичной выдачи.').replace('{title}', () => title),
+    confirmDelete: (title: string) => t('«{title}» исчезнет из подборок, а ссылка перестанет открываться. Личный плейлист останется.').replace('{title}',()=>title),
   };
 }
