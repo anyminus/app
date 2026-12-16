@@ -158,7 +158,9 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  const publicationAdminScope=adminCheck.state==='ready'?accountStore?.accountId??null:null;
  const publicationSource=synced&&ownCollection?{id:ownCollection.id,title:ownCollection.name,count:ownCollection.trackIds.length}:undefined;
  const publicCollectionId=route.page==='public-playlist'?publicPlaylistUuid(route.id):null;
- const publishedList=usePublishedPlaylistList(publicCollectionId?'detail:'+publicCollectionId:route.page==='favorites'||route.page==='profile'?route.page:null);
+ const hasSavedPublicPlaylists=favoritePlaylists.some(id=>!!featuredPlaylistId(id));
+ const showSavedPublicPlaylists=hasSavedPublicPlaylists&&(route.page==='favorites'||route.page==='profile');
+ const publishedList=usePublishedPlaylistList(publicCollectionId?'detail:'+publicCollectionId:showSavedPublicPlaylists?route.page:null);
  const publishedCollection=publicCollectionId?publishedList.items.find(item=>item.id===publicCollectionId):undefined;
  const featuredSaved=publishedList.items.map(item=>({id:'public-'+item.id,name:item.title,trackIds:item.trackIds}));
  const history=normalizePerformanceHistory(rawHistory);
