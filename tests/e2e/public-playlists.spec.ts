@@ -35,6 +35,10 @@ test('guest home and direct public ID are read-only; heart saves only a referenc
   await mockApi(page);
   const state = { revision: 1, playlists: [published] };
   const counts = await mockPublication(page, state, false);
+  await page.addInitScript(() => Object.defineProperty(navigator, 'share', { configurable: true, value: (data: {url:string}) => {
+    sessionStorage.setItem('test:shared-published-playlist', data.url);
+    return Promise.resolve();
+  }}));
   await page.goto('/');
   const rail = page.getByRole('region', { name: 'Подборки', exact: true });
   await rail.getByRole('button', { name: published.title, exact:true }).click();
@@ -44,7 +48,11 @@ test('guest home and direct public ID are read-only; heart saves only a referenc
   await page.getByRole('button', { name: 'Добавить плейлист в любимое: ' + published.title }).click();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('anyminus:real-favorite-playlists') || '[]'))).toEqual(['public-' + publicId]);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('anyminus:real-playlists') || '[]'))).toEqual([]);
-  await expect(page.getByRole('button', { name: 'Поделиться подборкой' })).toHaveCount(0);
+  const share = page.getByRole('button', { name: 'Поделиться подборкой', exact: true });
+  await expect(share).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('test:shared-published-playlist'))).toBeNull();
+  await share.click();
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('test:shared-published-playlist'))).toBe('https://anyminus.pages.dev/#/public-playlist/' + publicId);
   state.playlists = [];
   await page.reload();
   await expect(page.getByText('Подборка недоступна.', { exact: true })).toBeVisible();
