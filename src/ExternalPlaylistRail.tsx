@@ -10,6 +10,7 @@ type Props={
  showHeading?:boolean;
  canModerate?:boolean;
  onOpen:(item:VerifiedExternalPlaylist)=>void;
+ onOpenUnconfirmed:(id:string)=>void;
  onAdminReview?:(item:VerifiedExternalPlaylist)=>void;
 };
 type CardProps={item:ExternalPlaylistRow; prioritise:(urgent?:boolean)=>void; open:()=>void; review?:()=>void; visibilityRoot:RefObject<HTMLDivElement|null>};
@@ -27,7 +28,7 @@ function Card({item,prioritise,open,review,visibilityRoot}:CardProps){
  },[item.id,item.status,visibilityRoot]);
  const pending=item.status==='pending',unconfirmed=item.status==='unconfirmed';
  return <article ref={node} className="collection-card external-playlist-card">
-  <button type="button" className="collection-card-open collection-card-cover-first external-playlist-open" aria-busy={pending||undefined} disabled={unconfirmed} onClick={pending?()=>prioritise(true):open}>
+  <button type="button" className="collection-card-open collection-card-cover-first external-playlist-open" aria-busy={pending||undefined} onClick={pending?()=>prioritise(true):open}>
    <span className="collection-card-copy external-playlist-copy">
     <strong>{item.title}</strong>
     <span className="external-playlist-status">{pending?trUi('Проверяем состав'):unconfirmed?trUi('Состав не подтверждён'):item.musicCount?trUi('В источнике:')+' '+item.musicCount:trUi('Плейлист')}</span>
@@ -37,7 +38,7 @@ function Card({item,prioritise,open,review,visibilityRoot}:CardProps){
   {review&&<Button variant="secondary" className="external-playlist-admin-action" aria-label={trUi('Опубликовать для всех')+': '+item.title} onClick={review}>{trUi('Опубликовать для всех')}</Button>}
  </article>;
 }
-export function ExternalPlaylistRail({query,showHeading=true,canModerate,onOpen,onAdminReview}:Props){
+export function ExternalPlaylistRail({query,showHeading=true,canModerate,onOpen,onOpenUnconfirmed,onAdminReview}:Props){
  const {items,isLoading,prioritize}=useExternalPlaylistDiscovery(query);
  const root=useRef<HTMLDivElement|null>(null);
  const label=trUi(showHeading?'Подборки':'Другие подборки');
@@ -48,7 +49,7 @@ export function ExternalPlaylistRail({query,showHeading=true,canModerate,onOpen,
    {items.map(item=>{
     const verified:VerifiedExternalPlaylist|null=item.status==='music'?{id:item.id,title:item.title,ticket:item.ticket,musicCount:item.musicCount,coverUrl:item.coverUrl,artworkUrl:item.artworkUrl}:null;
     return <Card key={item.id} item={item} visibilityRoot={root} prioritise={urgent=>prioritize(item,urgent)}
-     open={()=>{if(verified)onOpen(verified)}}
+     open={()=>{if(verified)onOpen(verified);else if(item.status==='unconfirmed')onOpenUnconfirmed(item.id)}}
      review={verified&&canModerate&&onAdminReview?()=>onAdminReview(verified):undefined}/>;
    })}
   </div><CollectionRailMeter railRef={root} count={items.length}/></>}
