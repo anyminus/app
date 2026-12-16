@@ -567,3 +567,15 @@ html,body{overscroll-behavior-y:none}
 .collection-card-action{position:absolute;inset-block-start:var(--am-space-2);inset-inline-end:var(--am-space-2)}
 .collection-card-action button{color:#fff;background:#211934}
 .collection-card-rail:focus-visible,.collection-card-open:focus-visible{outline-offset:-3px}
+
+/* External collections use the artist profile hero and its action grid. */
+.playlist-profile{isolation:isolate}
+.playlist-profile-backdrop{position:absolute;inset:0;pointer-events:none;z-index:-1}
+.playlist-profile-backdrop .cover-slot{position:absolute;inset:0}
+.playlist-profile-backdrop .cover-image{object-fit:cover}
+.playlist-profile-backdrop::after{content:"";position:absolute;inset:0;background:linear-gradient(12deg,#151022ed 2%,#21163555 68%,transparent)}
+.playlist-profile .artist-profile-art{width:min(37%,148px);height:auto;aspect-ratio:1;right:var(--am-space-4);top:var(--am-space-4)}
+.playlist-profile .artist-profile-art:has(.cover-slot[data-cover-state="loaded"]){opacity:1;mask-image:none;-webkit-mask-image:none}
+.artist-profile-actions.playlist-profile-actions>button{flex:1}
+.track-source-status{color:var(--muted)}
+.track-source-ready{color:var(--accent)}
