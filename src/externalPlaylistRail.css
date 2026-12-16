@@ -1,6 +1,6 @@
 .external-playlist-open{color:#fff}
 .external-playlist-copy{min-width:0;display:grid;gap:4px}
-.external-playlist-status{color:#fff;font-size:clamp(.72rem,3.3vw,.92rem);line-height:1.15;text-shadow:0 1px 5px #140b2e,0 1px 2px #140b2e}
+.external-playlist-status{display:flex;align-items:center;min-height:44px;padding-inline-end:52px;color:#fff;font-size:clamp(.72rem,3.3vw,.92rem);line-height:1.15;text-shadow:0 1px 5px #140b2e,0 1px 2px #140b2e}
 
 .external-playlist-open:disabled{opacity:1;cursor:default}
 /* The admin action occupies its own row instead of covering the title. */

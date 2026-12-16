@@ -205,7 +205,7 @@ function CoverImage({src,source,onFail}:{src:string;source:'sdk'|'worker';onFail
     onLoad={()=>setLoaded(true)} onError={onFail}/>;
 }
 
-// The local square stays painted while loading and after either network source fails.
+// The local backdrop stays painted while loading and after either network source fails.
 export function CollectionCardCover({coverUrl,artworkUrl}:{coverUrl?:string|null;artworkUrl?:string|null}) {
   const [rejected,setRejected]=useState<string[]>([]);
   const cover=coverUrl&&!rejected.includes(coverUrl)?coverUrl:null;
