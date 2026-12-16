@@ -1,6 +1,15 @@
 import {test,expect} from '@playwright/test';
 import {mockApi,songs} from './fixture';
 test('original player persists on routes, replaces tracks, closes and yields to karaoke',async({page})=>{
+ await page.addInitScript(()=>{
+  const handlers:Record<string,(()=>void)|null>={};
+  const session={metadata:null as MediaMetadata|null,playbackState:'none',setActionHandler(action:string,handler:typeof handlers[string]){handlers[action]=handler},setPositionState(){}};
+  Object.defineProperty(navigator,'mediaSession',{configurable:true,value:session});
+  const output=(deviceId:string,groupId:string)=>({kind:'audiooutput',deviceId,groupId,label:''});
+  let outputs=[output('default','headphones'),output('headphones-id','headphones'),output('speaker-id','speaker')],reads=0;
+  Object.defineProperty(navigator.mediaDevices,'enumerateDevices',{configurable:true,value:async()=>{reads++;return outputs}});
+  Object.defineProperty(window,'__originalMedia',{value:{session,handlers,reads:()=>reads,disconnect:()=>{outputs=[output('default','speaker'),output('speaker-id','speaker')];navigator.mediaDevices.dispatchEvent(new Event('devicechange'))}}});
+ });
  const api=await mockApi(page);
  const originalIds:string[]=[];const wav=Buffer.alloc(44+384000);wav.write('RIFF');wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(24000,24);wav.writeUInt32LE(48000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(384000,40);
  const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET, HEAD, OPTIONS','Access-Control-Allow-Headers':'range, authorization, content-type'};
@@ -11,6 +20,16 @@ test('original player persists on routes, replaces tracks, closes and yields to 
  await page.getByRole('textbox',{name:'Поиск песни'}).fill('Original');
  const first=page.getByRole('button',{name:'Слушать оригинал: Original first',exact:true});await first.click();await expect(page.getByRole('textbox',{name:'Поиск песни'})).toHaveValue('Original');
  const mini=page.getByRole('region',{name:'Плеер оригинала'});await expect(mini).toBeVisible();await expect(mini.getByRole('button',{name:'Пауза оригинала',exact:true})).toBeVisible();await expect.poll(()=>page.locator('audio').evaluate(el=>(el as HTMLAudioElement).currentTime)).toBeGreaterThan(0);
+ const mediaState=()=>page.evaluate(()=>{const {session,handlers}=(window as any).__originalMedia;return {title:session.metadata?.title,playing:session.playbackState,hasPause:typeof handlers.pause==='function'}});
+ const systemAction=(name:string)=>page.evaluate(name=>(window as any).__originalMedia.handlers[name](),name);
+ await expect.poll(async()=>(await mediaState()).title).toBe('Original first');
+ await expect.poll(()=>page.evaluate(()=>(window as any).__originalMedia.reads())).toBeGreaterThan(0);
+ await page.evaluate(()=>(window as any).__originalMedia.disconnect());
+ await expect.poll(async()=>(await mediaState()).playing).toBe('paused');
+ await expect.poll(()=>page.locator('audio').evaluate(el=>(el as HTMLAudioElement).paused)).toBe(true);
+ await systemAction('play');await expect(mini.getByRole('button',{name:'Пауза оригинала',exact:true})).toBeVisible();
+ await systemAction('pause');await expect.poll(async()=>(await mediaState()).playing).toBe('paused');
+ await systemAction('play');await expect(mini.getByRole('button',{name:'Пауза оригинала',exact:true})).toBeVisible();
  await expect(mini.getByRole('button')).toHaveCount(4);await expect(mini.locator('.original-mini-skip')).toHaveCount(0);
  const heart=mini.locator('.original-mini-favorite');await expect(heart).toHaveAttribute('aria-pressed','false');await heart.click();await expect(heart).toHaveAttribute('aria-pressed','true');await expect(heart.locator('svg')).toHaveAttribute('fill','currentColor');
  const heartBox=await heart.boundingBox();expect(heartBox!.width).toBeGreaterThanOrEqual(44);expect(heartBox!.height).toBeGreaterThanOrEqual(44);
@@ -21,5 +40,5 @@ test('original player persists on routes, replaces tracks, closes and yields to 
  await mini.getByRole('button',{name:'Пауза оригинала',exact:true}).click();await mini.getByRole('slider',{name:'Позиция оригинала'}).fill('3');await expect.poll(()=>page.locator('audio').evaluate(el=>(el as HTMLAudioElement).currentTime)).toBeCloseTo(3,1);
  await page.getByRole('navigation').getByRole('button',{name:'Поиск'}).click();const input=page.getByRole('textbox',{name:'Поиск песни'});await expect(input).toHaveValue('');await input.fill('Original');await page.getByRole('button',{name:'Слушать оригинал: Original second',exact:true}).click();await expect(mini.getByText('Original second',{exact:true})).toBeVisible();await expect(heart).toHaveAttribute('aria-pressed','false');await expect.poll(()=>originalIds).toContain('202');
  await mini.getByRole('button',{name:'Закрыть плеер оригинала'}).click();await expect(mini).toHaveCount(0);await expect.poll(()=>page.locator('audio').evaluate(el=>el.hasAttribute('src'))).toBe(false);
- await page.getByRole('button',{name:'Слушать оригинал: Original first',exact:true}).click();await expect(mini).toBeVisible();await expect(heart).toHaveAttribute('aria-pressed','true');await page.getByRole('navigation').getByRole('button',{name:'Главная'}).click();await page.getByRole('button',{name:songs[0].title,exact:true}).click();await expect(page.getByRole('region',{name:'Плеер караоке'})).toBeVisible();await expect(mini).toHaveCount(0);await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();expect(api.enqueued).toBe(0);expect(api.media).toBe(2);
+ await page.getByRole('button',{name:'Слушать оригинал: Original first',exact:true}).click();await expect(mini).toBeVisible();await expect(heart).toHaveAttribute('aria-pressed','true');await page.getByRole('navigation').getByRole('button',{name:'Главная'}).click();await page.getByRole('button',{name:songs[0].title,exact:true}).click();await expect(page.getByRole('region',{name:'Плеер караоке'})).toBeVisible();await expect(mini).toHaveCount(0);await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();await expect.poll(async()=>(await mediaState()).title).toBe(songs[0].title);await expect.poll(async()=>(await mediaState()).hasPause).toBe(true);await systemAction('pause');await expect(page.getByRole('button',{name:'Воспроизвести',exact:true})).toBeVisible();expect(api.enqueued).toBe(0);expect(api.media).toBe(2);
 });
