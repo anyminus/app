@@ -11,7 +11,7 @@ import {Button,ScreenHeader,BottomSheet,EmptyState,TrackSkeleton,ErrorState,Trac
 import {useCatalog,coverFor,type LiveTrack} from './catalog';
 import {addPlaylist,renamePlaylist,deletePlaylist,addTrack,removeTrack,normalizeName,movePlaylistTrack} from './playlists.mjs';
 import {SortableTrackList} from './SortableTrackList';
-export type Playlist={id:string;name:string;trackIds:string[]};
+export type Playlist={id:string;name:string;trackIds:string[];coverUrl?:string};
 type Props={tracks:Track[];renderMissing:(id:string)=>ReactNode;remember:(items:LiveTrack[])=>void;playlists:Playlist[];setPlaylists:Dispatch<SetStateAction<Playlist[]>>;playlistId:string|null;nativeBack?:boolean;navigate:(page:string,id?:string)=>void;onHide:()=>void;notify:(message:string)=>void};
 function usePlaylistManagerController({tracks,renderMissing,remember,playlists,setPlaylists,playlistId,nativeBack=false,navigate,onHide,notify}:Props){
  const playlist=playlists.find(p=>p.id===playlistId);

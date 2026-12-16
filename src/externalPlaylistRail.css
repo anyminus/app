@@ -1,6 +1,6 @@
 .external-playlist-open{color:#fff}
 .external-playlist-copy{min-width:0;display:grid;gap:4px}
-.external-playlist-open:has(.collection-card-cover[data-loaded="true"]) .external-playlist-copy{max-width:65%}
 .external-playlist-status{color:#fff;font-size:clamp(.72rem,3.3vw,.92rem);line-height:1.15;text-shadow:0 1px 5px #140b2e,0 1px 2px #140b2e}
-.collection-card-cover{position:absolute;inset-inline-end:7%;inset-block-start:50%;width:30%;aspect-ratio:1;object-fit:cover;border-radius:10%;box-shadow:0 3px 12px #1608238c;transform:translateY(-50%);pointer-events:none;opacity:0}
-.collection-card-cover[data-loaded="true"]{opacity:1}
+
+.external-playlist-open:disabled{opacity:1;cursor:default}
+.collection-card .external-playlist-admin-action{position:absolute;inset-block-start:var(--am-space-2,8px);inset-inline-start:var(--am-space-2,8px);max-width:calc(100% - 2 * var(--am-space-2,8px));min-height:44px;background:#1a1025;color:#fff;border:1px solid #ffffff3d;font-size:.81rem;padding:4px 11px;line-height:1.12;text-align:start}

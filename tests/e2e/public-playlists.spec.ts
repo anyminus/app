@@ -35,6 +35,10 @@ test('guest home and direct public ID are read-only; heart saves only a referenc
   await mockApi(page);
   const state = { revision: 1, playlists: [published] };
   const counts = await mockPublication(page, state, false);
+  await page.addInitScript(() => Object.defineProperty(navigator, 'share', { configurable: true, value: (data: {url:string}) => {
+    sessionStorage.setItem('test:shared-published-playlist', data.url);
+    return Promise.resolve();
+  }}));
   await page.goto('/');
   const rail = page.getByRole('region', { name: 'Подборки', exact: true });
   await rail.getByRole('button', { name: published.title, exact:true }).click();
@@ -44,7 +48,11 @@ test('guest home and direct public ID are read-only; heart saves only a referenc
   await page.getByRole('button', { name: 'Добавить плейлист в любимое: ' + published.title }).click();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('anyminus:real-favorite-playlists') || '[]'))).toEqual(['public-' + publicId]);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('anyminus:real-playlists') || '[]'))).toEqual([]);
-  await expect(page.getByRole('button', { name: 'Поделиться подборкой' })).toHaveCount(0);
+  const share = page.getByRole('button', { name: 'Поделиться подборкой', exact: true });
+  await expect(share).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('test:shared-published-playlist'))).toBeNull();
+  await share.click();
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('test:shared-published-playlist'))).toBe('https://anyminus.pages.dev/#/public-playlist/' + publicId);
   state.playlists = [];
   await page.reload();
   await expect(page.getByText('Подборка недоступна.', { exact: true })).toBeVisible();
@@ -179,10 +187,14 @@ test('mobile collection shelf uses large flat tiles and safe playlist artwork on
   const next = rail.getByRole('button',{name:other.title,exact:true});
   await first.scrollIntoViewIfNeeded();
   await expect(first.locator('img')).toHaveAttribute('data-loaded','true');
+  await expect(first.locator('img')).toHaveAttribute('data-source','worker');
+  const layout=await first.evaluate(button=>({titleRight:button.querySelector('strong')!.getBoundingClientRect().right,coverLeft:button.querySelector('.collection-card-cover-slot')!.getBoundingClientRect().left}));
+  expect(layout.titleRight).toBeLessThan(layout.coverLeft);
   await expect(first.locator('img')).toHaveAttribute('alt','');
   await expect(first.locator('img')).toHaveAttribute('loading','lazy');
   await expect.poll(() => hits.includes(other.id)).toBe(true);
   await expect(next.locator('img')).toHaveCount(0);
+  await expect(next.locator('.collection-card-cover-slot')).toHaveCSS('background-image',/conic-gradient/);
   await expect(next.locator('svg,.collection-card-backdrop,.collection-card-icon')).toHaveCount(0);
   const a = (await first.boundingBox())!, b = (await next.boundingBox())!, r = (await rail.boundingBox())!;
   expect(a.width / r.width).toBeGreaterThanOrEqual(.90);

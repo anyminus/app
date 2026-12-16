@@ -42,7 +42,9 @@ test('guest sees fast external candidate list, spoken results drop, and verified
  expect(requests).toBe(0);
  const first=rail.locator('.collection-card-open').first();
  await expect(first.locator('.collection-card-cover[data-loaded="true"]')).toHaveAttribute('src',coverUrl);
- await expect(first.locator('.collection-card-art[data-loaded="true"]')).toBeVisible();
+ await expect(first.locator('.collection-card-cover[data-source="worker"]')).toHaveCount(0);
+ const order=await first.evaluate(button=>({titleRight:button.querySelector('strong')!.getBoundingClientRect().right,coverLeft:button.querySelector('.collection-card-cover-slot')!.getBoundingClientRect().left}));
+ expect(order.titleRight).toBeLessThan(order.coverLeft);
  await expect(first.locator('svg')).toHaveCount(0);
  await expect(rail.locator('.collection-scroll-meter')).toBeVisible();
  const sizes=await first.evaluate(button=>{
@@ -82,3 +84,55 @@ for(const status of [200,503]){
   await expect(rail).toHaveCount(0);
  });
 }
+
+for(const status of [429,503]){
+ test(`external cards remain visible and non-actionable after a shared ${status} cooldown`,async({page})=>{
+  await mockApi(page);
+  const items=Array.from({length:6},(_,i)=>({id:'ym-82-'+String(i+1),title:'Группа '+String(i+1),ticket:'rate-test-ticket-'+String(i+1)}));
+  const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
+  let attempts=0,previews=0;
+  await page.route(/\/demo\/playlists\/external\/search\?/,route=>route.fulfill({json:{playlists:items},headers:cors}));
+  await page.route(/\/demo\/playlists\/external\/check$/,route=>{
+   if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
+   attempts++;
+   return route.fulfill({status,headers:{...cors,'Retry-After':'60','Access-Control-Expose-Headers':'Retry-After'}});
+  });
+  await page.route(/\/demo\/playlists\/external\/preview$/,route=>{previews++;return route.abort()});
+  await page.goto('/#/search');
+  await page.getByRole('textbox',{name:'Поиск песни'}).fill('Группа');
+  const rail=page.getByRole('region',{name:'Подборки',exact:true});
+  await expect(rail.locator('.external-playlist-card')).toHaveCount(6);
+  await expect(rail.getByText('Состав не подтверждён',{exact:true})).toHaveCount(6);
+  await expect(rail.getByRole('button',{name:/Группа 1/})).toBeDisabled();
+  await expect(rail.getByRole('button',{name:/Опубликовать для всех/})).toHaveCount(0);
+  expect(attempts).toBe(1);expect(previews).toBe(0);
+  await expect(page).toHaveURL(/#\/search$/);
+ });
+}
+
+test('external playlist covers fall back from SDK to Worker to local art without a broken image',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await mockApi(page);
+ const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
+ const sdkCover='https://avatars.yandex.net/get-music-content/1234/cover-failure/200x200';
+ const artworkRequests:string[]=[];
+ await page.route(/\/cover-failure\/200x200$/,route=>route.fulfill({status:404}));
+ await page.route(/\/demo\/playlists\/external\/artwork\/winter\//,route=>{
+  const id=new URL(route.request().url()).pathname.split('/').at(-1)!;
+  artworkRequests.push(id);
+  return id==='ym-31-1.svg'?route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="#794bab"/></svg>',headers:cors}):route.fulfill({status:404,headers:cors});
+ });
+ await page.route(/\/demo\/playlists\/external\/search\?/,route=>{
+  const origin=new URL(route.request().url()).origin;
+  return route.fulfill({json:{playlists:[1,2].map(n=>({id:'ym-31-'+n,title:'Зимняя серия '+n,ticket:'fixture-ticket-'+n,coverUrl:sdkCover,artworkUrl:origin+'/demo/playlists/external/artwork/winter/ym-31-'+n+'.svg'}))},headers:cors});
+ });
+ await page.route(/\/demo\/playlists\/external\/check$/,route=>route.request().method()==='OPTIONS'?route.fulfill({status:204,headers:cors}):route.fulfill({json:{status:'music',musicCount:2},headers:cors}));
+ await page.goto('/#/search');
+ await page.getByRole('textbox',{name:'Поиск песни'}).fill('Зимняя серия');
+ const cards=page.getByRole('region',{name:'Подборки',exact:true}).locator('.external-playlist-card');
+ await expect(cards.first().locator('.collection-card-cover[data-source="worker"][data-loaded="true"]')).toBeVisible();
+ await cards.last().scrollIntoViewIfNeeded();
+ await expect.poll(()=>artworkRequests.includes('ym-31-2.svg')).toBe(true);
+ await expect(cards.last().locator('img')).toHaveCount(0);
+ await expect(cards.last().locator('.collection-card-cover-slot')).toHaveCSS('background-image',/conic-gradient/);
+});
