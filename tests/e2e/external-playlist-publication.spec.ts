@@ -9,6 +9,8 @@ const published={revision:2,playlists:[{id:publicId,title:source.title,trackIds:
 const payload={action:'publish-provider',providerPlaylistId:source.id};
 
 test('one click publishes all 149 songs without requesting preview or saving a draft',async({page})=>{
+ const longSource={...source,title:'Музыка Санкт-Петербурга: лучшие песни Ленинграда и Сергея Шнурова для всех поколений'};
+ await page.setViewportSize({width:320,height:844});
  const profile={...createMockProfileState(),exists:true,revision:1,values:{'anyminus:real-playlists':'[]'}};
  const app=await mockApi(page,'accepted',false,undefined,undefined,profile);
  let writes=0,previews=0,reads=0,checks=0;
@@ -21,7 +23,7 @@ test('one click publishes all 149 songs without requesting preview or saving a d
   writes++;
   return r.fulfill({json:{...published,publication:{status:'published',providerPlaylistId:source.id,publicId,musicCount:149}},headers:cors});
  });
- await page.route(/\/demo\/playlists\/external\/search\?/,r=>r.fulfill({json:{playlists:[source]},headers:cors}));
+ await page.route(/\/demo\/playlists\/external\/search\?/,r=>r.fulfill({json:{playlists:[longSource]},headers:cors}));
  await page.route(/\/demo\/playlists\/external\/check$/,r=>r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:cors}):(checks++,r.fulfill({json:{status:'music',musicCount:149},headers:cors})));
  await page.route(/\/demo\/playlists\/external\/preview$/,r=>{previews++;return r.fulfill({status:503,headers:cors})});
  await page.goto('/#/search');
@@ -29,6 +31,19 @@ test('one click publishes all 149 songs without requesting preview or saving a d
  const tile=page.getByRole('region',{name:'Подборки',exact:true});
  const button=tile.getByRole('button',{name:/Опубликовать для всех/});
  await expect(button).toBeVisible();
+ const card=tile.locator('.external-playlist-card');
+ const title=card.locator('.collection-card-copy strong');
+ await expect(title).toHaveText(longSource.title);
+ for(const width of [320,390,540]){
+  await page.setViewportSize({width,height:844});
+  const geometry=await card.evaluate(el=>{
+   const title=el.querySelector('strong')!, rect=title.getBoundingClientRect();
+   const box=(selector:string)=>el.querySelector(selector)!.getBoundingClientRect();
+   const open=box('.collection-card-open'),admin=box('.external-playlist-admin-action'),cover=box('.collection-card-cover-slot'),share=box('.external-playlist-share-action');
+   return {fullTitle:getComputedStyle(title).webkitLineClamp==='none'&&title.scrollHeight<=title.clientHeight+1&&rect.top>=open.top&&rect.bottom<=open.bottom,clearAdmin:admin.bottom<=rect.top,clearCover:rect.right<cover.left,clearShare:rect.right<=share.left};
+  });
+  expect(geometry).toEqual({fullTitle:true,clearAdmin:true,clearCover:true,clearShare:true});
+ }
  const before=reads;
  await button.click();
  await expect(page.getByRole('button',{name:'Опубликовано',exact:true}).or(page.getByText('Опубликовано',{exact:true})).first()).toBeVisible();

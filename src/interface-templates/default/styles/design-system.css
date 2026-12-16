@@ -547,17 +547,17 @@ html,body{overscroll-behavior-y:none}
 .collection-card-rail::-webkit-scrollbar{display:none}
 .collection-scroll-meter{--collection-scroll-thumb:min(64px,24%);position:relative;height:3px;pointer-events:none}
 .collection-scroll-meter::after{content:"";position:absolute;inset-block:0;inset-inline-start:calc((100% - var(--collection-scroll-thumb)) * var(--collection-scroll-position,0));width:var(--collection-scroll-thumb);border-radius:999px;background:var(--muted);opacity:.72}
-.collection-card-rail>.collection-card{position:relative;flex:0 0 var(--collection-rail-card-width);min-width:0;padding:0;scroll-snap-align:start;scroll-snap-stop:always}
+.collection-card-rail>.collection-card{--collection-card-bg:#372a73;position:relative;display:flex;flex-direction:column;flex:0 0 var(--collection-rail-card-width);min-width:0;aspect-ratio:1.94;min-block-size:min-content;padding:0;scroll-snap-align:start;scroll-snap-stop:always}
 /* The last tile needs room to snap flush with the same leading edge. */
 .collection-card-rail:has(>.collection-card:nth-child(2))::after{content:"";flex:0 0 max(0px,calc(100% - var(--collection-rail-card-width) - var(--am-space-2)))}
-.collection-card-open{isolation:isolate;position:relative;display:flex;align-items:flex-end;text-align:start;width:100%;aspect-ratio:1.94;box-sizing:border-box;padding:var(--am-space-4);overflow:hidden;border:0;border-radius:var(--am-radius-lg);background:#372a73;color:#fff;font:inherit;cursor:pointer}
-.collection-card:nth-child(3n+2) .collection-card-open{background:#176052}
-.collection-card:nth-child(3n+3) .collection-card-open{background:#71326e}
+.collection-card-open{isolation:isolate;position:relative;display:grid;grid-template-columns:minmax(0,1fr) 36%;gap:var(--am-space-2);align-items:end;text-align:start;width:100%;flex:1;min-block-size:min-content;box-sizing:border-box;padding:var(--am-space-4);overflow:hidden;border:0;border-radius:var(--am-radius-lg);background:var(--collection-card-bg,#372a73);color:#fff;font:inherit;cursor:pointer}
+.collection-card-rail>.collection-card:nth-child(3n+2){--collection-card-bg:#176052}
+.collection-card-rail>.collection-card:nth-child(3n+3){--collection-card-bg:#71326e}
 /* Flat artwork fallback drawn under the public image; never request a track cover. */
 .collection-card-open::before,.collection-card-open::after{content:"";position:absolute;pointer-events:none}
 .collection-card-open::before{inset-inline-end:-7%;inset-block-start:-39%;width:61%;aspect-ratio:1;border:clamp(1rem,5vw,2.4rem) solid rgba(255,255,255,.16);border-radius:50%;z-index:-3}
 .collection-card-open::after{inset-inline-end:15%;inset-block-start:18%;width:24%;aspect-ratio:1;background:rgba(255,255,255,.13);border-radius:12%;transform:rotate(21deg);z-index:-3}
-.collection-card-open strong{font-size:clamp(1.35rem,6.1vw,2rem);line-height:1.04;font-weight:800;letter-spacing:-.02em;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 2px 6px #140b2e,0 1px 2px #140b2e}
+.collection-card-open strong{font-size:clamp(1.35rem,6.1vw,2rem);line-height:1.2;font-weight:800;letter-spacing:-.02em;overflow-wrap:anywhere;display:block;white-space:normal;text-shadow:0 2px 6px #140b2e,0 1px 2px #140b2e}
 .collection-card-action{position:absolute;inset-block-start:var(--am-space-2);inset-inline-end:var(--am-space-2)}
 .collection-card-action button{color:#fff;background:#211934}
 .collection-card-rail:focus-visible,.collection-card-open:focus-visible{outline-offset:-3px}
@@ -574,11 +574,11 @@ html,body{overscroll-behavior-y:none}
 .track-source-status{color:var(--muted)}
 .track-source-ready{color:var(--accent)}
 
-/* Shared cover-first playlist tile. Keep the 1.94:1 geometry and snap independent of image loading. */
-.collection-card-cover-first{align-items:flex-end}
+/* Shared cover-first tile: 1.94:1 preferred geometry, growing for full titles. Artwork never controls text layout. */
+.collection-card-cover-first{align-items:end}
 .collection-card-cover-first::before,.collection-card-cover-first::after{display:none}
-.collection-card-cover-first .collection-card-copy{position:relative;max-width:60%;min-width:0;z-index:1}
-.collection-card-cover-slot{position:absolute;inset-inline-end:6%;inset-block-start:50%;width:32%;aspect-ratio:1;transform:translateY(-50%);border-radius:11%;overflow:hidden;pointer-events:none;background:radial-gradient(circle at 73% 24%,#f59293 0 11%,transparent 11.5%),conic-gradient(from 25deg at 45% 52%,#6528b7,#dd83ff,#e85365,#6528b7);box-shadow:0 6px 16px #10072065}
+.collection-card-cover-first .collection-card-copy{position:relative;min-width:0;z-index:1}
+.collection-card-cover-slot{position:relative;align-self:center;width:100%;aspect-ratio:1;border-radius:11%;overflow:hidden;pointer-events:none;background:radial-gradient(circle at 73% 24%,#f59293 0 11%,transparent 11.5%),conic-gradient(from 25deg at 45% 52%,#6528b7,#dd83ff,#e85365,#6528b7);box-shadow:0 6px 16px #10072065}
 .collection-card:nth-child(3n+2) .collection-card-cover-slot{background:radial-gradient(circle at 73% 24%,#e0e393 0 11%,transparent 11.5%),conic-gradient(from 25deg at 45% 52%,#34665e,#7dbc96,#447b87,#34665e)}
 .collection-card:nth-child(3n+3) .collection-card-cover-slot{background:radial-gradient(circle at 73% 24%,#f4afae 0 11%,transparent 11.5%),conic-gradient(from 25deg at 45% 52%,#7d3267,#f39fad,#c7588f,#7d3267)}
 .collection-card-cover{display:block;width:100%;height:100%;object-fit:cover;opacity:0}

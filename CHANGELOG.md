@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- Show complete collection tile titles without ellipses; let cards grow and keep artwork and publishing/share actions clear of text.
+
 - Display complete interactive published collection rows (artwork, title, artist, favorite and share) from stored source metadata immediately; enrich the same rows with verified karaoke and lyric status without waiting for a repeat shelf request.
 
 - Restore the standard Create karaoke action in all catalog lists instead of internal lyric preparation/review labels. Reuse existing orders and keep detailed quality gates in the song card.
