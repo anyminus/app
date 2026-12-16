@@ -11,7 +11,7 @@ test('external playlist shows all 83 songs in order while only two are karaoke-r
  await page.route(/\/demo\/playlists\/external\/preview$/,route=>route.request().method()==='OPTIONS'?route.fulfill({status:204,headers:cors}):route.fulfill({json:{playlist:{id:item.id,title:item.title,trackIds:['101','183'],tracks},page:0,nextPage:null,musicCount:83,unclassifiedCount:0},headers:cors}));
  await page.goto('/#/search');
  await page.getByRole('textbox',{name:'Поиск песни'}).fill('Новогодние');
- const rail=page.getByRole('region',{name:'Плейлисты из Яндекс Музыки',exact:true});
+ const rail=page.getByRole('region',{name:'Подборки',exact:true});
  await expect(rail.getByRole('button',{name:/Хиты Нового года.*83/})).toBeVisible();
  await rail.getByRole('button',{name:/Хиты Нового года.*83/}).click();
  await expect(page.getByText('В источнике: 83 · Готово к караоке: 2',{exact:true})).toBeVisible();
