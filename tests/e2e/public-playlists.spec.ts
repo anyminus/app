@@ -217,6 +217,23 @@ test('mobile collection shelf uses large flat tiles and safe playlist artwork on
   await expect.poll(position).toBeLessThan(2);
 });
 
+test('long published collection titles remain fully visible without covering artwork',async({page})=>{
+ await mockApi(page);
+ const title='Музыка Санкт-Петербурга: лучшие песни Ленинграда и Сергея Шнурова для всех поколений';
+ await mockPublication(page,{revision:1,playlists:[{...published,title}]},false);
+ await page.goto('/');
+ const card=page.getByRole('group',{name:'Подборки',exact:true}).getByRole('button',{name:title,exact:true});
+ await expect(card).toBeVisible();
+ for(const width of [320,390,540]){
+  await page.setViewportSize({width,height:844});
+  const geometry=await card.evaluate(el=>{
+   const title=el.querySelector('strong')!,rect=title.getBoundingClientRect(),card=el.getBoundingClientRect(),cover=el.querySelector('.collection-card-cover-slot')!.getBoundingClientRect();
+   return {fullTitle:getComputedStyle(title).webkitLineClamp==='none'&&title.scrollHeight<=title.clientHeight+1&&rect.top>=card.top&&rect.bottom<=card.bottom,clearCover:rect.right<cover.left};
+  });
+  expect(geometry).toEqual({fullTitle:true,clearCover:true});
+ }
+});
+
 test('one visible collection has no horizontal scroll indicator', async ({page}) => {
   await mockApi(page);
   await page.setViewportSize({width:390,height:844});
