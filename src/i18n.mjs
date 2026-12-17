@@ -1,6 +1,10 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+"Исходная запись":["Source recording","Quellaufnahme","Grabación de origen","Αρχική ηχογράφηση"],
+"Заменяющая запись":["Replacement recording","Ersatzaufnahme","Grabación de reemplazo","Ηχογράφηση αντικατάστασης"],
+"Активно":["Active","Aktiv","Activo","Ενεργό"],
+"Слушать оригинал":["Play original","Original abspielen","Reproducir original","Αναπαραγωγή πρωτοτύπου"],
 "Режим разработчика":["Developer mode","Entwicklermodus","Modo desarrollador","Λειτουργία προγραμματιστή"],
 "Соответствия треков":["Track mappings","Track-Zuordnungen","Equivalencias de pistas","Αντιστοιχίσεις κομματιών"],
 "Исходный Track ID":["Source Track ID","Quell-Track-ID","ID de pista de origen","Αρχικό Track ID"],

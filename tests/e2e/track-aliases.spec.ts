@@ -23,9 +23,30 @@ test('administrator confirms, saves and disables an exact-ID mapping in develope
  await page.getByLabel('Исходный Track ID').fill('3611808');
  await page.getByLabel('Заменяющий Track ID').fill('28513174');
  await expect(save).toBeDisabled();
+ const heard:string[]=[];
+ const wav=Buffer.alloc(44+384000);wav.write('RIFF');wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(24000,24);wav.writeUInt32LE(48000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(384000,40);
+ await page.route(/\/demo\/audio\/\d+$/,r=>{
+  const id=r.request().url().split('/').at(-1)!;
+  heard.push(id);return r.fulfill({body:wav,contentType:'audio/wav',headers:{...headers,'Access-Control-Allow-Headers':'range,authorization,content-type'}});
+ });
+ await page.getByRole('button',{name:'Слушать оригинал: 3611808',exact:true}).click();
+ await expect.poll(()=>heard).toContain('3611808');
+ await page.getByRole('button',{name:'Слушать оригинал: 28513174',exact:true}).click();
+ await expect.poll(()=>heard).toContain('28513174');
+ await expect(page.locator('audio')).toHaveCount(1);
+ await expect(page).toHaveURL(/#\/track-aliases$/);
+ await expect(page.getByRole('region',{name:'Плеер оригинала'})).toHaveCount(0);
  await page.getByRole('checkbox',{name:'Подтверждаю, что это одна и та же аудиозапись'}).check();
  await save.click();await expect(page.getByRole('button',{name:'Отключить соответствие'})).toBeVisible();
- await page.getByRole('button',{name:'Отключить соответствие'}).click();await expect(page.getByText('Отключено',{exact:true})).toBeVisible();
+ const pairCard=page.getByRole('article',{name:'3611808 → 28513174'});
+ await pairCard.getByRole('button',{name:'Слушать оригинал: 3611808',exact:true}).click();
+ await expect.poll(()=>heard.filter(id=>id==='3611808').length).toBeGreaterThan(1);
+ await pairCard.getByRole('button',{name:'Слушать оригинал: 28513174',exact:true}).click();
+ await expect.poll(()=>heard.filter(id=>id==='28513174').length).toBeGreaterThan(1);
+ await pairCard.getByRole('button',{name:'Отключить соответствие'}).click();await expect(pairCard.getByText('Отключено',{exact:true})).toBeVisible();
+ await expect(pairCard.getByRole('button',{name:'Слушать оригинал: 3611808',exact:true})).toBeVisible();
+ await page.getByRole('navigation').getByRole('button',{name:'Главная',exact:true}).click();
+ await expect.poll(()=>page.locator('audio').evaluate(el=>!el.hasAttribute('src'))).toBe(true);
  expect(revision).toBe(2);
 });
 test('direct legacy ID redirects to the exact canonical ready track without queueing',async({page})=>{
