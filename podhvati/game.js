@@ -1,19 +1,108 @@
 'use strict';
-// Local-only invitation. A standalone copy embeds media as data URLs.
-const paths = ['scenes.webp','bridge.webp','rider.webp','neva.mp3','mark.svg'];
+// Gorod. The URL fragment is the only container for the decryption key.
+const paths = ['scenes.webp','bridge.webp','rider.webp','gorod.mp3','mark.svg','duo.webp'];
 const $ = s=>document.querySelector(s);
 const cv=$('canvas'), ctx=cv.getContext('2d'), ui=$('#ui'), pauseButton=$('#pause');
 ctx.scale(2,2);
-const sourceHTML=document.documentElement.outerHTML;
-const challenge=JSON.parse($('#challenge').textContent);
-const images=paths.slice(0,3).map(path=>Object.assign(new Image(),{src:path}));
+const site='https://anyminus.github.io/app/game/';
+const relay='https://emfvdfqgystkcgmzooro.supabase.co/functions/v1/podhvati-link';
+const fragment=location.hash.slice(1).split('.');
+const valid=s=>s==='music'||/^[a-f0-9]{112}$/.test(s);
+const invite=fragment[0]==='gorod'&&valid(fragment[1])?fragment[1]:'';
+const answer=invite&&valid(fragment[2])?fragment[2]:'';
+const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+const bytes=s=>new Uint8Array(s.match(/../g).map(x=>parseInt(x,16)));
+let link='',original=invite;
+async function requestVoice(token,data){
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),16000);
+ try{
+  const res=await fetch(relay,{method:'POST',headers:{'Content-Type':'text/plain'},credentials:'omit',
+   body:JSON.stringify({token,data}),signal:controller.signal});
+  if(!res.ok)throw Error('voice unavailable');
+  return (await res.json()).value;
+ }finally{clearTimeout(timeout)}
+}
+async function secret(code){
+ return crypto.subtle.importKey('raw',bytes(code.slice(48)),{name:'AES-GCM'},false,['encrypt','decrypt']);
+}
+async function uploadVoice(buffer){
+ const code=hex(crypto.getRandomValues(new Uint8Array(56)));
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const offline=new OfflineAudioContext(1,48000,16000);
+ const src=offline.createBufferSource();src.buffer=buffer;src.connect(offline.destination);src.start();
+ const samples=(await offline.startRendering()).getChannelData(0);
+ const pcm=Int16Array.from(samples,v=>Math.round(clamp(v,-1,1)*32767));
+ const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv},await secret(code),pcm.buffer);
+ const packet=new Uint8Array(12+encrypted.byteLength);
+ packet.set(iv);packet.set(new Uint8Array(encrypted),12);
+ let s='';for(let i=0;i<packet.length;i+=4096)s+=String.fromCharCode(...packet.subarray(i,i+4096));
+ if(await requestVoice(code.slice(0,48),btoa(s))!=='ok')throw Error('not stored');
+ return code;
+}
+async function loadVoice(code){
+ if(code==='music')return null;
+ const encoded=await requestVoice(code.slice(0,48));
+ if(typeof encoded!=='string'||encoded.length>130000)throw Error();
+ const packet=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+ if(packet.length!==96028)throw Error();
+ const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:packet.slice(0,12)},await secret(code),packet.slice(12));
+ const result=audio.createBuffer(1,48000,16000);
+ result.copyToChannel(Float32Array.from(new Int16Array(raw),v=>v/32768),0);
+ return result;
+}
+async function prepareVoices(){
+ if(!incoming||guest||original==='music')return;
+ guest=await loadVoice(original);
+}
+function unavailable(){
+ mode='ready';
+ panel('<h2>Запись недоступна</h2>','<p>Проверь интернет. Ссылки с голосом действуют 24 часа.</p>',[
+  ['Попробовать снова',home],['Играть с мелодией',()=>{original='music';incoming=true;guest=null;prepare(false)},'alt']
+ ],true);
+}
+async function listenDuo(){
+ mode='loading';toast('Открываем дуэт…');
+ try{
+  await initSound();voice=await loadVoice(answer);link="";toast('');seat=1;useMic=!!voice;
+  score=streak=peak=0;notes=[];resetCourse();flying=1;play(24,true);
+ }catch{toast('');unavailable()}
+}
+async function shareLink(){
+ if(navigator.share){
+  try{await navigator.share({title:'Подхвати! • Город',text:incoming?'Наш дуэт готов!':'Я начинаю, ты подхватываешь. Споём?',url:link});return}
+  catch(e){if(e.name==='AbortError')return}
+ }
+ try{await navigator.clipboard.writeText(link);toast('Ссылка скопирована')}
+ catch{window.prompt('Скопируй ссылку',link)}
+}
+function invitation(){
+ const prefix=site+'#gorod.'+(incoming?original+'.':'');
+ const plain=()=>{link=prefix+'music';return shareLink()};
+ if(link)return shareLink();
+ if(!voice)return plain();
+ panel('<h2>Поделиться дуэтом</h2>','<p>Зашифрованная запись будет доступна 24 часа. Услышать её сможет каждый, кому передадут ссылку.</p>',[
+  ['Создать ссылку с голосом',async()=>{
+   mode='sending';panel('<h2>Готовим ссылку…</h2>','',[],true);
+   try{
+    link=prefix+await uploadVoice(voice);
+    panel('<h2>Ссылка готова</h2>','<p>Откроется прямо в игре.</p>',[
+     [navigator.share?'Поделиться ссылкой':'Скопировать ссылку',shareLink],['Назад',result,'link']
+    ],true);
+   }catch{
+    result();toast('Не удалось сохранить голос. Можно переслать игру без записи.');
+   }
+  }],['Без моей записи',plain,'alt'],['Назад',result,'link']
+ ],true);
+}
+
+const images=[paths[0],paths[1],paths[2],paths[5]].map(path=>Object.assign(new Image(),{src:path}));
 const clamp=(v,l=0,h=1)=>Math.min(h,Math.max(l,v));
 let audio, backing, bus, music, mic, analyser, recorder, recording, voice, guest;
 let mode='loading', startAt=0, t=0, last=0, runId=0, seat=0, useMic=false;
 let score=0, best=0, streak=0, peak=0, target=0, lane=0, held=false, power=0, flying=0;
-let notes=[], particles=[], glint=0, timer, replay=false, incoming=!!challenge.invite;
+let notes=[], particles=[], glint=0, timer, replay=false, incoming=!!invite;
 try{best=Number(localStorage.getItem('podhvati.neva.best'))||0}catch{}
-const messages=['Ты на том берегу…','Я к тебе долечу-у-у!'];
+const messages=['Город-сказка, город-мечта','Попадая в его сети, пропадаешь навсегда'];
 function toast(s){clearTimeout(timer);$('#msg').textContent=s;timer=setTimeout(()=>$('#msg').textContent='',3500)}
 function panel(top,bottom,actions,overlay=false){
  ui.className=overlay?'pause':'';
@@ -28,27 +117,28 @@ function scene(i,col){
  ctx.drawImage(img,col*w+1,0,w-2,img.height,0,0,390,780);
 }
 function home(){
- stopMic();voice=null;recording=null;clip=null;mode='home';scene(incoming?1:0,0);
- const title=incoming?'<small>Тебя зовут в дуэт</small><h2>«Ты на том<br>берегу…»</h2>':'<div class="brand"><img alt="" src="'+paths[4]+'">Anyminus Karaoke</div><h1>Подхвати!</h1>';
+ stopMic();voice=null;recording=null;clip=null;mode='home';link='';scene(incoming?1:0,0);
+ const title=incoming?'<small>Тебя зовут в дуэт</small><h2>«Город-сказка,<br>город-мечта»</h2>':'<div class="brand"><img alt="" src="'+paths[4]+'">Anyminus Karaoke</div><h1>Подхвати!</h1>';
  const actions=[['Спеть с микрофоном',()=>prepare(true)],['Играть без микрофона',()=>prepare(false),'alt']];
- if(incoming)actions.push(['Послушать начало',previewGuest,'link']);
- panel(title,'<strong>'+(incoming?'Подхвати вторую строчку':'Спой первую строчку.<br>Кто подхватит?')+'</strong><p>Над Невой · 36 секунд'+(best?' · Рекорд '+best+'/40':'')+'</p>',actions);
+ if(answer)actions.unshift(['▶ Послушать наш дуэт',listenDuo]);
+ if(incoming&&!answer)actions.push(['Послушать начало',previewGuest,'link']);
+ panel(title,'<strong>'+(incoming?'Подхвати вторую строчку':'Спой первую строчку.<br>Кто подхватит?')+'</strong><p>Танцы Минус · Город · 36 с'+(best?' · Рекорд '+best+'/40':'')+'</p>',actions);
 }
 function prepare(sing){
  mode='ready';
  const when=incoming?'После первой строчки':'Когда появится мост';
  const line=messages[Number(incoming)];
  const move=sing
-  ? 'Спой <em>«'+line+'»</em> и тяни «у». Пока звучит голос, растёт световой мост.'
+  ? 'Спой <em>«'+line+'»</em> в ритм музыке. Пока звучит голос, растёт световой мост.'
   : 'Зажми экран или пробел на своей строчке. Мост вырастет, и кот перелетит реку.';
  const finish=incoming?'Послушай ваш дуэт и сохрани клип на память.':
-   'Отправь другу начало песни. Он допоёт «Я к тебе долечу-у-у!»';
+   'Отправь другу начало песни. Он допоёт «Попадая в его сети, пропадаешь навсегда»';
  const steps=[
   ['Веди кота за нотами','Двигай пальцем влево и вправо. Лови трамплины, объезжай красные барьеры.'],
-  [when+' · '+(incoming?'28':'24')+' с',move],
+  [when+' · '+(incoming?'27':'24')+' с',move],
   [incoming?'Собери дуэт':'Передай эстафету',finish]
  ];
- panel('<small>Над Невой · 36 секунд</small><h2>Как играть</h2><ol>'+
+ panel('<small>Танцы Минус · Город · 36 с</small><h2>Как играть</h2><ol>'+
   steps.map(([title,text])=>'<li><b>'+title+'</b>'+text+'</li>').join('')+'</ol>',
   '<p>'+(sing?'Запишем только твою строчку. Чистоту пения не оцениваем. Лучше в наушниках.':'Микрофон выключен. Вместо голоса прозвучит мелодия.')+'</p>',
   [[sing?'Разрешить микрофон и начать':'Поехали!',()=>begin(sing)],['Назад',home,'link']]);
@@ -58,15 +148,15 @@ async function initSound(){
  audio ||= new AudioContext();
  await audio.resume();
  if(!backing)backing=await audio.decodeAudioData(await (await fetch(paths[3])).arrayBuffer());
- if(challenge.voice&&!guest)guest=await audio.decodeAudioData(await (await fetch(challenge.voice)).arrayBuffer());
+ await prepareVoices();
 }
 async function previewGuest(){
  try{await initSound();if(mode!=='home')return;
- if(guest){const s=audio.createBufferSource();s.buffer=guest;s.connect(audio.destination);s.start(0,0,4)}
+ if(guest){const s=audio.createBufferSource();s.buffer=guest;s.connect(audio.destination);s.start(0,0,3)}
  else phrase(0,audio.currentTime,audio.destination);
  ui.querySelectorAll('button').forEach(b=>b.disabled=true);
- setTimeout(()=>{if(mode==='home')home()},4000);
- }catch{toast('Не удалось воспроизвести партию')}
+ setTimeout(()=>{if(mode==='home')home()},3000);
+ }catch{unavailable()}
 }
 function tone(midi,at,len,volume,out,kind='sine'){
  const osc=audio.createOscillator(),gain=audio.createGain();
@@ -77,11 +167,11 @@ function tone(midi,at,len,volume,out,kind='sine'){
  osc.connect(gain).connect(out);osc.start(at);osc.stop(at+len+.08);
 }
 function phrase(part,when,out){
- const melody=part?[74,76,78,79,81,86]:[71,74,78,76,74,76];
- melody.forEach((m,i)=>{
-  const at=when+[0,.5,1,2,2.25,2.5][i],d=[.41,.4,.82,.22,.21,1.36][i];
+ const guide=[[[0, 64, 1], [1, 65, 1], [3, 65, 2], [5, 69, 2], [8, 64, 1], [9, 64, 1], [11, 64, 1], [12, 64, 3]], [[0, 64, 1], [1, 65, 1], [2, 65, 1], [3, 65, 1], [4, 65, 1], [5, 64, 1], [6, 65, 1], [7, 65, 1], [8, 64, 1], [9, 62, 1], [10, 64, 1], [11, 65, 1], [12, 65, 1], [13, 62, 1], [14, 61, 2]]];
+ for(const [offset,m,units] of guide[part]){
+  const at=when+offset*.1875,d=units*.17;
   tone(m,at,d,.22,out,'triangle');tone(m-12,at,d,.08,out);
- });
+ }
 }
 function stopMic(){
  if(recorder?.state==='recording')recorder.stop();
@@ -113,13 +203,13 @@ async function openMic(){
 }
 async function begin(sing,retry=false){
  mode='loading';ui.innerHTML='';toast('Готовим полёт…');
- try{await initSound()}catch{home();toast('Звук недоступен. Открой игру в браузере через HTTPS или автономный файл.');return}
+ try{await initSound()}catch{if(incoming)unavailable();else{home();toast('Звук не загрузился. Повтори попытку.')}return}
  if(sing){
   try{
    await openMic();
   }catch{stopMic();prepare(false);toast('Нет доступа к микрофону. Можно сыграть касаниями.');return}
  }
- toast('');seat=Number(incoming);useMic=sing;voice=null;recording=null;
+ link="";toast('');seat=Number(incoming);useMic=sing;voice=null;recording=null;
  if(!retry){
   score=peak=streak=target=lane=0;
   notes=chart();resetCourse();
@@ -127,9 +217,9 @@ async function begin(sing,retry=false){
  flying=0;play(retry?24:0,false);
 }
 function chart(){
- const pitches=[71,74,76,81,79,78,74,71,73,76,81,76,78,76,74,71,69,74,76,78,79,83,81,79,76,81,85,81,83,81,78,74,76,78,81,86,83,81,76,81];
+ const pitches=[86, 86, 88, 89, 76, 88, 84, 74, 86, 81, 77, 88, 81, 79, 89, 81, 76, 88, 76, 74, 86, 81, 79, 88, 81, 81, 89, 81, 91, 76, 76, 79, 74, 81, 79, 77, 89, 79, 91, 84];
  const lanes='1111'+'00122100'+'11012210'+'01221100'+'12210121'+'0211';
- return pitches.map((m,i)=>({m,x:Number(lanes[i])-1,at:i<4?i+.55:i<36?4.5+(i-4)*.5:20.9+(i-36)*.91}));
+ return pitches.map((m,i)=>({m,x:Number(lanes[i])-1,at:(i<4?3+4*i:i<36?24+Math.round((i-4)*2.7):[111,116,121,125][i-36])*.1875}));
 }
 let jumps,stars,blocked,shields,frost,flash,course;
 function resetCourse(){
@@ -181,8 +271,8 @@ function play(from,review,exporting=false){
  music.start(startAt+from,from);
  for(const part of [0,1]){
   const buf=part===seat?(review?voice:null):guest;
-  const at=startAt+24+part*4;
-  if(buf){const s=audio.createBufferSource();s.buffer=buf;s.connect(bus);s.start(at,0,4)}
+  const at=startAt+24+part*3;
+  if(buf){const s=audio.createBufferSource();s.buffer=buf;s.connect(bus);s.start(at,0,3)}
   else if(part!==seat||!useMic||review)phrase(part,at,bus);
  }
  const loop=()=>{
@@ -210,8 +300,8 @@ function update(dt){
    burst(195+lane*111,558,12);
   }else if(t>=n.at+.18){n.done=true;streak=0}
  }
- const since=t-24-4*seat;
- if(!replay&&since>=0&&since<4){
+ const since=t-24-3*seat;
+ if(!replay&&since>=0&&since<3){
   if(useMic&&!recording){
    try{capture()}catch{stopMic();useMic=false;toast('Удерживай экран вместо голоса')}
   }
@@ -223,9 +313,9 @@ function update(dt){
   }
   power+=(level-power)*.4;
   if(power>.15)flying+=dt;
- }else if(since>=4&&mic)stopMic();
- if(t>=32&&Math.floor(t*2)!==Math.floor((t-dt)*2)){
-  burst(t<32.5?195:65+Math.random()*260,120+Math.random()*150,44);
+ }else if(since>=3&&mic)stopMic();
+ if(t>=30&&Math.floor(t*2)!==Math.floor((t-dt)*2)){
+  burst(t<30.5?195:65+Math.random()*260,120+Math.random()*150,44);
  }
 }
 const gold='#ffda79',pink='#ff4a96',cyan='#65f9ff';
@@ -316,6 +406,80 @@ function tunnel(point){
  ctx.restore();
 }
 
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function lights(sec,base,sky=true){
+ if(calm)return;
+ ctx.save();ctx.globalCompositeOperation='lighter';
+ if(sky){
+  for(let i=0;i<4;i++){
+   const x=[33,110,282,353][i],shift=Math.sin(sec*.7+i*2)*165;
+   const grad=ctx.createLinearGradient(x,base,x+shift,0);
+   grad.addColorStop(0,i%2?'#ff8bdf5a':'#64dcff5a');grad.addColorStop(1,'#b991ff00');
+   poly([[x,base],[x+shift-40,0],[x+shift+40,0]],grad);
+  }
+ }
+ for(let i=0;i<52;i++){
+  const x=i*137%390,y=base-8+Math.sin(i*37)*14;
+  ctx.globalAlpha=.5+.48*Math.sin(sec*3+i*8);
+  dot(x,y,1.3+(i%3)*.4,i%3?'#ffc665':'#67edff');
+  if(i%5===0)line([[x-4,y],[x+4,y]],'#ffd588',1);
+ }
+ ctx.restore();
+}
+function festival(sec,full){
+ if(calm)return;
+ ctx.save();ctx.globalCompositeOperation='lighter';
+ for(let i=0;i<(full?5:2);i++){
+  const phase=sec*.58+i*.43, cycle=Math.floor(phase),u=phase-cycle;
+  const x=35+(i*157+cycle*93)%320,y=55+((i*73+cycle*37)%140);
+  const c=[pink,cyan,gold,'#938cff'][(i+cycle)%4];
+  if(u<.24){
+   const h=y+(1-u/.24)**2*260;
+   line([[x,h],[x,h+18]],c,1.8);continue;
+  }
+  const f=(u-.24)/.76;
+  ctx.globalAlpha=(1-f)**1.35;
+  for(let j=0;j<28;j++){
+   const a=j*2.39996+i,r=(j%3*24+58)*(1-(1-f)**3);
+   const dx=Math.cos(a)*r,dy=Math.sin(a)*r;
+   line([[x+dx*.84,y+dy*.84+f*f*55],[x+dx,y+dy+f*f*60]],c,1.6);
+   dot(x+dx,y+dy+f*f*60,1.55,'#fff6b8');
+  }
+ }
+ ctx.restore();
+ for(let i=0;i<10;i++){
+  const k=(i*.373+sec*.122)%1;
+  const x=(i%2?343:38)+Math.sin(k*8+i*7)*23;
+  ctx.save();ctx.globalAlpha=Math.sin(k*Math.PI)*.85;
+  ctx.translate(x,570-520*k);ctx.rotate(.3*Math.sin(sec+i));
+  label(i%3?'♪':'♫',0,0,18+i%4*4,[gold,cyan,pink][i%3]);ctx.restore();
+ }
+}
+function finale(sec){
+ const img=images[1],w=img.width/3;
+ const dx=calm?0:Math.sin(sec*.7)*8;
+ ctx.drawImage(img,w*2+2,0,w-4,365,-10+dx,0,410,402);
+ ctx.drawImage(img,w*2+2,329,w-4,36,-10+dx,400,410,380);
+ const wash=ctx.createLinearGradient(0,325,0,780);
+ wash.addColorStop(0,'#1c103100');wash.addColorStop(.52,'#1c1031da');wash.addColorStop(1,'#090710');
+ ctx.fillStyle=wash;ctx.fillRect(0,325,390,455);
+ lights(sec,348);festival(sec,true);
+ const cats=images[3],side=cats.width/2;
+ const frame=calm?2:[0,0,1,2,2,1,3,3][Math.floor(sec/.1875)%8];
+ const lift=calm?0:12*Math.cos(sec*Math.PI/.75);
+ ctx.drawImage(cats,(frame%2)*side+2,Math.floor(frame/2)*side+2,side-4,side-4,3,155+lift,384,384);
+ if(!calm&&frame===2)dot(195,300+lift,6,gold);
+}
+function idleAnimation(now){
+ if(!document.hidden&&now-idleLast>=(calm?1000:40)){
+  const s=now/1000;idleLast=now;
+  if(mode==='home'){scene(incoming?1:0,0);festival(s,false)}
+  if(mode==='result')finale(s);
+ }
+ requestAnimationFrame(idleAnimation);
+}
+let idleLast=0;
+
 function road(){
  const img=images[1],w=img.width/3;
  ctx.drawImage(img,w*2+2,0,w-4,img.height*.365,0,0,390,300);
@@ -338,6 +502,7 @@ function road(){
    dot(x,y-h,1+8*z,'#ffecac');ctx.restore();
   }
  }
+ lights(t,280);if(streak>=8)festival(t,false);
  tunnel(point);
  for(let j=0;j<36;j++){
   const z=j/20,b=z+.051;
@@ -392,8 +557,8 @@ function road(){
  }
 }
 function bridge(){
- scene(1,1);
- const part=Number(t>=28),mine=seat===part&&!replay,frac=(t-24-part*4)/4;
+ scene(1,1);lights(t,368);festival(t,false);
+ const part=Number(t>=27),mine=seat===part&&!replay,frac=(t-24-part*3)/3;
  const color=part?pink:cyan;
  const level=mine?power:.7;
  const end=mine?clamp(.05+flying/1.35):frac;
@@ -407,23 +572,26 @@ function bridge(){
   line(pts,color,4,22);
  }
  label(mine?(useMic?'ПОЙ СЕЙЧАС  •  ЗАПИСЬ':'ЗАЖМИ ЭКРАН'):part?'ОТВЕТ':'ПЕРВАЯ СТРОКА',195,98,15,color);
- label(messages[part],195,150,30);
+ if(part){
+  label('Попадая в его сети,',195,133,26,frac<.5?gold:'#fff');
+  label('пропадаешь навсегда',195,163,26,frac>=.5?gold:'#fff');
+ }else label(messages[0],195,150,26);
  line([[45,174],[345,174]],'#fff5',4);line([[45,174],[45+300*frac,174]],color,4,10);
  if(mine){
   dot(195,680,33+level*14,'#ff469655');dot(195,680,29,pink);
   label(useMic?'♪':'●',195,690,27);
-  label(useMic?'Тяни «у» — мост растёт!':'Держи, чтобы построить мост',195,745,18);
+  label(useMic?'Пой — мост растёт!':'Держи, чтобы построить мост',195,745,18);
  }else if(!part&&seat&&!replay){
   label(useMic?'Слушай. Затем пой':'Слушай. Затем зажми экран',195,674,17);
-  label(messages[1],195,712,24,gold);
+  label('Попадая в его сети…',195,712,24,gold);
   for(let i=0;i<3;i++)dot(175+i*20,738,5,frac>.62+i*.125?gold:'#fff5');
  }
 }
 function render(){
  if(t<24)road();
- else if(t<32)bridge();
+ else if(t<30)bridge();
  else{
-  scene(0,2);label(flying>.45?'Долетели!':'На честном мяу!',195,128,38);
+  finale(t-30);label(flying>.45?'Долетели!':'На честном мяу!',195,128,38);
   label('♫ '+score+' / 40    ★ '+stars+' / 4    Серия '+peak,195,170,19,gold);
   label('Подхвати!   /   Anyminus Karaoke',195,673,18);
   if(flying<=.45)label('☂',195,222,48,cyan);
@@ -512,9 +680,9 @@ async function finish(id,exporting){
  if(exporting&&clip)sharePanel(clip);else result();
 }
 function result(){
- mode='result';scene(0,2);
- const choices=[['▶  Посмотреть дуэт · 12 с',()=>play(24,true)]];
- if(!incoming)choices.push(['Передать игру другу',invitation,'alt']);
+ mode='result';finale(0);
+ const choices=[['▶  Посмотреть дуэт · 12 с',()=>play(24,true),'alt']];
+ choices.unshift([incoming?'Отправить дуэт по ссылке':'Позвать друга по ссылке',invitation]);
  choices.push(['Сохранить клип',exportPanel,'alt'],['Ещё варианты',options,'link']);
  panel('<small>♫ '+score+' из 40 · ★ '+stars+'/4 · серия '+peak+'</small><h2>'+(flying>.45?'Долетели!':'На честном мяу!')+'</h2>',
  useMic&&!voice?'<p>Запись недоступна. Звучит мелодия.</p>':'',choices);
@@ -537,35 +705,4 @@ function sharePanel(file){
   const link=document.createElement('a');link.href=URL.createObjectURL(file);link.download=file.name;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000);
  }],['Назад',result,'link']],true);
 }
-function dataURL(blob){
- return new Promise((ok,no)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result);reader.onerror=no;reader.readAsDataURL(blob)});
-}
-function invitation(){
- panel('<h2>Подхвати!</h2>','<p>Друг откроет HTML-файл в браузере и допоёт вторую строчку. '+(voice?'Внутри будет твой голос. Получатель сможет переслать запись.':'Первую строчку сыграет мелодия.')+'</p>',
- [['Собрать игру для друга',async()=>{
- try{
-  let html=sourceHTML;
-  if(!paths[0].startsWith('data:')){
-   const code=await (await fetch('game.js')).text();
-   const embedded=await Promise.all(paths.map(async path=>dataURL(await (await fetch(path)).blob())));
-   html=html.replace('<script src="game.js"><\/script>',()=>'<script>'+code.replace(/const paths = .*?;/,()=> 'const paths = '+JSON.stringify(embedded)+';')+'<\/script>');
-  }
-  const payload={invite:true};
-  if(voice)payload.voice=await dataURL(wav(voice));
-  html=html.replace('application/json">{}<\/script>',()=> 'application/json">'+JSON.stringify(payload)+'<\/script>');
-  sharePanel(new File(['<!doctype html>'+html],'Podhvati-duet.html',{type:'text/html'}));
- }catch{toast('Не удалось собрать файл. Проверь доступ к ресурсам игры.')}
- }],['Назад',result,'link']],true);
-}
-function wav(buffer){
- const samples=buffer.getChannelData(0).subarray(0,buffer.sampleRate*4);
- const data=new ArrayBuffer(44+samples.length*2),view=new DataView(data);
- function str(offset,s){for(let i=0;i<s.length;i++)view.setUint8(offset+i,s.charCodeAt(i))}
- str(0,'RIFF');view.setUint32(4,data.byteLength-8,true);str(8,'WAVEfmt ');
- view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);
- view.setUint32(24,buffer.sampleRate,true);view.setUint32(28,buffer.sampleRate*2,true);
- view.setUint16(32,2,true);view.setUint16(34,16,true);str(36,'data');view.setUint32(40,samples.length*2,true);
- samples.forEach((s,i)=>view.setInt16(44+2*i,clamp(s,-1,1)*32767,true));
- return new Blob([data],{type:'audio/wav'});
-}
-Promise.all(images.map(i=>i.decode())).then(home).catch(()=>toast('Не удалось загрузить графику'));
+Promise.all(images.map(i=>i.decode())).then(()=>{home();requestAnimationFrame(idleAnimation)}).catch(()=>toast('Не удалось загрузить графику. Обнови страницу.'));
