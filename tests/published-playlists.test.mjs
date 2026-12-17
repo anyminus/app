@@ -121,6 +121,7 @@ test('collection artwork selects semantic motifs in supported title languages',(
  for(const [title,theme] of [['Лучшее за 2026','best'],['Новогодние песни','winter'],['Лучшее Санкт-Петербург','city'],['Песни о любви','love'],['Русский рок','rock'],['Dance Party','party'],['Summer songs','summer'],['Ретро хиты','retro'],['Christmas','winter'],['Noël','winter']]){
   assert.equal(collectionArtwork('id',title).theme,theme,title);
  }
+ assert.notEqual(collectionArtwork('id','Подарок').theme,'rock');
 });
 test('collection artwork is stable across render order and varies for identical titles with different IDs',()=>{
  const first=collectionArtwork('id-1','Лучшее за 2026');
@@ -129,6 +130,7 @@ test('collection artwork is stable across render order and varies for identical 
  const variants=Array.from({length:100},(_,i)=>collectionArtwork('id-'+i,'Лучшее за 2026'));
  assert.equal(new Set(variants.map(x=>x.seed)).size,100);
  assert.ok(new Set(variants.map(x=>JSON.stringify([x.layout,x.x,x.y,x.rotation,x.rays]))).size===100);
+ assert.ok(new Set(variants.map(x=>JSON.stringify([x.dark,x.base,x.accent]))).size>90);
  assert.ok(variants.every(x=>x.theme==='best'&&x.rays.length===7&&x.x>=272&&x.x<=310));
  assert.doesNotThrow(()=>collectionArtwork('id','<script>😀</script>'));
 });

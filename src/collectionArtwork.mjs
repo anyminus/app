@@ -2,8 +2,8 @@
 const THEMES = [
   ['winter', /новогод|рождеств|зимн|снег|christmas|new year|winter|noël|weihnacht|navidad/iu, ['#172d55','#3d77ad','#c5f3ff']],
   ['city', /петербург|ленинград|москв|город|париж|лондон|city|cities|petersburg|moscow|paris|london/iu, ['#252a53','#6464a2','#f2ca97']],
-  ['love', /любов|романти|влюбл|нежн|love|romantic|amour|amor|liebe/iu, ['#431b44','#ab466c','#ffb9cf']],
-  ['rock', /рок|гитар|rock|guitar|metal|метал/iu, ['#36232b','#a04f38','#ffd09b']],
+  ['love', /любов|любви|романти|влюбл|нежн|love|romantic|amour|amor|liebe/iu, ['#431b44','#ab466c','#ffb9cf']],
+  ['rock', /(?:^|[^\p{L}])(?:рок|rock)(?!\p{L})|гитар|guitar|metal|метал/iu, ['#36232b','#a04f38','#ffd09b']],
   ['party', /танц|вечерин|диско|party|dance|disco|fiesta|tanz/iu, ['#30215c','#9849a4','#fac5ff']],
   ['summer', /летн|лето|пляж|море|summer|beach|été|verano/iu, ['#194b54','#3e9a98','#ffe39b']],
   ['retro', /ретро|шансон|классик|винил|80[е-хs]|90[е-хs]|retro|oldies|classic|vinyl/iu, ['#44292e','#a46645','#ffd2a1']],
@@ -21,6 +21,10 @@ function hash(value) {
   for (const ch of value) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); }
   return h >>> 0;
 }
+function varyColor(hex, shift) {
+  const rgb = hex.slice(1).match(/../g).map(channel => Math.max(0, Math.min(255, parseInt(channel, 16) + shift)));
+  return '#' + rgb.map(channel => channel.toString(16).padStart(2, '0')).join('');
+}
 function random(seed) {
   let state = seed;
   return () => {
@@ -37,7 +41,7 @@ export function collectionArtwork(id = '', title = '') {
   const next = random(seed);
   const match = THEMES.find(([, pattern]) => pattern.test(name));
   const [theme, palette] = match ? [match[0], match[2]] : FALLBACKS[seed % FALLBACKS.length];
-  const [dark, base, accent] = palette;
+  const [dark, base, accent] = palette.map((color, i) => varyColor(color, Math.round((next() - .5) * (i === 0 ? 14 : 34))));
   return {
     theme, seed, dark, base, accent,
     layout: Math.floor(next() * 3),
