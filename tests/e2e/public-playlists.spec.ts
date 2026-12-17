@@ -146,9 +146,12 @@ test('source owner confirms; stale revision is reloaded and another approved adm
 
 test('public search has a dedicated collections rail and does not turn a collection into a personal playlist', async ({page}) => {
   await mockApi(page);
-  await mockPublication(page, {revision: 1, playlists: [published]}, false);
+  const coverUrl='https://avatars.yandex.net/get-music-playlist/1234/cover/200x200';
+  const withCover={...published,coverUrl};
+  await mockPublication(page, {revision: 1, playlists: [withCover]}, false);
+  await page.route(coverUrl, route=>route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="#b982d1"/></svg>'}));
   await page.route(/\/demo\/playlists\/search\?/, response => response.fulfill({
-    json: {playlists: [published]}, headers: {'Access-Control-Allow-Origin': '*'},
+    json: {playlists: [withCover]}, headers: {'Access-Control-Allow-Origin': '*'},
   }));
   await page.goto('/#/search');
   await page.getByRole('textbox', {name:'Поиск песни'}).fill('Видимый');
@@ -156,9 +159,11 @@ test('public search has a dedicated collections rail and does not turn a collect
   await expect(collections.getByRole('button', {name:'Добавить плейлист в любимое: '+published.title, exact:true})).toBeVisible();
   await expect(collections.getByRole('button', {name: published.title, exact:true})).toBeVisible();
   await expect(collections.locator('.collection-card-generated')).toBeVisible();
+  await expect(collections.locator('.collection-card-provider-art[data-loaded="true"]')).toHaveAttribute('src',coverUrl);
+  const seed=await collections.locator('.collection-card-generated').getAttribute('data-artwork-seed');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('anyminus:real-playlists') || '[]'))).toEqual([]);
   await collections.getByRole('button', {name: published.title, exact:true}).click();
-  await expect(page).toHaveURL(new RegExp('#/public-playlist/' + publicId + '$'));
+  await expect(page).toHaveURL(new RegExp('#/public-playlist/' + publicId + '
 });
 
 
