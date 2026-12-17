@@ -1,6 +1,8 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+"Просмотров:":["Views:","Aufrufe:","Visualizaciones:","Προβολές:"],
+"Запусков караоке:":["Karaoke plays:","Karaoke-Wiedergaben:","Reproducciones de karaoke:","Αναπαραγωγές καραόκε:"],
 "Не удалось очистить данные входа":["Could not clear sign-in data","Anmeldedaten konnten nicht gelöscht werden","No se pudieron borrar los datos de acceso","Δεν ήταν δυνατή η διαγραφή των στοιχείων σύνδεσης"],
 "Профиль закрыт. Повторите удаление данных входа с этого устройства.":["Your profile is closed. Try removing sign-in data from this device again.","Dein Profil ist geschlossen. Versuche erneut, die Anmeldedaten von diesem Gerät zu löschen.","Tu perfil está cerrado. Vuelve a intentar borrar los datos de acceso de este dispositivo.","Το προφίλ έκλεισε. Δοκιμάστε ξανά να διαγράψετε τα στοιχεία σύνδεσης από τη συσκευή."],
 "Подборки на главной":["Home collections","Sammlungen auf der Startseite","Colecciones de inicio","Συλλογές στην αρχική"],

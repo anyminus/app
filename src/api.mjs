@@ -105,6 +105,8 @@ export function createDemoApi(origin,fetcher=fetch){
  auth,
  /** @param {Array<{playbackId:string,trackId:string,mode:string,kind:string}>} events @param {string} token @param {AbortSignal} [signal] */
  analytics:(events,token,signal)=>call('/v1/analytics/events',{method:'POST',body:{events},token,signal}),
+ /** @param {'collection'|'karaoke'} kind @param {string} id @param {string} token @param {AbortSignal} [signal] */
+ developerUsageCount:(kind,id,token,signal)=>call('/v1/developer/usage-count',{query:{kind,id},token,signal}),
  guestVisit:(installationId,token,signal)=>call('/v1/guest/first-visit',{method:'POST',body:{installationId},token,signal}),
  shortcutAnalytics:(events,token,signal)=>call('/v1/product/shortcuts',{method:'POST',body:{events},token,signal}),
  productConsent:(token,enabled,signal)=>call('/v1/product/consent',{method:enabled===undefined?'GET':'POST',...(enabled===undefined?{}:{body:{enabled}}),token,signal}),

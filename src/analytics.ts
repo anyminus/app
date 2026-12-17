@@ -4,6 +4,12 @@ type PendingEvent={event:Event;token:string|null};
 const pending:PendingEvent[]=[];
 let timer:ReturnType<typeof setTimeout>|undefined,flushing=false,delay=1000;
 let tokenProvider:()=>string|null=()=>null;
+const karaokeStartListeners=new Set<(trackId:string)=>void>();
+export function subscribeKaraokeStarts(listener:(trackId:string)=>void){karaokeStartListeners.add(listener);return()=>{karaokeStartListeners.delete(listener)}}
+function notifyKaraokeStarts(events:Event[]){
+ const ids=new Set(events.filter(e=>e.mode==='karaoke'&&e.kind==='start').map(e=>e.trackId));
+ for(const id of ids)for(const listener of karaokeStartListeners){try{listener(id)}catch{/* optional diagnostic subscribers never affect ingestion */}}
+}
 export function setAnalyticsTokenProvider(provider:()=>string|null){tokenProvider=provider;return()=>{if(tokenProvider===provider)tokenProvider=()=>null}}
 function schedule(ms:number){if(timer!==undefined||flushing||!pending.length)return;timer=setTimeout(()=>{timer=undefined;void flush()},ms)}
 async function flush(){
@@ -15,7 +21,7 @@ async function flush(){
  try{
   const token=captured??(await api.auth(signal)).accessToken;
   await api.analytics(batch.map(item=>item.event),token,signal);
-  pending.splice(0,batch.length);delay=1000;
+  pending.splice(0,batch.length);delay=1000;notifyKaraokeStarts(batch.map(item=>item.event));
  }catch(e){
   const status=typeof e==='object'&&e&&'status' in e?Number(e.status):0;
   if(status===400||status===404||(status===401&&captured!==null)){pending.splice(0,batch.length);delay=1000}
