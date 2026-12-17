@@ -591,7 +591,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
    const {playlist,page:returnedPage,nextPage,musicCount,unclassifiedCount,publicationEligible}=await r.json();const ids=playlist?.trackIds;
    if(playlist?.id!==item.id||typeof playlist.title!=='string'||playlist.title.length>200||!playlist.title.trim()||!Array.isArray(ids)||ids.length>100||!ids.every(isTrackId))throw Error('invalid preview');
    const ready=new Set<string>(ids);
-   const coverUrl=trustedCover(playlist.coverUrl)??trustedCover(sourceCover)??previous?.coverUrl;
+   const coverUrl=previous?.coverUrl??trustedCover(sourceCover)??trustedCover(playlist.coverUrl)??undefined;
    const artworkUrl=trustedExternalArtwork(playlist.themedArtworkUrl,origin,item.id)??trustedExternalArtwork(playlist.artworkUrl,origin,item.id)??trustedExternalArtwork(sourceArt,origin,item.id)??previous?.artworkUrl;
    let external:NonNullable<typeof current>['external']=undefined;
    if(playlist.tracks!==undefined){
