@@ -1,5 +1,8 @@
 export type CollectionArtworkSpec = {
   theme: string;
+  hero: string;
+  subtype: string | null;
+  pattern: number | null;
   seed: number;
   dark: string;
   base: string;
