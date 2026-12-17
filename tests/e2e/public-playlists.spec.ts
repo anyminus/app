@@ -520,23 +520,41 @@ test('admin reorders home collections, keeps hidden rows, and refreshes conflict
   await expect(rail.getByRole('button',{name:hidden.title,exact:true})).toHaveCount(0);
 });
 
-test('authenticated public collection share issues a referral for the exact published ID',async({page})=>{
+test('authenticated collection sends its exact generated JPEG and referral through native Telegram',async({page})=>{
  await mockApi(page,'accepted');
  await mockPublication(page,{revision:1,playlists:[published]},false);
  const code='0123456789abcdef0123456789abcdef';
  const navigation='am1_'+Buffer.from(JSON.stringify(['c','public',publicId])).toString('base64url');
  const url='https://t.me/anyminusbot?startapp=sh2_'+code+'_'+navigation;
- const requests:unknown[]=[];
- await page.route(/\/v1\/share\/prepare$/,async route=>{
+ const requests:{query:Record<string,string>;jpeg:Buffer}[]=[];
+ await page.route(/\/v1\/share\/prepare(?:\?|$)/,async route=>{
   const headers={'Access-Control-Allow-Origin':route.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'content-type, authorization','Access-Control-Allow-Methods':'POST, OPTIONS'};
   if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
-  requests.push(route.request().postDataJSON());
-  return route.fulfill({json:{code,url,messageId:null,expiresAt:null},headers});
+  expect(route.request().headers()['content-type']).toBe('image/jpeg');
+  requests.push({query:Object.fromEntries(new URL(route.request().url()).searchParams),jpeg:route.request().postDataBuffer()!});
+  return route.fulfill({json:{code,url,messageId:'collection-prepared',expiresAt:Math.floor(Date.now()/1000)+600},headers});
  });
  await page.goto('/#/public-playlist/'+publicId);
+ await page.evaluate(()=>{
+  const app=(window as unknown as {Telegram:{WebApp:{shareMessage?:(id:string,done:(sent:boolean)=>void)=>void}}}).Telegram.WebApp;
+  app.shareMessage=(id,done)=>{Reflect.set(window,'__collectionSent',id);done(true)};
+ });
+ const source=page.locator('.collection-card-generated').first();
+ await expect(source).toBeVisible();
+ const seed=await source.getAttribute('data-artwork-seed');
  await page.getByRole('button',{name:'Поделиться подборкой',exact:true}).click();
  const sheet=page.getByRole('dialog',{name:'Поделиться подборкой'});
+ await expect(sheet.locator('.collection-card-generated')).toHaveAttribute('data-artwork-seed',seed!);
  await expect(sheet.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue(url);
  expect(requests).toHaveLength(1);
- expect(requests[0]).toMatchObject({placement:'playlist',trackId:null,navigation});
+ expect(requests[0].query).toMatchObject({locale:'ru',navigation});
+ expect(requests[0].jpeg.subarray(0,2).toString('hex')).toBe('ffd8');
+ expect(requests[0].jpeg.length).toBeLessThanOrEqual(256000);
+ const dimensions=await page.evaluate(async base64=>{
+  const image=new Image();image.src='data:image/jpeg;base64,'+base64;await image.decode();
+  return [image.naturalWidth,image.naturalHeight];
+ },requests[0].jpeg.toString('base64'));
+ expect(dimensions).toEqual([776,400]);
+ await sheet.getByRole('button',{name:'Отправить в Telegram'}).click();
+ await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__collectionSent'))).toBe('collection-prepared');
 });

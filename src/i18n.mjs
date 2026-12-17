@@ -690,6 +690,8 @@ const dictionary={
  "Передать таймкод песни": ["Include song position","Songposition teilen","Incluir posición de la canción","Συμπερίληψη θέσης τραγουδιού"],
  "Начать воспроизведение с": ["Start playback at","Wiedergabe starten bei","Empezar reproducción en","Έναρξη αναπαραγωγής από"],
  "Не удалось подготовить ссылку.": ["Could not prepare the link.","Link konnte nicht erstellt werden.","No se pudo preparar el enlace.","Δεν ήταν δυνατή η δημιουργία του συνδέσμου."],
+ "Не удалось подготовить карточку подборки.":["Could not prepare the collection card.","Die Playlist-Karte konnte nicht erstellt werden.","No se pudo preparar la tarjeta de la colección.","Δεν ήταν δυνατή η δημιουργία της κάρτας συλλογής."],
+ "Доступна отправка только ссылки.":["Only link sharing is available.","Nur das Teilen des Links ist möglich.","Solo se puede compartir el enlace.","Είναι διαθέσιμη μόνο η κοινοποίηση συνδέσμου."],
  "Ссылка для отправки": ["Share link","Link zum Teilen","Enlace para compartir","Σύνδεσμος κοινοποίησης"],
  "Копировать ссылку": ["Copy link","Link kopieren","Copiar enlace","Αντιγραφή συνδέσμου"],
  "Отправить…": ["Send…","Senden…","Enviar…","Αποστολή…"],

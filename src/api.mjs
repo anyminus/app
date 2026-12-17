@@ -120,6 +120,8 @@ export function createDemoApi(origin,fetcher=fetch){
  recordingStoryUpload:(file,token,signal,onUploadProgress)=>call('/v1/recording-story/upload',{method:'POST',body:file,token,signal,onUploadProgress}),
  recordingDownloadUpload:(file,token,signal,onUploadProgress)=>call('/v1/recording-story/download',{method:'POST',body:file,token,signal,onUploadProgress}),
  sharePrepare:(input,token,signal)=>call('/v1/share/prepare',{method:'POST',body:input,token,signal}),
+ /** @param {Blob} cover @param {{requestId:string,locale:string,navigation:string}} query @param {string} token @param {AbortSignal} signal */
+ shareCollectionPrepare:(cover,query,token,signal)=>call('/v1/share/prepare',{method:'POST',query,body:cover,token,signal}),
  /** @param {string} code @param {'sent'|'failed'|'copied'} kind @param {string} token @param {AbortSignal} [signal] */
  shareResult:(code,kind,token,signal)=>call('/v1/share/result',{method:'POST',body:{code,kind},token,signal}),
  /** @param {string} initData @param {string} token @param {AbortSignal} [signal] */
