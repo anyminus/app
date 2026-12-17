@@ -44,7 +44,8 @@ test('guest sees candidates without background checks and opens one without a wr
  await expect(rail.getByText(spoken.title,{exact:true})).toBeVisible();
  expect(requests).toBe(0);
  const first=rail.locator('.collection-card-open').first();
- await expect(first.locator('.collection-card-cover[data-loaded="true"]')).toHaveAttribute('src',coverUrl);
+ await expect(first.locator('.collection-card-generated')).toBeVisible();
+ await expect(first.locator('img')).toHaveCount(0);
  await expect(first.locator('.collection-card-cover[data-source="worker"]')).toHaveCount(0);
  const order=await first.evaluate(button=>{const card=button.getBoundingClientRect(),title=button.querySelector('strong')!.getBoundingClientRect(),cover=button.querySelector('.collection-card-cover-slot')!.getBoundingClientRect();return {fullWidth:title.width/card.width,backdrop:Math.abs(cover.width-card.width)<1&&Math.abs(cover.height-card.height)<1};});
  expect(order.fullWidth).toBeGreaterThan(.8);
@@ -152,7 +153,7 @@ for(const status of [429,503]){
  });
 }
 
-test('external playlist covers fall back from SDK to unique local art without a broken image',async({page})=>{
+test('external playlist covers keep unique local art independent of SDK and Worker images',async({page})=>{
  await page.setViewportSize({width:390,height:844});
  await mockApi(page);
  const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};

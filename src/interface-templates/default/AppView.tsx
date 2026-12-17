@@ -1,5 +1,5 @@
 import {ExternalPlaylistRail} from '../../ExternalPlaylistRail';
-import {PublicPlaylistManagement,PublishedCollectionRail} from '../../PublishedPlaylists';
+import {PublicPlaylistManagement,PublishedCollectionRail,CollectionCardCover} from '../../PublishedPlaylists';
 import {localizedPublishedPlaylistLabels} from '../../publishedPlaylistWiring';
 import {featuredPlaylistId} from '../../publishedPlaylists.mjs';
 import {reviewConnectionCopy} from '../../lyricsReviewConnection';
@@ -22,7 +22,7 @@ import {sharedTrackPath} from '../../sharedPlayback.mjs';
 import {LazyCover,Artwork,CatalogProfileHero,IconButton,TrackRow} from './components/components';
 import {RouteDiagnosticsSettings} from '../../RouteDiagnostics';
 import {OriginalMiniPlayer} from '../../OriginalPlayer';
-import {readReadyKaraokeRecommendations,isTrackId,artistCoverFor,mergedStoredLyricsFormat,origin,type LiveTrack} from '../../catalog';
+import {readReadyKaraokeRecommendations,isTrackId,artistCoverFor,mergedStoredLyricsFormat,type LiveTrack} from '../../catalog';
 import {readyAtIso,sortReadyInbox} from '../../readyInbox.mjs';
 import {ProfileIdentityEditor} from '../../ProfileIdentityEditor';
 import {formatPerformanceTime} from '../../performanceHistory.mjs';
@@ -99,7 +99,7 @@ export function renderDefaultApp(model:AppViewModel & ExternalPlaylistViewAction
  </>}
  {route.page==='collection'&&<>{header(trUi('Подборка'))}
  {!externalArt&&route.id.startsWith('external-ym-')&&(externalPlaylistResolving||externalPlaylistResolveFailed)?externalPlaylistResolving?<LoadingState>{trUi('Загрузка…')}</LoadingState>:<><ErrorState>{trUi('Подборка недоступна.')}</ErrorState>{retryExternalPlaylist&&<Button variant="secondary" onClick={retryExternalPlaylist}>{trUi('Повторить запрос')}</Button>}</>:<>
- {externalArt&&collection?<><CatalogProfileHero kind="playlist" title={collection.name} eyebrow={trUi('Подборка')} portrait={externalArt.coverUrl} backdrop={externalArt.artworkUrl} summary={trUi('В источнике:')+' '+externalArt.sourceCount+' · '+trUi('Готово к караоке:')+' '+collection.trackIds.length}/>
+ {externalArt&&collection?<><CatalogProfileHero kind="playlist" title={collection.name} eyebrow={trUi('Подборка')} artwork={<CollectionCardCover id={collection.id} title={collection.name}/>} summary={trUi('В источнике:')+' '+externalArt.sourceCount+' · '+trUi('Готово к караоке:')+' '+collection.trackIds.length}/>
  <div className="artist-profile-actions playlist-profile-actions">
   <Button variant="primary" aria-pressed={!!isExternalPlaylistFavorite} disabled={!toggleExternalPlaylistFavorite} onClick={toggleExternalPlaylistFavorite}><Heart size={20} fill={isExternalPlaylistFavorite?'currentColor':'none'}/>{trUi(isExternalPlaylistFavorite?'Убрать из любимого':'В любимое')}</Button>
   <Button variant="secondary" disabled={!shareExternalPlaylist} onClick={shareExternalPlaylist}><Share2 size={20}/>{trUi('Поделиться')}</Button>
@@ -109,7 +109,7 @@ export function renderDefaultApp(model:AppViewModel & ExternalPlaylistViewAction
  {externalSelection?.nextPage!=null&&<Button variant="secondary" disabled={externalPageLoading} onClick={loadMoreExternalPlaylist}>{trUi(externalPageLoading?'Загрузка…':'Показать ещё песни')}</Button>}{!!externalSelection?.unclassifiedCount&&<p className="metadata">{trUi('Не удалось проверить песни:')} {externalSelection.unclassifiedCount}</p>}{!collection?.trackIds.length&&!externalSelection?.tracks.length&&<p className="metadata">{trUi("В подборке пока нет песен.")}</p>}
  </>}</>}
  {route.page==='public-playlist'&&<>{header(trUi('Подборка'),true)}{!publishedCollection&&(publishedList.loading||publishedTrackPages.loading)?<LoadingState>{publicLabels.loading}</LoadingState>:!publishedCollection&&publishedList.error?<><ErrorState>{publicLabels.unavailable}</ErrorState><Button variant="secondary" onClick={()=>{publishedList.retry();publishedTrackPages.retry()}}>{publicLabels.retry}</Button></>:publishedCollection?<>
- <CatalogProfileHero kind="playlist" title={publishedCollection.title} eyebrow={trUi('Подборка')} portrait={publishedCollection.coverUrl} backdrop={new URL('/demo/playlists/artwork/'+publishedCollection.id,origin).href}
+ <CatalogProfileHero kind="playlist" title={publishedCollection.title} eyebrow={trUi('Подборка')} artwork={<CollectionCardCover id={publishedCollection.id} title={publishedCollection.title}/>}
   summary={(publishedCollection.complete===true?((publishedTrackPages.view?.page??-1)>=0?publishedTrackPages.view!.sourceCount:publishedCollection.musicCount):publishedCollection.trackIds.length)+trUi(' треков')}/>
  <div className="ds-profile-actions">{playlistHeart({id:'public-'+publishedCollection.id,name:publishedCollection.title,trackIds:publishedCollection.trackIds})}<IconButton label={trUi('Поделиться подборкой')} onClick={model.sharePublishedPlaylist}><Share2 size={20}/></IconButton></div>
  {publishedCollection.complete===true?<section className="section" aria-label={trUi('Песни плейлиста')}>
