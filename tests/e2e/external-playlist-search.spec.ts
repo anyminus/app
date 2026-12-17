@@ -183,7 +183,7 @@ test('external playlist covers keep unique local art independent of SDK and Work
 });
 
 
-test('collection can be shared or opened without verification even on reconnect',async({page})=>{
+test('guest collection can be opened without verification even on reconnect',async({page})=>{
  await mockApi(page);
  const hit={id:'ym-18-49',title:'Русский рок в дорогу',ticket:'rock-reconnect-ticket'};
  const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
@@ -209,8 +209,8 @@ test('collection can be shared or opened without verification even on reconnect'
  await page.getByRole('textbox',{name:'Поиск песни'}).fill('Русский рок');
  const rail=page.getByRole('region',{name:'Подборки',exact:true});
  await expect(rail.getByText(hit.title,{exact:true})).toBeVisible();
- await rail.getByRole('button',{name:'Поделиться подборкой: '+hit.title,exact:true}).click();
- await expect.poll(()=>page.evaluate(()=>sessionStorage.getItem('test:rail-share'))).toBe('https://anyminus.pages.dev/#/collection/external-'+hit.id);
+ await expect(rail.getByRole('button',{name:'Поделиться подборкой: '+hit.title,exact:true})).toHaveCount(0);
+ expect(await page.evaluate(()=>sessionStorage.getItem('test:rail-share'))).toBeNull();
  expect(resolves).toBe(0);
  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
  await expect(rail.getByText(hit.title,{exact:true})).toBeVisible();

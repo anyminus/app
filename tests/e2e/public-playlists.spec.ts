@@ -49,10 +49,8 @@ test('guest home and direct public ID are read-only; heart saves only a referenc
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('anyminus:real-favorite-playlists') || '[]'))).toEqual(['public-' + publicId]);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('anyminus:real-playlists') || '[]'))).toEqual([]);
   const share = page.getByRole('button', { name: 'Поделиться подборкой', exact: true });
-  await expect(share).toBeVisible();
+  await expect(share).toHaveCount(0);
   expect(await page.evaluate(() => sessionStorage.getItem('test:shared-published-playlist'))).toBeNull();
-  await share.click();
-  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('test:shared-published-playlist'))).toBe('https://anyminus.pages.dev/#/public-playlist/' + publicId);
   state.playlists = [];
   await page.reload();
   await expect(page.getByText('Подборка недоступна.', { exact: true })).toBeVisible();
@@ -134,6 +132,7 @@ test('source owner confirms; stale revision is reloaded and another approved adm
       return 200;
     }, 'test-other-admin');
     await another.goto(new URL('/#/profile', page.url()).href);
+    await another.getByRole('checkbox',{name:'Режим разработчика'}).check();
     await another.getByText('Подборки на главной', { exact: true }).click();
     await expect(another).toHaveURL(/#\/public-playlists-admin$/);
     await another.getByRole('button', { name: 'Удалить из подборок: ' + published.title }).click();
@@ -423,6 +422,23 @@ test('published collection resolves unknown lyrics and creates directly without 
  await expect(page).toHaveURL(new RegExp('#/public-playlist/'+publicId+'$'));
 });
 
+
+test('only an opted-in verified administrator sees collection share and can turn it off',async({page})=>{
+ await mockApi(page,'accepted');
+ await mockPublication(page,{revision:1,playlists:[published]},true);
+ await page.addInitScript(()=>Object.defineProperty(navigator,'share',{configurable:true,value:(data:{url:string})=>{sessionStorage.setItem('test:developer-collection-share',data.url);return Promise.resolve()}}));
+ await page.goto('/#/profile');
+ const toggle=page.getByRole('checkbox',{name:'Режим разработчика'});
+ await expect(toggle).not.toBeChecked();
+ await expect(toggle).toBeVisible();await toggle.check();
+ await page.goto('/#/public-playlist/'+publicId);
+ const share=page.getByRole('button',{name:'Поделиться подборкой',exact:true});
+ await expect(share).toBeVisible();await share.click();
+ await expect.poll(()=>page.evaluate(()=>sessionStorage.getItem('test:developer-collection-share'))).toBe('https://anyminus.pages.dev/#/public-playlist/'+publicId);
+ await page.goto('/#/profile');await expect(toggle).toBeChecked();await toggle.uncheck();
+ await page.goto('/#/public-playlist/'+publicId);await expect(page.getByText('Test song one',{exact:true})).toBeVisible();await expect(share).toHaveCount(0);
+});
+
 test('admin reorders home collections, keeps hidden rows, and refreshes conflicts without retrying', async ({page}) => {
   await mockApi(page, 'accepted');
   await page.setViewportSize({width:320,height:790});
@@ -439,6 +455,7 @@ test('admin reorders home collections, keeps hidden rows, and refreshes conflict
     return 200;
   });
   await page.goto('/#/profile');
+  await page.getByRole('checkbox',{name:'Режим разработчика'}).check();
   await page.getByText('Подборки на главной',{exact:true}).click();
   const edit = page.getByRole('button',{name:'Изменить порядок',exact:true});
   const nextUp = page.getByRole('button',{name:'Переместить выше: '+next.title,exact:true});

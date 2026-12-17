@@ -32,7 +32,7 @@ test('external playlist detail uses the artist hero and ordinary covered rows in
  await expect(page.locator('.playlist-profile .collection-card-generated')).toHaveAttribute('data-artwork-motifs',/winter.*tree.*ornament/);
  await expect(page.locator('.playlist-profile img')).toHaveCount(0);
  await expect(page.locator('.playlist-profile-actions').getByRole('button',{name:'В любимое',exact:true})).toBeVisible();
- await expect(page.locator('.playlist-profile-actions').getByRole('button',{name:'Поделиться',exact:true})).toBeVisible();
+ await expect(page.locator('.playlist-profile-actions').getByRole('button',{name:'Поделиться',exact:true})).toHaveCount(0);
  const list=page.getByRole('region',{name:'Песни плейлиста'});
  const rows=list.locator('.track-row');
  await expect(rows).toHaveCount(40);
@@ -81,8 +81,8 @@ test('direct public playlist link resolves one bounded ID and favorites keep onl
  await actions.getByRole('button',{name:'В любимое',exact:true}).click();
  await expect(actions.getByRole('button',{name:'Убрать из любимого',exact:true})).toHaveAttribute('aria-pressed','true');
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus:external-favorite-playlists')||'[]'))).toEqual([{id:item.id,name:item.title}]);
- await actions.getByRole('button',{name:'Поделиться',exact:true}).click();
- await expect.poll(()=>page.evaluate(()=>sessionStorage.getItem('test:shared-public-playlist'))).toBe('https://anyminus.pages.dev/#/collection/external-'+item.id);
+ await expect(actions.getByRole('button',{name:'Поделиться',exact:true})).toHaveCount(0);
+ expect(await page.evaluate(()=>sessionStorage.getItem('test:shared-public-playlist'))).toBeNull();
  expect([resolves,previews]).toEqual([1,1]);
  await page.goto('/#/favorites');
  await page.getByRole('button',{name:/Плейлисты.*1/}).click();
