@@ -32,17 +32,18 @@ function normalized(raw:unknown,durationMs:number):Status{
 function useLyricsRecheckControlController({token,durationMs,status,start,select,onPreview,onActive}:Props){
  const [data,setData]=useState<Status|null>(null),[open,setOpen]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(false),[queued,setQueued]=useState(false),[preview,setPreview]=useState<Version|null>(null);
  const actions=useRef({status,start,select,onPreview,onActive});actions.current={status,start,select,onPreview,onActive};
+ const [denied,setDenied]=useState(false),[statusFailed,setStatusFailed]=useState(false);
  const request=useRef<AbortController|null>(null);
  useEffect(()=>{
-  const c=new AbortController();setData(null);
-  void actions.current.status(token,AbortSignal.any([c.signal,AbortSignal.timeout(10000)])).then(raw=>{if(!c.signal.aborted)setData(normalized(raw,durationMs))}).catch(()=>{});
+  const c=new AbortController();setData(null);setDenied(false);setStatusFailed(false);
+  void actions.current.status(token,AbortSignal.any([c.signal,AbortSignal.timeout(10000)])).then(raw=>{if(!c.signal.aborted)setData(normalized(raw,durationMs))}).catch(cause=>{if(!c.signal.aborted){if([401,403].includes((cause as {status?:number})?.status??0))setDenied(true);else setStatusFailed(true)}});
   return ()=>{c.abort();request.current?.abort();actions.current.onPreview(null)};
  },[token,durationMs]);
  function close(){if(!request.current)setOpen(false)}
  function listen(version:Version){if(data?.state!=='ready')return;actions.current.onPreview(data[version]);setPreview(version);setOpen(false)}
  function clearPreview(){actions.current.onPreview(null);setPreview(null)}
  async function act(action:'start'|'refresh'|'use-original'|'use-corrected'){
-  if(request.current||!data)return;
+  if(request.current||(!data&&action!=='refresh')||denied)return;
   const c=new AbortController();request.current=c;setBusy(true);setError(false);
   const signal=AbortSignal.any([c.signal,AbortSignal.timeout(15000)]);
   try{
@@ -52,8 +53,8 @@ function useLyricsRecheckControlController({token,durationMs,status,start,select
     if(!c.signal.aborted)setQueued(true);
    }else if(action==='refresh'){
     const raw=await actions.current.status(token,signal);
-    if(!c.signal.aborted)setData(normalized(raw,durationMs));
-   }else if(data.state==='ready'&&data.canSelect){
+    if(!c.signal.aborted){setData(normalized(raw,durationMs));setStatusFailed(false)}
+   }else if(data?.state==='ready'&&data.canSelect){
     const version=action==='use-original'?'original':'corrected';
     const raw=await actions.current.select(token,data.selection.revision,version==='corrected'?data.resultSha:null,signal) as {selection?:unknown};
     const next=selection(raw?.selection);
@@ -62,11 +63,11 @@ function useLyricsRecheckControlController({token,durationMs,status,start,select
    }
   }catch(cause){
    if(!c.signal.aborted){
-    if((cause as {status?:number})?.status===403){setOpen(false);setData(null);clearPreview()}else setError(true);
+    if([401,403].includes((cause as {status?:number})?.status??0)){setOpen(false);setData(null);setDenied(true);clearPreview()}else {setError(true);if(!data)setStatusFailed(true)}
    }
   }finally{if(request.current===c){request.current=null;if(!c.signal.aborted)setBusy(false)}}
  }
- return {data,setOpen,preview,clearPreview,open,close,busy,listen,act,queued,error};
+ return {data,denied,statusFailed,setOpen,preview,clearPreview,open,close,busy,listen,act,queued,error};
 }
 export type LyricsRecheckControlViewModel=ReturnType<typeof useLyricsRecheckControlController>;
 export function LyricsRecheckControl(props:Parameters<typeof useLyricsRecheckControlController>[0]){
