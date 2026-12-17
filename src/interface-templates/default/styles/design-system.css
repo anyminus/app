@@ -588,6 +588,10 @@ html,body{overscroll-behavior-y:none}
 
 /* Admin collection rows: title wraps independently of the two fixed touch targets. */
 .am-managed-collections{list-style:none;padding:0;margin:0}
+.am-managed-collections-edit .drag-handle{min-inline-size:44px;min-block-size:44px;touch-action:none}
+.am-managed-collections-edit .drag-handle:disabled{opacity:.52;cursor:default}
+.am-managed-collection-edit{grid-template-columns:2ch minmax(0,1fr);justify-items:start}
+.am-managed-collection-position{color:var(--muted);font-variant-numeric:tabular-nums}
 .am-managed-collection{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--am-space-2);min-width:0;padding:var(--am-space-2) 0;border-bottom:1px solid var(--border)}
 .am-managed-collection-name{min-width:0;display:grid;gap:var(--am-space-1)}
 .am-managed-collection-title{min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.24;text-align:start;color:inherit;font:inherit;font-weight:650}

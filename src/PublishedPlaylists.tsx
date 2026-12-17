@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { ChevronDown, ChevronUp, Eye, EyeOff, Trash2 } from 'lucide-react';
+import { Eye, EyeOff, Trash2 } from 'lucide-react';
+import { SortableTrackList } from './SortableTrackList';
+import { moveItem } from './order.mjs';
 import { Button } from './design-system';
 import { CollectionArtwork } from './CollectionArtwork';
 import {
@@ -154,15 +156,9 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
       if (!controller.signal.aborted) setWorking(false);
     }
   }
-  function move(id: string, delta: number) {
-    setOrder(current => {
-      if (!current) return current;
-      const from = current.indexOf(id), to = from + delta;
-      if (from < 0 || to < 0 || to >= current.length) return current;
-      const next = [...current];
-      [next[from],next[to]] = [next[to],next[from]];
-      return next;
-    });
+  function move(from: string, to: string) {
+    if (working || choice !== null) return;
+    setOrder(current => current ? moveItem(current, from, to) : current);
   }
   const playlists = state.status === 'ready' ? state.playlists : [];
   const byId = new Map(playlists.map(row => [row.id,row]));
@@ -201,8 +197,22 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
             setOrder(state.playlists.map(row=>row.id));
           }}>{labels.reorder}</Button>}
         </div>}
-        <ul className="am-managed-collections">
-          {rows.map((playlist,index)=>{
+        {order ? <div className="am-managed-collections am-managed-collections-edit" role="list">
+          <SortableTrackList ids={order} disabled={working || choice !== null}
+            onMove={move} itemLabel={id=>byId.get(id)?.title ?? id} label={labels.reorder}
+            renderItem={id=>{
+              const playlist = byId.get(id);
+              if (!playlist) return null;
+              return <div className="am-managed-collection am-managed-collection-edit" role="listitem">
+                <span className="am-managed-collection-position" aria-hidden="true">{order.indexOf(id)+1}</span>
+                <div className="am-managed-collection-name">
+                  <strong className="am-managed-collection-title">{playlist.title}</strong>
+                  <span className="metadata">{playlist.visible?labels.visible:labels.hidden}</span>
+                </div>
+              </div>;
+            }}/>
+        </div> : <ul className="am-managed-collections">
+          {rows.map(playlist=>{
             const visibilityLabel = (playlist.visible?labels.hide:labels.show)+': '+playlist.title;
             return <li className="am-managed-collection" key={playlist.id}>
               <div className="am-managed-collection-name">
@@ -211,16 +221,6 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
                 <span className="metadata">{playlist.visible?labels.visible:labels.hidden}</span>
               </div>
               <div className="am-managed-collection-actions">
-              {order ? <>
-                <button type="button" aria-label={labels.moveUp+': '+playlist.title} title={labels.moveUp+': '+playlist.title}
-                  disabled={working||index===0} onClick={()=>move(playlist.id,-1)}>
-                  <ChevronUp size={21} aria-hidden="true"/>
-                </button>
-                <button type="button" aria-label={labels.moveDown+': '+playlist.title} title={labels.moveDown+': '+playlist.title}
-                  disabled={working||index===rows.length-1} onClick={()=>move(playlist.id,1)}>
-                  <ChevronDown size={21} aria-hidden="true"/>
-                </button>
-              </> : <>
                 <button type="button" aria-label={visibilityLabel} title={visibilityLabel}
                   disabled={working||choice!==null} onClick={()=>toggleVisibility(playlist)}>
                   {playlist.visible?<Eye size={21} aria-hidden="true"/>:<EyeOff size={21} aria-hidden="true"/>}
@@ -229,11 +229,10 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
                   disabled={working||choice!==null} onClick={()=>setChoice({action:'delete',id:playlist.id,title:playlist.title})}>
                   <Trash2 size={19} aria-hidden="true"/>
                 </button>
-              </>}
               </div>
             </li>;
           })}
-        </ul></>)}
+        </ul>}</>)}
     </>}
     {choice && <div role="group" className="am-managed-collection-confirm" aria-label={choice.action === 'publish' ? labels.publish : labels.delete}>
       <p>{choice.action === 'publish' ? labels.confirmPublish(choice.title, choice.count) : labels.confirmDelete(choice.title)}</p>
