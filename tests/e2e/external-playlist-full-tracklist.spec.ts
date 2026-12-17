@@ -33,6 +33,8 @@ test('collection publishes lyric observations in order beyond the first fifteen'
  const item={id:'ym-12-34',title:'Прогрессивная подборка',ticket:'test-ticket-music'};
  const tracks=Array.from({length:17},(_,i)=>({id:String(901+i),title:'Строка '+(i+1),artist:'Исполнитель',ready:false}));
  await page.route(/\/demo\/playlists\/external\/search\?/,r=>r.fulfill({json:{playlists:[item]},headers:cors}));
+ await page.route(/\/demo\/playlists\/external\/check$/,r=>r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:cors}):r.fulfill({json:{status:'music',musicCount:17},headers:cors}));
+ await page.route(/\/demo\/playlists\/external\/resolve$/,r=>r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:cors}):r.fulfill({json:{...item,status:'music'},headers:cors}));
  await page.route(/\/demo\/playlists\/external\/preview$/,r=>r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:cors}):r.fulfill({json:{playlist:{id:item.id,title:item.title,trackIds:[],tracks},page:0,nextPage:null,musicCount:17,unclassifiedCount:0},headers:cors}));
  let releaseSecond!:()=>void;
  const second=new Promise<void>(resolve=>{releaseSecond=resolve});
