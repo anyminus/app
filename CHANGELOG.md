@@ -10,6 +10,10 @@
 
 ## Unreleased
 
+- Let the verified owner compare and approve their pending lyric corrections in Profile, using exact version checks and a separate confirmation before publishing.
+
+- Move personal lyric correction history into Administrative functions in Profile, visible only after a server-confirmed administrative role.
+
 - Show complete collection tile titles across the full width of the artwork, matching the collection detail hero; use an expanding minimum height and keep publishing, favorite and share actions clear of the title.
 
 - Display complete interactive published collection rows (artwork, title, artist, favorite and share) from stored source metadata immediately; enrich the same rows with verified karaoke and lyric status without waiting for a repeat shelf request.
