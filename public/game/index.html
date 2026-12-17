@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Подхвати! • Город — Anyminus Karaoke</title>
+<style>
+*{box-sizing:border-box}body{margin:0;display:grid;place-items:center;height:100dvh;background:radial-gradient(ellipse at top,#301853,#090710 75%);font:500 16px system-ui;color:white}
+main{width:min(100vw,57dvh,540px);height:min(100dvh,225vw,1080px);position:relative;overflow:hidden;background:#100925;container-type:size;user-select:none;touch-action:none}
+canvas,#ui{width:100%;height:100%;position:absolute;inset:0}
+#ui{display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;padding:max(4cqh,env(safe-area-inset-top)) 5cqw max(3cqh,env(safe-area-inset-bottom));background:linear-gradient(#0a0428bd,transparent 34%,transparent 50%,#0a051ad9 76%,#090710);pointer-events:none}
+#ui:empty{background:none}#ui.pause{background:#0b061ae8;justify-content:center;gap:8cqh}
+h1,h2,p{margin:0}h1{font-size:14cqw;letter-spacing:-.08em;font-weight:900;font-style:italic;transform:rotate(-5deg);text-shadow:0 4px #b51a73,0 6px #541254;margin-top:1cqh}h2{font-size:9cqw;line-height:1.04;letter-spacing:-.05em;margin:1.5cqh 0}
+p{line-height:1.3;font-size:4cqw;color:#f8eaff;text-shadow:0 1px 5px #090710}strong{font-size:5.7cqw;display:block;letter-spacing:-.04em;line-height:1.14}small{font-size:3.3cqw;font-weight:bold;letter-spacing:.1em;color:#ffda8b;text-transform:uppercase}
+footer{width:100%;display:grid;gap:1cqh}button{pointer-events:auto;font:700 clamp(14px,4.2cqw,20px) system-ui;cursor:pointer;border:none;background:#fff;color:#170b24;min-height:max(44px,6.6cqh);border-radius:80px;padding:0 12px;transition:transform .12s}
+button:active{transform:scale(.96)}button.alt{color:white;background:#ffffff1a}button.link{color:white;background:none;min-height:44px}button:focus-visible{outline:3px solid #ffbb46}button:disabled{opacity:.55}
+.brand{font-weight:bold;font-size:4cqw;display:flex;align-items:center;gap:10px;justify-content:center}.brand img{width:9cqw}
+#pause{position:absolute;top:max(3cqh,env(safe-area-inset-top));right:4%;background:#160829a8;color:white;width:44px;height:44px;font-size:19px}
+#msg{position:absolute;top:43%;width:92%;left:4%;border-radius:18px;background:#14082bea;text-align:center;padding:15px;pointer-events:none}#msg:empty{display:none}
+@media(min-width:650px){main{border-radius:24px}}
+
+#ui.guide{background:linear-gradient(#130824c4,#100822eb 42%,#0b061a 100%);justify-content:space-evenly;gap:1cqh;overflow:auto;pointer-events:auto;touch-action:pan-y}
+.guide header{width:100%}.guide h2{font-size:8cqw}
+.guide ol{list-style:none;padding:0;margin:3cqh 0 0;text-align:left;counter-reset:guide}
+.guide li{position:relative;padding-left:12cqw;margin:0 0 2.4cqh;line-height:1.32;font-size:clamp(14px,4cqw,20px);color:#e8e2f6}
+.guide li:before{counter-increment:guide;content:counter(guide);position:absolute;left:0;top:.1em;display:grid;place-items:center;width:9cqw;height:9cqw;border-radius:50%;background:#ff467d2a;color:#ff93b9;font-size:4.7cqw;font-weight:bold}
+.guide b{display:block;color:white;font-size:4.85cqw;letter-spacing:-.03em;margin-bottom:.3cqh}
+.guide em{font-style:normal;color:#ffda8b;font-weight:bold}.guide p{font-size:clamp(13px,3.55cqw,18px)}
+@media(max-height:500px){#ui.guide{justify-content:flex-start}main{touch-action:pan-y}canvas{touch-action:none}}
+</style></head>
+<body><main>
+<canvas width="780" height="1560" aria-label="Веди кота пальцем или стрелками. У моста пой или удерживай пробел."></canvas>
+<section id="ui"><header><h2>Подхвати!</h2><p>Загружаем музыку и город…</p></header></section><button id="pause" hidden aria-label="Пауза">Ⅱ</button><div id="msg" role="status"></div>
+</main>
+
+<script src="game.js?v=gorod3"></script>
+</body></html>

@@ -9,6 +9,11 @@ test('external playlist detail uses the artist hero and ordinary covered rows in
  const tracks=Array.from({length:83},(_,i)=>({id:String(300+i),title:'Строка '+String(i+1).padStart(2,'0'),artist:'Исполнитель',ready:i===0||i===82,karaokeStatus:i===0||i===82?{state:'ready',pairOperationId:'33000000-0000-4000-8000-000000000003',karaokeAvailable:true}:undefined,providerLyricsFormat:i===2?'NONE':i===1?'TEXT':undefined}));
  const art='<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="#7923a3"/></svg>';
  const queries:number[]=[];
+ const opens:{id:string;eventId:string}[]=[];
+ await page.route(/\/demo\/playlists\/open$/,r=>{
+  if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:cors});
+  opens.push(r.request().postDataJSON());return r.fulfill({json:{recorded:true},headers:cors});
+ });
  let releasePreview!:()=>void;
  const previewGate=new Promise<void>(resolve=>{releasePreview=resolve});
  await page.route(item.coverUrl,r=>r.fulfill({contentType:'image/svg+xml',body:art,headers:cors}));
@@ -38,6 +43,7 @@ test('external playlist detail uses the artist hero and ordinary covered rows in
   await expect(page.locator('.playlist-profile .collection-card-generated')).toHaveAttribute('data-artwork-seed',seed!);
   await expect(page.locator('.playlist-profile .collection-card-provider-art[data-loaded="true"]')).toHaveAttribute('src',item.coverUrl);
   await expect(spinner).toHaveText('Загрузка…');
+  expect(opens).toHaveLength(0);
   await expect(spinner).toHaveCSS('position','fixed');
   await expect(spinner).toHaveCSS('pointer-events','none');
   await expect(page.locator('.playlist-profile-actions').getByRole('button',{name:'В любимое',exact:true})).toBeDisabled();
@@ -75,6 +81,8 @@ test('external playlist detail uses the artist hero and ordinary covered rows in
  expect(new Set(metadata).size).toBe(metadata.length);
  expect(metadata.every(path=>tracks.some(track=>!track.ready&&!track.providerLyricsFormat&&new URL(path,'https://fixture.invalid').pathname.endsWith('/'+track.id)))).toBe(true);
  expect(queries).toEqual([0,1]);expect(state.enqueued).toBe(0);
+ await expect.poll(()=>opens.length).toBe(1);
+ expect(opens[0].id).toBe(item.id);expect(opens[0].eventId).toMatch(/^[a-f0-9-]{36}$/);
 });
 
 test('direct public playlist link resolves one bounded ID and favorites keep only a reference',async({page})=>{
@@ -148,4 +156,28 @@ test('pending collection opens after SDK cooldown and next page retries independ
  expect(resolveTimes).toHaveLength(2);expect(resolveTimes[1]-resolveTimes[0]).toBeGreaterThanOrEqual(2900);
  expect(pages).toEqual([0,1,1]);expect(nextPageTimes[1]-nextPageTimes[0]).toBeGreaterThanOrEqual(2900);
  expect(state.enqueued).toBe(0);
+});
+
+test('a later visit counts again, but a failed delivery retries the same event',async({page})=>{
+ await mockApi(page);
+ const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
+ const item={id:'ym-7-8',title:'Зимняя подборка',ticket:'test-ticket-winter',status:'music'};
+ const events:{id:string;eventId:string}[]=[];
+ await page.route(/\/demo\/playlists\/external\/resolve$/,r=>r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:cors}):r.fulfill({json:item,headers:cors}));
+ await page.route(/\/demo\/playlists\/external\/preview$/,r=>r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:cors}):r.fulfill({json:{page:0,nextPage:null,playlist:{id:item.id,title:item.title,trackIds:[],tracks:[{id:'307',title:'Песня из источника',artist:'Исполнитель',ready:false}]}},headers:cors}));
+ await page.route(/\/demo\/playlists\/open$/,r=>{
+  if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:cors});
+  events.push(r.request().postDataJSON());
+  return r.fulfill({status:events.length===1?503:200,json:{recorded:events.length>1},headers:cors});
+ });
+ await page.goto('/#/collection/external-'+item.id);
+ await expect(page.getByText('Песня из источника',{exact:true})).toBeVisible();
+ await expect.poll(()=>events.length).toBe(2);
+ expect(events[0]).toEqual(events[1]);
+ await page.goto('/#/search');
+ await expect(page.getByRole('textbox',{name:'Поиск песни'})).toBeVisible();
+ await page.goto('/#/collection/external-'+item.id);
+ await expect(page.getByText('Песня из источника',{exact:true})).toBeVisible();
+ await expect.poll(()=>events.length).toBe(3);
+ expect(events[2].id).toBe(item.id);expect(events[2].eventId).not.toBe(events[0].eventId);
 });
