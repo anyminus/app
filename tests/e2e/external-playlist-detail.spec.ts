@@ -41,7 +41,7 @@ test('external playlist detail uses the artist hero and ordinary covered rows in
  const firstEligible=tracks.slice(0,40).filter(track=>!track.ready&&!track.providerLyricsFormat);
  const initialMetadata=state.requests.filter(path=>path.includes('/track-metadata'));
  expect(initialMetadata.length).toBeLessThanOrEqual(firstEligible.length);
- expect(initialMetadata.every(path=>firstEligible.some(track=>path.endsWith('/'+track.id)))).toBe(true);
+ expect(initialMetadata.every(path=>firstEligible.some(track=>new URL(path,'https://fixture.invalid').pathname.endsWith('/'+track.id)))).toBe(true);
  await expect(rows.nth(0).locator('.cover-button img.cover-image')).toHaveAttribute('src',/\/demo\/artwork\/300$/);
  await expect(rows.nth(0).getByRole('button',{name:'Создать караоке',exact:true})).toHaveCount(0);
  await expect(rows.nth(1).getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
@@ -57,7 +57,7 @@ test('external playlist detail uses the artist hero and ordinary covered rows in
  const metadata=state.requests.filter(path=>path.includes('/track-metadata'));
  expect(metadata.length).toBeLessThanOrEqual(tracks.filter(track=>!track.ready&&!track.providerLyricsFormat).length);
  expect(new Set(metadata).size).toBe(metadata.length);
- expect(metadata.every(path=>tracks.some(track=>!track.ready&&!track.providerLyricsFormat&&path.endsWith('/'+track.id)))).toBe(true);
+ expect(metadata.every(path=>tracks.some(track=>!track.ready&&!track.providerLyricsFormat&&new URL(path,'https://fixture.invalid').pathname.endsWith('/'+track.id)))).toBe(true);
  expect(queries).toEqual([0,1]);expect(state.enqueued).toBe(0);
 });
 
