@@ -32,7 +32,7 @@ function Motif({theme}:{theme:string}) {
 export function CollectionArtwork({id,title,photo=false}:{id:string;title:string;photo?:boolean}) {
   const gradient = useId().replace(/[^a-zA-Z0-9_-]/g,'');
   const a = collectionArtwork(id,title);
-  return <svg className="collection-card-generated" data-artwork-theme={a.theme} data-artwork-seed={a.seed} data-artwork-motifs={[a.theme,...a.motifs].join(' ')}
+  return <svg className="collection-card-generated" data-artwork-theme={a.theme} data-artwork-seed={a.seed} data-artwork-motifs={[a.hero,...a.motifs].join(' ')} data-artwork-hero={a.hero} data-artwork-layout={a.layout} data-artwork-subtype={a.subtype??undefined}
     viewBox="0 0 388 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"
     style={{position:'absolute',inset:0,width:'100%',height:'100%',display:'block'}}>
     <defs>
@@ -43,16 +43,18 @@ export function CollectionArtwork({id,title,photo=false}:{id:string;title:string
     </defs>
     <rect width="388" height="200" fill={'url(#'+gradient+(photo?'photo':'bg')+')'}/>
     <ellipse cx="285" cy="66" rx="130" ry="115" fill={'url(#'+gradient+'glow)'} opacity={photo ? .32:.85}/>
-    <path d="M0 125 55 96 87 108 126 78 149 88 182 58 200 70 245 41 270 49 322 18 388 0V35L315 64 278 71 249 104 212 99 180 132 147 125 117 150 84 146 40 170 0 185Z" fill={a.accent} opacity={photo ? .10:.20}/>
-    <path d="M0 0H142L0 140ZM388 70V200H248Z" fill={'url(#'+gradient+'dots)'}/>
-    {a.layout===0?<><circle cx={a.x} cy={a.y} r="92" fill={a.accent} opacity=".10"/><circle cx={a.x} cy={a.y} r="76" fill="none" stroke={a.accent} opacity=".24"/><circle cx={a.x} cy={a.y} r="66" fill="none" stroke={a.accent} opacity=".16"/></>:a.layout===1?<><path d="M133 0H388V200H320Z" fill={a.accent} opacity=".12"/><path d="M215 0H234L388 148V174Z" fill={a.accent} opacity=".12"/><path d="M162 0H166L388 197V200H383Z" fill={a.accent} opacity=".26"/></>:<><path d="M142 0H388V200H346C311 111 251 69 142 0Z" fill={a.accent} opacity=".12"/><path d="M183 0C292 54 359 118 388 183" fill="none" stroke={a.accent} strokeWidth="2" opacity=".3"/></>}
+    {(a.pattern===null||a.pattern===0)&&<path d="M0 125 55 96 87 108 126 78 149 88 182 58 200 70 245 41 270 49 322 18 388 0V35L315 64 278 71 249 104 212 99 180 132 147 125 117 150 84 146 40 170 0 185Z" fill={a.accent} opacity={photo ? .10:.20}/>}
+    {(a.pattern===null||a.pattern===0||a.pattern===1)&&<path d="M0 0H142L0 140ZM388 70V200H248Z" fill={'url(#'+gradient+'dots)'}/>}
+    {a.pattern===2&&<g stroke={a.accent} fill="none" opacity=".20"><path d="M0 95Q100 4 200 70T388 38M0 112Q100 21 200 87T388 55M0 129Q100 38 200 104T388 72" strokeWidth="1.5"/></g>}
+    {a.pattern===3&&<g fill={a.accent} opacity=".18">{a.rays.map((p,i)=><circle key={i} cx={p.x} cy={p.y} r={p.r/2}/>)}<path d="M0 146Q88 117 170 150T388 116V200H0Z" opacity=".5"/></g>}
+    {a.layout===0?<><circle cx={a.x} cy={a.y} r="92" fill={a.accent} opacity=".10"/><circle cx={a.x} cy={a.y} r="76" fill="none" stroke={a.accent} opacity=".24"/><circle cx={a.x} cy={a.y} r="66" fill="none" stroke={a.accent} opacity=".16"/></>:a.layout===1?<><path d="M133 0H388V200H320Z" fill={a.accent} opacity=".12"/><path d="M215 0H234L388 148V174Z" fill={a.accent} opacity=".12"/><path d="M162 0H166L388 197V200H383Z" fill={a.accent} opacity=".26"/></>:a.layout===2?<><path d="M142 0H388V200H346C311 111 251 69 142 0Z" fill={a.accent} opacity=".12"/><path d="M183 0C292 54 359 118 388 183" fill="none" stroke={a.accent} strokeWidth="2" opacity=".3"/></>:<><path d="M190 0L388 0V120L310 76 252 96Z" fill={a.accent} opacity=".12"/><ellipse cx={a.x-50} cy={a.y} rx="116" ry="46" transform={'rotate(-18 '+(a.x-50)+' '+a.y+')'} stroke={a.accent} fill="none" opacity=".28"/></>}
     {a.rays.map((p,i)=><path key={i} d={'M'+p.x+' '+(p.y-p.r)+'l'+p.r/2+' '+p.r/2+' '+p.r/2+' '+p.r/2+' '+(-p.r/2)+' '+p.r/2+' '+(-p.r/2)+' '+p.r/2+' '+(-p.r/2)+' '+(-p.r/2)+' '+(-p.r/2)+' '+(-p.r/2)+' '+p.r/2+' '+(-p.r/2)+'Z'} fill={a.accent} opacity={i%2?.28:.65}/>)}
-    <g opacity={photo ? .62:.87} color={a.motifs[0]==='best'?'#ffe0a2':a.accent} transform={'translate('+(a.x-116)+' '+(a.y-15)+') rotate('+(-a.rotation-9)+') scale(.67)'}><Motif theme={a.motifs[0]}/></g>
+    <g opacity={photo ? .62:.87} color={a.motifs[0]==='best'?'#ffe0a2':a.accent} transform={'translate('+(a.x-(a.layout===3?92:116))+' '+(a.y-(a.layout===3?9:15))+') rotate('+(-a.rotation-9)+') scale('+(a.layout===3 ? .85 : .67)+')'}><Motif theme={a.motifs[0]}/></g>
     <g opacity={photo ? .68:.90} color={a.motifs[1]==='best'?'#ffe0a2':a.accent} transform={'translate('+(a.x+55)+' '+(a.y+27)+') rotate('+(a.rotation+8)+') scale(.47)'}><Motif theme={a.motifs[1]}/></g>
     {a.motifs[2]&&<g opacity=".74" color={a.accent} transform={'translate('+(a.x-70)+' '+(a.y-48)+') scale(.38)'}><Motif theme={a.motifs[2]}/></g>}
     <g opacity={photo ? .32:1} transform={'translate('+a.x+' '+a.y+') rotate('+a.rotation+') scale('+a.scale+')'} color={a.theme==='best'?'#ffe0a2':a.accent}>
-      <g transform="translate(4 5)" opacity=".23" color="#0b081b"><Motif theme={a.theme}/></g>
-      <Motif theme={a.theme}/>
+      <g transform="translate(4 5)" opacity=".23" color="#0b081b"><Motif theme={a.hero}/></g>
+      <Motif theme={a.hero}/>
     </g>
     <path d="M0 153H388V200H0Z" fill={a.dark} opacity=".15"/>
   </svg>;

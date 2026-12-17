@@ -45,7 +45,9 @@ test('collection publishes lyric observations in order beyond the first fifteen'
  const requested:string[]=[];
  await page.route(/\/demo\/track-metadata\/9\d\d(?:\?|$)/,async r=>{
   if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:cors});
-  const id=new URL(r.request().url()).pathname.split('/').at(-1)!;
+  const url=new URL(r.request().url());
+  expect(url.searchParams.get('lyricsStatus')).toBe('1');
+  const id=url.pathname.split('/').at(-1)!;
   requested.push(id);
   if(id==='902')await second;
   return r.fulfill({json:{providerTrackId:id,providerLyricsFormat:'NONE'},headers:cors});
