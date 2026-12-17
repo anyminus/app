@@ -302,30 +302,55 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  useEffect(()=>{if(route.page!=='favorites')setEditingFavorites(false);if(managerPage&&!playlistMode)location.hash='#/profile'},[route.page,managerPage,playlistMode]);
  useEffect(()=>{const handler=()=>{if(tabHistory.current.current!==location.hash)tabHistory.current.markCurrentDetail(!!edgeRoot.current?.querySelector('[data-am-surface="song-detail"]'));tabHistory.current.sync(location.hash);const next=parseRoute(location.hash);if(pendingLaunch.current&&(next.page!=='track'||next.id!==pendingLaunch.current.id))clearLaunch();setRoute(next);setShare(null);setPromotion(null)};window.addEventListener('hashchange',handler);return()=>window.removeEventListener('hashchange',handler)},[]);
  const cacheRef=useRef(cache);cacheRef.current=cache;
- // Same bounded background lyric-hint reader as search; never block collection paint.
- const collectionHintAttempts=useRef<{key:string;ids:Set<string>}>({key:'',ids:new Set()});
+ // One worker per open collection. A newly loaded page appends IDs without
+ // aborting the previous page or re-reading observations which returned unknown.
+ const collectionHints=useRef<{add:(rows:LiveTrack[])=>void}|null>(null);
  useEffect(()=>{
-  const key=route.page+':'+route.id;
-  if(collectionHintAttempts.current.key!==key)collectionHintAttempts.current={key,ids:new Set()};
-  if(!collectionRows.length)return;
-  const controller=new AbortController();
-  const attempted=collectionHintAttempts.current.ids;
-  const candidates=collectionRows.filter(t=>!t.pairOperationId&&!t.providerLyricsFormat&&!cacheRef.current[t.providerTrackId]?.providerLyricsFormat&&!attempted.has(t.providerTrackId)).slice(0,15);
-  if(!candidates.length)return;
-  const frame=requestAnimationFrame(()=>requestAnimationFrame(()=>{
-   if(controller.signal.aborted)return;
-   for(const track of candidates)attempted.add(track.providerTrackId);
-   void enrichDeferredSearch(candidates,controller.signal,telegram.getToken,(id,format)=>{
-    if(controller.signal.aborted)return;
-    const track=candidates.find(t=>t.providerTrackId===id);if(!track)return;
-    setCache(old=>{
-     const prior=old[id];if(prior?.providerLyricsFormat||prior?.pairOperationId)return old;
-     return {...old,[id]:{...(prior??track),providerLyricsFormat:format}};
-    });
+  if(route.page!=='public-playlist'&&route.page!=='collection')return;
+  const controller=new AbortController(),signal=controller.signal;
+  const queued=new Set<string>(),pending:LiveTrack[]=[];
+  let paintFrame=0,workFrame=0,running=false,blocked=false;
+  async function flush(){
+   if(running||blocked||signal.aborted)return;
+   running=true;
+   try{
+    while(pending.length&&!signal.aborted&&!blocked){
+     const rows=pending.splice(0).filter(t=>!cacheRef.current[t.providerTrackId]?.providerLyricsFormat&&!cacheRef.current[t.providerTrackId]?.pairOperationId);
+     if(!rows.length)continue;
+     const byId=new Map(rows.map(t=>[t.providerTrackId,t]));
+     const canContinue=await enrichDeferredSearch(rows,signal,telegram.getToken,(id,format)=>{
+      if(signal.aborted)return;
+      const track=byId.get(id);if(!track)return;
+      setCache(old=>{
+       const prior=old[id];if(prior?.providerLyricsFormat||prior?.pairOperationId)return old;
+       return {...old,[id]:{...(prior??track),providerLyricsFormat:format}};
+      });
+     },true);
+     blocked=!canContinue;
+    }
+   }finally{running=false}
+  }
+  const task={add(rows:LiveTrack[]){
+   if(blocked||signal.aborted)return;
+   for(const t of rows){
+    const id=t.providerTrackId;
+    if(!isTrackId(id)||queued.has(id)||t.pairOperationId||t.providerLyricsFormat||cacheRef.current[id]?.providerLyricsFormat||cacheRef.current[id]?.pairOperationId)continue;
+    queued.add(id);pending.push(t);
+   }
+   if(!pending.length||running||paintFrame||workFrame)return;
+   paintFrame=requestAnimationFrame(()=>{
+    paintFrame=0;
+    workFrame=requestAnimationFrame(()=>{workFrame=0;void flush()});
    });
-  }));
-  return()=>{controller.abort();cancelAnimationFrame(frame)};
- },[route.page,route.id,collectionRows,telegram.getToken,setCache]);
+  }};
+  collectionHints.current=task;
+  return()=>{
+   controller.abort();
+   cancelAnimationFrame(paintFrame);cancelAnimationFrame(workFrame);
+   if(collectionHints.current===task)collectionHints.current=null;
+  };
+ },[route.page,route.id,telegram.getToken,setCache]);
+ useEffect(()=>{collectionHints.current?.add(collectionRows)},[route.page,route.id,telegram.getToken,setCache,collectionRows]);
  const sharedSelection=route.page==='shared-playlist'?parseShareNavigation(route.id):null;
  const sharedTracks=sharedSelection?.kind==='playlist'?sharedSelection.trackIds??[]:[];
  const listMetadataKey=route.page==='shared-playlist'?sharedTracks.join(','):route.page==='public-playlist'?(publishedCollection?.complete===true?'':(publishedCollection?.trackIds??[]).join(',')):route.page==='favorites'?[...new Set([...favorites,...featuredSaved.filter(p=>favoritePlaylists.includes(p.id)).flatMap(p=>p.trackIds)])].join(','):route.page==='history'?[...new Set(history.map(entry=>entry.trackId))].join(','):(route.page==='playlist'||route.page==='collection')&&!(publicExternalId&&publicSelection?.id===route.id&&publicSelection.external?.tracks.length)?(collection?.trackIds??[]).join(','):'';

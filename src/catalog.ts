@@ -26,32 +26,46 @@ export async function readReadyKaraokeFallback(signal:AbortSignal):Promise<LiveT
  return (normalizeTracks(payload,true) as LiveTrack[]).filter(t=>t.pairOperationId&&t.karaokeAvailable===true&&t.lyricsFormat==='LRC'&&!t.karaokeUnavailableReason);
 }
 const deferredFormats=new Map<string,{format:'LRC'|'TEXT'|'NONE';expires:number}>();
-export async function enrichDeferredSearch(tracks:LiveTrack[],signal:AbortSignal,getToken:()=>string|null|undefined,publish:(id:string,format:'LRC'|'TEXT'|'NONE')=>void){
- const pending=tracks.filter(t=>!t.pairOperationId&&!t.providerLyricsFormat).slice(0,15);
- if(!pending.length||signal.aborted)return;
- const deadline=AbortSignal.any([signal,AbortSignal.timeout(60000)]);
- let index=0,stopped=false;
+export async function enrichDeferredSearch(tracks:LiveTrack[],signal:AbortSignal,getToken:()=>string|null|undefined,publish:(id:string,format:'LRC'|'TEXT'|'NONE')=>void,collection=false){
+ const candidates=tracks.filter(t=>!t.pairOperationId&&!t.providerLyricsFormat);
+ const pending=collection?candidates:candidates.slice(0,15);
+ if(!pending.length||signal.aborted)return !signal.aborted;
+ // Collections use the route lifetime, not the short search enrichment budget.
+ const deadline=collection?signal:AbortSignal.any([signal,AbortSignal.timeout(60000)]);
+ let index=0,stopped=false,failures=0;
  const keyFor=(t:LiveTrack)=>t.providerTrackId+':'+t.durationMs;
  const unresolved=pending.filter(t=>{const cached=deferredFormats.get(keyFor(t));if(cached&&cached.expires>Date.now()){publish(t.providerTrackId,cached.format);return false}return true});
- if(!unresolved.length)return;
+ if(!unresolved.length)return !deadline.aborted;
  try{
   const token=getToken()??(await api.auth(deadline)).accessToken;
-  if(typeof token!=='string'||!token||deadline.aborted)return;
-  await Promise.all(Array.from({length:Math.min(2,unresolved.length)},async()=>{
+  if(typeof token!=='string'||!token||deadline.aborted)return false;
+  await Promise.all(Array.from({length:Math.min(collection?1:2,unresolved.length)},async()=>{
    while(!deadline.aborted&&!stopped&&index<unresolved.length){
     const t=unresolved[index++]!;
-    try{
-     const meta=await api.metadata(t.providerTrackId,token,AbortSignal.any([deadline,AbortSignal.timeout(28000)]));
-     if(deadline.aborted||meta?.providerTrackId!==t.providerTrackId)continue;
-     const format=providerLyricsHint(meta);
-     if(format!=='LRC'&&format!=='TEXT'&&format!=='NONE')continue;
-     if(deferredFormats.size>=500)deferredFormats.delete(deferredFormats.keys().next().value!);
-     deferredFormats.set(keyFor(t),{format,expires:Date.now()+(format==='NONE'?120000:600000)});
-     publish(t.providerTrackId,format);
-    }catch(e){if(e instanceof ApiError&&[401,403,429].includes(e.status))stopped=true}
+    for(let attempt=0;attempt<(collection?2:1)&&!deadline.aborted;attempt++){
+     try{
+      const meta=await api.metadata(t.providerTrackId,token,AbortSignal.any([deadline,AbortSignal.timeout(28000)]));
+      if(deadline.aborted)break;
+      failures=0;
+      if(meta?.providerTrackId!==t.providerTrackId)break;
+      const format=providerLyricsHint(meta);
+      if(format!=='LRC'&&format!=='TEXT'&&format!=='NONE')break;
+      if(deferredFormats.size>=500)deferredFormats.delete(deferredFormats.keys().next().value!);
+      deferredFormats.set(keyFor(t),{format,expires:Date.now()+(format==='NONE'?120000:600000)});
+      publish(t.providerTrackId,format);
+      break;
+     }catch(e){
+      if(deadline.aborted)break;
+      if(e instanceof ApiError&&e.status===429&&collection&&attempt===0&&e.retryAfter<=30000){await delay(Math.max(1000,e.retryAfter),deadline);continue}
+      if(e instanceof ApiError&&[401,403,429].includes(e.status))stopped=true;
+      else if(collection&&++failures>=3)stopped=true;
+      break;
+     }
+    }
    }
   }));
- }catch{/* Nonblocking: keep unknown, never turn a failed check into absence. */}
+  return !stopped&&!deadline.aborted;
+ }catch{/* Nonblocking: keep unknown, never turn a failed check into absence. */return false;}
 }
 export function isTrackId(id:unknown):id is string{return typeof id==='string'&&/^\d{1,20}$/.test(id)}
 export function useCatalog(query:string|null,artist:string|null=null,authorId?:string,onSearchRequest?:(query:string)=>void,getTelegramToken?:()=>string|null){
