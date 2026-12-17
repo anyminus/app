@@ -50,6 +50,7 @@ async function setup(page:Page, mode:'success'|'conflict'|'invalid'|'notOwner'|'
   return route.fulfill({status:500,headers});
  });
  await page.goto('/#/profile');
+ await page.getByRole('checkbox',{name:'Режим разработчика'}).check();
  await page.getByRole('button',{name:label,exact:true}).click();
  await expect(page.getByRole('dialog',{name:label,exact:true})).toBeVisible();
  return {reviewReads:()=>reviewReads,writes:()=>writes,mediaReads:()=>mediaReads};

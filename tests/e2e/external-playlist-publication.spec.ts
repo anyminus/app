@@ -10,6 +10,8 @@ const payload={action:'publish-provider',providerPlaylistId:source.id};
 
 test('one click publishes all 149 songs without requesting preview or saving a draft',async({page})=>{
  const longSource={...source,title:'Что слушали в 2010-х на Яндекс.Музыке'};
+ // Explicit developer opt-in for the three-control layout case.
+ await page.addInitScript(()=>localStorage.setItem('anyminus:developer-mode:00000000-0000-4000-8000-000000000099','true'));
  await page.setViewportSize({width:320,height:844});
  const profile={...createMockProfileState(),exists:true,revision:1,values:{'anyminus:real-playlists':'[]'}};
  const app=await mockApi(page,'accepted',false,undefined,undefined,profile);
