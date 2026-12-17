@@ -524,7 +524,7 @@ test('search trusts exact nested LRC over source TEXT without another status req
  await page.route(/\/demo\/catalog\/playback(?:\?|$)/,r=>{if(r.request().method()==='POST')playbackReads++;return r.fallback()});
  await page.goto('/#/search');await page.getByRole('textbox',{name:'Поиск песни'}).fill('Ready source');
  const rows=page.locator('.track-row'),ok=rows.filter({hasText:'Ready source TEXT'}),wait=rows.filter({hasText:'Waiting for alignment'});
- await expect(ok.getByText('Синхронизация текста',{exact:true})).toHaveCount(0);await expect(wait.getByText('Синхронизация текста',{exact:true})).toBeVisible();
+ await expect(ok.getByText('Синхронизация текста',{exact:true})).toHaveCount(0);await expect(wait.getByText('Синхронизация текста',{exact:true})).toBeVisible();await expect(wait.getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
  await ok.getByRole('button',{name:'Ready source TEXT',exact:true}).click();
  await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:15000});
  expect(statusReads).toBe(0);expect(playbackReads).toBe(1);expect(api.media).toBe(2);expect(api.enqueued).toBe(0);
