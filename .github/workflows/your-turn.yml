@@ -40,7 +40,7 @@ jobs:
           npx remotion render films/your-turn/index.jsx YourTurn out/your-turn-raw.mp4 --codec=h264 --pixel-format=yuv420p --gl=swangle --concurrency=2
       - name: Encode master
         run: |
-          ffmpeg -hide_banner -y -i out/your-turn-raw.mp4 -vf setsar=1,format=yuv420p -c:v libx264 -preset fast -crf 18 -colorspace bt709 -color_trc bt709 -color_primaries bt709 -color_range tv -af loudnorm=I=-15:TP=-2:LRA=7 -ar 48000 -ac 2 -c:a aac -b:a 192k -movflags +faststart out/AnyMinus-YourTurn.mp4
+          ffmpeg -hide_banner -y -i out/your-turn-raw.mp4 -vf setsar=1,format=yuv420p -c:v libx264 -preset fast -crf 18 -colorspace bt709 -color_trc bt709 -color_primaries bt709 -color_range tv -af "loudnorm=I=-15:TP=-2:LRA=7,aresample=48000,apad,atrim=duration=18,asetpts=N/SR/TB" -ar 48000 -ac 2 -c:a aac -b:a 192k -movflags +faststart out/AnyMinus-YourTurn.mp4
       - name: Cinetic tempo and master review
         run: |
           python .agents/skills/cinetic-studio/scripts/tempo.py out/AnyMinus-YourTurn.mp4 --out out/pace.json --tail 1.5
