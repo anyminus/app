@@ -101,7 +101,11 @@ test('direct public playlist link resolves one bounded ID and favorites keep onl
  await expect(actions.getByRole('button',{name:'Убрать из любимого',exact:true})).toHaveAttribute('aria-pressed','true');
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus:external-favorite-playlists')||'[]'))).toEqual([{id:item.id,name:item.title}]);
  await actions.getByRole('button',{name:'Поделиться',exact:true}).click();
- await expect.poll(()=>page.evaluate(()=>sessionStorage.getItem('test:shared-public-playlist'))).toBe('https://anyminus.pages.dev/#/collection/external-'+item.id);
+ const sheet=page.getByRole('dialog',{name:'Поделиться подборкой'});
+ const expected='https://t.me/anyminusbot?startapp=am1_'+Buffer.from(JSON.stringify(['c','external',item.id])).toString('base64url');
+ await expect(sheet.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue(expected);
+ await sheet.getByRole('button',{name:'Отправить в Telegram'}).click();
+ await expect.poll(()=>page.evaluate(()=>sessionStorage.getItem('test:shared-public-playlist'))).toBe(expected);
  expect([resolves,previews]).toEqual([1,1]);
  await page.goto('/#/favorites');
  await page.getByRole('button',{name:/Плейлисты.*1/}).click();

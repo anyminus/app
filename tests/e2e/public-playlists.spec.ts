@@ -52,7 +52,11 @@ test('guest home and direct public ID are read-only; heart saves only a referenc
   await expect(share).toBeVisible();
   expect(await page.evaluate(() => sessionStorage.getItem('test:shared-published-playlist'))).toBeNull();
   await share.click();
-  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('test:shared-published-playlist'))).toBe('https://anyminus.pages.dev/#/public-playlist/' + publicId);
+  const sheet=page.getByRole('dialog',{name:'Поделиться подборкой'});
+  const expected='https://t.me/anyminusbot?startapp=am1_'+Buffer.from(JSON.stringify(['c','public',publicId])).toString('base64url');
+  await expect(sheet.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue(expected);
+  await sheet.getByRole('button',{name:'Отправить в Telegram'}).click();
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('test:shared-published-playlist'))).toBe(expected);
   state.playlists = [];
   await page.reload();
   await expect(page.getByText('Подборка недоступна.', { exact: true })).toBeVisible();
@@ -512,4 +516,25 @@ test('admin reorders home collections, keeps hidden rows, and refreshes conflict
   const rail = page.getByRole('region',{name:'Подборки',exact:true});
   await expect(rail.locator('.collection-card strong')).toHaveText([next.title,published.title]);
   await expect(rail.getByRole('button',{name:hidden.title,exact:true})).toHaveCount(0);
+});
+
+test('authenticated public collection share issues a referral for the exact published ID',async({page})=>{
+ await mockApi(page,'accepted');
+ await mockPublication(page,{revision:1,playlists:[published]},false);
+ const code='0123456789abcdef0123456789abcdef';
+ const navigation='am1_'+Buffer.from(JSON.stringify(['c','public',publicId])).toString('base64url');
+ const url='https://t.me/anyminusbot?startapp=sh2_'+code+'_'+navigation;
+ const requests:unknown[]=[];
+ await page.route(/\/v1\/share\/prepare$/,async route=>{
+  const headers={'Access-Control-Allow-Origin':route.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'content-type, authorization','Access-Control-Allow-Methods':'POST, OPTIONS'};
+  if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+  requests.push(route.request().postDataJSON());
+  return route.fulfill({json:{code,url,messageId:null,expiresAt:null},headers});
+ });
+ await page.goto('/#/public-playlist/'+publicId);
+ await page.getByRole('button',{name:'Поделиться подборкой',exact:true}).click();
+ const sheet=page.getByRole('dialog',{name:'Поделиться подборкой'});
+ await expect(sheet.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue(url);
+ expect(requests).toHaveLength(1);
+ expect(requests[0]).toMatchObject({placement:'playlist',trackId:null,navigation});
 });

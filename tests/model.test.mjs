@@ -476,7 +476,7 @@ test('combined file and link capability is feature-detected and rejects unavaila
  assert.equal(canShareVideoLink(nav,file,url),true);assert.equal(canShareVideoLink({},file,url),false);assert.equal(canShareVideoLink({...nav,canShare:()=>false},file,url),false);
 });
 
-import {encodeSharePlaylist} from '../src/share-navigation.mjs';
+import {encodeSharePlaylist,encodeCollectionShare} from '../src/share-navigation.mjs';
 test('public playlist snapshots contain only bounded public track ids and open a read-only route',()=>{
  const ids=['520','42'],payload=encodeSharePlaylist(ids),code='0123456789abcdef0123456789abcdef';
  assert.ok(payload);assert.equal(miniAppStartPath(payload),'/shared-playlist/'+payload);
@@ -1040,4 +1040,21 @@ test('editor accepts blank stanza separators without accepting changed source wo
  assert.equal(decodeStudio({revision,lyrics},id,id,'123').lines.length,2);
  assert.throws(()=>decodeStudio({revision,lyrics:{...lyrics,text:'First line\nChanged line'}},id,id,'123'));
  assert.throws(()=>decodeStudio({revision,lyrics:{...lyrics,lines:[lines[1],lines[0]]}},id,id,'123'));
+});
+
+test('public collection links route directly in Telegram with or without a referral',()=>{
+ const code='0123456789abcdef0123456789abcdef',id='08261bb8-a98a-421f-9801-4ba7bba00d9b';
+ for(const [kind,target,path] of [['public',id,'/public-playlist/'+id],['external','ym-7-8','/collection/external-ym-7-8']]){
+  const navigation=encodeCollectionShare(kind,target);
+  assert.ok(navigation);
+  assert.equal(miniAppStartPath(navigation),path);
+  const url=trackedShareUrl(code,null,navigation);
+  const start=new URL(url).searchParams.get('startapp');
+  assert.equal(miniAppStartPath(start),path);
+  assert.deepEqual(parseTrackedShareStart(start),{code,trackId:null,navigation});
+  assert.equal(isTrackedShareLaunch(start),true);
+ }
+ assert.equal(encodeCollectionShare('public','../profile'),null);
+ assert.equal(encodeCollectionShare('external','ym-0-8'),null);
+ assert.equal(encodeCollectionShare('private',id),null);
 });

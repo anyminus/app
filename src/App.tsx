@@ -19,8 +19,7 @@ import {activateInterfaceStyles} from './interface-templates/styles';
 import {useGuestVisit} from './useGuestVisit';
 import {parsePractice,practiceKey,readPractice} from './localPractice.mjs';
 import {appShareUrl,miniAppShareUrl} from './miniAppLinks.mjs';
-import {parseShareNavigation,encodeSharePlaylist} from './share-navigation.mjs';
-import {nativeShareClient} from './shareReferral.mjs';
+import {parseShareNavigation,encodeSharePlaylist,encodeCollectionShare} from './share-navigation.mjs';
 import {externalRetryAfter,trustedCover,trustedExternalArtwork} from './externalPlaylistDiscovery.mjs';
 import {type SharePlacement} from './AppShareSheet';
 import {AccountProfileStore,guestProfileStorage,useProfileStorage,useProfileStored} from './profileStorage';
@@ -695,18 +694,14 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  }
  function shareExternalPlaylist(){
   if(!publicExternalId||publicSelection?.external?.id!==publicExternalId)return;
-  shareCollectionUrl('collection/external-'+publicExternalId,publicSelection.name);
+  shareCollection('external',publicExternalId);
  }
- function shareExternalPlaylistById(id:string,title:string){if(externalPlaylistId(id))shareCollectionUrl('collection/external-'+id,title)}
- function sharePublishedPlaylist(){if(publishedCollection)shareCollectionUrl('public-playlist/'+publishedCollection.id,publishedCollection.title)}
- function shareCollectionUrl(path:string,title:string){
-  const url='https://anyminus.pages.dev/#/'+path;
-  const telegramUrl='https://t.me/share/url?url='+encodeURIComponent(url);
-  const native=nativeShareClient();
-  if(telegram.mode==='mini'&&typeof native?.openTelegramLink==='function'){try{native.openTelegramLink(telegramUrl);return}catch{}}
-  if(typeof navigator.share==='function'){void navigator.share({title,url}).catch(()=>{});return}
-  if(typeof navigator.clipboard?.writeText==='function'){void navigator.clipboard.writeText(url).then(()=>notify(trUi('Ссылка скопирована')),()=>window.open(telegramUrl,'_blank','noopener,noreferrer'));return}
-  window.open(telegramUrl,'_blank','noopener,noreferrer');
+ function shareExternalPlaylistById(id:string,_title:string){if(externalPlaylistId(id))shareCollection('external',id)}
+ function sharePublishedPlaylist(){if(publishedCollection)shareCollection('public',publishedCollection.id)}
+ function shareCollection(kind:'public'|'external',id:string){
+  const navigation=encodeCollectionShare(kind,id);
+  if(!navigation){notify(trUi('Не удалось подготовить ссылку.'));return}
+  setPromotion({placement:'playlist',navigation});
  }
  function loadMoreExternalPlaylist(){
   const item=publicSelection?.external;

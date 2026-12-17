@@ -22,7 +22,10 @@ export function miniAppShareUrl(path){
 export function miniAppStartPath(value){
  if(typeof value!=='string'||value.length>512||!/^[A-Za-z0-9_-]+$/.test(value))return null;
  const referral=parseTrackedShareStart(value);if(referral)return referral.navigation?miniAppStartPath(referral.navigation):referral.trackId?sharedTrackPath(referral.trackId):'/home';
- if(parseShareNavigation(value)?.kind==='playlist')return '/shared-playlist/'+value;
+ const collection=parseShareNavigation(value);
+ if(collection?.collectionId)return '/public-playlist/'+collection.collectionId;
+ if(collection?.externalCollectionId)return '/collection/external-'+collection.externalCollectionId;
+ if(collection?.kind==='playlist')return '/shared-playlist/'+value;
  if(value.startsWith('rp1_'))return decodeRecordingPreset(value)?recordingPresetPath(value):null;
  // Explicit allowlisted public landing marker: navigation only, not a referral or authentication proof.
  if(value==='promo_v1')return '/home';
