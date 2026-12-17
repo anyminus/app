@@ -8,8 +8,8 @@ test('incomplete collection preview never becomes a fake song title and real det
  let release!:()=>void,previewSeen!:()=>void;
  const detail=new Promise<void>(resolve=>{release=resolve}),preview=new Promise<void>(resolve=>{previewSeen=resolve});
  const items=[{providerTrackId:'801',title:'Офицеры',artist:'Олег Газманов',providerLyricsFormat:'TEXT'},{providerTrackId:'802',title:'Комбат',artist:'Любэ',providerLyricsFormat:'TEXT'}];
- await page.route(/\\/demo\\/playlists\\/public$/,route=>route.fulfill({headers,json:{playlists:[playlist]}}));
- await page.route(/\\/demo\\/playlists\\/public\\/[^/]+\\/tracks\\?/,async route=>{
+ await page.route(/\/demo\/playlists\/public$/,route=>route.fulfill({headers,json:{playlists:[playlist]}}));
+ await page.route(/\/demo\/playlists\/public\/[^/]+\/tracks\?/,async route=>{
   const fast=new URL(route.request().url()).searchParams.get('preview')==='1';
   if(fast){await route.fulfill({headers,json:{playlist,page:0,nextPage:null,sourceCount:2,readyCount:0,preview:true,items:[{...items[0],title:''},items[1]]}});previewSeen();return;}
   await detail;return route.fulfill({headers,json:{playlist,page:0,nextPage:null,sourceCount:2,readyCount:0,items}});
