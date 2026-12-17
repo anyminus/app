@@ -189,3 +189,5 @@ For source-backed published collections, the client can request `GET /demo/playl
 ### Collection open observation
 
 After an external or published collection has actually loaded, send the optional guest-safe `POST /demo/playlists/open` with JSON `{id,eventId}`. The identifier is a validated public collection UUID or external playlist ID; the event ID is a random v4 UUID, reused for the one bounded delivery retry. One event per visit, including a cached revisit; no impressions, pagination, status requests, account identifiers or profile writes. Failure does not block the collection or imply any availability status. Older servers may not implement the optional endpoint.
+
+Collection track rows require nonblank real title and artist. An incomplete optional preview is ignored and the ordinary read continues; incomplete authoritative pages use the existing retry state rather than treating technical text as a song name. Existing exact-ID metadata is preserved when a partial observation arrives, and saved list rows with empty metadata are eligible for recovery.
