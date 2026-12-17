@@ -213,9 +213,9 @@ test('collection can be shared or opened without verification even on reconnect'
  await expect(rail.getByText(hit.title,{exact:true})).toBeVisible();
  await rail.getByRole('button',{name:'Поделиться подборкой: '+hit.title,exact:true}).click();
  const sheet=page.getByRole('dialog',{name:'Поделиться подборкой'});
- const expected='https://t.me/anyminusbot?startapp=am1_'+Buffer.from(JSON.stringify(['c','external',hit.id])).toString('base64url');
+ const expected=new URL('/#/collection/external-'+hit.id,page.url()).href;
  await expect(sheet.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue(expected);
- await sheet.getByRole('button',{name:'Отправить в Telegram'}).click();
+ await sheet.getByRole('button',{name:'Отправить…'}).click();
  await expect.poll(()=>page.evaluate(()=>sessionStorage.getItem('test:rail-share'))).toBe(expected);
  await expect(sheet).toHaveCount(0);
  expect(resolves).toBe(0);

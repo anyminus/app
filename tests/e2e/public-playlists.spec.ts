@@ -53,9 +53,9 @@ test('guest home and direct public ID are read-only; heart saves only a referenc
   expect(await page.evaluate(() => sessionStorage.getItem('test:shared-published-playlist'))).toBeNull();
   await share.click();
   const sheet=page.getByRole('dialog',{name:'Поделиться подборкой'});
-  const expected='https://t.me/anyminusbot?startapp=am1_'+Buffer.from(JSON.stringify(['c','public',publicId])).toString('base64url');
+  const expected=new URL('/#/public-playlist/'+publicId,page.url()).href;
   await expect(sheet.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue(expected);
-  await sheet.getByRole('button',{name:'Отправить в Telegram'}).click();
+  await sheet.getByRole('button',{name:'Отправить…'}).click();
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('test:shared-published-playlist'))).toBe(expected);
   state.playlists = [];
   await page.reload();

@@ -8,9 +8,10 @@ import {ShareLinkField} from './ShareLinkField';
 import {api} from './catalog';
 import {nativeShareClient,normalizePreparedShare,plainShareUrl,supportsPreparedShare,supportsStoryShare,requestStoryEditor,canShareVideoLink} from './shareReferral.mjs';
 import {t as trUi} from './i18n.mjs';
+import {appShareTarget,invitationShareUrl} from './miniAppLinks.mjs';
 
 export type SharePlacement='home'|'profile'|'track'|'song_end'|'video_result'|'artist'|'track_settings'|'playlist';
-type PrepareInput={requestId:string;placement:SharePlacement;locale:string;trackId:string|null;navigation?:string};
+type PrepareInput={requestId:string;placement:SharePlacement;locale:string;trackId:string|null;navigation?:string;surface?:'browser'|'mini'};
 type Prepare=(input:PrepareInput,token:string,signal:AbortSignal)=>Promise<unknown>;
 type Report=(code:string,kind:'sent'|'failed'|'copied',token:string,signal:AbortSignal)=>Promise<unknown>;
 export type SongPreview={title:string;artist:string;color:string;artworkUrl?:string|null};
@@ -20,19 +21,20 @@ const defaultReport:Report=(code,kind,token,signal)=>api.shareResult(code,kind,t
 type Prepared=NonNullable<ReturnType<typeof normalizePreparedShare>>;
 
 function useShareInviteActionsController({placement,locale,token,mode,trackId=null,navigation=null,file=null,onDone,notify,prepare=defaultPrepare,report=defaultReport}:ShareInviteProps){
+ const surface=appShareTarget(mode,location.href);
  const [prepared,setPrepared]=useState<Prepared|null>(null),[busy,setBusy]=useState(!!token),[failed,setFailed]=useState(false),[sending,setSending]=useState(false),[retry,setRetry]=useState(0);
  const request=useRef<{key:string;id:string}|null>(null),inSend=useRef(false),mounted=useRef(false),sendTimer=useRef(0),sendAttempt=useRef(0);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;clearTimeout(sendTimer.current);sendAttempt.current++}},[]);
  useEffect(()=>{
   setPrepared(null);setFailed(false);
-  if(!token){setBusy(false);return}
+  if(!token||surface==='checking'){setBusy(false);return}
   const controller=new AbortController();
   const timeout=window.setTimeout(()=>controller.abort(),12000);
   setBusy(true);
-  const key=JSON.stringify([token,placement,locale,trackId,navigation]);
+  const key=JSON.stringify([token,placement,locale,trackId,navigation,surface]);
   try{
    if(request.current?.key!==key)request.current={key,id:crypto.randomUUID()};
-   const input={requestId:request.current.id,placement,locale,trackId,...(navigation?{navigation}:{})};
+   const input={requestId:request.current.id,placement,locale,trackId,surface,...(navigation?{navigation}:{})};
    void prepare(input,token,controller.signal).then(value=>{
     if(controller.signal.aborted)return;
     const next=normalizePreparedShare(value,trackId,Date.now(),navigation);
@@ -43,23 +45,23 @@ function useShareInviteActionsController({placement,locale,token,mode,trackId=nu
   const expired=()=>{if(mounted.current){setFailed(true);setBusy(false)}};
   controller.signal.addEventListener('abort',expired,{once:true});
   return()=>{clearTimeout(timeout);controller.signal.removeEventListener('abort',expired);controller.abort()};
- },[token,placement,locale,trackId,navigation,prepare,retry]);
- const url=prepared?.url??plainShareUrl(trackId,navigation);
- const videoLink=!!file&&canShareVideoLink(navigator,file,url);
- const storyMediaUrl=mode==='mini'?prepared?.storyMediaUrl:null;
+ },[token,placement,locale,trackId,navigation,prepare,retry,surface]);
+ const url=invitationShareUrl(prepared?.url??plainShareUrl(trackId,navigation),surface,location.href);
+ const videoLink=!!file&&!!url&&canShareVideoLink(navigator,file,url);
+ const storyMediaUrl=surface==='mini'?prepared?.storyMediaUrl:null;
  const storyAvailable=!!storyMediaUrl&&supportsStoryShare(nativeShareClient(),storyMediaUrl);
  const reportResult=(kind:'sent'|'failed'|'copied')=>{
   if(token&&prepared)void report(prepared.code,kind,token,AbortSignal.timeout(8000)).catch(()=>{/* delivery evidence remains unknown, never fabricated */});
  };
  function copy(){
-  if(busy||inSend.current)return;
+  if(busy||!url||inSend.current)return;
   if(typeof navigator.clipboard?.writeText!=='function'){notify(trUi('Не удалось скопировать. Выделите ссылку вручную.'));return}
   void navigator.clipboard.writeText(url).then(()=>{reportResult('copied');notify(trUi('Ссылка скопирована'));onDone()}).catch(()=>notify(trUi('Не удалось скопировать. Выделите ссылку вручную.')));
  }
  function send(){
-  if(busy||inSend.current)return;
+  if(busy||!url||inSend.current)return;
   const native=nativeShareClient();
-  if(mode==='mini'&&prepared?.messageId&&prepared.expiresAt&&prepared.expiresAt>Date.now()/1000&&supportsPreparedShare(native)){
+  if(surface==='mini'&&prepared?.messageId&&prepared.expiresAt&&prepared.expiresAt>Date.now()/1000&&supportsPreparedShare(native)){
    inSend.current=true;setSending(true);
    const attempt=++sendAttempt.current;let settled=false;
    // A missing callback is unknown, never a failed or successful send.
@@ -84,11 +86,11 @@ function useShareInviteActionsController({placement,locale,token,mode,trackId=nu
   }
   // The URL share dialog has no reliable send callback. Never record a sent message from it.
   const telegramUrl='https://t.me/share/url?url='+encodeURIComponent(url);
-  if(mode==='mini'&&typeof native?.openTelegramLink==='function'){try{native.openTelegramLink(telegramUrl);return}catch{}}
+  if(surface==='mini'&&typeof native?.openTelegramLink==='function'){try{native.openTelegramLink(telegramUrl);return}catch{}}
   try{window.open(telegramUrl,'_blank','noopener,noreferrer')}catch{notify(trUi('Не удалось открыть Telegram'))}
  }
  function shareVideoLink(){
-  if(!file||busy||inSend.current||!canShareVideoLink(navigator,file,url))return;
+  if(!file||busy||!url||inSend.current||!canShareVideoLink(navigator,file,url))return;
   inSend.current=true;setSending(true);
   try{
    // A system share sheet can discard the URL; no Telegram delivery event is inferred.
@@ -96,11 +98,11 @@ function useShareInviteActionsController({placement,locale,token,mode,trackId=nu
   }catch{inSend.current=false;setSending(false);notify(trUi('Скопируйте ссылку и прикрепите видео отдельно.'))}
  }
  function story(){
-  if(!storyMediaUrl||busy||inSend.current)return;
+  if(!storyMediaUrl||!url||busy||inSend.current)return;
   if(requestStoryEditor(nativeShareClient(),storyMediaUrl,url)){notify(trUi('Запрошено открытие редактора истории. Публикация не подтверждена.'));onDone()}
   else notify(trUi('Редактор истории недоступен.'));
  }
- return {busy,url,prepared,failed,setRetry,sending,copy,send,file,videoLink,shareVideoLink,storyAvailable,story};
+ return {busy:busy||surface==='checking',url,prepared,failed,setRetry,sending,copy,send,file,videoLink,shareVideoLink,storyAvailable,story,surface};
 }
 export type ShareInviteActionsViewModel=ReturnType<typeof useShareInviteActionsController>;
 export function ShareInviteActions(props:Parameters<typeof useShareInviteActionsController>[0]){

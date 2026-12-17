@@ -102,9 +102,9 @@ test('direct public playlist link resolves one bounded ID and favorites keep onl
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus:external-favorite-playlists')||'[]'))).toEqual([{id:item.id,name:item.title}]);
  await actions.getByRole('button',{name:'Поделиться',exact:true}).click();
  const sheet=page.getByRole('dialog',{name:'Поделиться подборкой'});
- const expected='https://t.me/anyminusbot?startapp=am1_'+Buffer.from(JSON.stringify(['c','external',item.id])).toString('base64url');
+ const expected=new URL('/#/collection/external-'+item.id,page.url()).href;
  await expect(sheet.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue(expected);
- await sheet.getByRole('button',{name:'Отправить в Telegram'}).click();
+ await sheet.getByRole('button',{name:'Отправить…'}).click();
  await expect.poll(()=>page.evaluate(()=>sessionStorage.getItem('test:shared-public-playlist'))).toBe(expected);
  expect([resolves,previews]).toEqual([1,1]);
  await page.goto('/#/favorites');

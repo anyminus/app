@@ -1058,3 +1058,21 @@ test('public collection links route directly in Telegram with or without a refer
  assert.equal(encodeCollectionShare('external','ym-0-8'),null);
  assert.equal(encodeCollectionShare('private',id),null);
 });
+
+import {invitationShareUrl,browserReferralToken} from '../src/miniAppLinks.mjs';
+test('invite destination follows current browser URL and strips unrelated credentials',()=>{
+ const code='0123456789abcdef0123456789abcdef',navigation=encodeCollectionShare('public','08261bb8-a98a-421f-9801-4ba7bba00d9b');
+ const link=trackedShareUrl(code,null,navigation);
+ for(const base of ['https://anyminus.github.io/app/','https://anyminus.pages.dev/']){
+  const href=base+'?private=discard#/profile',web=invitationShareUrl(link,'browser',href,{});
+  assert.equal(new URL(web).origin,new URL(base).origin);
+  assert.equal(new URL(web).pathname,new URL(base).pathname);
+  assert.equal(new URL(web).searchParams.has('private'),false);
+  assert.equal(browserReferralToken(web),new URL(link).searchParams.get('startapp'));
+  assert.equal(new URL(web).hash,'#/public-playlist/08261bb8-a98a-421f-9801-4ba7bba00d9b');
+  assert.equal(invitationShareUrl(link,'mini',href,{}),link);
+  assert.equal(invitationShareUrl(plainShareUrl(),'browser',href,{}),base+'#/home');
+  assert.equal(browserReferralToken(web.replace('#/public-playlist/','#/collection/')),null);
+ }
+ assert.equal(invitationShareUrl('https://evil.example/?startapp=track_1','browser','https://anyminus.pages.dev/',{}),null);
+});

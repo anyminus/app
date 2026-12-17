@@ -466,11 +466,12 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  function like(id:string){setFavorites(old=>old.includes(id)?old.filter(x=>x!==id):[id,...old])}
  function shareTrack(t:Track,settings?:PlaybackSettings,time?:number){setIncludePlayback(false);setIncludeTime(false);const playback=validateSharedPlayback(settings??readSongPlayback(t.id,rememberSongPlayback,null,storage));setShare({type:'track',id:t.id,title:t.title,subtitle:t.artist,color:t.color,artworkUrl:t.artworkUrl,playback:playback??undefined,time:validateSharedTime(time)??undefined})}
  function shareArtist(artist:string){setIncludePlayback(false);setIncludeTime(false);setShare({type:'artist',id:artist,authorId:route.author_id??artistPopular.artistId??undefined,title:artist,subtitle:trUi('Артист'),color:'#7961bd'})}
- function directLinkFor(e:Entity){const path=e.type==='artist'?artistPath(e.id,e.authorId):sharedTrackPath(e.id,includePlayback?e.playback:null,includeTime?e.time:null);const allowed=appShareUrl(path,telegram.mode,location.href);return e.type==='track'&&allowed?miniAppShareUrl(path):allowed}
+ function sharePath(e:Entity){return e.type==='artist'?artistPath(e.id,e.authorId):sharedTrackPath(e.id,includePlayback?e.playback:null,includeTime?e.time:null)}
+ function directLinkFor(e:Entity){return appShareUrl(sharePath(e),telegram.mode,location.href)}
  function linkFor(e:Entity){return directLinkFor(e)}
  const shareUrl=share?linkFor(share):null;
- const directShareUrl=share?directLinkFor(share):null;
- const shareNavigation=directShareUrl&&telegram.mode==='mini'?new URL(directShareUrl).searchParams.get('startapp'):null;
+ const canonicalShareUrl=share?miniAppShareUrl(sharePath(share)):null;
+ const shareNavigation=canonicalShareUrl?new URL(canonicalShareUrl).searchParams.get('startapp'):null;
  const extendedNavigation=parseShareNavigation(shareNavigation)?shareNavigation:null;
  const plainTracked=share?.type==='track'&&!includePlayback&&!includeTime;
  async function copyLink(){if(!share)return;const url=linkFor(share);if(!url){notify(trUi('Не удалось подготовить ссылку.'));return}try{await navigator.clipboard.writeText(url);setShare(null);notify(trUi('Ссылка скопирована'))}catch{notify(trUi('Не удалось скопировать. Выделите ссылку вручную.'))}}
