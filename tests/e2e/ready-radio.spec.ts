@@ -103,3 +103,27 @@ test('manual Next recovers from a transient recommendation failure using verifie
  await player.getByRole('button',{name:'Следующее караоке',exact:true}).click();
  await expect(page).toHaveURL(/#\/track\/102$/,{timeout:15000});
 });
+
+test('system next opens ready karaoke with autoplay off and previous returns to the played track',async({page})=>{
+ await page.addInitScript(()=>{
+  const handlers:Record<string,(()=>void)|null>={};
+  const session={metadata:null,playbackState:'none',setActionHandler(action:string,handler:typeof handlers[string]){handlers[action]=handler},setPositionState(){}};
+  Object.defineProperty(navigator,'mediaSession',{configurable:true,value:session});
+  Object.defineProperty(window,'__radioMedia',{value:handlers});
+ });
+ const {api,calls}=await setup(page,false);
+ const action=async(name:string)=>{
+  await expect.poll(()=>page.evaluate(name=>typeof (window as any).__radioMedia[name],name)).toBe('function');
+  await page.evaluate(name=>(window as any).__radioMedia[name](),name);
+ };
+ await action('nexttrack');
+ await expect(page).toHaveURL(/#\/track\/102$/,{timeout:10000});
+ await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
+ await action('previoustrack');
+ await expect(page).toHaveURL(/#\/track\/101$/,{timeout:10000});
+ await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
+ expect(calls.map(x=>x.searchParams.get('trackId'))).toEqual(['101']);
+ expect(api.enqueued).toBe(0);
+ await page.getByRole('button',{name:'Назад',exact:true}).click();
+ await expect(page).toHaveURL(/#\/home$/);
+});
