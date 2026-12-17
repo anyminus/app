@@ -164,3 +164,18 @@ test('reordering sends one protected revisioned permutation and confirms the ret
   await assert.rejects(reorderPublishedPlaylists(request,3,[a.id,a.id]), /Invalid/);
   assert.equal(calls,5);
 });
+
+test('regional requests are automatic, while saved collection lookups are unfiltered',async()=>{
+ const paths=[];
+ const request=async path=>{paths.push(path);return response(data)};
+ await fetchPublishedPlaylists(request,undefined,true);
+ await fetchPublishedPlaylists(request);
+ assert.match(paths[0],/^\/demo\/playlists\/public\?audience=auto(?:&hint=cis)?$/);
+ assert.equal(paths[1],'/demo/playlists/public');
+ const id='22000000-0000-4000-8000-000000000002';
+ const result=await changeSharedPlaylist(async(_path,init)=>{
+  assert.deepEqual(JSON.parse(init.body),{action:'set-audience',revision:3,id,audience:'international'});
+  return response({revision:4,playlists:[{...row,id,audience:'international'}]});
+ },3,id,{action:'set-audience',audience:'international'});
+ assert.equal(result.playlists[0].audience,'international');
+});

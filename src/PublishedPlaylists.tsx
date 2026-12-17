@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { ChevronDown, ChevronUp, Eye, EyeOff, Trash2 } from 'lucide-react';
+import { Eye, EyeOff, Trash2 } from 'lucide-react';
+import {SortableTrackList} from './SortableTrackList';
+import {moveItem} from './order.mjs';
 import { Button } from './design-system';
 import { CollectionArtwork } from './CollectionArtwork';
 import {
   changePublishedPlaylists, changeSharedPlaylist, featuredPlaylistId, fetchPublishedManagement, fetchPublishedPlaylists, publicPlaylistUuid, reorderPublishedPlaylists,
-  type ManagedPublishedPlaylist, type PlaylistRequest, type PublishedManagement, type PublishedPlaylist,
+  type CollectionAudience, type ManagedPublishedPlaylist, type PlaylistRequest, type PublishedManagement, type PublishedPlaylist,
 } from './publishedPlaylists.mjs';
 
 export const publicPlaylistLabels = {
@@ -30,6 +32,9 @@ export const publicPlaylistLabels = {
   saveOrder: 'Сохранить порядок',
   moveUp: 'Переместить выше',
   moveDown: 'Переместить ниже',
+  audience: 'Аудитория подборок',
+  ru: 'Русские',
+  international: 'Иностранные',
   capacity: 'Список публичных плейлистов заполнен.',
   noReady: 'В этом плейлисте пока нет готовых караоке.',
   confirmPublish: (title: string, count: number) =>
@@ -41,7 +46,7 @@ type Labels = typeof publicPlaylistLabels;
 type OwnPlaylist = { id: string; title: string; count: number };
 type PublicationChoice = {action:'publish';id:string;title:string;count:number} | {action:'delete';id:string;title:string};
 type PublicationOperation = PublicationChoice | {action:'set-visibility';id:string;title:string;visible:boolean}
-  | {action:'reorder';ids:string[]};
+  | {action:'reorder';ids:string[]} | {action:'set-audience';id:string;title:string;audience:CollectionAudience};
 type Notice = 'conflict' | 'notConfirmed' | 'saved' | 'capacity' | 'noReady' | null;
 type ManagementState = PublishedManagement | { status: 'loading' | 'error' };
 
@@ -71,6 +76,7 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
   const [notice, setNotice] = useState<Notice>(null);
   const [working, setWorking] = useState(false);
   const [order, setOrder] = useState<string[] | null>(null);
+  const [audience,setAudience]=useState<CollectionAudience>('ru');
   const active = useRef<AbortController | null>(null);
   const mutations = useRef<AbortController | null>(null);
 
@@ -154,20 +160,23 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
       if (!controller.signal.aborted) setWorking(false);
     }
   }
-  function move(id: string, delta: number) {
-    setOrder(current => {
-      if (!current) return current;
-      const from = current.indexOf(id), to = from + delta;
-      if (from < 0 || to < 0 || to >= current.length) return current;
-      const next = [...current];
-      [next[from],next[to]] = [next[to],next[from]];
-      return next;
-    });
-  }
   const playlists = state.status === 'ready' ? state.playlists : [];
   const byId = new Map(playlists.map(row => [row.id,row]));
-  const rows = order?.map(id=>byId.get(id)).filter((row):row is ManagedPublishedPlaylist=>!!row) ?? playlists;
+  const fullOrder = order ?? playlists.map(row=>row.id);
+  const belongs=(id:string)=>(byId.get(id)?.audience??'ru')===audience;
+  const regionalIds=fullOrder.filter(belongs);
   const orderChanged = order?.some((id,i)=>id!==playlists[i]?.id);
+  function move(from:string,to:string){
+    if(working||choice!==null||!regionalIds.includes(from)||!regionalIds.includes(to))return;
+    setOrder(current=>{
+      const all=current??playlists.map(row=>row.id);
+      const subset=all.filter(belongs);
+      const reordered=moveItem(subset,from,to);
+      if(reordered===subset)return current;
+      let index=0;
+      return all.map(id=>belongs(id)?reordered[index++]!:id);
+    });
+  }
   const ownLink = state.status === 'ready' && ownPlaylist
     ? state.ownPublications?.find(row => row.playlistId === ownPlaylist.id) : undefined;
   const publishedOwn = state.status === 'ready' && ownLink
@@ -189,51 +198,48 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
         {publishedOwn && <Button variant="secondary" disabled={working || choice !== null} onClick={() =>
           toggleVisibility(publishedOwn)}>{publishedOwn.visible?labels.hide:labels.show}</Button>}
       </>}
-      {showSharedList && (state.playlists.length === 0 ? <p>{labels.empty}</p> :
-        <>
-        {state.playlists.length > 1 && <div className="am-managed-order-toolbar">
-          {order ? <>
-            <Button variant="primary" disabled={working || !orderChanged}
-              onClick={()=>void mutate({action:'reorder',ids:order})}>{labels.saveOrder}</Button>
-            <Button variant="secondary" disabled={working} onClick={()=>setOrder(null)}>{labels.cancel}</Button>
-          </> : <Button variant="secondary" disabled={working || choice!==null} onClick={()=>{
-            setNotice(null);
-            setOrder(state.playlists.map(row=>row.id));
-          }}>{labels.reorder}</Button>}
-        </div>}
-        <ul className="am-managed-collections">
-          {rows.map((playlist,index)=>{
-            const visibilityLabel = (playlist.visible?labels.hide:labels.show)+': '+playlist.title;
-            return <li className="am-managed-collection" key={playlist.id}>
-              <div className="am-managed-collection-name">
-                {onOpen && !order ? <button type="button" className="am-managed-collection-title" onClick={()=>onOpen(playlist)}>{playlist.title}</button> :
-                  <strong className="am-managed-collection-title">{playlist.title}</strong>}
-                <span className="metadata">{playlist.visible?labels.visible:labels.hidden}</span>
-              </div>
-              <div className="am-managed-collection-actions">
-              {order ? <>
-                <button type="button" aria-label={labels.moveUp+': '+playlist.title} title={labels.moveUp+': '+playlist.title}
-                  disabled={working||index===0} onClick={()=>move(playlist.id,-1)}>
-                  <ChevronUp size={21} aria-hidden="true"/>
-                </button>
-                <button type="button" aria-label={labels.moveDown+': '+playlist.title} title={labels.moveDown+': '+playlist.title}
-                  disabled={working||index===rows.length-1} onClick={()=>move(playlist.id,1)}>
-                  <ChevronDown size={21} aria-hidden="true"/>
-                </button>
-              </> : <>
-                <button type="button" aria-label={visibilityLabel} title={visibilityLabel}
-                  disabled={working||choice!==null} onClick={()=>toggleVisibility(playlist)}>
-                  {playlist.visible?<Eye size={21} aria-hidden="true"/>:<EyeOff size={21} aria-hidden="true"/>}
-                </button>
-                <button type="button" aria-label={labels.delete+': '+playlist.title} title={labels.delete+': '+playlist.title}
-                  disabled={working||choice!==null} onClick={()=>setChoice({action:'delete',id:playlist.id,title:playlist.title})}>
-                  <Trash2 size={19} aria-hidden="true"/>
-                </button>
-              </>}
-              </div>
-            </li>;
-          })}
-        </ul></>)}
+      {showSharedList&&<>
+        <div className="chips favorites-tabs" role="group" aria-label={labels.audience}>
+          {(['ru','international'] as const).map(value=><button type="button" key={value} aria-pressed={audience===value}
+            className={audience===value?'selected':''} disabled={working||choice!==null||order!==null}
+            onClick={()=>setAudience(value)}>{labels[value]}</button>)}
+        </div>
+        {regionalIds.length===0?<p>{labels.empty}</p>:<>
+          {regionalIds.length>1&&<div className="am-managed-order-toolbar">
+            {order?<>
+              <Button variant="primary" disabled={working||!orderChanged} onClick={()=>void mutate({action:'reorder',ids:order})}>{labels.saveOrder}</Button>
+              <Button variant="secondary" disabled={working} onClick={()=>setOrder(null)}>{labels.cancel}</Button>
+            </>:<Button variant="secondary" disabled={working||choice!==null} onClick={()=>{setNotice(null);setOrder(playlists.map(row=>row.id))}}>{labels.reorder}</Button>}
+          </div>}
+          <div className="am-managed-collections" role="list">
+            <SortableTrackList ids={regionalIds} onMove={move} itemLabel={id=>byId.get(id)?.title??id} label={labels.reorder}
+              disabled={working||choice!==null||regionalIds.length<2} renderItem={id=>{
+                const playlist=byId.get(id)!;
+                const visibilityLabel=(playlist.visible?labels.hide:labels.show)+': '+playlist.title;
+                return <div className="am-managed-collection" role="listitem">
+                  <div className="am-managed-collection-name">
+                    {onOpen&&!order?<button type="button" className="am-managed-collection-title" onClick={()=>onOpen(playlist)}>{playlist.title}</button>:
+                      <strong className="am-managed-collection-title">{playlist.title}</strong>}
+                    <span className="metadata">{playlist.visible?labels.visible:labels.hidden}</span>
+                    <select className="am-managed-audience" aria-label={labels.audience+': '+playlist.title} value={playlist.audience??'ru'}
+                      disabled={working||choice!==null||order!==null} onChange={event=>void mutate({action:'set-audience',id:playlist.id,title:playlist.title,audience:event.target.value as CollectionAudience})}>
+                      <option value="ru">{labels.ru}</option><option value="international">{labels.international}</option>
+                    </select>
+                  </div>
+                  <div className="am-managed-collection-actions">
+                    <button type="button" aria-label={visibilityLabel} title={visibilityLabel} disabled={working||choice!==null||order!==null} onClick={()=>toggleVisibility(playlist)}>
+                      {playlist.visible?<Eye size={21} aria-hidden="true"/>:<EyeOff size={21} aria-hidden="true"/>}
+                    </button>
+                    <button type="button" aria-label={labels.delete+': '+playlist.title} title={labels.delete+': '+playlist.title}
+                      disabled={working||choice!==null||order!==null} onClick={()=>setChoice({action:'delete',id:playlist.id,title:playlist.title})}>
+                      <Trash2 size={19} aria-hidden="true"/>
+                    </button>
+                  </div>
+                </div>;
+              }}/>
+          </div>
+        </>}
+      </>}
     </>}
     {choice && <div role="group" className="am-managed-collection-confirm" aria-label={choice.action === 'publish' ? labels.publish : labels.delete}>
       <p>{choice.action === 'publish' ? labels.confirmPublish(choice.title, choice.count) : labels.confirmDelete(choice.title)}</p>
@@ -318,7 +324,7 @@ export function PublicPlaylistHomeShelf({ request, onOpen, title }: {
     const controller = new AbortController();
     setItems([]);
     const timer = setTimeout(() => controller.abort(), 12000);
-    void fetchPublishedPlaylists(request, controller.signal).then((result) => {
+    void fetchPublishedPlaylists(request, controller.signal, true).then((result) => {
       if (!controller.signal.aborted) setItems(result);
     }).catch(() => { /* Keep the rest of the homepage available. */ }).finally(() => clearTimeout(timer));
     return () => { controller.abort(); clearTimeout(timer); };

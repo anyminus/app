@@ -14,7 +14,7 @@ export const originalCoverFor=(id:string,artist=false)=>originalArtworkUrl(origi
 export type ArtistCredit={author_id:string;name:string};
 export type LiveTrack={readyObserved?:boolean;karaokeAvailable?:boolean;externalLyricsEligible?:boolean;qualityEditorRevisionId?:string;karaokeUnavailableReason?:'lyrics_generation_pending'|'lyrics_quality_review'|'lyrics_quality_blocked';providerLyricsFormat?:'TEXT'|'LRC'|'NONE';lyricsFormat?:'TEXT'|'LRC'|'NONE'|null;providerTrackId:string;title:string;artist:string;artistCredits?:ArtistCredit[];durationMs:number|null;pairOperationId:string|null;metadataUnavailable?:boolean;coverUrl?:string|null};
 export async function readReadyKaraokeRecommendations(trackId:string,exclude:string[],signal:AbortSignal,token?:string,cursor?:string|null):Promise<{items:LiveTrack[];nextCursor:string|null}>{
- const payload:unknown=await api.karaokeRecommendations(trackId,exclude,signal,token,cursor);
+ const payload:unknown=await api.karaokeRecommendations(trackId,exclude,signal,token,cursor,true);
  const response=payload&&typeof payload==='object'?payload as {schemaVersion?:unknown;nextCursor?:unknown;items?:unknown}:null;
  if(response?.schemaVersion!==1||(response.nextCursor!==null&&!isRadioCursor(response.nextCursor))||!Array.isArray(response.items)||response.items.length>20)throw Error('invalid ready recommendation response');
  const items=(response.items as unknown[]).filter((item):item is Record<string,unknown>=>!!item&&typeof item==='object'&&'karaokeAvailable' in item&&item.karaokeAvailable===true).map(item=>({...item,durationSeconds:typeof item.durationSeconds==='number'?item.durationSeconds:typeof item.durationMs==='number'?item.durationMs/1000:0}));
@@ -22,7 +22,7 @@ export async function readReadyKaraokeRecommendations(trackId:string,exclude:str
 }
 // Fallback is discovery only; accept explicit ready + synced receipts.
 export async function readReadyKaraokeFallback(signal:AbortSignal):Promise<LiveTrack[]>{
- const payload=await api.catalog(null,signal,crypto.randomUUID(),100);
+ const payload=await api.catalog(null,signal,crypto.randomUUID(),100,undefined,true);
  return (normalizeTracks(payload,true) as LiveTrack[]).filter(t=>t.pairOperationId&&t.karaokeAvailable===true&&t.lyricsFormat==='LRC'&&!t.karaokeUnavailableReason);
 }
 const deferredFormats=new Map<string,{format:'LRC'|'TEXT'|'NONE';expires:number}>();
@@ -119,7 +119,7 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
     if(artist!==null){await loadArtist(c.signal);return}
     if(query!==null)onSearchRequest?.(query);
     const report=(message:string)=>{if(!c.signal.aborted){setLoading(false);setError(trUi(message))}};
-    const r=query===null?await readHomeWithReconnect(local=>api.catalog(null,local,seed,homePageSize),{
+    const r=query===null?await readHomeWithReconnect(local=>api.catalog(null,local,seed,homePageSize,undefined,true),{
      signal:c.signal,retryable:e=>transient(e)||(e instanceof ApiError&&e.status===429)||e instanceof TypeError,
      timeoutError:()=>new ApiError(408,0,'/demo/catalog'),offlineError:()=>new ApiError(0,0,'/demo/catalog'),
      onSlow:()=>report('Загрузка занимает больше времени. Проверяем соединение…'),
@@ -151,7 +151,7 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
   moreBusy.current=true;setPaging(true);const seed=homeSeed.current;const c=new AbortController();ctrl.current=c;
   if(!background){setLoading(true);setError('')}
   try{
-   const r=await boundedRead(local=>api.catalog(cursor,local,seed,homePageSize),c.signal,12000,'/demo/catalog',true);
+   const r=await boundedRead(local=>api.catalog(cursor,local,seed,homePageSize,undefined,true),c.signal,12000,'/demo/catalog',true);
    if(c.signal.aborted)return;
    const prior=homeSnapshot.current;
    if(!prior||prior.seed!==seed)return;

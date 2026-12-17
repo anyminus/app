@@ -60,7 +60,7 @@ export function usePublishedPlaylistList(key: string | null) {
           c.abort();
         }
       }, 12000);
-      void fetchPublishedPlaylists(publicPlaylistRequest, c.signal).then(items => {
+      void fetchPublishedPlaylists(publicPlaylistRequest, c.signal, key==='home').then(items => {
         if (!c.signal.aborted) setResult({ key, items, error: false });
       }).catch(() => {
         if (!c.signal.aborted) setResult({ key, items: [], error: true });
@@ -101,6 +101,7 @@ export function localizedPublishedPlaylistLabels() {
     capacity: t(publicPlaylistLabels.capacity), noReady: t(publicPlaylistLabels.noReady),
     reorder: t(publicPlaylistLabels.reorder), saveOrder: t(publicPlaylistLabels.saveOrder),
     moveUp: t(publicPlaylistLabels.moveUp), moveDown: t(publicPlaylistLabels.moveDown),
+    audience:t(publicPlaylistLabels.audience),ru:t(publicPlaylistLabels.ru),international:t(publicPlaylistLabels.international),
     confirmPublish: (title: string, count: number) => t('Плейлист «{title}» ({count}) появится на главной у всех. В него войдут только готовые караоке. Никому в избранное он не добавится.')
       .replace(/\{title\}|\{count\}/g, match => match === '{title}' ? title : String(count)),
     confirmDelete: (title: string) => t('«{title}» исчезнет из подборок, а ссылка перестанет открываться. Личный плейлист останется.').replace('{title}',()=>title),

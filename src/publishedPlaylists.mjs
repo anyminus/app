@@ -1,4 +1,5 @@
 import {trustedCover} from './externalPlaylistDiscovery.mjs';
+import {contentAudienceHint} from './contentAudience.mjs';
 
 const adminPath = '/v1/playlists/published';
 const publicPath = '/demo/playlists/public';
@@ -20,8 +21,9 @@ export function parsePublishedPlaylists(value) {
     return { id: row.id, title: row.title, ...(sourceBacked?{complete:true,musicCount:row.musicCount}:{}), trackIds: [...new Set(row.trackIds)], ...(coverUrl?{coverUrl}:{}) };
   });
 }
-export async function fetchPublishedPlaylists(request, signal) {
-  const response = await request(publicPath, { signal });
+export async function fetchPublishedPlaylists(request, signal, home=false) {
+  const suffix=home?'?audience=auto'+(contentAudienceHint()==='cis'?'&hint=cis':''):'';
+  const response = await request(publicPath+suffix, { signal });
   if (!response.ok) throw new Error('Unavailable');
   return parsePublishedPlaylists(await response.json());
 }
@@ -33,7 +35,7 @@ export async function fetchPublishedManagement(request, signal) {
 }
 function parseManagement(data) {
   if (!isRevision(data?.revision)) throw new Error('Invalid revision');
-  const playlists = parsePublishedPlaylists(data).map((row, i) => ({...row, visible: data.playlists[i].visible !== false}));
+  const playlists = parsePublishedPlaylists(data).map((row, i) => ({...row, visible: data.playlists[i].visible !== false,...(data.playlists[i].audience==='international'?{audience:'international'}:{})}));
   const own = data.ownPublications;
   if (own === undefined) return { status: 'ready', revision: data.revision, playlists };
   if (!Array.isArray(own) || own.length > 100) throw new Error('Invalid owned publication list');
@@ -209,11 +211,12 @@ export async function readProviderPublication(request,providerPlaylistId,signal,
 /** Administrative visibility is reversible; deletion is a distinct, explicit action. */
 export async function changeSharedPlaylist(request, revision, id, operation, signal) {
   if (!isRevision(revision) || !publicPlaylistUuid(id) || !operation
-    || (operation.action !== 'delete' && !(operation.action === 'set-visibility' && typeof operation.visible === 'boolean'))) {
+    || (operation.action !== 'delete' && !(operation.action === 'set-visibility' && typeof operation.visible === 'boolean') && !(operation.action==='set-audience'&&['ru','international'].includes(operation.audience)))) {
     throw new Error('Invalid shared playlist mutation');
   }
   const payload = { action: operation.action, revision, id,
-    ...(operation.action === 'set-visibility' ? {visible: operation.visible} : {}) };
+    ...(operation.action === 'set-visibility' ? {visible: operation.visible} : {}),
+    ...(operation.action === 'set-audience' ? {audience:operation.audience} : {}) };
   const response = await request(adminPath, {
     method:'POST', headers:{'Content-Type':'application/json'}, cache:'no-store', signal, body:JSON.stringify(payload),
   });

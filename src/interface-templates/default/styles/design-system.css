@@ -590,6 +590,9 @@ html,body{overscroll-behavior-y:none}
 .am-managed-collections{list-style:none;padding:0;margin:0}
 .am-managed-collection{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--am-space-2);min-width:0;padding:var(--am-space-2) 0;border-bottom:1px solid var(--border)}
 .am-managed-collection-name{min-width:0;display:grid;gap:var(--am-space-1)}
+.am-managed-collections .drag-handle{touch-action:none}
+.am-managed-collections .drag-handle:disabled{opacity:.52;cursor:default}
+.am-managed-audience{min-width:0;max-width:100%;width:100%;font:inherit;color:inherit;background:var(--card);border:1px solid var(--border);border-radius:var(--am-radius-md);padding:var(--am-space-1)}
 .am-managed-collection-title{min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.24;text-align:start;color:inherit;font:inherit;font-weight:650}
 button.am-managed-collection-title{background:none;border:0;padding:0;cursor:pointer}
 .am-managed-order-toolbar{display:flex;flex-wrap:wrap;gap:var(--am-space-2);margin-block-end:var(--am-space-3)}
