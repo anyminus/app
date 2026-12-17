@@ -135,6 +135,19 @@ export function createDemoApi(origin,fetcher=fetch){
  telegramExchange:(code,state,verifier,signal)=>call('/v1/auth/telegram/exchange',{method:'POST',body:{code,state,verifier},signal}),
  /** @param {string} id @param {string} token @param {AbortSignal} [signal] */
  lyricsPreflight:(id,token,signal)=>call('/demo/track-metadata/'+encodeURIComponent(id)+'?lyricsPreflight=1',{token,signal}),
+ /** @param {string} id @param {string} token @param {AbortSignal} [signal] */
+ lyricsLookup:async(id,token,signal)=>{
+  if(!/^\d{1,20}$/u.test(id))throw new Error('Invalid lyric lookup ID');
+  const result=await call('/demo/lyrics-lookup/'+encodeURIComponent(id),{token,signal});
+  if(result?.providerTrackId!==id)throw new Error('Lyric lookup identity mismatch');
+  switch(result.lyricsLookupState){
+   case 'candidate_found':return 'candidate_found';
+   case 'existing_text':return 'existing_text';
+   case 'no_candidate':return 'no_candidate';
+   case 'unavailable':return 'unavailable';
+   default:throw new Error('Invalid lyric lookup result');
+  }
+ },
  metadata:(id,token,signal,verifyLyrics=false)=>call('/demo/track-metadata/'+encodeURIComponent(id)+(verifyLyrics?'?verifyLyrics=1':''),{token,signal}),
  /** @param {string} id @param {string} token @param {AbortSignal} [signal] */
  lyricsStatus:(id,token,signal)=>call('/demo/track-metadata/'+encodeURIComponent(id),{query:{lyricsStatus:1},token,signal}),
