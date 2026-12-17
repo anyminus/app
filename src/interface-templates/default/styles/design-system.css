@@ -592,6 +592,7 @@ html,body{overscroll-behavior-y:none}
 .am-managed-collection-name{min-width:0;display:grid;gap:var(--am-space-1)}
 .am-managed-collection-title{min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.24;text-align:start;color:inherit;font:inherit;font-weight:650}
 button.am-managed-collection-title{background:none;border:0;padding:0;cursor:pointer}
+.am-managed-order-toolbar{display:flex;flex-wrap:wrap;gap:var(--am-space-2);margin-block-end:var(--am-space-3)}
 .am-managed-collection-actions{display:flex;align-items:center;gap:var(--am-space-1)}
 .am-managed-collection-actions button{display:grid;place-items:center;inline-size:44px;block-size:44px;background:var(--card);border:1px solid var(--border);border-radius:var(--am-radius-md);color:inherit;cursor:pointer}
 .am-managed-collection-actions button:disabled{opacity:.52;cursor:default}

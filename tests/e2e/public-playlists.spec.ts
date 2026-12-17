@@ -7,8 +7,8 @@ const published = { id: publicId, title: 'Видимый всем', trackIds: ['
 const own = { id: sourceId, name: 'Мой новогодний', trackIds: ['101'] };
 const collectionPath = '/#/collection/' + sourceId;
 
-type Status = { revision: number; playlists: typeof published[] };
-type Mutation = { action: string; revision: number; playlistId?: string; id?: string };
+type Status = { revision: number; playlists: (typeof published & { visible?:boolean })[] };
+type Mutation = { action: string; revision: number; playlistId?: string; id?: string; ids?:string[] };
 
 async function mockPublication(page: Page, state: Status, admin: boolean, post?: (value: Mutation) => number, adminToken = 'test-telegram-only') {
   let reads = 0;
@@ -26,7 +26,7 @@ async function mockPublication(page: Page, state: Status, admin: boolean, post?:
   });
   await page.route(/\/demo\/playlists\/public$/, route => {
     expect(route.request().headers().authorization).toBeUndefined();
-    return route.fulfill({ json: { playlists: state.playlists }, headers: { 'Access-Control-Allow-Origin': '*' } });
+    return route.fulfill({ json: { playlists: state.playlists.filter(row=>row.visible!==false) }, headers: { 'Access-Control-Allow-Origin': '*' } });
   });
   return { reads: () => reads, writes: () => writes };
 }
@@ -416,4 +416,56 @@ test('published collection resolves unknown lyrics and creates directly without 
  await rows.nth(0).getByRole('button',{name:'Создать караоке',exact:true}).click();
  await expect.poll(()=>app.enqueued).toBe(1);
  await expect(page).toHaveURL(new RegExp('#/public-playlist/'+publicId+'$'));
+});
+
+test('admin reorders home collections, keeps hidden rows, and refreshes conflicts without retrying', async ({page}) => {
+  await mockApi(page, 'accepted');
+  await page.setViewportSize({width:320,height:790});
+  const hidden = {...published,id:'22000000-0000-4000-8000-000000000004',title:'Скрытая подборка',visible:false};
+  const next = {...published,id:'22000000-0000-4000-8000-000000000005',title:'Вторая подборка'};
+  const state: Status = {revision:1, playlists:[published,hidden,next]};
+  const posts: Mutation[] = [];
+  const counts = await mockPublication(page,state,true,value=>{
+    posts.push(value);
+    if (value.revision!==state.revision) return 409;
+    const byId = new Map(state.playlists.map(row=>[row.id,row]));
+    state.playlists = value.ids!.map(id=>byId.get(id)!);
+    state.revision++;
+    return 200;
+  });
+  await page.goto('/#/profile');
+  await page.getByText('Подборки на главной',{exact:true}).click();
+  const edit = page.getByRole('button',{name:'Изменить порядок',exact:true});
+  const nextUp = page.getByRole('button',{name:'Переместить выше: '+next.title,exact:true});
+  const save = page.getByRole('button',{name:'Сохранить порядок',exact:true});
+  const titles = page.locator('.am-managed-collection-title');
+  await edit.click();
+  await expect(save).toBeDisabled();
+  await nextUp.click();
+  await expect(titles).toHaveText([published.title,next.title,hidden.title]);
+  await page.getByRole('button',{name:'Отмена',exact:true}).click();
+  await expect(titles).toHaveText([published.title,hidden.title,next.title]);
+  expect(counts.writes()).toBe(0);
+  await edit.click();
+  await nextUp.click();
+  await nextUp.click();
+  state.revision++;
+  await save.click();
+  await expect(page.getByText(/Другой администратор обновил список/)).toBeVisible();
+  await expect(titles).toHaveText([published.title,hidden.title,next.title]);
+  expect(posts).toEqual([{action:'reorder',revision:1,ids:[next.id,published.id,hidden.id]}]);
+  await edit.click();
+  await nextUp.click();
+  await nextUp.click();
+  await save.click();
+  await expect(page.getByText('Список обновлён.',{exact:true})).toBeVisible();
+  await expect(titles).toHaveText([next.title,published.title,hidden.title]);
+  await expect(page.getByRole('button',{name:'Вернуть на главную: '+hidden.title})).toBeVisible();
+  expect(posts[1]).toEqual({action:'reorder',revision:2,ids:[next.id,published.id,hidden.id]});
+  expect(counts.writes()).toBe(2);
+
+  await page.goto('/');
+  const rail = page.getByRole('region',{name:'Подборки',exact:true});
+  await expect(rail.locator('.collection-card strong')).toHaveText([next.title,published.title]);
+  await expect(rail.getByRole('button',{name:hidden.title,exact:true})).toHaveCount(0);
 });
