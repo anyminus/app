@@ -9,14 +9,17 @@ test('external playlist detail uses the artist hero and ordinary covered rows in
  const tracks=Array.from({length:83},(_,i)=>({id:String(300+i),title:'Строка '+String(i+1).padStart(2,'0'),artist:'Исполнитель',ready:i===0||i===82,karaokeStatus:i===0||i===82?{state:'ready',pairOperationId:'33000000-0000-4000-8000-000000000003',karaokeAvailable:true}:undefined,providerLyricsFormat:i===2?'NONE':i===1?'TEXT':undefined}));
  const art='<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="#7923a3"/></svg>';
  const queries:number[]=[];
+ let releasePreview!:()=>void;
+ const previewGate=new Promise<void>(resolve=>{releasePreview=resolve});
  await page.route(item.coverUrl,r=>r.fulfill({contentType:'image/svg+xml',body:art,headers:cors}));
  await page.route(/\/demo\/artwork\/\d+(?:\?|$)/,r=>r.fulfill({contentType:'image/svg+xml',body:art,headers:cors}));
  await page.route(/\/demo\/playlists\/external\/search\?/,r=>r.fulfill({json:{playlists:[item]},headers:cors}));
  await page.route(/\/demo\/playlists\/external\/check$/,r=>r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:cors}):r.fulfill({json:{status:'music',musicCount:83},headers:cors}));
  await page.route(/\/demo\/playlists\/external\/resolve$/,r=>r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:cors}):r.fulfill({json:{id:item.id,title:item.title,ticket:item.ticket,status:'music'},headers:cors}));
- await page.route(/\/demo\/playlists\/external\/preview$/,r=>{
+ await page.route(/\/demo\/playlists\/external\/preview$/,async r=>{
   if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:cors});
   const body=r.request().postDataJSON();expect(body.ticket).toBe(item.ticket);
+  await previewGate;
   const number=body.page??0;queries.push(number);
   const rows=number===0?tracks.slice(0,40):tracks.slice(40);
   return r.fulfill({json:{page:number,nextPage:number===0?1:null,playlist:{id:item.id,title:item.title,trackIds:rows.filter(t=>t.ready).map(t=>t.id),tracks:rows}},headers:cors});
@@ -29,7 +32,18 @@ test('external playlist detail uses the artist hero and ordinary covered rows in
  expect(motifs).toBeTruthy();
  expect(seed).toBeTruthy();
  await card.click();
- await expect(page.locator('.artist-profile.playlist-profile').getByRole('heading',{name:item.title})).toBeVisible();
+ const spinner=page.locator('.am-collection-loading-caption');
+ try{
+  await expect(page.locator('.artist-profile.playlist-profile').getByRole('heading',{name:item.title})).toBeVisible();
+  await expect(page.locator('.playlist-profile .collection-card-generated')).toHaveAttribute('data-artwork-seed',seed!);
+  await expect(page.locator('.playlist-profile .collection-card-provider-art[data-loaded="true"]')).toHaveAttribute('src',item.coverUrl);
+  await expect(spinner).toHaveText('Загрузка…');
+  await expect(spinner).toHaveCSS('position','fixed');
+  await expect(spinner).toHaveCSS('pointer-events','none');
+  await expect(page.locator('.playlist-profile-actions').getByRole('button',{name:'В любимое',exact:true})).toBeDisabled();
+  await expect(page.getByText('В подборке пока нет песен.',{exact:true})).toHaveCount(0);
+ }finally{releasePreview()}
+ await expect(spinner).toHaveCount(0);
  await expect(page.locator('.playlist-profile .collection-card-generated')).toHaveAttribute('data-artwork-seed',seed!);
  await expect(page.locator('.playlist-profile .collection-card-generated')).toHaveAttribute('data-artwork-motifs',motifs!);
  await expect(page.locator('.playlist-profile .collection-card-provider-art[data-loaded="true"]')).toHaveAttribute('src',item.coverUrl);

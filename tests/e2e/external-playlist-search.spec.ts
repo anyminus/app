@@ -219,6 +219,7 @@ test('collection can be shared or opened without verification even on reconnect'
  expect(checks).toBe(0);
  await rail.getByRole('button',{name:/^Русский рок в дорогу/}).click();
  await expect(page.getByRole('heading',{name:hit.title,exact:true})).toBeVisible();
+ await expect(page.getByText('Песня',{exact:true})).toBeVisible();
  expect(resolves).toBe(1);
  expect(checks).toBe(0);
 });
