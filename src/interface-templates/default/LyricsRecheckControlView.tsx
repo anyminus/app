@@ -2,8 +2,8 @@ import {BottomSheet,Button,DialogHeading,ErrorState} from './components/design-s
 import {t} from '../../i18n.mjs';
 import type {LyricsRecheckControlViewModel} from '../../LyricsRecheckControl';
 export function renderDefaultLyricsRecheckControl(model:LyricsRecheckControlViewModel){
- const {data,setOpen,preview,clearPreview,open,close,busy,listen,act,queued,error}=model;
- if(!data)return null;
+ const {data,denied,statusFailed,setOpen,preview,clearPreview,open,close,busy,listen,act,queued,error}=model;
+ if(denied||(!data&&!statusFailed))return null;
  const label=t('Перепроверить таймкоды');
  return <>
   <button type="button" className="text-button lyrics-quality-action" onClick={()=>setOpen(true)}>{label}</button>
@@ -11,15 +11,15 @@ export function renderDefaultLyricsRecheckControl(model:LyricsRecheckControlView
   {open&&<BottomSheet label={label} onClose={close}>
    <DialogHeading title={label} closeLabel={t('Закрыть')} onClose={close}/>
    <div className="lyrics-quality-form">
-    <p className="metadata">{t('Активно для всех')}: {t(data.selection.version==='corrected'?'Исправленная версия':'Исходная версия')}</p>
+    {data?<><p className="metadata">{t('Активно для всех')}: {t(data.selection.version==='corrected'?'Исправленная версия':'Исходная версия')}</p>
     {data.state==='ready'?<>
       <Button type="button" disabled={busy} onClick={()=>listen('original')}>{t('Прослушать исходную')}</Button>
       <Button type="button" disabled={busy} onClick={()=>listen('corrected')}>{t('Прослушать исправленную')}</Button>
       {data.canSelect&&<Button type="button" disabled={busy} onClick={()=>void act(data.selection.version==='corrected'?'use-original':'use-corrected')}>{t(data.selection.version==='corrected'?'Вернуть исходную всем':'Применить исправленную для всех')}</Button>}
     </>:<><p>{t(queued?'Запрос принят. Исходная версия остаётся активной.':'В работе используется текущий текст и уже готовая дорожка голоса.')}</p>
       {!queued&&<Button type="button" disabled={busy} onClick={()=>void act('start')}>{t('Отправить на перепроверку')}</Button>}
-    </>}
-    {error&&<ErrorState inline>{t('Не удалось обновить таймкоды. Обновите статус и повторите попытку.')}</ErrorState>}
+    </>}</>:<ErrorState inline>{t('Не удалось проверить доступность повторной синхронизации.')}</ErrorState>}
+    {error&&data&&<ErrorState inline>{t('Не удалось обновить таймкоды. Обновите статус и повторите попытку.')}</ErrorState>}
     <Button type="button" disabled={busy} onClick={()=>void act('refresh')}>{t('Обновить статус')}</Button>
    </div>
   </BottomSheet>}
