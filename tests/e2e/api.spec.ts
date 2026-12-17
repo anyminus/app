@@ -519,7 +519,7 @@ test('search trusts exact nested LRC over source TEXT without another status req
  const api=await mockApi(page);const pair='00000000-0000-4000-8000-000000000001';let statusReads=0,playbackReads=0;
  const cors=(o:string|undefined)=>({'Access-Control-Allow-Origin':o||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true'});
  const s={providerTrackId:'101',title:'Ready source TEXT',artist:'Test artist',providerLyricsFormat:'TEXT',lyricsFormat:'TEXT',durationMs:8000};
- await page.route(/\/demo\/search(?:\?|$)/,r=>r.fulfill({json:{items:[{...s,karaokeStatus:{state:'ready',pairOperationId:pair,lyricsFormat:'LRC',karaokeAvailable:true}},{...s,providerTrackId:'102',title:'Waiting for alignment',karaokeStatus:{state:'ready',pairOperationId:pair,lyricsFormat:'TEXT',karaokeAvailable:false,karaokeUnavailableReason:'lyrics_generation_pending'}}],nextCursor:null},headers:cors(r.request().headers().origin)}));
+ await page.route(/\/demo\/search(?:\?|$)/,r=>r.fulfill({json:{items:[{...s,karaokeStatus:{state:'ready',pairOperationId:pair,lyricsFormat:'LRC',karaokeAvailable:true,qualityEditorRevisionId:'00000000-0000-4000-8000-000000000022'}},{...s,providerTrackId:'102',title:'Waiting for alignment',karaokeStatus:{state:'ready',pairOperationId:pair,lyricsFormat:'TEXT',karaokeAvailable:false,karaokeUnavailableReason:'lyrics_generation_pending'}}],nextCursor:null},headers:cors(r.request().headers().origin)}));
  await page.route(/\/demo\/karaoke\/status(?:\?|$)/,r=>{if(r.request().method()==='GET')statusReads++;return r.fallback()});
  await page.route(/\/demo\/catalog\/playback(?:\?|$)/,r=>{if(r.request().method()==='POST')playbackReads++;return r.fallback()});
  await page.goto('/#/search');await page.getByRole('textbox',{name:'Поиск песни'}).fill('Ready source');
@@ -530,12 +530,15 @@ test('search trusts exact nested LRC over source TEXT without another status req
  expect(statusReads).toBe(0);expect(playbackReads).toBe(1);expect(api.media).toBe(2);expect(api.enqueued).toBe(0);
 });
 
-test('same-pair available LRC status skips a stale TEXT gate without duplicate playback',async({page})=>{
- const api=await mockApi(page);const pair='00000000-0000-4000-8000-000000000001';let playbackReads=0;
+for(const mode of ['published revision','ordinary','denied revision','blocked without revision'] as const)test(`same-pair LRC status: ${mode}`,async({page})=>{
+ const api=await mockApi(page);const pair='00000000-0000-4000-8000-000000000001';let playbackReads=0,statusReads=0;
+ const denied=mode==='denied revision'||mode==='blocked without revision';const qid='00000000-0000-4000-8000-000000000022';
+ const quality=mode==='published revision'?{karaokeAvailable:true,qualityEditorRevisionId:qid}:mode==='denied revision'?{karaokeAvailable:false,karaokeUnavailableReason:'lyrics_quality_review',qualityEditorRevisionId:qid}:mode==='blocked without revision'?{karaokeUnavailableReason:'lyrics_quality_blocked'}:{};
  await page.route(/\/demo\/catalog(?:\?|$)/,r=>r.fulfill({json:{items:[{providerTrackId:'101',title:'Ready after stale TEXT',artist:'Test artist',durationSeconds:8,pairOperationId:pair,lyricsFormat:'TEXT'}],nextCursor:null},headers:{'Access-Control-Allow-Origin':'*'}}));
- await page.route(/\/demo\/karaoke\/status(?:\?|$)/,r=>r.request().method()==='OPTIONS'?r.fallback():r.fulfill({json:{state:'ready',pairOperationId:pair,lyricsFormat:'LRC',karaokeAvailable:true},headers:{'Access-Control-Allow-Origin':'*'}}));
+ await page.route(/\/demo\/karaoke\/status(?:\?|$)/,r=>{if(r.request().method()==='OPTIONS')return r.fallback();statusReads++;return r.fulfill({json:{state:'ready',pairOperationId:pair,lyricsFormat:'LRC',...quality},headers:{'Access-Control-Allow-Origin':'*'}})});
  await page.route(/\/demo\/catalog\/playback(?:\?|$)/,r=>{if(r.request().method()==='POST')playbackReads++;return r.fallback()});
  await page.goto('/');await page.getByRole('button',{name:'Ready after stale TEXT',exact:true}).click();
+ if(denied){await expect.poll(()=>statusReads).toBe(1);await expect(page.getByText('Текст на проверке',{exact:false})).toBeVisible();expect(playbackReads).toBe(0);expect(api.media).toBe(0);return;}
  await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:15000});
  expect(playbackReads).toBe(1);expect(api.media).toBe(2);expect(api.enqueued).toBe(0);
 });
@@ -545,7 +548,7 @@ test('known plain track waits for actual aligned LRC before downloading stems',a
  const api=await mockApi(page,'accepted');const pair='00000000-0000-4000-8000-000000000001';let format:'TEXT'|'LRC'='TEXT',valid=false,reads=0;
  const headers=(origin:string|undefined)=>({'Access-Control-Allow-Origin':origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true','Access-Control-Allow-Headers':'content-type, authorization','Access-Control-Allow-Methods':'GET, POST, OPTIONS'});
  await page.route(/^https:\/\/[^/]+\/demo\/catalog(?:\?|$)/,r=>r.fulfill({json:{items:[{providerTrackId:'101',title:'Plain waiting',artist:'Artist',durationSeconds:8,pairOperationId:pair,lyricsFormat:'TEXT'}],nextCursor:null},headers:headers(r.request().headers().origin)}));
- await page.route(/^https:\/\/[^/]+\/demo\/karaoke\/status(?:\?|$)/,r=>r.fulfill(r.request().method()==='OPTIONS'?{status:204,headers:headers(r.request().headers().origin)}:{json:{state:'ready',pairOperationId:pair,lyricsFormat:format},headers:headers(r.request().headers().origin)}));
+ await page.route(/^https:\/\/[^/]+\/demo\/karaoke\/status(?:\?|$)/,r=>r.fulfill(r.request().method()==='OPTIONS'?{status:204,headers:headers(r.request().headers().origin)}:{json:{state:'ready',pairOperationId:pair,lyricsFormat:format,lyricsPreparationState:'pending'},headers:headers(r.request().headers().origin)}));
  await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/lyrics(?:\?|$)/,r=>{if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:headers(r.request().headers().origin)});reads++;return r.fulfill({json:valid?{state:'available',format:'LRC',timing:'line',timingOrigin:'aligned',source:'yandex',reviewRequired:true,modelRevision:'a'.repeat(40),sourceBaseHash:'b'.repeat(64),text:'Aligned test line',lines:[{text:'Aligned test line',startMs:100,endMs:null,startOrigin:'aligned'}]}:{state:'available',format:'TEXT',timing:'none',source:'yandex',text:'Aligned test line',lines:[]},headers:headers(r.request().headers().origin)})});
  await page.goto('/');await page.getByRole('button',{name:'Plain waiting',exact:true}).click();
  await expect.poll(()=>reads).toBeGreaterThan(0);await expect(page.getByRole('region',{name:'Плеер караоке'})).toHaveCount(0);expect(api.media).toBe(0);

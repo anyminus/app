@@ -347,7 +347,7 @@ export function mergedStoredLyricsFormat(track:LiveTrack,prior?:LiveTrack):LiveT
  if(track.readyObserved&&!track.pairOperationId)return undefined;
  const same=!!prior?.pairOperationId&&(!track.pairOperationId||track.pairOperationId===prior.pairOperationId);
  // A provider-only update cannot downgrade a confirmed stored LRC for the same pair.
- if(!track.readyObserved&&same&&track.karaokeAvailable!==false&&!track.karaokeUnavailableReason&&!track.qualityEditorRevisionId&&prior?.karaokeAvailable===true&&!prior.karaokeUnavailableReason&&!prior.qualityEditorRevisionId&&prior.lyricsFormat==='LRC')return 'LRC';
+ if(!track.readyObserved&&same&&track.karaokeAvailable!==false&&!track.karaokeUnavailableReason&&prior?.karaokeAvailable===true&&!prior.karaokeUnavailableReason&&prior.lyricsFormat==='LRC')return 'LRC';
  if(track.lyricsFormat==='LRC'||track.lyricsFormat==='TEXT'||track.lyricsFormat==='NONE')return track.lyricsFormat;
  if(same&&(prior?.lyricsFormat==='LRC'||prior?.lyricsFormat==='TEXT'))return prior.lyricsFormat;
  return track.lyricsFormat===null?null:same?prior?.lyricsFormat:undefined;
