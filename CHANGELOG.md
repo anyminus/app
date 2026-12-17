@@ -10,7 +10,7 @@
 
 ## Unreleased
 
-- Show centered collection loading progress above partial song rows and automatically load remaining published collection pages; preserve loaded rows and allow retry on error.
+- Reuse complete published collections for quick repeat visits; show only a centered overlay spinner until the first rows arrive, then continue remaining pages and status checks without a counter or layout shift.
 
 - Let the verified owner compare and approve their pending lyric corrections in Profile, using exact version checks and a separate confirmation before publishing.
 

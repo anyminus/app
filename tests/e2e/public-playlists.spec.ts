@@ -312,12 +312,19 @@ test('published source keeps all paginated tracks and behaves like search withou
  await expect(rows.nth(2).getByRole('button',{name:'Слушать оригинал: Запись 2',exact:true})).toBeEnabled();
  await expect(rows.nth(2).getByText('Текст отсутствует',{exact:true})).toBeVisible();
  await expect(rows.nth(3).getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
- await expect(list.getByRole('status').filter({hasText:'40 / 83'})).toBeVisible();
+ await expect(page.locator('.am-collection-loading-overlay')).toHaveCount(0);
  await expect.poll(()=>requested).toEqual([0,1]);
  releaseNext();
  await expect(rows).toHaveCount(83);
- await expect(list.getByRole('status').filter({hasText:'Загрузка…'})).toHaveCount(0);
+ await expect(page.locator('.am-collection-loading-overlay')).toHaveCount(0);
  expect(await rows.locator('.track-title').allTextContents()).toEqual(items.map(row=>row.title));
+ expect(requested).toEqual([0,1]);
+ // Same SPA session: reopen without fetching the track pages again.
+ await page.evaluate(()=>{location.hash='#/search'});
+ await expect(page.getByRole('heading',{name:'Поиск',exact:true})).toBeVisible();
+ await page.evaluate(id=>{location.hash='#/public-playlist/'+id},publicId);
+ await expect(rows).toHaveCount(83);
+ await expect(page.locator('.am-collection-loading-overlay')).toHaveCount(0);
  expect(requested).toEqual([0,1]);
  expect([counts.writes(),app.enqueued]).toEqual([0,0]);
  expect(app.requests.filter(path=>path.includes('/track-metadata'))).toEqual([]);
@@ -384,18 +391,26 @@ test('published collection shows stored songs before the shelf or readiness fini
  await mockApi(page);
  const playlist={...published,title:'Быстрая подборка',musicCount:1,complete:true};
  const headers={'Access-Control-Allow-Origin':'*'};
- let releaseShelf!:()=>void,releaseDetail!:()=>void;
+ let releaseShelf!:()=>void,releaseDetail!:()=>void,releasePreview!:()=>void;
  const shelf=new Promise<void>(resolve=>{releaseShelf=resolve});
  const detail=new Promise<void>(resolve=>{releaseDetail=resolve});
+ const previewGate=new Promise<void>(resolve=>{releasePreview=resolve});
  await page.route(/\/demo\/playlists\/public$/,async route=>{await shelf;return route.fulfill({headers,json:{playlists:[playlist]}})});
  await page.route(/\/demo\/playlists\/public\/[^/]+\/tracks\?/,async route=>{
   expect(route.request().headers().authorization).toBeUndefined();
   const preview=new URL(route.request().url()).searchParams.get('preview')==='1';
-  if(!preview)await detail;
+  await (preview?previewGate:detail);
   return route.fulfill({headers,json:{playlist,page:0,nextPage:null,sourceCount:1,readyCount:0,...(preview?{preview:true}:{}),items:[{providerTrackId:'801',title:'Песня из подборки',artist:'Артист',...(!preview?{providerLyricsFormat:'TEXT'}:{})}]}});
  });
  try{
   await page.goto('/#/public-playlist/'+publicId);
+  const spinner=page.locator('.am-collection-loading-overlay');
+  await expect(spinner).toBeVisible();
+  await expect(spinner).toHaveAccessibleName('Загрузка…');
+  await expect(spinner).toHaveText('');
+  await expect(spinner).toHaveCSS('position','fixed');
+  await expect(spinner).toHaveCSS('pointer-events','none');
+  releasePreview();
   const list=page.getByRole('region',{name:'Песни плейлиста'});
   await expect(page.getByRole('heading',{name:playlist.title,exact:true})).toBeVisible();
   const track=list.locator('.track-row');
@@ -406,14 +421,14 @@ test('published collection shows stored songs before the shelf or readiness fini
   await expect(track.getByRole('button',{name:'Поделиться Песня из подборки',exact:true})).toBeEnabled();
   await expect(track.getByRole('button',{name:'Создать караоке',exact:true})).toHaveCount(0);
   await expect(track.getByText('Текст отсутствует',{exact:true})).toHaveCount(0);
-  await expect(list.getByRole('status').filter({hasText:'1 / 1'})).toBeVisible();
+  await expect(spinner).toHaveCount(0);
   const originalRow=await track.elementHandle();
   releaseDetail();
   await expect(track.getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
   await expect(track).toHaveCount(1);
   expect(await track.evaluate((element,original)=>element===original,originalRow)).toBe(true);
   await expect(track.locator('.cover-slot[data-cover-state="loaded"] img')).toBeVisible();
- }finally{releaseShelf();releaseDetail()}
+ }finally{releaseShelf();releaseDetail();releasePreview()}
 });
 
 test('published collection resolves unknown lyrics and creates directly without opening the song',async({page})=>{

@@ -133,6 +133,8 @@ html[data-telegram-fullscreen] .ds-bottom-sheet{max-height:calc(100dvh - var(--a
 .ds-loading{display:flex;align-items:center;gap:var(--am-space-2);min-width:0}
 .ds-loading>svg{flex:none;color:var(--accent);animation:ds-loading-spin 1s linear infinite}
 @keyframes ds-loading-spin{to{transform:rotate(360deg)}}
+/* Collection bootstrap only; no layout shift, dimming or blocked navigation. */
+.am-collection-loading-overlay{position:fixed;inset:0;z-index:5;justify-content:center;pointer-events:none}
 .ds-loading>span,.ds-error,.ds-empty-inline,.ds-empty>p,.ds-toast>span{min-width:0;overflow-wrap:anywhere}
 .ds-error{border-color:var(--am-error);border-radius:var(--am-radius-lg);background:color-mix(in srgb,var(--am-error) 6%,var(--card));padding:var(--am-space-3)}
 .ds-empty{padding:var(--am-space-6) var(--am-space-3);gap:var(--am-space-3)}

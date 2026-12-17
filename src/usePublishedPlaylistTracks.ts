@@ -42,17 +42,31 @@ export function parsePublishedTrackPage(payload:unknown,page:number,expectedId?:
  if(playlist&&expectedId&&playlist.id!==expectedId)throw Error('invalid playlist identity');
  return {items:rows as PlaylistCatalogTrack[],nextPage:nextPage as number|null,sourceCount,readyCount,playlist};
 }
-type View=TrackPage&{id:string;loading:boolean;error:boolean;page:number};
+type View=TrackPage&{id:string;loading:boolean;error:boolean;page:number;completedAt?:number};
+// Bounded, session-only public snapshots; never persist readiness indefinitely.
+const COLLECTION_CACHE_MS=120_000,COLLECTION_CACHE_LIMIT=12;
+function freshCollection(cache:Map<string,View>,id:string|null){
+ const value=id?cache.get(id):undefined;
+ return value?.completedAt&&Date.now()-value.completedAt<COLLECTION_CACHE_MS?value:null;
+}
 export function usePublishedPlaylistTracks(input:string|null){
  const id=publicPlaylistUuid(input);
  const [view,setView]=useState<View|null>(null);
  const [preview,setPreview]=useState<(TrackPage&{id:string})|null>(null);
  const active=useRef<{id:string;controller:AbortController}|null>(null);
- const next=view?.id===id?view:null;
+ const snapshots=useRef(new Map<string,View>());
+ const cached=freshCollection(snapshots.current,id);
+ const next=view?.id===id?view:cached;
  const first=preview?.id===id&&!(next&&next.page>=0)?preview:null;
  useEffect(()=>{
+  if(!view?.completedAt||view.loading||view.error||view.nextPage!==null)return;
+  const entries=snapshots.current;
+  entries.delete(view.id);entries.set(view.id,view);
+  while(entries.size>COLLECTION_CACHE_LIMIT){const oldest=entries.keys().next().value;if(oldest===undefined)break;entries.delete(oldest);}
+ },[view]);
+ useEffect(()=>{
   setPreview(null);
-  if(!id)return;
+  if(!id||freshCollection(snapshots.current,id))return;
   const controller=new AbortController();
   const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(15000)]);
   const url=new URL('/demo/playlists/public/'+id+'/tracks',origin);
@@ -87,13 +101,15 @@ export function usePublishedPlaylistTracks(input:string|null){
     const prior=page>0&&old?.id===id?old.items:[];
     const seen=new Set(prior.map(row=>row.providerTrackId));
     const append=result.items.filter(row=>{if(seen.has(row.providerTrackId))return false;seen.add(row.providerTrackId);return true});
-    return {...result,id,playlist:result.playlist??(old?.id===id?old.playlist:undefined),items:[...prior,...append],page,loading:false,error:false};
+    return {...result,id,playlist:result.playlist??(old?.id===id?old.playlist:undefined),items:[...prior,...append],page,loading:false,error:false,...(result.nextPage===null&&prior.length+append.length===result.sourceCount?{completedAt:Date.now()}:{})};
    });
   }catch{if(active.current===key&&!controller.signal.aborted)setView(old=>old?.id===id?{...old,loading:false,error:true}:old);}
   finally{if(active.current===key)active.current=null;}
  },[id]);
  useEffect(()=>{
-  if(!id)return;
+  const saved=freshCollection(snapshots.current,id);
+  setView(saved);
+  if(!id||saved)return;
   void load(0);
   return()=>{if(active.current?.id===id){active.current.controller.abort();active.current=null;}};
  },[id,load]);
