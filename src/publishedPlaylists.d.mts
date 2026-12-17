@@ -12,6 +12,7 @@ export function parsePublishedPlaylists(value: unknown): PublishedPlaylist[];
 export function fetchPublishedPlaylists(request: PlaylistRequest, signal?: AbortSignal): Promise<PublishedPlaylist[]>;
 export function fetchPublishedManagement(request: PlaylistRequest, signal?: AbortSignal): Promise<PublishedManagement>;
 export function changePublishedPlaylists(request: PlaylistRequest, revision: PublishedRevision, action: PlaylistAdminAction, id: string, signal?: AbortSignal, providerPlaylistId?: string): Promise<'denied' | 'conflict' | 'capacity' | 'noReady' | Extract<PublishedManagement, { status: 'ready' }>>;
+export function reorderPublishedPlaylists(request: PlaylistRequest, revision: PublishedRevision, ids: readonly string[], signal?: AbortSignal): Promise<'denied' | 'conflict' | Extract<PublishedManagement, {status:'ready'}>>;
 export function publicPlaylistUuid(id: unknown): string | null;
 export function featuredPlaylistId(id: unknown): string | null;
 

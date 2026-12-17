@@ -71,6 +71,25 @@ export async function changePublishedPlaylists(request, revision, action, id, si
   return parseManagement(await response.json());
 }
 
+/** One revisioned write; callers refresh rather than replay after an uncertain result. */
+export async function reorderPublishedPlaylists(request, revision, ids, signal) {
+  if (!isRevision(revision) || !Array.isArray(ids) || ids.length < 2 ||
+      !ids.every(publicPlaylistUuid) || new Set(ids).size !== ids.length) {
+    throw new Error('Invalid playlist order');
+  }
+  const response = await request(adminPath, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    cache: 'no-store', signal, body: JSON.stringify({ action: 'reorder', revision, ids }),
+  });
+  if (response.status === 401 || response.status === 403) return 'denied';
+  if (response.status === 409) return 'conflict';
+  if (!response.ok) throw new Error('Unavailable');
+  const current = parseManagement(await response.json());
+  if (current.revision < revision || current.playlists.length !== ids.length ||
+      current.playlists.some((row, i) => row.id !== ids[i])) throw new Error('Unconfirmed playlist order');
+  return current;
+}
+
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 export function publicPlaylistUuid(id) {
   return typeof id === 'string' && uuid.test(id) ? id : null;

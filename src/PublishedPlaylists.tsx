@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Eye, EyeOff, Trash2 } from 'lucide-react';
+import { SortableTrackList } from './SortableTrackList';
+import { moveItem } from './order.mjs';
 import { Button } from './design-system';
 import { CollectionArtwork } from './CollectionArtwork';
 import {
-  changePublishedPlaylists, changeSharedPlaylist, featuredPlaylistId, fetchPublishedManagement, fetchPublishedPlaylists, publicPlaylistUuid,
+  changePublishedPlaylists, changeSharedPlaylist, featuredPlaylistId, fetchPublishedManagement, fetchPublishedPlaylists, publicPlaylistUuid, reorderPublishedPlaylists,
   type ManagedPublishedPlaylist, type PlaylistRequest, type PublishedManagement, type PublishedPlaylist,
 } from './publishedPlaylists.mjs';
 
@@ -26,6 +28,10 @@ export const publicPlaylistLabels = {
   conflict: 'Другой администратор обновил список. Проверьте его и подтвердите действие заново.',
   notConfirmed: 'Не удалось подтвердить результат. Проверьте обновлённый список перед повтором.',
   saved: 'Список обновлён.',
+  reorder: 'Изменить порядок',
+  saveOrder: 'Сохранить порядок',
+  moveUp: 'Переместить выше',
+  moveDown: 'Переместить ниже',
   capacity: 'Список публичных плейлистов заполнен.',
   noReady: 'В этом плейлисте пока нет готовых караоке.',
   confirmPublish: (title: string, count: number) =>
@@ -36,7 +42,8 @@ export const publicPlaylistLabels = {
 type Labels = typeof publicPlaylistLabels;
 type OwnPlaylist = { id: string; title: string; count: number };
 type PublicationChoice = {action:'publish';id:string;title:string;count:number} | {action:'delete';id:string;title:string};
-type PublicationOperation = PublicationChoice | {action:'set-visibility';id:string;title:string;visible:boolean};
+type PublicationOperation = PublicationChoice | {action:'set-visibility';id:string;title:string;visible:boolean}
+  | {action:'reorder';ids:string[]};
 type Notice = 'conflict' | 'notConfirmed' | 'saved' | 'capacity' | 'noReady' | null;
 type ManagementState = PublishedManagement | { status: 'loading' | 'error' };
 
@@ -65,11 +72,13 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
   const [choice, setChoice] = useState<PublicationChoice | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const [working, setWorking] = useState(false);
+  const [order, setOrder] = useState<string[] | null>(null);
   const active = useRef<AbortController | null>(null);
   const mutations = useRef<AbortController | null>(null);
 
   async function load(controller: AbortController) {
     setState({ status: 'loading' });
+    setOrder(null);
     try {
       const current = await fetchPublishedManagement(request, controller.signal);
       if (!controller.signal.aborted) setState(current);
@@ -102,6 +111,8 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
 
   async function mutate(operation:PublicationOperation) {
     if (state.status !== 'ready' || working) return;
+    if (operation.action === 'reorder' && (!showSharedList || !order ||
+        order.length !== state.playlists.length || order.every((id,i)=>id===state.playlists[i].id))) return;
     if (operation.action === 'publish' && (operation.id !== ownPlaylist?.id
       || operation.title !== ownPlaylist.title || operation.count !== ownPlaylist.count)) {
       setChoice(null);
@@ -117,7 +128,9 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
     try {
       const outcome = operation.action === 'publish'
         ? await changePublishedPlaylists(request,state.revision,'publish',operation.id,controller.signal)
-        : await changeSharedPlaylist(request,state.revision,operation.id,operation,controller.signal);
+        : operation.action === 'reorder'
+          ? await reorderPublishedPlaylists(request,state.revision,operation.ids,controller.signal)
+          : await changeSharedPlaylist(request,state.revision,operation.id,operation,controller.signal);
       if (controller.signal.aborted) return;
       if (outcome === 'denied') {
         setState({ status: 'denied' });
@@ -130,6 +143,7 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
         setNotice(outcome);
       } else {
         setState(outcome);
+        setOrder(null);
         setNotice('saved');
       }
     } catch {
@@ -142,6 +156,14 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
       if (!controller.signal.aborted) setWorking(false);
     }
   }
+  function move(from: string, to: string) {
+    if (working || choice !== null) return;
+    setOrder(current => current ? moveItem(current, from, to) : current);
+  }
+  const playlists = state.status === 'ready' ? state.playlists : [];
+  const byId = new Map(playlists.map(row => [row.id,row]));
+  const rows = order?.map(id=>byId.get(id)).filter((row):row is ManagedPublishedPlaylist=>!!row) ?? playlists;
+  const orderChanged = order?.some((id,i)=>id!==playlists[i]?.id);
   const ownLink = state.status === 'ready' && ownPlaylist
     ? state.ownPublications?.find(row => row.playlistId === ownPlaylist.id) : undefined;
   const publishedOwn = state.status === 'ready' && ownLink
@@ -164,12 +186,37 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
           toggleVisibility(publishedOwn)}>{publishedOwn.visible?labels.hide:labels.show}</Button>}
       </>}
       {showSharedList && (state.playlists.length === 0 ? <p>{labels.empty}</p> :
-        <ul className="am-managed-collections">
-          {state.playlists.map(playlist=>{
+        <>
+        {state.playlists.length > 1 && <div className="am-managed-order-toolbar">
+          {order ? <>
+            <Button variant="primary" disabled={working || !orderChanged}
+              onClick={()=>void mutate({action:'reorder',ids:order})}>{labels.saveOrder}</Button>
+            <Button variant="secondary" disabled={working} onClick={()=>setOrder(null)}>{labels.cancel}</Button>
+          </> : <Button variant="secondary" disabled={working || choice!==null} onClick={()=>{
+            setNotice(null);
+            setOrder(state.playlists.map(row=>row.id));
+          }}>{labels.reorder}</Button>}
+        </div>}
+        {order ? <div className="am-managed-collections am-managed-collections-edit" role="list">
+          <SortableTrackList ids={order} disabled={working || choice !== null}
+            onMove={move} itemLabel={id=>byId.get(id)?.title ?? id} label={labels.reorder}
+            renderItem={id=>{
+              const playlist = byId.get(id);
+              if (!playlist) return null;
+              return <div className="am-managed-collection am-managed-collection-edit" role="listitem">
+                <span className="am-managed-collection-position" aria-hidden="true">{order.indexOf(id)+1}</span>
+                <div className="am-managed-collection-name">
+                  <strong className="am-managed-collection-title">{playlist.title}</strong>
+                  <span className="metadata">{playlist.visible?labels.visible:labels.hidden}</span>
+                </div>
+              </div>;
+            }}/>
+        </div> : <ul className="am-managed-collections">
+          {rows.map(playlist=>{
             const visibilityLabel = (playlist.visible?labels.hide:labels.show)+': '+playlist.title;
             return <li className="am-managed-collection" key={playlist.id}>
               <div className="am-managed-collection-name">
-                {onOpen ? <button type="button" className="am-managed-collection-title" onClick={()=>onOpen(playlist)}>{playlist.title}</button> :
+                {onOpen && !order ? <button type="button" className="am-managed-collection-title" onClick={()=>onOpen(playlist)}>{playlist.title}</button> :
                   <strong className="am-managed-collection-title">{playlist.title}</strong>}
                 <span className="metadata">{playlist.visible?labels.visible:labels.hidden}</span>
               </div>
@@ -185,7 +232,7 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
               </div>
             </li>;
           })}
-        </ul>)}
+        </ul>}</>)}
     </>}
     {choice && <div role="group" className="am-managed-collection-confirm" aria-label={choice.action === 'publish' ? labels.publish : labels.delete}>
       <p>{choice.action === 'publish' ? labels.confirmPublish(choice.title, choice.count) : labels.confirmDelete(choice.title)}</p>
