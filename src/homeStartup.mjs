@@ -1,6 +1,7 @@
 // Public, single-document handoff of the first home response. The inline
 // bootstrap starts before the app module; normal API parsing/error handling
 // still consumes the original Response. No persistent or account data.
+import {contentAudienceHint} from './contentAudience.mjs';
 const key='__anyminusHomeStartupV1';
 export function homeStartupScript(origin){
  const u=new URL(origin);
@@ -8,7 +9,7 @@ export function homeStartupScript(origin){
  return ';(function(){try{const w=window,origin='+JSON.stringify(origin)+',key='+JSON.stringify(key)+';'+
  'const home=()=>{const h=w.location.hash.slice(1);const p=(h.startsWith("/")?h.slice(1):h).split("?",1)[0].split("/",1)[0];return p===""||p==="home"||p==="live"};'+
  'const query=new URLSearchParams(w.location.search);if(!home()||query.has("code")||query.has("state")||w[key]||typeof w.crypto?.randomUUID!=="function")return;'+
- 'const seed=w.crypto.randomUUID(),url=new URL("/demo/catalog",origin);url.searchParams.set("limit","20");url.searchParams.set("seed",seed);'+
+ 'const seed=w.crypto.randomUUID(),url=new URL("/demo/catalog",origin);url.searchParams.set("limit","20");url.searchParams.set("seed",seed);url.searchParams.set("audience","auto");const hint=('+contentAudienceHint.toString()+')(w);if(hint)url.searchParams.set("hint",hint);'+
  'const controller=new AbortController();const response=w.fetch(url.href,{method:"GET",credentials:"omit",cache:"no-store",redirect:"error",signal:controller.signal,headers:{}});response.catch(()=>{});'+
  'let timer;const clean=()=>{w.clearTimeout(timer);w.removeEventListener("hashchange",onHash);w.removeEventListener("pagehide",drop);if(w[key]===record)delete w[key]};'+
  'const drop=()=>{clean();controller.abort()};const onHash=()=>{if(!home())drop()};'+

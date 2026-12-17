@@ -1,3 +1,4 @@
+import {contentAudienceHint} from './contentAudience.mjs';
 import {uploadWithProgress} from './storyUpload.mjs';
 import {t as trUi} from './i18n.mjs';
 export function apiOrigin(value){if(typeof value!=='string'||!value.trim())return null;const u=new URL(value);if(u.protocol!=='https:'||u.origin!==value||u.username||u.password)throw new Error(trUi('Укажите точный HTTPS origin без пути'));return u.origin;}
@@ -90,16 +91,17 @@ export function createDemoApi(origin,fetcher=fetch){
  artistPopular:(name,signal,artistId=undefined,cursor=undefined)=>{const text=name.trim();if(!text||text.length>200)throw Error(trUi('Некорректное имя артиста'));if((artistId!==undefined&&!/^\d{1,20}$/.test(artistId))||(cursor!==undefined&&(!/^(20|40|60|80)$/.test(cursor)||!artistId)))throw Error(trUi('Некорректная страница артиста'));return call('/demo/artists/popular',{query:artistId===undefined?{name:text}:{artistId,cursor},signal})},
  /** @param {string[]} ids @param {AbortSignal} [signal] */
  trackArtists:(ids,signal)=>{if(!ids.length||ids.length>20||ids.some(id=>!/^\d{1,20}$/.test(id)))throw Error(trUi('Некорректные ID песен'));return call('/demo/track-artists',{query:{ids:ids.join(',')},signal})},
- /** @param {string|null} cursor @param {AbortSignal} [signal] @param {string} [seed] @param {number} [limit] @param {string} [artist] */
- catalog:(cursor,signal,seed=undefined,limit=100,artist=undefined)=>call('/demo/catalog',{query:{limit,cursor,seed,artist},signal}),
+ /** @param {string|null} cursor @param {AbortSignal} [signal] @param {string} [seed] @param {number} [limit] @param {string} [artist] @param {boolean} [regional] */
+ catalog:(cursor,signal,seed=undefined,limit=100,artist=undefined,regional=false)=>call('/demo/catalog',{query:{limit,cursor,seed,artist,audience:regional?'auto':undefined,hint:regional?contentAudienceHint():undefined},signal}),
  /**
   * @param {string} trackId
   * @param {string[]} exclude
   * @param {AbortSignal} signal
   * @param {string} [telegramToken]
   * @param {string|null} [cursor]
+  * @param {boolean} [regional]
   */
- karaokeRecommendations:(trackId,exclude,signal,telegramToken,cursor)=>call('/v1/karaoke/recommendations',{query:{trackId,limit:20,exclude:exclude.length?exclude.join(','):undefined,cursor},token:telegramToken,signal}),
+ karaokeRecommendations:(trackId,exclude,signal,telegramToken,cursor,regional=false)=>call('/v1/karaoke/recommendations',{query:{trackId,limit:20,exclude:exclude.length?exclude.join(','):undefined,cursor,audience:regional?'auto':undefined,hint:regional?contentAudienceHint():undefined},token:telegramToken,signal}),
  /** @param {string} id @param {AbortSignal} [signal] */
  catalogTrack:(id,signal)=>{if(!/^\d{1,20}$/.test(id))throw Error(trUi('Некорректные ID песен'));return call('/demo/catalog',{query:{providerTrackId:id},signal})},
  auth,

@@ -1,6 +1,7 @@
 export type PublishedPlaylist = { id: string; title: string; trackIds: string[]; coverUrl?: string; complete?: true; musicCount?: number };
-export type ManagedPublishedPlaylist = PublishedPlaylist & { visible: boolean };
-export type SharedPlaylistMutation = { action:'delete' } | { action:'set-visibility';visible:boolean };
+export type CollectionAudience='ru'|'international';
+export type ManagedPublishedPlaylist = PublishedPlaylist & { visible: boolean; audience?: CollectionAudience };
+export type SharedPlaylistMutation = { action:'delete' } | { action:'set-visibility';visible:boolean } | {action:'set-audience';audience:CollectionAudience};
 export type PublishedRevision = number;
 export type PlaylistAdminAction = 'publish' | 'unpublish';
 export type PlaylistRequest = (path: string, init?: RequestInit) => Promise<Response>;
@@ -9,7 +10,7 @@ export type PublishedManagement =
   | { status: 'ready'; revision: PublishedRevision; playlists: ManagedPublishedPlaylist[]; ownPublications?: Array<{playlistId:string;publicId:string;providerPlaylistId?:string}> };
 
 export function parsePublishedPlaylists(value: unknown): PublishedPlaylist[];
-export function fetchPublishedPlaylists(request: PlaylistRequest, signal?: AbortSignal): Promise<PublishedPlaylist[]>;
+export function fetchPublishedPlaylists(request: PlaylistRequest, signal?: AbortSignal, home?:boolean): Promise<PublishedPlaylist[]>;
 export function fetchPublishedManagement(request: PlaylistRequest, signal?: AbortSignal): Promise<PublishedManagement>;
 export function changePublishedPlaylists(request: PlaylistRequest, revision: PublishedRevision, action: PlaylistAdminAction, id: string, signal?: AbortSignal, providerPlaylistId?: string): Promise<'denied' | 'conflict' | 'capacity' | 'noReady' | Extract<PublishedManagement, { status: 'ready' }>>;
 export function reorderPublishedPlaylists(request: PlaylistRequest, revision: PublishedRevision, ids: readonly string[], signal?: AbortSignal): Promise<'denied' | 'conflict' | Extract<PublishedManagement, {status:'ready'}>>;

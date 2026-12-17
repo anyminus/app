@@ -7,8 +7,8 @@ const published = { id: publicId, title: 'Видимый всем', trackIds: ['
 const own = { id: sourceId, name: 'Мой новогодний', trackIds: ['101'] };
 const collectionPath = '/#/collection/' + sourceId;
 
-type Status = { revision: number; playlists: (typeof published & { visible?:boolean })[] };
-type Mutation = { action: string; revision: number; playlistId?: string; id?: string; ids?:string[] };
+type Status = { revision: number; playlists: (typeof published & { visible?:boolean;audience?:'ru'|'international' })[] };
+type Mutation = { action: string; revision: number; playlistId?: string; id?: string; ids?:string[];audience?:'ru'|'international' };
 
 async function mockPublication(page: Page, state: Status, admin: boolean, post?: (value: Mutation) => number, adminToken = 'test-telegram-only') {
   let reads = 0;
@@ -24,7 +24,7 @@ async function mockPublication(page: Page, state: Status, admin: boolean, post?:
     const status = admin ? (req.method() === 'POST' ? (post?.(req.postDataJSON()) ?? 500) : 200) : 403;
     return route.fulfill({ status, headers, json: status === 200 ? state : { error: 'playlist_revision_conflict' } });
   });
-  await page.route(/\/demo\/playlists\/public$/, route => {
+  await page.route(/\/demo\/playlists\/public(?:\?.*)?$/, route => {
     expect(route.request().headers().authorization).toBeUndefined();
     return route.fulfill({ json: { playlists: state.playlists.filter(row=>row.visible!==false) }, headers: { 'Access-Control-Allow-Origin': '*' } });
   });
@@ -369,7 +369,7 @@ test('published collection shows stored songs before the shelf or readiness fini
  let releaseShelf!:()=>void,releaseDetail!:()=>void;
  const shelf=new Promise<void>(resolve=>{releaseShelf=resolve});
  const detail=new Promise<void>(resolve=>{releaseDetail=resolve});
- await page.route(/\/demo\/playlists\/public$/,async route=>{await shelf;return route.fulfill({headers,json:{playlists:[playlist]}})});
+ await page.route(/\/demo\/playlists\/public(?:\?.*)?$/,async route=>{await shelf;return route.fulfill({headers,json:{playlists:[playlist]}})});
  await page.route(/\/demo\/playlists\/public\/[^/]+\/tracks\?/,async route=>{
   expect(route.request().headers().authorization).toBeUndefined();
   const preview=new URL(route.request().url()).searchParams.get('preview')==='1';
@@ -436,27 +436,33 @@ test('admin reorders home collections, keeps hidden rows, and refreshes conflict
   await page.goto('/#/profile');
   await page.getByText('Подборки на главной',{exact:true}).click();
   const edit = page.getByRole('button',{name:'Изменить порядок',exact:true});
-  const nextUp = page.getByRole('button',{name:'Переместить выше: '+next.title,exact:true});
+  const nextUp = page.getByRole('button',{name:'Переместить '+next.title,exact:true});
   const save = page.getByRole('button',{name:'Сохранить порядок',exact:true});
   const titles = page.locator('.am-managed-collection-title');
   await edit.click();
   await expect(save).toBeDisabled();
-  await nextUp.click();
+  const from=await nextUp.boundingBox();
+  const to=await page.getByRole('button',{name:'Переместить '+hidden.title,exact:true}).boundingBox();
+  if(!from||!to)throw Error('missing drag handles');
+  await page.mouse.move(from.x+from.width/2,from.y+from.height/2);
+  await page.mouse.down();
+  await page.mouse.move(to.x+to.width/2,to.y+to.height/2,{steps:10});
+  await page.mouse.up();
   await expect(titles).toHaveText([published.title,next.title,hidden.title]);
   await page.getByRole('button',{name:'Отмена',exact:true}).click();
   await expect(titles).toHaveText([published.title,hidden.title,next.title]);
   expect(counts.writes()).toBe(0);
   await edit.click();
-  await nextUp.click();
-  await nextUp.click();
+  await nextUp.press('ArrowUp');
+  await nextUp.press('ArrowUp');
   state.revision++;
   await save.click();
   await expect(page.getByText(/Другой администратор обновил список/)).toBeVisible();
   await expect(titles).toHaveText([published.title,hidden.title,next.title]);
   expect(posts).toEqual([{action:'reorder',revision:1,ids:[next.id,published.id,hidden.id]}]);
   await edit.click();
-  await nextUp.click();
-  await nextUp.click();
+  await nextUp.press('ArrowUp');
+  await nextUp.press('ArrowUp');
   await save.click();
   await expect(page.getByText('Список обновлён.',{exact:true})).toBeVisible();
   await expect(titles).toHaveText([next.title,published.title,hidden.title]);
@@ -468,4 +474,23 @@ test('admin reorders home collections, keeps hidden rows, and refreshes conflict
   const rail = page.getByRole('region',{name:'Подборки',exact:true});
   await expect(rail.locator('.collection-card strong')).toHaveText([next.title,published.title]);
   await expect(rail.getByRole('button',{name:hidden.title,exact:true})).toHaveCount(0);
+});
+
+test('admin has only two audience groups and can move a collection without changing visibility',async({page})=>{
+ await mockApi(page,'accepted');
+ const state:Status={revision:1,playlists:[published]};
+ await mockPublication(page,state,true,value=>{
+  expect(value).toEqual({action:'set-audience',revision:1,id:publicId,audience:'international'});
+  state.revision++;state.playlists=[{...published,audience:'international'}];return 200;
+ });
+ await page.goto('/#/profile');
+ await page.getByText('Подборки на главной',{exact:true}).click();
+ await page.getByRole('button',{name:'Иностранные',exact:true}).click();
+ await expect(page.getByText('Нет опубликованных плейлистов')).toBeVisible();
+ await page.getByRole('button',{name:'Русские',exact:true}).click();
+ await page.getByLabel('Аудитория подборок: '+published.title).selectOption('international');
+ await expect(page.getByText('Список обновлён.',{exact:true})).toBeVisible();
+ await expect(page.getByText('Нет опубликованных плейлистов')).toBeVisible();
+ await page.getByRole('button',{name:'Иностранные',exact:true}).click();
+ await expect(page.getByLabel('Аудитория подборок: '+published.title)).toHaveValue('international');
 });
