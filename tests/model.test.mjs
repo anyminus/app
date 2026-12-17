@@ -574,7 +574,7 @@ test('early home request starts once and hands the original response to the API 
  const run=()=>runInNewContext(homeStartupScript(origin),{window:win,URL,URLSearchParams,AbortController});
  run();run();
  assert.equal(calls.length,1);assert.equal(homeStartupSeed(origin,win),seed);
- const {url,init}=calls[0];assert.equal(url,origin+'/demo/catalog?limit=20&seed='+seed);assert.equal(init.credentials,'omit');
+ const {url,init}=calls[0];assert.equal(url,origin+'/demo/catalog?limit=20&seed='+seed+'&audience=auto');assert.equal(init.credentials,'omit');
  assert.equal(takeHomeStartupResponse(url,{...init,credentials:'include'},win),null);
  assert.equal(takeHomeStartupResponse(url+'&cursor=2',init,win),null);
  const parent=new AbortController();
