@@ -97,5 +97,10 @@ export function usePublishedPlaylistTracks(input:string|null){
   void load(0);
   return()=>{if(active.current?.id===id){active.current.controller.abort();active.current=null;}};
  },[id,load]);
- return {view:next,preview:first,loading:!!id&&(!next||next.loading),more:()=>{if(next?.nextPage!=null)void load(next.nextPage)},retry:()=>void load(next&&next.page>=0?(next.nextPage??0):0)};
+ // Continue bounded, sequential pagination without requiring another tap.
+ // Keep loading true across the gap between completed and next page requests.
+ useEffect(()=>{
+  if(next&&!next.loading&&!next.error&&next.nextPage!=null)void load(next.nextPage);
+ },[next,load]);
+ return {view:next,preview:first,loading:!!id&&(!next||next.loading||(!next.error&&next.nextPage!=null)),retry:()=>void load(next&&next.page>=0?(next.nextPage??0):0)};
 }
