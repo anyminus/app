@@ -26,7 +26,6 @@ export function CollectionArtwork({id,title}:{id:string;title:string}) {
     style={{position:'absolute',inset:0,width:'100%',height:'100%',display:'block'}}>
     <defs>
       <linearGradient id={gradient+'bg'} x1="0%" y1="100%" x2="100%" y2="0%"><stop stopColor={a.dark}/><stop offset="1" stopColor={a.base}/></linearGradient>
-      <linearGradient id={gradient+'metal'} x1="0%" y1="0%" x2="100%" y2="100%"><stop stopColor="#fff" stopOpacity=".95"/><stop offset=".45" stopColor={a.accent}/><stop offset="1" stopColor={a.accent} stopOpacity=".8"/></linearGradient>
     </defs>
     <rect width="388" height="200" fill={'url(#'+gradient+'bg)'}/>
     {a.layout===0?<><circle cx={a.x} cy={a.y} r="92" fill={a.accent} opacity=".10"/><circle cx={a.x} cy={a.y} r="76" fill="none" stroke={a.accent} opacity=".24"/><circle cx={a.x} cy={a.y} r="66" fill="none" stroke={a.accent} opacity=".16"/></>:a.layout===1?<><path d="M133 0H388V200H320Z" fill={a.accent} opacity=".12"/><path d="M215 0H234L388 148V174Z" fill={a.accent} opacity=".12"/><path d="M162 0H166L388 197V200H383Z" fill={a.accent} opacity=".26"/></>:<><path d="M142 0H388V200H346C311 111 251 69 142 0Z" fill={a.accent} opacity=".12"/><path d="M183 0C292 54 359 118 388 183" fill="none" stroke={a.accent} strokeWidth="2" opacity=".3"/></>}
