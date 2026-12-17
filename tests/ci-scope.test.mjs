@@ -1,3 +1,5 @@
+import {readdirSync} from 'node:fs';
+import {join} from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -154,4 +156,18 @@ test('Tablet publication is restricted to the exact bootstrap or explicit previe
  assert.equal(isTabletPublication(paths.slice(1),'Tablet-Preview-Publication: 1'),false);
  assert.equal(isTabletPublication(['tablet-preview.json'],'Tablet-Preview-Publication: 1'),true);
  assert.equal(isTabletPublication(['tablet-preview.json'],'no marker'),false);
+});
+
+test('external workflow actions and npm installs are locked',()=>{
+  for (const name of readdirSync('.github/workflows').filter(name=>/\.ya?ml$/.test(name))) {
+    const source=readFileSync(join('.github/workflows',name),'utf8');
+    for (const [,action] of source.matchAll(/^\s*(?:-\s*)?uses:\s*['"]?([^\s'"#]+)/gm)) {
+      if (!action.startsWith('./') && !/@[a-f0-9]{40}$/i.test(action))
+        throw new Error('Unpinned workflow action in '+name);
+    }
+  }
+  const pages=readFileSync('.github/workflows/pages.yml','utf8');
+  assert.doesNotMatch(pages,/npm install\b|cache-dependency-path: package\.json/);
+  assert.match(pages,/npm ci\b/);
+  assert.equal(JSON.parse(readFileSync('package-lock.json','utf8')).lockfileVersion,3);
 });

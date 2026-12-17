@@ -82,3 +82,7 @@ The ready push heading opens the retained ready-order list and marks that exact 
 The ready inbox never displays its own global ready popup. Entering it directly or receiving new ready entries during an active foreground visit marks those exact ready requests as seen; a hidden Mini App does not mark new arrivals merely because its route is the inbox. The profile contract retains `seen:true` for ready orders, so a save or reload must not resurrect the group. Regression tests cover authenticated profile writes, a later cloud completion, direct entry and reload.
 
 The ready inbox shows the existing catalog row design with artwork, descending completion order and reverse list numbering. `readyAt` (integer epoch milliseconds) records the first observed ready transition, survives same-request merges and is never substituted with `requestedAt` for display. Legacy ready entries without a recorded timestamp display the existing missing-date label. Reading or closing a popup does not change `readyAt`.
+
+## 2026-12-17 — выход в браузере
+
+При выходе клиент сразу закрывает профиль и отменяет запросы. До удаления записи IndexedDB браузер сохраняет общий маркер выхода без данных пользователя. Записи устройства и вкладки от предыдущего входа больше не подходят для автоматического восстановления. Клиент отмечает очистку завершённой только после подтверждения транзакции. При ошибке пользователь может повторить удаление, в том числе после перезагрузки. Закрытие предупреждения не разрешает восстановление. Сценарий явного повторного входа в Mini App остаётся отдельным.

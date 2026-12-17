@@ -55,11 +55,11 @@ jobs:
       visual_base: ${{ steps.scope.outputs.visual_base }}
       fast_tests: ${{ steps.scope.outputs.fast_tests }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
       - name: Verify publication isolation and scope policy
@@ -86,16 +86,16 @@ jobs:
       visual_scope: ${{ needs.scope.outputs.visual_scope }}
       demo_revision: ${{ steps.demo.outputs.revision }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         if: needs.scope.outputs.mode != 'panel' && needs.scope.outputs.mode != 'demo'
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: package.json
-      - run: npm install --prefer-offline --no-audit --no-fund
+          cache-dependency-path: package-lock.json
+      - run: npm ci --prefer-offline --no-audit --no-fund
         if: needs.scope.outputs.mode != 'panel' && needs.scope.outputs.mode != 'demo' && needs.scope.outputs.mode != 'tablet'
       - run: npm test
         if: contains(fromJSON('["full","smart"]'), needs.scope.outputs.mode)
@@ -150,11 +150,11 @@ jobs:
           VITE_TELEGRAM_MINI_APP_URL: ${{ vars.TELEGRAM_MINI_APP_URL }}
           VITE_APP_UPDATE_SOCKET_REQUIRED: ${{ vars.APP_UPDATE_SOCKET_REQUIRED == 'true' && 'true' || 'false' }}
           VITE_GUEST_VISIT_NOTICES_ENABLED: ${{ github.ref == 'refs/heads/main' && 'true' || 'false' }}
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         if: contains(fromJSON('["ultra","smart"]'), needs.scope.outputs.mode)
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('package.json') }}
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - name: Targeted E2E on the exact built artifact
         if: contains(fromJSON('["ultra","smart"]'), needs.scope.outputs.mode)
         env:
@@ -170,7 +170,7 @@ jobs:
           done
           npx playwright install --with-deps chromium
           npm run test:e2e -- "${tests[@]}" --fully-parallel --workers=2
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: ${{ !cancelled() && contains(fromJSON('["ultra","smart"]'), needs.scope.outputs.mode) }}
         with:
           name: e2e-diagnostics-targeted-attempt-${{ github.run_attempt }}
@@ -180,13 +180,13 @@ jobs:
       - name: Search UI matrix (all languages, themes, text sizes and widths)
         if: needs.scope.outputs.mode == 'smart' && contains(needs.scope.outputs.fast_tests, 'search-history.spec.ts')
         run: npm run test:visual -- matrix.spec.ts --grep 'application (text scale )?matrix '
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: production-build
           path: dist
           include-hidden-files: true
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: startsWith(github.ref, 'refs/heads/prototype/') && github.event_name != 'pull_request'
         with:
           name: preview-build
@@ -203,27 +203,27 @@ jobs:
     steps:
       - name: Explain selected verification scope
         run: echo "Scope is ${{ needs.scope.outputs.mode }}; shard ${{ matrix.shard }}"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         if: needs.scope.outputs.mode == 'full'
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         if: needs.scope.outputs.mode == 'full'
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: package.json
-      - run: npm install --prefer-offline --no-audit --no-fund
+          cache-dependency-path: package-lock.json
+      - run: npm ci --prefer-offline --no-audit --no-fund
         if: needs.scope.outputs.mode == 'full'
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         if: needs.scope.outputs.mode == 'full'
         with:
           name: production-build
           path: dist
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('package.json') }}
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - name: Install Chromium and test dependencies
         if: needs.scope.outputs.mode == 'full'
         run: |
@@ -258,7 +258,7 @@ jobs:
           npm run test:e2e -- --grep-invert "$architecture|$video" --fully-parallel --workers=2 --shard=${{ matrix.shard }}/4 --output=test-results/regular || status=$?
           npm run test:e2e -- --grep "$video" --grep-invert "$architecture" --fully-parallel --workers=2 --shard="$video_index/4" --output=test-results/video || status=$?
           exit "$status"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: ${{ !cancelled() }}
         with:
           name: e2e-diagnostics-shard-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
@@ -271,27 +271,27 @@ jobs:
     if: needs.scope.outputs.mode == 'full' && needs.prepare.outputs.visual_scope != 'none'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         if: needs.scope.outputs.mode == 'full'
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         if: needs.scope.outputs.mode == 'full'
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: package.json
-      - run: npm install --prefer-offline --no-audit --no-fund
+          cache-dependency-path: package-lock.json
+      - run: npm ci --prefer-offline --no-audit --no-fund
         if: needs.scope.outputs.mode == 'full'
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         if: needs.scope.outputs.mode == 'full'
         with:
           name: production-build
           path: dist
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('package.json') }}
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - name: Install Chromium and test dependencies
         if: needs.scope.outputs.mode == 'full'
         run: |
@@ -315,7 +315,7 @@ jobs:
       - name: Release or explicitly requested expanded application matrix
         if: needs.prepare.outputs.visual_scope == 'full'
         run: npm run test:visual -- matrix.spec.ts
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()
         with:
           name: visual-review
@@ -330,23 +330,23 @@ jobs:
     if: needs.scope.outputs.mode == 'architecture' || needs.scope.outputs.mode == 'full'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: package.json
-      - run: npm install --prefer-offline --no-audit --no-fund
-      - uses: actions/download-artifact@v4
+          cache-dependency-path: package-lock.json
+      - run: npm ci --prefer-offline --no-audit --no-fund
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: production-build
           path: dist
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('package.json') }}
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - name: Install Chromium and test dependencies
         run: |
           for source in /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources; do
@@ -361,7 +361,7 @@ jobs:
           done
       - name: Run architecture tests once
         run: npm run test:e2e -- tests/e2e/architecture.spec.ts --workers=2
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: ${{ !cancelled() }}
         with:
           name: e2e-diagnostics-architecture-attempt-${{ github.run_attempt }}
@@ -376,10 +376,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
       - name: Build explicitly allowed preview branches
@@ -397,7 +397,7 @@ jobs:
       - name: Stage the allowlisted static demo branch
         id: demo
         run: python scripts/assemble-demo-pages.py --stage pages-previews/demo
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: preview-sites
           path: pages-previews
@@ -408,15 +408,15 @@ jobs:
     if: contains(fromJSON('["full","ultra","smart"]'), needs.scope.outputs.mode) && ((github.ref == 'refs/heads/main' && github.event_name != 'pull_request') || (github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref == 'ci/build-acceleration-20261204' && github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
           path: gallery-src
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: production-build
           path: candidate
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: preview-sites
           path: previews
@@ -443,7 +443,7 @@ jobs:
           echo '### Pages candidate size (KiB)' >> "$GITHUB_STEP_SUMMARY"
           du -sk site/* | sort -nr | tee -a "$GITHUB_STEP_SUMMARY"
           du -sk site | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: site
           retention-days: 90
@@ -490,13 +490,13 @@ jobs:
           echo "artifact_name=$artifact_name" >> "$GITHUB_OUTPUT"
           echo "kind=$kind" >> "$GITHUB_OUTPUT"
           echo "### Pages assembly: $kind" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         if: steps.plan.outputs.kind == 'architecture' || steps.plan.outputs.kind == 'panel' || steps.plan.outputs.kind == 'demo' || steps.plan.outputs.kind == 'tablet'
         with:
           fetch-depth: 0
           persist-credentials: false
           path: gallery-src
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         if: steps.plan.outputs.kind == 'architecture' || steps.plan.outputs.kind == 'panel' || steps.plan.outputs.kind == 'demo' || steps.plan.outputs.kind == 'tablet'
         with:
           name: production-build
@@ -523,7 +523,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python gallery-src/scripts/assemble-tablet-pages.py --candidate candidate/tablet --output site
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         if: steps.plan.outputs.kind == 'tablet' || steps.plan.outputs.kind == 'demo' || steps.plan.outputs.kind == 'panel' || (steps.plan.outputs.kind == 'architecture' && steps.overlay.outputs.changed == 'true')
         with:
           name: ${{ steps.plan.outputs.artifact_name }}
@@ -544,10 +544,10 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
       - name: Deploy
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
         with:
           artifact_name: ${{ needs.assemble.outputs.artifact_name }}
 
@@ -561,13 +561,13 @@ jobs:
     if: needs.assemble.outputs.kind == 'full' && needs.deploy.result == 'success'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: production-build
           path: smoke-candidate
@@ -582,7 +582,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - name: Check HTTPS entry and exact deployed revision
@@ -597,7 +597,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - run: python scripts/assemble-tablet-pages.py --smoke
@@ -609,7 +609,7 @@ jobs:
       contents: write
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - name: Publish explicitly documented version

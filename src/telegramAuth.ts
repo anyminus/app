@@ -6,7 +6,7 @@ import {api} from './catalog';
 import {ApiError} from './api.mjs';
 import {readHomeWithReconnect} from './homeReconnect.mjs';
 import {noteMiniLifecycle} from './routeDiagnostics';
-import {base64url,telegramSubject,readDevice,saveDevice,deleteDevice,deviceProof,type DeviceMode,type DeviceSession} from './telegramDevice';
+import {browserGeneration,browserCleanupPending,beginBrowserLogout,finishBrowserLogout,browserLogoutKey,base64url,telegramSubject,readDevice,saveDevice,deleteDevice,deviceProof,type DeviceMode,type DeviceSession} from './telegramDevice';
 type WebApp={initData?:string;platform?:string;isActive?:boolean;ready?:()=>void;expand?:()=>void;disableVerticalSwipes?:()=>void;requestFullscreen?:()=>void;exitFullscreen?:()=>void;isVersionAtLeast?:(version:string)=>boolean;isFullscreen?:boolean;safeAreaInset?:{top?:number;bottom?:number};contentSafeAreaInset?:{top?:number;bottom?:number};onEvent?:(name:string,callback:(payload?:{error?:string})=>void)=>void;offEvent?:(name:string,callback:(payload?:{error?:string})=>void)=>void;openTelegramLink?:(url:string)=>void};
 type TelegramWindow=Window & {Telegram?:{WebApp?:WebApp}};
 type Session={token:string;expires:number;name:string;photoUrl?:string};
@@ -105,8 +105,8 @@ function expandMiniApp():boolean{
  function hasMiniSession(){try{return sessionStorage.getItem(MINI_SESSION)!==null}catch{return false}}
 
  function forgetBrowserSession(){try{sessionStorage.removeItem(SESSION)}catch{}}
- function saveBrowserSession(next:Session){try{sessionStorage.setItem(SESSION,JSON.stringify(next))}catch{}}
- function restoreBrowserSession():Session|null{try{const x=JSON.parse(sessionStorage.getItem(SESSION)||'null');if(x&&typeof x.token==='string'&&x.token.length>0&&x.token.length<=8192&&typeof x.name==='string'&&x.name.length<=100&&Number.isFinite(x.expires)&&x.expires>Date.now()&&x.expires<=Date.now()+1800_000)return {...x,photoUrl:safeProfilePhoto(x.photoUrl)}}catch{}forgetBrowserSession();return null}
+ function saveBrowserSession(next:Session){try{sessionStorage.setItem(SESSION,JSON.stringify({...next,generation:browserGeneration()}))}catch{}}
+ function restoreBrowserSession():Session|null{try{const x=JSON.parse(sessionStorage.getItem(SESSION)||'null');if(x&&!browserCleanupPending()&&(x.generation??'')===browserGeneration()&&typeof x.token==='string'&&x.token.length>0&&x.token.length<=8192&&typeof x.name==='string'&&x.name.length<=100&&Number.isFinite(x.expires)&&x.expires>Date.now()&&x.expires<=Date.now()+1800_000)return {...x,photoUrl:safeProfilePhoto(x.photoUrl)}}catch{}forgetBrowserSession();return null}
  const PREVIEW_PATH='/app/prototype/smart-vocal-mix/';
  const ROOT_PATH='/app/';
  function returnPath(value:unknown){return value===PREVIEW_PATH?PREVIEW_PATH:ROOT_PATH}
@@ -201,7 +201,26 @@ function validSession(response:any):response is {accessToken:string;expiresIn:nu
  const callbackHandled=useRef(false),alias=useRef<string|null>(null),device=useRef<DeviceSession|null>(null),deviceMode=useRef<DeviceMode>('browser'),renewing=useRef<Promise<string|null>|null>(null);
  const recovering=useRef<Promise<boolean>|null>(null),recoveryController=useRef<AbortController|null>(null),enrolling=useRef<number|null>(null),browserRestoreBlocked=useRef(false);
  const [needsFreshLaunch,setNeedsFreshLaunch]=useState(false),rejectedLaunch=useRef<string|null>(null);
- const deviceDeletion=useRef<Promise<void>|null>(null);
+ const deviceDeletion=useRef<Promise<boolean>|null>(null);
+ const [cleanupFailed,setCleanupFailed]=useState(false);
+ const [cleanupDismissed,setCleanupDismissed]=useState(false);
+ const clearBrowserDevice=useCallback((marker:string)=>{
+  const version=generation.current;
+  setCleanupDismissed(false);
+  const task=finishBrowserLogout(marker);
+  deviceDeletion.current=task;
+  void task.then(ok=>{
+   if(version===generation.current&&deviceDeletion.current===task&&!ref.current)setCleanupFailed(!ok);
+  });
+ },[]);
+ const retryCleanup=useCallback(()=>{
+  if(!ref.current){
+   setCleanupFailed(false);
+   const marker=browserGeneration();
+   if(marker.startsWith('pending:'))clearBrowserDevice(marker);
+   else if(cleanupFailed)clearBrowserDevice(beginBrowserLogout());
+  }
+ },[clearBrowserDevice,cleanupFailed]);
  // A non-exportable proof credential may remain in memory briefly, never
  // usable as an active bearer and never restored automatically while signed out.
  const reentry=useRef<{record:DeviceSession;deadline:number}|null>(null),reentryTimer=useRef(0),reentering=useRef(false);
@@ -218,9 +237,12 @@ function validSession(response:any):response is {accessToken:string;expiresIn:nu
     reentryTimer.current=window.setTimeout(discardReentry,Math.max(0,reentry.current.deadline-Date.now()));
    }
   }else browserRestoreBlocked.current=true;
-  clearPending();forgetBrowserSession();forgetMiniSession();generation.current++;controller.current?.abort();recoveryController.current?.abort();inflight.current=null;renewing.current=null;recovering.current=null;ref.current=null;alias.current=null;device.current=null;api.clearTelegramTransport();rejectedLaunch.current=null;setNeedsFreshLaunch(false);deviceDeletion.current=deleteDevice(kind);
+  clearPending();forgetBrowserSession();forgetMiniSession();generation.current++;controller.current?.abort();recoveryController.current?.abort();inflight.current=null;renewing.current=null;recovering.current=null;ref.current=null;alias.current=null;device.current=null;api.clearTelegramTransport();rejectedLaunch.current=null;setNeedsFreshLaunch(false);
+  if(kind==='mini')deviceDeletion.current=deleteDevice(kind);
+  else if(notify)clearBrowserDevice(beginBrowserLogout());
+  else setCleanupFailed(false);
   if(notify&&kind==='browser')signalDevice('logout');setSession(null);setBusy(false);setError('')
- },[discardReentry]);
+ },[discardReentry,clearBrowserDevice]);
  const logout=useCallback(()=>endSession(true),[endSession]);
  const persist=useCallback((next:Session,kind:DeviceMode,signature?:string)=>{if(kind==='mini')saveMiniSession(next,miniInitData(),signature);else saveBrowserSession(next)},[]);
  const renew=useCallback(async():Promise<string|null>=>{
@@ -249,7 +271,7 @@ function validSession(response:any):response is {accessToken:string;expiresIn:nu
   persist(next,kind,signature);setSession(next);setError('');
  },[renew,persist,discardReentry]);
  const enroll=useCallback(async(next:Session,kind:DeviceMode,signature?:string)=>{
-  const subject=telegramSubject(next.token),version=generation.current;
+  const subject=telegramSubject(next.token),version=generation.current,epoch=browserGeneration();
   if(!subject||enrolling.current===version||(kind==='browser'&&browserRestoreBlocked.current))return;
   enrolling.current=version;
   try{
@@ -265,7 +287,7 @@ function validSession(response:any):response is {accessToken:string;expiresIn:nu
    const publicKey=base64url(await crypto.subtle.exportKey('raw',key.publicKey));
    const r=await api.telegramDevice(next.token,publicKey,AbortSignal.timeout(12000));
    if(version!==generation.current||ref.current?.token!==next.token||typeof r?.renewalToken!=='string'||r.renewalToken.length>4096||!Number.isFinite(r.expiresIn)||r.expiresIn<=0||r.expiresIn>2592000)return;
-   const record:DeviceSession={renewalToken:r.renewalToken,expires:Date.now()+r.expiresIn*1000,key:key.privateKey,subject,name:next.name,photoUrl:next.photoUrl,signature};
+   const record:DeviceSession={generation:kind==='browser'?epoch:undefined,renewalToken:r.renewalToken,expires:Date.now()+r.expiresIn*1000,key:key.privateKey,subject,name:next.name,photoUrl:next.photoUrl,signature};
    device.current=record;const stored=await saveDevice(kind,record);
    if(version!==generation.current){if(!ref.current)void deleteDevice(kind);return}
    if(kind==='browser'&&stored)signalDevice('ready');
@@ -273,7 +295,7 @@ function validSession(response:any):response is {accessToken:string;expiresIn:nu
   finally{if(enrolling.current===version)enrolling.current=null}
  },[persist]);
  const recover=useCallback(async(kind:DeviceMode,data='',automatic=false)=>{
-  if(kind==='browser'&&browserRestoreBlocked.current)return false;
+  if(kind==='browser'&&(browserRestoreBlocked.current||browserCleanupPending()))return false;
   if(recovering.current){
    if(automatic)return recovering.current;
    // An explicit login should never queue behind indefinite background recovery.
@@ -282,7 +304,7 @@ function validSession(response:any):response is {accessToken:string;expiresIn:nu
   }
   const c=new AbortController();recoveryController.current=c;
   const task=(async()=>{
-  const version=generation.current,record=await readDevice(kind);
+  const version=generation.current,epoch=browserGeneration(),record=await readDevice(kind);
   if(!record||version!==generation.current||ref.current||(kind==='mini'&&data&&record.signature!==launchSignature(data)))return false;
   try{
    const request=async(signal:AbortSignal)=>{
@@ -292,7 +314,7 @@ function validSession(response:any):response is {accessToken:string;expiresIn:nu
     return api.telegramRenew(proof,signal);
    };
    const r=automatic?await readHomeWithReconnect(request,{signal:c.signal,retryable:retryableStartupAuth,timeoutError:startupAuthTimedOut,offlineError:startupAuthUnavailable,onWaiting:()=>{if(kind==='browser'&&generation.current===version)setBusy(false)}}):await request(AbortSignal.any([c.signal,AbortSignal.timeout(12000)]));
-   if(c.signal.aborted||version!==generation.current||ref.current||(kind==='mini'&&miniInitData()!==data)||!validSession(r)||telegramSubject(r.accessToken)!==record.subject)return false;
+   if(c.signal.aborted||version!==generation.current||ref.current||(kind==='browser'&&epoch!==browserGeneration())||(kind==='mini'&&miniInitData()!==data)||!validSession(r)||telegramSubject(r.accessToken)!==record.subject)return false;
    device.current=record;
    activate({token:r.accessToken,expires:Date.now()+r.expiresIn*1000,name:record.name,photoUrl:safeProfilePhoto(record.photoUrl)},kind,record.signature);
    return true;
@@ -466,7 +488,9 @@ function validSession(response:any):response is {accessToken:string;expiresIn:nu
    bindBridge();
    if(miniLaunch()){enterMini();return}
    if(resolved!=='checking')return;
-   resolved='browser';setMode('browser');const saved=restoreBrowserSession();
+   resolved='browser';setMode('browser');
+   if(browserCleanupPending()){browserRestoreBlocked.current=true;forgetBrowserSession();setCleanupFailed(true);return}
+   const saved=restoreBrowserSession();
    if(saved){activate(saved,'browser');void enroll(saved,'browser')}
    else{setBusy(true);const version=generation.current;void recover('browser','',true).then(ok=>{if(!cancelled&&resolved==='browser'&&version===generation.current&&!ok&&!browserRestoreBlocked.current)signalDevice('request')}).finally(()=>{if(!cancelled&&resolved==='browser'&&version===generation.current)setBusy(false)})}
   }
@@ -512,6 +536,11 @@ function validSession(response:any):response is {accessToken:string;expiresIn:nu
    void recover('browser','',true);
   };
   const onStorage=(e:StorageEvent)=>{
+   if(e.key===browserLogoutKey){
+    if(browserCleanupPending()){endSession(false);clearTimeout(timer);timer=window.setTimeout(()=>{if(!stopped&&browserCleanupPending())setCleanupFailed(true)},1500)}
+    else setCleanupFailed(false);
+    return;
+   }
    if(e.key!==DEVICE_EVENT)return;
    const event=parseDeviceEvent(e.newValue);
    if(event==='logout'){endSession(false);return}
@@ -534,6 +563,7 @@ function validSession(response:any):response is {accessToken:string;expiresIn:nu
  },[session,mode,renew]);
  async function login(trackId?:string){
   if(busy||mode==='checking')return;
+  if(mode==='browser'&&(browserCleanupPending()||cleanupFailed)){setCleanupDismissed(false);setCleanupFailed(true);return}
   if(mode==='mini'&&!ref.current&&await resumeMini(miniInitData()))return;
   // Only an explicit user action can request a new Telegram launch. A rejected
   // signed payload cannot be refreshed by reloading the same WebView.
@@ -595,5 +625,5 @@ function validSession(response:any):response is {accessToken:string;expiresIn:nu
   };
   report();return()=>{clearTimeout(timer);controller.abort()};
  },[mode,session?.token,getToken]);
- return {session,busy,error,mode,login,logout,getToken,needsFreshLaunch};
+ return {session,busy,error,mode,login,logout,getToken,needsFreshLaunch,cleanupFailed:mode==='browser'&&cleanupFailed&&!cleanupDismissed,retryCleanup,dismissCleanup:()=>setCleanupDismissed(true)};
 }
