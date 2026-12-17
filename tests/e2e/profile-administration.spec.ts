@@ -49,6 +49,18 @@ for(const role of ['guest','member','playlistAdmin','full'] as const){
   await expect(area.getByRole('button',{name:'Подборки на главной',exact:true})).toBeVisible();
   await expect(area.getByRole('button',{name:'Проверка караоке',exact:true})).toHaveCount(role==='full'?1:0);
   await expect(area.getByLabel('Режим разработчика',{exact:true})).toHaveCount(role==='full'?1:0);
+  const description='Показывает дополнительные инструменты для проверки и отладки приложения.';
+  await expect(area.getByText(description,{exact:true})).toHaveCount(role==='full'?1:0);
+  if(role==='full'){
+   const developer=area.getByLabel('Режим разработчика',{exact:true});
+   await expect(area.locator('.ds-settings-surface > :first-child').getByLabel('Режим разработчика',{exact:true})).toBeVisible();
+   await expect(developer).toHaveAccessibleDescription(description);
+   await expect(developer).not.toBeChecked();
+   await page.setViewportSize({width:320,height:780});
+   await expect(area.getByText(description,{exact:true})).toBeVisible();
+   await developer.check();await expect(developer).toBeChecked();
+   await developer.uncheck();await expect(developer).not.toBeChecked();
+  }
   await expect(area.getByRole('button',{name:'Шаблоны интерфейса',exact:true})).toHaveCount(role==='full'?1:0);
   await expect(area.getByRole('link',{name:'Архитектура проекта',exact:true})).toHaveCount(role==='full'?1:0);
   await expect(ordinary.getByRole('button',{name:'Подборки на главной',exact:true})).toHaveCount(0);
