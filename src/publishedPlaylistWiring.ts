@@ -99,6 +99,8 @@ export function localizedPublishedPlaylistLabels() {
     retry: t(publicPlaylistLabels.retry), unavailable: t(publicPlaylistLabels.unavailable), denied: t(publicPlaylistLabels.denied),
     conflict: t(publicPlaylistLabels.conflict), notConfirmed: t(publicPlaylistLabels.notConfirmed), saved: t(publicPlaylistLabels.saved),
     capacity: t(publicPlaylistLabels.capacity), noReady: t(publicPlaylistLabels.noReady),
+    reorder: t(publicPlaylistLabels.reorder), saveOrder: t(publicPlaylistLabels.saveOrder),
+    moveUp: t(publicPlaylistLabels.moveUp), moveDown: t(publicPlaylistLabels.moveDown),
     confirmPublish: (title: string, count: number) => t('Плейлист «{title}» ({count}) появится на главной у всех. В него войдут только готовые караоке. Никому в избранное он не добавится.')
       .replace(/\{title\}|\{count\}/g, match => match === '{title}' ? title : String(count)),
     confirmDelete: (title: string) => t('«{title}» исчезнет из подборок, а ссылка перестанет открываться. Личный плейлист останется.').replace('{title}',()=>title),
