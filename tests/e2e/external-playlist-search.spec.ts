@@ -45,7 +45,7 @@ test('guest sees candidates without background checks and opens one without a wr
  expect(requests).toBe(0);
  const first=rail.locator('.collection-card-open').first();
  await expect(first.locator('.collection-card-generated')).toBeVisible();
- await expect(first.locator('img')).toHaveCount(0);
+ await expect(first.locator('.collection-card-provider-art[data-loaded="true"]')).toHaveAttribute('src',coverUrl);
  await expect(first.locator('.collection-card-cover[data-source="worker"]')).toHaveCount(0);
  const order=await first.evaluate(button=>{const card=button.getBoundingClientRect(),title=button.querySelector('strong')!.getBoundingClientRect(),cover=button.querySelector('.collection-card-cover-slot')!.getBoundingClientRect();return {fullWidth:title.width/card.width,backdrop:Math.abs(cover.width-card.width)<1&&Math.abs(cover.height-card.height)<1};});
  expect(order.fullWidth).toBeGreaterThan(.8);
@@ -175,8 +175,10 @@ test('external playlist covers keep unique local art independent of SDK and Work
  const cards=page.getByRole('region',{name:'Подборки',exact:true}).locator('.external-playlist-card');
  await expect(cards.first().locator('.collection-card-generated')).toHaveAttribute('data-artwork-theme','winter');
  await expect(cards.first().locator('img')).toHaveCount(0);
+ await expect(cards.first().locator('.collection-card-cover-slot')).toHaveAttribute('data-artwork-source','vector');
  await cards.last().scrollIntoViewIfNeeded();
  await expect(cards.last().locator('img')).toHaveCount(0);
+ await expect(cards.last().locator('.collection-card-cover-slot')).toHaveAttribute('data-artwork-source','vector');
  await expect(cards.last().locator('.collection-card-generated')).toBeVisible();
  expect(await cards.first().locator('.collection-card-generated').getAttribute('data-artwork-seed')).not.toBe(await cards.last().locator('.collection-card-generated').getAttribute('data-artwork-seed'));
  expect(artworkRequests).toEqual([]);
@@ -217,6 +219,7 @@ test('collection can be shared or opened without verification even on reconnect'
  expect(checks).toBe(0);
  await rail.getByRole('button',{name:/^Русский рок в дорогу/}).click();
  await expect(page.getByRole('heading',{name:hit.title,exact:true})).toBeVisible();
+ await expect(page.getByText('Песня',{exact:true})).toBeVisible();
  expect(resolves).toBe(1);
  expect(checks).toBe(0);
 });

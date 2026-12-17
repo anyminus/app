@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { ChevronDown, ChevronUp, Eye, EyeOff, Trash2 } from 'lucide-react';
+import { Eye, EyeOff, Trash2 } from 'lucide-react';
+import { SortableTrackList } from './SortableTrackList';
+import { moveItem } from './order.mjs';
 import { Button } from './design-system';
 import { CollectionArtwork } from './CollectionArtwork';
+import {trustedCover} from './externalPlaylistDiscovery.mjs';
 import {
   changePublishedPlaylists, changeSharedPlaylist, featuredPlaylistId, fetchPublishedManagement, fetchPublishedPlaylists, publicPlaylistUuid, reorderPublishedPlaylists,
   type ManagedPublishedPlaylist, type PlaylistRequest, type PublishedManagement, type PublishedPlaylist,
@@ -154,15 +157,9 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
       if (!controller.signal.aborted) setWorking(false);
     }
   }
-  function move(id: string, delta: number) {
-    setOrder(current => {
-      if (!current) return current;
-      const from = current.indexOf(id), to = from + delta;
-      if (from < 0 || to < 0 || to >= current.length) return current;
-      const next = [...current];
-      [next[from],next[to]] = [next[to],next[from]];
-      return next;
-    });
+  function move(from: string, to: string) {
+    if (working || choice !== null) return;
+    setOrder(current => current ? moveItem(current, from, to) : current);
   }
   const playlists = state.status === 'ready' ? state.playlists : [];
   const byId = new Map(playlists.map(row => [row.id,row]));
@@ -201,8 +198,22 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
             setOrder(state.playlists.map(row=>row.id));
           }}>{labels.reorder}</Button>}
         </div>}
-        <ul className="am-managed-collections">
-          {rows.map((playlist,index)=>{
+        {order ? <div className="am-managed-collections am-managed-collections-edit" role="list">
+          <SortableTrackList ids={order} disabled={working || choice !== null}
+            onMove={move} itemLabel={id=>byId.get(id)?.title ?? id} label={labels.reorder}
+            renderItem={id=>{
+              const playlist = byId.get(id);
+              if (!playlist) return null;
+              return <div className="am-managed-collection am-managed-collection-edit" role="listitem">
+                <span className="am-managed-collection-position" aria-hidden="true">{order.indexOf(id)+1}</span>
+                <div className="am-managed-collection-name">
+                  <strong className="am-managed-collection-title">{playlist.title}</strong>
+                  <span className="metadata">{playlist.visible?labels.visible:labels.hidden}</span>
+                </div>
+              </div>;
+            }}/>
+        </div> : <ul className="am-managed-collections">
+          {rows.map(playlist=>{
             const visibilityLabel = (playlist.visible?labels.hide:labels.show)+': '+playlist.title;
             return <li className="am-managed-collection" key={playlist.id}>
               <div className="am-managed-collection-name">
@@ -211,16 +222,6 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
                 <span className="metadata">{playlist.visible?labels.visible:labels.hidden}</span>
               </div>
               <div className="am-managed-collection-actions">
-              {order ? <>
-                <button type="button" aria-label={labels.moveUp+': '+playlist.title} title={labels.moveUp+': '+playlist.title}
-                  disabled={working||index===0} onClick={()=>move(playlist.id,-1)}>
-                  <ChevronUp size={21} aria-hidden="true"/>
-                </button>
-                <button type="button" aria-label={labels.moveDown+': '+playlist.title} title={labels.moveDown+': '+playlist.title}
-                  disabled={working||index===rows.length-1} onClick={()=>move(playlist.id,1)}>
-                  <ChevronDown size={21} aria-hidden="true"/>
-                </button>
-              </> : <>
                 <button type="button" aria-label={visibilityLabel} title={visibilityLabel}
                   disabled={working||choice!==null} onClick={()=>toggleVisibility(playlist)}>
                   {playlist.visible?<Eye size={21} aria-hidden="true"/>:<EyeOff size={21} aria-hidden="true"/>}
@@ -229,11 +230,10 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
                   disabled={working||choice!==null} onClick={()=>setChoice({action:'delete',id:playlist.id,title:playlist.title})}>
                   <Trash2 size={19} aria-hidden="true"/>
                 </button>
-              </>}
               </div>
             </li>;
           })}
-        </ul></>)}
+        </ul>}</>)}
     </>}
     {choice && <div role="group" className="am-managed-collection-confirm" aria-label={choice.action === 'publish' ? labels.publish : labels.delete}>
       <p>{choice.action === 'publish' ? labels.confirmPublish(choice.title, choice.count) : labels.confirmDelete(choice.title)}</p>
@@ -245,11 +245,20 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
 
 type CollectionCardData = { id: string; title: string; trackIds: readonly string[]; coverUrl?: string | null };
 
-// One local artwork for every collection surface; no remote image can replace it.
-export function CollectionCardCover({id,title}:{id:string;title:string}) {
-  return <span className="collection-card-cover-slot" aria-hidden="true">
-   <CollectionArtwork id={id} title={title}/>
+function CollectionCoverComposition({id,title,src}:{id:string;title:string;src:string|null}) {
+  const [loaded,setLoaded]=useState(false);
+  const [failed,setFailed]=useState(false);
+  return <span className="collection-card-cover-slot" aria-hidden="true" data-artwork-source={loaded&&!failed?'provider':'vector'}>
+   {src&&!failed&&<img className="collection-card-provider-art" data-loaded={loaded} src={src} alt="" loading="lazy" decoding="async" draggable={false} referrerPolicy="no-referrer"
+     style={{position:'absolute',insetInlineEnd:0,top:0,width:'72%',height:'100%',objectFit:'cover',objectPosition:'center',filter:'saturate(.78) contrast(1.13)',opacity:loaded?1:0}}
+     ref={node=>{if(node?.complete){if(node.naturalWidth>0)setLoaded(true);else if(node.currentSrc)setFailed(true)}}} onLoad={()=>setLoaded(true)} onError={()=>setFailed(true)}/>}
+   <CollectionArtwork id={id} title={title} photo={loaded&&!failed}/>
   </span>;
+}
+// Same trusted image URL and vector composition in search, home and detail.
+export function CollectionCardCover({id,title,coverUrl}:{id:string;title:string;coverUrl?:string|null}) {
+  const src=trustedCover(coverUrl);
+  return <CollectionCoverComposition key={id+':'+(src??'')} id={id} title={title} src={src}/>;
 }
 
 export function CollectionRailMeter({railRef,count}:{
@@ -299,7 +308,7 @@ export function PublishedCollectionRail({ items, title, onOpen, renderAction }: 
         return <article key={item.id} className="collection-card">
           <button type="button" className="collection-card-open collection-card-cover-first" onClick={() => onOpen(item)}>
             <strong className="collection-card-copy">{item.title}</strong>
-            <CollectionCardCover id={id??item.id} title={item.title}/>
+            <CollectionCardCover id={id??item.id} title={item.title} coverUrl={item.coverUrl}/>
           </button>
           {renderAction && <div className="collection-card-action">{renderAction(item)}</div>}
         </article>;

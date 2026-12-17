@@ -146,9 +146,12 @@ test('source owner confirms; stale revision is reloaded and another approved adm
 
 test('public search has a dedicated collections rail and does not turn a collection into a personal playlist', async ({page}) => {
   await mockApi(page);
-  await mockPublication(page, {revision: 1, playlists: [published]}, false);
+  const coverUrl='https://avatars.yandex.net/get-music-playlist/1234/cover/200x200';
+  const withCover={...published,coverUrl};
+  await mockPublication(page, {revision: 1, playlists: [withCover]}, false);
+  await page.route(coverUrl, route=>route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="#b982d1"/></svg>'}));
   await page.route(/\/demo\/playlists\/search\?/, response => response.fulfill({
-    json: {playlists: [published]}, headers: {'Access-Control-Allow-Origin': '*'},
+    json: {playlists: [withCover]}, headers: {'Access-Control-Allow-Origin': '*'},
   }));
   await page.goto('/#/search');
   await page.getByRole('textbox', {name:'Поиск песни'}).fill('Видимый');
@@ -156,9 +159,13 @@ test('public search has a dedicated collections rail and does not turn a collect
   await expect(collections.getByRole('button', {name:'Добавить плейлист в любимое: '+published.title, exact:true})).toBeVisible();
   await expect(collections.getByRole('button', {name: published.title, exact:true})).toBeVisible();
   await expect(collections.locator('.collection-card-generated')).toBeVisible();
+  await expect(collections.locator('.collection-card-provider-art[data-loaded="true"]')).toHaveAttribute('src',coverUrl);
+  const seed=await collections.locator('.collection-card-generated').getAttribute('data-artwork-seed');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('anyminus:real-playlists') || '[]'))).toEqual([]);
   await collections.getByRole('button', {name: published.title, exact:true}).click();
   await expect(page).toHaveURL(new RegExp('#/public-playlist/' + publicId + '$'));
+  await expect(page.locator('.playlist-profile .collection-card-provider-art[data-loaded="true"]')).toHaveAttribute('src',coverUrl);
+  await expect(page.locator('.playlist-profile .collection-card-generated')).toHaveAttribute('data-artwork-seed',seed!);
 });
 
 
@@ -278,15 +285,18 @@ test('published source keeps all paginated tracks and behaves like search withou
  const playlist={...published,title:'Хиты Нового года',musicCount:83,complete:true};
  const counts=await mockPublication(page,{revision:1,playlists:[playlist]},false);
  const requested:number[]=[];
+ let releaseNext!:()=>void;
+ const nextPage=new Promise<void>(resolve=>{releaseNext=resolve});
  const items=Array.from({length:83},(_,i)=>({providerTrackId:String(301+i),title:'Запись '+i,artist:'Исполнитель',durationMs:120000,
   providerLyricsFormat:i===2?'NONE':i===3?'LRC':'TEXT',
   karaokeStatus:i===0||i===82?{state:'ready',pairOperationId:'33000000-0000-4000-8000-000000000003',karaokeAvailable:true}:undefined,
  }));
- await page.route(/\/demo\/playlists\/public\/[^/]+\/tracks\?/,route=>{
+ await page.route(/\/demo\/playlists\/public\/[^/]+\/tracks\?/,async route=>{
   expect(route.request().headers().authorization).toBeUndefined();
   const params=new URL(route.request().url()).searchParams;
   if(params.has('preview'))return route.fulfill({status:404,headers:{'Access-Control-Allow-Origin':'*'}});
   const index=Number(params.get('page'));requested.push(index);
+  if(index===1)await nextPage;
   return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{page:index,nextPage:index===0?1:null,sourceCount:83,readyCount:2,
     items:index===0?items.slice(0,40):items.slice(40)}});
  });
@@ -302,9 +312,19 @@ test('published source keeps all paginated tracks and behaves like search withou
  await expect(rows.nth(2).getByRole('button',{name:'Слушать оригинал: Запись 2',exact:true})).toBeEnabled();
  await expect(rows.nth(2).getByText('Текст отсутствует',{exact:true})).toBeVisible();
  await expect(rows.nth(3).getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
- await page.getByRole('button',{name:'Показать ещё песни'}).click();
+ await expect(page.locator('.am-collection-loading-overlay')).toHaveCount(0);
+ await expect.poll(()=>requested).toEqual([0,1]);
+ releaseNext();
  await expect(rows).toHaveCount(83);
+ await expect(page.locator('.am-collection-loading-overlay')).toHaveCount(0);
  expect(await rows.locator('.track-title').allTextContents()).toEqual(items.map(row=>row.title));
+ expect(requested).toEqual([0,1]);
+ // Same SPA session: reopen without fetching the track pages again.
+ await page.evaluate(()=>{location.hash='#/search'});
+ await expect(page.getByRole('heading',{name:'Поиск',exact:true})).toBeVisible();
+ await page.evaluate(id=>{location.hash='#/public-playlist/'+id},publicId);
+ await expect(rows).toHaveCount(83);
+ await expect(page.locator('.am-collection-loading-overlay')).toHaveCount(0);
  expect(requested).toEqual([0,1]);
  expect([counts.writes(),app.enqueued]).toEqual([0,0]);
  expect(app.requests.filter(path=>path.includes('/track-metadata'))).toEqual([]);
@@ -371,18 +391,26 @@ test('published collection shows stored songs before the shelf or readiness fini
  await mockApi(page);
  const playlist={...published,title:'Быстрая подборка',musicCount:1,complete:true};
  const headers={'Access-Control-Allow-Origin':'*'};
- let releaseShelf!:()=>void,releaseDetail!:()=>void;
+ let releaseShelf!:()=>void,releaseDetail!:()=>void,releasePreview!:()=>void;
  const shelf=new Promise<void>(resolve=>{releaseShelf=resolve});
  const detail=new Promise<void>(resolve=>{releaseDetail=resolve});
+ const previewGate=new Promise<void>(resolve=>{releasePreview=resolve});
  await page.route(/\/demo\/playlists\/public$/,async route=>{await shelf;return route.fulfill({headers,json:{playlists:[playlist]}})});
  await page.route(/\/demo\/playlists\/public\/[^/]+\/tracks\?/,async route=>{
   expect(route.request().headers().authorization).toBeUndefined();
   const preview=new URL(route.request().url()).searchParams.get('preview')==='1';
-  if(!preview)await detail;
+  await (preview?previewGate:detail);
   return route.fulfill({headers,json:{playlist,page:0,nextPage:null,sourceCount:1,readyCount:0,...(preview?{preview:true}:{}),items:[{providerTrackId:'801',title:'Песня из подборки',artist:'Артист',...(!preview?{providerLyricsFormat:'TEXT'}:{})}]}});
  });
  try{
   await page.goto('/#/public-playlist/'+publicId);
+  const spinner=page.locator('.am-collection-loading-overlay');
+  await expect(spinner).toBeVisible();
+  await expect(spinner).toHaveAccessibleName('Загрузка…');
+  await expect(spinner).toHaveText('');
+  await expect(spinner).toHaveCSS('position','fixed');
+  await expect(spinner).toHaveCSS('pointer-events','none');
+  releasePreview();
   const list=page.getByRole('region',{name:'Песни плейлиста'});
   await expect(page.getByRole('heading',{name:playlist.title,exact:true})).toBeVisible();
   const track=list.locator('.track-row');
@@ -393,13 +421,14 @@ test('published collection shows stored songs before the shelf or readiness fini
   await expect(track.getByRole('button',{name:'Поделиться Песня из подборки',exact:true})).toBeEnabled();
   await expect(track.getByRole('button',{name:'Создать караоке',exact:true})).toHaveCount(0);
   await expect(track.getByText('Текст отсутствует',{exact:true})).toHaveCount(0);
+  await expect(spinner).toHaveCount(0);
   const originalRow=await track.elementHandle();
   releaseDetail();
   await expect(track.getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
   await expect(track).toHaveCount(1);
   expect(await track.evaluate((element,original)=>element===original,originalRow)).toBe(true);
   await expect(track.locator('.cover-slot[data-cover-state="loaded"] img')).toBeVisible();
- }finally{releaseShelf();releaseDetail()}
+ }finally{releaseShelf();releaseDetail();releasePreview()}
 });
 
 test('published collection resolves unknown lyrics and creates directly without opening the song',async({page})=>{
@@ -441,27 +470,37 @@ test('admin reorders home collections, keeps hidden rows, and refreshes conflict
   await page.goto('/#/profile');
   await page.getByText('Подборки на главной',{exact:true}).click();
   const edit = page.getByRole('button',{name:'Изменить порядок',exact:true});
-  const nextUp = page.getByRole('button',{name:'Переместить выше: '+next.title,exact:true});
+  const nextGrip = page.getByRole('button',{name:'Переместить '+next.title,exact:true});
+  const hiddenGrip = page.getByRole('button',{name:'Переместить '+hidden.title,exact:true});
   const save = page.getByRole('button',{name:'Сохранить порядок',exact:true});
   const titles = page.locator('.am-managed-collection-title');
   await edit.click();
   await expect(save).toBeDisabled();
-  await nextUp.click();
+  await expect(page.locator('.am-managed-collection-position')).toHaveText(['1','2','3']);
+  await nextGrip.scrollIntoViewIfNeeded();
+  const from = (await nextGrip.boundingBox())!, to = (await hiddenGrip.boundingBox())!;
+  await page.mouse.move(from.x+from.width/2,from.y+from.height/2);
+  await page.mouse.down();
+  await page.mouse.move(to.x+to.width/2,to.y+to.height/2,{steps:10});
+  await page.mouse.up();
   await expect(titles).toHaveText([published.title,next.title,hidden.title]);
+  // dnd-kit v6 keeps document-level click suppression for 50 ms after a drop.
+  // Click as a separate user gesture rather than within the drag's click window.
+  await page.waitForTimeout(75);
   await page.getByRole('button',{name:'Отмена',exact:true}).click();
   await expect(titles).toHaveText([published.title,hidden.title,next.title]);
   expect(counts.writes()).toBe(0);
   await edit.click();
-  await nextUp.click();
-  await nextUp.click();
+  await nextGrip.press('ArrowUp');
+  await nextGrip.press('ArrowUp');
   state.revision++;
   await save.click();
   await expect(page.getByText(/Другой администратор обновил список/)).toBeVisible();
   await expect(titles).toHaveText([published.title,hidden.title,next.title]);
   expect(posts).toEqual([{action:'reorder',revision:1,ids:[next.id,published.id,hidden.id]}]);
   await edit.click();
-  await nextUp.click();
-  await nextUp.click();
+  await nextGrip.press('ArrowUp');
+  await nextGrip.press('ArrowUp');
   await save.click();
   await expect(page.getByText('Список обновлён.',{exact:true})).toBeVisible();
   await expect(titles).toHaveText([next.title,published.title,hidden.title]);

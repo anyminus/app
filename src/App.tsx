@@ -155,6 +155,9 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  const [externalResolveRetry,setExternalResolveRetry]=useState(0);
  const [externalPageLoading,setExternalPageLoading]=useState(false);
  const externalPreviewRequest=useRef<AbortController|null>(null);
+ // Display-only search metadata; never treated as a verified collection or ticket.
+ const [openedExternalHeader,setOpenedExternalHeader]=useState<{id:string;title?:string;coverUrl?:string}|null>(null);
+ const externalHeader=publicExternalId&&openedExternalHeader?.id===publicExternalId?openedExternalHeader:null;
  useEffect(()=>()=>{externalPreviewRequest.current?.abort();externalPreviewRequest.current=null},[route.page,route.id]);
  useEffect(()=>{setExternalPageLoading(false)},[route.page,route.id]);
  const searchQuery=route.page==='search'?query.trim():null;
@@ -301,30 +304,55 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  useEffect(()=>{if(route.page!=='favorites')setEditingFavorites(false);if(managerPage&&!playlistMode)location.hash='#/profile'},[route.page,managerPage,playlistMode]);
  useEffect(()=>{const handler=()=>{if(tabHistory.current.current!==location.hash)tabHistory.current.markCurrentDetail(!!edgeRoot.current?.querySelector('[data-am-surface="song-detail"]'));tabHistory.current.sync(location.hash);const next=parseRoute(location.hash);if(pendingLaunch.current&&(next.page!=='track'||next.id!==pendingLaunch.current.id))clearLaunch();setRoute(next);setShare(null);setPromotion(null)};window.addEventListener('hashchange',handler);return()=>window.removeEventListener('hashchange',handler)},[]);
  const cacheRef=useRef(cache);cacheRef.current=cache;
- // Same bounded background lyric-hint reader as search; never block collection paint.
- const collectionHintAttempts=useRef<{key:string;ids:Set<string>}>({key:'',ids:new Set()});
+ // One worker per open collection. A newly loaded page appends IDs without
+ // aborting the previous page or re-reading observations which returned unknown.
+ const collectionHints=useRef<{add:(rows:LiveTrack[])=>void}|null>(null);
  useEffect(()=>{
-  const key=route.page+':'+route.id;
-  if(collectionHintAttempts.current.key!==key)collectionHintAttempts.current={key,ids:new Set()};
-  if(!collectionRows.length)return;
-  const controller=new AbortController();
-  const attempted=collectionHintAttempts.current.ids;
-  const candidates=collectionRows.filter(t=>!t.pairOperationId&&!t.providerLyricsFormat&&!cacheRef.current[t.providerTrackId]?.providerLyricsFormat&&!attempted.has(t.providerTrackId)).slice(0,15);
-  if(!candidates.length)return;
-  const frame=requestAnimationFrame(()=>requestAnimationFrame(()=>{
-   if(controller.signal.aborted)return;
-   for(const track of candidates)attempted.add(track.providerTrackId);
-   void enrichDeferredSearch(candidates,controller.signal,telegram.getToken,(id,format)=>{
-    if(controller.signal.aborted)return;
-    const track=candidates.find(t=>t.providerTrackId===id);if(!track)return;
-    setCache(old=>{
-     const prior=old[id];if(prior?.providerLyricsFormat||prior?.pairOperationId)return old;
-     return {...old,[id]:{...(prior??track),providerLyricsFormat:format}};
-    });
+  if(route.page!=='public-playlist'&&route.page!=='collection')return;
+  const controller=new AbortController(),signal=controller.signal;
+  const queued=new Set<string>(),pending:LiveTrack[]=[];
+  let paintFrame=0,workFrame=0,running=false,blocked=false;
+  async function flush(){
+   if(running||blocked||signal.aborted)return;
+   running=true;
+   try{
+    while(pending.length&&!signal.aborted&&!blocked){
+     const rows=pending.splice(0).filter(t=>!cacheRef.current[t.providerTrackId]?.providerLyricsFormat&&!cacheRef.current[t.providerTrackId]?.pairOperationId);
+     if(!rows.length)continue;
+     const byId=new Map(rows.map(t=>[t.providerTrackId,t]));
+     const canContinue=await enrichDeferredSearch(rows,signal,telegram.getToken,(id,format)=>{
+      if(signal.aborted)return;
+      const track=byId.get(id);if(!track)return;
+      setCache(old=>{
+       const prior=old[id];if(prior?.providerLyricsFormat||prior?.pairOperationId)return old;
+       return {...old,[id]:{...(prior??track),providerLyricsFormat:format}};
+      });
+     },true);
+     blocked=!canContinue;
+    }
+   }finally{running=false}
+  }
+  const task={add(rows:LiveTrack[]){
+   if(blocked||signal.aborted)return;
+   for(const t of rows){
+    const id=t.providerTrackId;
+    if(!isTrackId(id)||queued.has(id)||t.pairOperationId||t.providerLyricsFormat||cacheRef.current[id]?.providerLyricsFormat||cacheRef.current[id]?.pairOperationId)continue;
+    queued.add(id);pending.push(t);
+   }
+   if(!pending.length||running||paintFrame||workFrame)return;
+   paintFrame=requestAnimationFrame(()=>{
+    paintFrame=0;
+    workFrame=requestAnimationFrame(()=>{workFrame=0;void flush()});
    });
-  }));
-  return()=>{controller.abort();cancelAnimationFrame(frame)};
- },[route.page,route.id,collectionRows,telegram.getToken,setCache]);
+  }};
+  collectionHints.current=task;
+  return()=>{
+   controller.abort();
+   cancelAnimationFrame(paintFrame);cancelAnimationFrame(workFrame);
+   if(collectionHints.current===task)collectionHints.current=null;
+  };
+ },[route.page,route.id,telegram.getToken,setCache]);
+ useEffect(()=>{collectionHints.current?.add(collectionRows)},[route.page,route.id,telegram.getToken,setCache,collectionRows]);
  const sharedSelection=route.page==='shared-playlist'?parseShareNavigation(route.id):null;
  const sharedTracks=sharedSelection?.kind==='playlist'?sharedSelection.trackIds??[]:[];
  const listMetadataKey=route.page==='shared-playlist'?sharedTracks.join(','):route.page==='public-playlist'?(publishedCollection?.complete===true?'':(publishedCollection?.trackIds??[]).join(',')):route.page==='favorites'?[...new Set([...favorites,...featuredSaved.filter(p=>favoritePlaylists.includes(p.id)).flatMap(p=>p.trackIds)])].join(','):route.page==='history'?[...new Set(history.map(entry=>entry.trackId))].join(','):(route.page==='playlist'||route.page==='collection')&&!(publicExternalId&&publicSelection?.id===route.id&&publicSelection.external?.tracks.length)?(collection?.trackIds??[]).join(','):'';
@@ -588,14 +616,18 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
     if(!resolved.ok||!resolved.headers.get('content-type')?.includes('application/json'))throw Error('playlist unavailable');
     const data=await resolved.json();
     if(data?.id!==item.id||data.status!=='music'||typeof data.ticket!=='string'||!/^[\x21-\x7e]{8,4096}$/.test(data.ticket))throw Error('invalid playlist link');
-    ticket=data.ticket;ticketReceivedAt=Date.now();sourceCover=trustedCover(data.coverUrl)??undefined;sourceArt=trustedExternalArtwork(data.themedArtworkUrl,origin,item.id)??trustedExternalArtwork(data.artworkUrl,origin,item.id)??undefined;
+    ticket=data.ticket;ticketReceivedAt=Date.now();sourceCover=trustedCover(sourceCover)??trustedCover(data.coverUrl)??undefined;sourceArt=trustedExternalArtwork(data.themedArtworkUrl,origin,item.id)??trustedExternalArtwork(data.artworkUrl,origin,item.id)??undefined;
+    if(!controller.signal.aborted&&page===0){
+     const title=typeof data.title==='string'&&data.title.trim()&&data.title.length<=200?data.title.trim():item.title;
+     setOpenedExternalHeader({id:item.id,title,coverUrl:sourceCover});
+    }
    }
    const r=await post('/demo/playlists/external/preview',page>0?{ticket,page}:{ticket});
    if(!r.ok||!r.headers.get('content-type')?.includes('application/json'))throw Error('preview unavailable');
    const {playlist,page:returnedPage,nextPage,musicCount,unclassifiedCount,publicationEligible}=await r.json();const ids=playlist?.trackIds;
    if(playlist?.id!==item.id||typeof playlist.title!=='string'||playlist.title.length>200||!playlist.title.trim()||!Array.isArray(ids)||ids.length>100||!ids.every(isTrackId))throw Error('invalid preview');
    const ready=new Set<string>(ids);
-   const coverUrl=trustedCover(playlist.coverUrl)??trustedCover(sourceCover)??previous?.coverUrl;
+   const coverUrl=previous?.coverUrl??trustedCover(sourceCover)??trustedCover(playlist.coverUrl)??undefined;
    const artworkUrl=trustedExternalArtwork(playlist.themedArtworkUrl,origin,item.id)??trustedExternalArtwork(playlist.artworkUrl,origin,item.id)??trustedExternalArtwork(sourceArt,origin,item.id)??previous?.artworkUrl;
    let external:NonNullable<typeof current>['external']=undefined;
    if(playlist.tracks!==undefined){
@@ -632,7 +664,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  useEffect(()=>{
   if(!publicExternalId||publicSelection?.id===route.id)return;
   setExternalResolveIssue(null);
-  void openExternalPlaylist({id:publicExternalId,title:'',ticket:''},0,true);
+  void openExternalPlaylist({id:publicExternalId,title:externalHeader?.title??savedExternalPlaylists.find(p=>p.id===publicExternalId)?.name??'',ticket:'',coverUrl:externalHeader?.coverUrl},0,true);
  },[publicExternalId,publicSelection?.id,route.id,externalResolveRetry]);
  useEffect(()=>{
   if(!publicExternalId||externalResolveIssue!==publicExternalId)return;
@@ -644,7 +676,12 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  const externalPlaylistResolveFailed=!!publicExternalId&&externalResolveIssue===publicExternalId;
  const externalPlaylistResolving=!!publicExternalId&&publicSelection?.id!==route.id&&!externalPlaylistResolveFailed;
  function retryExternalPlaylist(){if(publicExternalId)setExternalResolveRetry(n=>n+1)}
- function openSavedExternalPlaylist(id:string){if(externalPlaylistId(id))navigate('collection','external-'+id)}
+ function openSavedExternalPlaylist(id:string,coverUrl?:string,title?:string){
+  if(!externalPlaylistId(id))return;
+  const name=typeof title==='string'&&title.trim()&&title.length<=200?title.trim():savedExternalPlaylists.find(p=>p.id===id)?.name;
+  setOpenedExternalHeader({id,title:name,coverUrl:trustedCover(coverUrl)??undefined});
+  navigate('collection','external-'+id);
+ }
  function toggleExternalPlaylistFavorite(){
   const item=publicSelection;
   if(!publicExternalId||item?.external?.id!==publicExternalId)return;
@@ -738,7 +775,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  const reorderFavoritePlaylists=(from:string,to:string)=>setFavoritePlaylists(old=>moveItem(old,from,to));
  const rememberPerformance=(id:string)=>{const stack=radioHistory.current;if(stack.at(-1)!==id){stack.push(id);if(stack.length>100)stack.shift()}const startedAt=new Date().toISOString();setHistory(old=>appendPerformance(old,id,startedAt))};
  const loadLyricsProposals:typeof api.lyricsQualityMyProposals=(...args)=>api.lyricsQualityMyProposals(...args);
- return {openExternalPlaylist,publishExternalPlaylist,publishCurrentExternalPlaylist,canPublishCurrentExternalPlaylist,isExternalPlaylistPublished,externalPublishingId,externalPublicationBusy,externalPublicationStage,loadMoreExternalPlaylist,externalPageLoading,isExternalPlaylistFavorite,toggleExternalPlaylistFavorite,shareExternalPlaylist,shareExternalPlaylistById,sharePublishedPlaylist,savedExternalPlaylists,openSavedExternalPlaylist,externalPlaylistResolving,externalPlaylistResolveFailed,retryExternalPlaylist,externalSelection:publicSelection?.id===route.id?publicSelection?.external:undefined,saveProviderDraft,adminCheck,homePlaylists,publicationAdminScope,publicationSource,publishedList,publishedCollection,publishedTrackPages,searchPlaylists,openSearchPlaylist,saveSearchPlaylist,radioEnabled,changeRadioEnabled,radioVisited,noteRadioTrack,openRadioTrack,previousRadioTrack,lyricsReviewToken,lyricsReviewAccess,requestFeedbackAuth,authPromptCopy,confirmAuthPrompt,loadLyricsProposals,openSupport,changeAudioOutput,removeSearchHistory,togglePlaylistFavorite,reorderFavorites,reorderFavoritePlaylists,rememberPerformance,telegram,query,setQuery,generation,guestVisit,storage,outputMode,setOutputMode,languagePreference,chooseLanguage,language,original,release,route,stemCacheInfo,cacheBusy,cacheError,emptyCache,searchInput,setSearchHistory,searchHistory,favorites,setFavorites,history,playlists,setPlaylists,favoritePlaylists,setFavoritePlaylists,cache,lyricsSubscriptions,karaokeNotices,queueBusy,queueErrors,authRequired,setAuthRequired,verifiedRows,theme,setTheme,setName,font,setFont,autoScroll,setAutoScroll,profileEdit,setProfileEdit,logoutConfirm,setLogoutConfirm,proposalHistory,setProposalHistory,interfaceTemplate,chooseInterfaceTemplate,templatePickerOpen,setTemplatePickerOpen,displayName,diagnosticsEnabled,profileIdentity,canViewArchitecture,developerMode,setDeveloperMode,editProfile,landscapeBlocked,uiTextScale,setUiTextScale,brightPlayerBackground,setBrightPlayerBackground,rememberSongPlayback,setRememberSongPlayback,editingFavorites,setEditingFavorites,favoriteTab,setFavoriteTab,playlistMode,includePlayback,setIncludePlayback,includeTime,setIncludeTime,promotion,setPromotion,share,setShare,toast,lookupError,setLookupRetry,tabHistory,takeLaunch,managerPage,trackPage,grantedPracticeScope,shortcutAfterExit,catalog,artistTab,setArtistTab,artistPopular,remember,sharedTracks,listFailures,setListRetry,selected,confirmRowReady,orderPhases,karaokePending,karaokeReadyList,karaokeReady,watchKaraoke,dismissKaraoke,readReadyNotices,openReadyList,toggleLyricsSubscription,dismissLyricsNotification,navigate,findSong,back,selectTab,profileTap,hidePlaylists,notify,like,shareTrack,shareArtist,shareUrl,extendedNavigation,plainTracked,copyLink,sendLink,open,openArtist,queueFromRow,savedPlaylists,collection,sharePlaylist,artistReady,artistPortrait,searchArtists,edgeRoot,nativeBack,toTrack,appVersion,anyminusChannel,songPlaybackPersistenceEnabled:SONG_PLAYBACK_PERSISTENCE_ENABLED};
+ return {openExternalPlaylist,publishExternalPlaylist,publishCurrentExternalPlaylist,canPublishCurrentExternalPlaylist,isExternalPlaylistPublished,externalPublishingId,externalPublicationBusy,externalPublicationStage,loadMoreExternalPlaylist,externalPageLoading,isExternalPlaylistFavorite,toggleExternalPlaylistFavorite,shareExternalPlaylist,shareExternalPlaylistById,sharePublishedPlaylist,savedExternalPlaylists,openSavedExternalPlaylist,externalHeader,externalPlaylistResolving,externalPlaylistResolveFailed,retryExternalPlaylist,externalSelection:publicSelection?.id===route.id?publicSelection?.external:undefined,saveProviderDraft,adminCheck,homePlaylists,publicationAdminScope,publicationSource,publishedList,publishedCollection,publishedTrackPages,searchPlaylists,openSearchPlaylist,saveSearchPlaylist,radioEnabled,changeRadioEnabled,radioVisited,noteRadioTrack,openRadioTrack,previousRadioTrack,lyricsReviewToken,lyricsReviewAccess,requestFeedbackAuth,authPromptCopy,confirmAuthPrompt,loadLyricsProposals,openSupport,changeAudioOutput,removeSearchHistory,togglePlaylistFavorite,reorderFavorites,reorderFavoritePlaylists,rememberPerformance,telegram,query,setQuery,generation,guestVisit,storage,outputMode,setOutputMode,languagePreference,chooseLanguage,language,original,release,route,stemCacheInfo,cacheBusy,cacheError,emptyCache,searchInput,setSearchHistory,searchHistory,favorites,setFavorites,history,playlists,setPlaylists,favoritePlaylists,setFavoritePlaylists,cache,lyricsSubscriptions,karaokeNotices,queueBusy,queueErrors,authRequired,setAuthRequired,verifiedRows,theme,setTheme,setName,font,setFont,autoScroll,setAutoScroll,profileEdit,setProfileEdit,logoutConfirm,setLogoutConfirm,proposalHistory,setProposalHistory,interfaceTemplate,chooseInterfaceTemplate,templatePickerOpen,setTemplatePickerOpen,displayName,diagnosticsEnabled,profileIdentity,canViewArchitecture,developerMode,setDeveloperMode,editProfile,landscapeBlocked,uiTextScale,setUiTextScale,brightPlayerBackground,setBrightPlayerBackground,rememberSongPlayback,setRememberSongPlayback,editingFavorites,setEditingFavorites,favoriteTab,setFavoriteTab,playlistMode,includePlayback,setIncludePlayback,includeTime,setIncludeTime,promotion,setPromotion,share,setShare,toast,lookupError,setLookupRetry,tabHistory,takeLaunch,managerPage,trackPage,grantedPracticeScope,shortcutAfterExit,catalog,artistTab,setArtistTab,artistPopular,remember,sharedTracks,listFailures,setListRetry,selected,confirmRowReady,orderPhases,karaokePending,karaokeReadyList,karaokeReady,watchKaraoke,dismissKaraoke,readReadyNotices,openReadyList,toggleLyricsSubscription,dismissLyricsNotification,navigate,findSong,back,selectTab,profileTap,hidePlaylists,notify,like,shareTrack,shareArtist,shareUrl,extendedNavigation,plainTracked,copyLink,sendLink,open,openArtist,queueFromRow,savedPlaylists,collection,sharePlaylist,artistReady,artistPortrait,searchArtists,edgeRoot,nativeBack,toTrack,appVersion,anyminusChannel,songPlaybackPersistenceEnabled:SONG_PLAYBACK_PERSISTENCE_ENABLED};
 }
 type ExternalPreviewTrack={id:string;title:string;artist:string;ready:boolean;coverUrl?:string;catalog:PlaylistCatalogTrack};
 type ExternalFavorite={id:string;name:string};

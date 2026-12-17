@@ -10,6 +10,10 @@
 
 ## Unreleased
 
+- Open external collection artwork and detail layout immediately from the selected search card; center the non-blocking loading overlay until initial songs arrive, keeping retry on the same screen.
+
+- Reuse complete published collections for quick repeat visits; show only a centered overlay spinner until the first rows arrive, then continue remaining pages and status checks without a counter or layout shift.
+
 - Let the verified owner compare and approve their pending lyric corrections in Profile, using exact version checks and a separate confirmation before publishing.
 
 - Move personal lyric correction history into Administrative functions in Profile, visible only after a server-confirmed administrative role.

@@ -14,7 +14,7 @@ type Props={
  publicationBusy?:boolean;
  publishingId?:string|null;
  isPublished?:(id:string)=>boolean;
- onOpenUnconfirmed:(id:string)=>void;
+ onOpenUnconfirmed:(id:string,coverUrl?:string,title?:string)=>void;
  onShare:(id:string,title:string)=>void;
  onAdminReview?:(item:VerifiedExternalPlaylist)=>void;
 };
@@ -26,7 +26,7 @@ function Card({item,open,share,review,publicationState}:CardProps){
     <strong>{item.title}</strong>
     <span className="external-playlist-status">{trUi('Плейлист')}</span>
    </span>
-   <CollectionCardCover id={item.id} title={item.title}/>
+   <CollectionCardCover id={item.id} title={item.title} coverUrl={item.coverUrl}/>
   </button>
   {review&&<Button variant="secondary" className="external-playlist-admin-action" aria-busy={publicationState==='loading'||undefined} disabled={!!publicationState} aria-label={trUi(publicationState==='published'?'Опубликовано':publicationState==='loading'?'Загрузка…':'Опубликовать для всех')+': '+item.title} onClick={review}>{trUi(publicationState==='published'?'Опубликовано':publicationState==='loading'?'Загрузка…':'Опубликовать для всех')}</Button>}
   <button type="button" className="external-playlist-share-action" aria-label={trUi('Поделиться подборкой')+': '+item.title} onClick={share}><Share2 size={17} aria-hidden="true"/></button>
@@ -44,7 +44,7 @@ export function ExternalPlaylistRail({query,showHeading=true,canModerate,onOpenU
   {!!items.length&&<><div ref={root} className="ds-artist-rail-scroll collection-card-rail external-playlist-rail" role="group" aria-label={label} tabIndex={0} data-no-edge-back>
    {items.map(item=>{
     return <Card key={item.id} item={item}
-     open={()=>onOpenUnconfirmed(item.id)} share={()=>onShare(item.id,item.title)}
+     open={()=>onOpenUnconfirmed(item.id,item.coverUrl,item.title)} share={()=>onShare(item.id,item.title)}
      publicationState={isPublished?.(item.id)?'published':publishingId===item.id?'loading':publicationBusy?'blocked':undefined}
      review={canModerate&&onAdminReview?()=>onAdminReview(item):undefined}/>;
    })}
