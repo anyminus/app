@@ -64,3 +64,22 @@ test('verified developer sees explicit status failure and can retry',async({page
  await page.getByRole('button',{name:'Обновить статус',exact:true}).click();
  await expect(page.getByRole('button',{name:'Отправить на перепроверку',exact:true})).toBeVisible();
 });
+
+
+test('independent verification shows inconclusive evidence without allowing another write',async({page})=>{
+ await mockApi(page,'accepted');let writes=0;
+ await page.route(/\/demo\/lyrics-quality\/recheck(?:-result|-select)?$/,route=>{
+  const req=route.request(),cors=headers(req.headers().origin);
+  if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
+  if(!req.url().endsWith('/recheck-result')){writes++;return route.fulfill({status:409,headers:cors});}
+  return route.fulfill({json:{state:'not_ready',selection:{version:'original',revision:first,resultSha:null},canSelect:false,canStart:false,verification:{verdict:'review',language:'en',languageProbability:0.99,wordCoverage:91,recognizedCoverage:93,matchedLines:3,missingLines:2,medianMs:250,p90Ms:800,maxMs:800}},headers:cors});
+ });
+ await enableDeveloperMode(page);
+ await page.getByRole('button',{name:'Перепроверить таймкоды',exact:true}).click();
+ await expect(page.getByText('Требуется ручная проверка таймкодов')).toBeVisible();
+ await expect(page.getByText('Язык распознавания: EN · 99%')).toBeVisible();
+ await expect(page.getByText('Сопоставлено строк: 3/5')).toBeVisible();
+ await expect(page.getByRole('button',{name:'Отправить на перепроверку',exact:true})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Применить исправленную для всех',exact:true})).toHaveCount(0);
+ expect(writes).toBe(0);
+});

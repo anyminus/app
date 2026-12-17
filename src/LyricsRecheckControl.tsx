@@ -8,8 +8,10 @@ import {normalizeStoredLyrics} from './lyrics.mjs';
 export type RecheckLine={text:string;startMs:number;endMs:number|null};
 type Version='original'|'corrected';
 type Selection={version:Version;revision:string|null;resultSha:string|null};
-type Ready={state:'ready';resultSha:string;original:RecheckLine[];corrected:RecheckLine[];selection:Selection;canSelect:boolean};
-type Status=Ready|{state:'not_ready';selection:Selection;canSelect:boolean};
+type Verification={verdict:'consistent'|'mismatch'|'review';language:string;languageProbability:number;wordCoverage:number;recognizedCoverage:number;matchedLines:number;missingLines:number;medianMs:number|null;p90Ms:number|null;maxMs:number|null};
+type Common={selection:Selection;canSelect:boolean;canStart:boolean;verification?:Verification};
+type Ready=Common&{state:'ready';resultSha:string;original:RecheckLine[];corrected:RecheckLine[]};
+type Status=Ready|(Common&{state:'not_ready'});
 type Props={token:string;durationMs:number;status:(token:string,signal:AbortSignal)=>Promise<unknown>;start:(token:string,signal:AbortSignal)=>Promise<unknown>;select:(token:string,revision:string|null,resultSha:string|null,signal:AbortSignal)=>Promise<unknown>;onPreview:(lines:RecheckLine[]|null)=>void;onActive:(lines:RecheckLine[])=>void};
 const hash=/^[a-f0-9]{64}$/;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -18,15 +20,26 @@ function selection(v:unknown):Selection{
  if(!s||(s.revision!==null&&(typeof s.revision!=='string'||!uuid.test(s.revision)))||(s.version==='original'?s.resultSha!==null:s.version!=='corrected'||typeof s.resultSha!=='string'||!hash.test(s.resultSha)||s.revision===null))throw Error('invalid selection');
  return s;
 }
+function verificationMetrics(value:unknown,durationMs:number):Verification|undefined{
+ if(value===undefined)return undefined;
+ if(!value||typeof value!=='object')throw Error('invalid verification metrics');
+ const v=value as Verification;
+ const bounded=(n:unknown,max:number):n is number=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=max;
+ if(!['consistent','mismatch','review'].includes(v.verdict)||typeof v.language!=='string'||!/^[a-z]{2,3}$/u.test(v.language)||!bounded(v.languageProbability,1)||!bounded(v.wordCoverage,100)||!bounded(v.recognizedCoverage,100)||!Number.isSafeInteger(v.matchedLines)||!Number.isSafeInteger(v.missingLines)||v.matchedLines<0||v.missingLines<0||v.matchedLines+v.missingLines<1||v.matchedLines+v.missingLines>1000||![v.medianMs,v.p90Ms,v.maxMs].every(n=>n===null||bounded(n,durationMs)))throw Error('invalid verification metrics');
+ return v;
+}
 function normalized(raw:unknown,durationMs:number):Status{
- const v=raw as {state?:unknown;selection?:unknown;canSelect?:unknown;resultSha?:unknown;original?:unknown;corrected?:unknown};
+ const v=raw as {state?:unknown;selection?:unknown;canSelect?:unknown;canStart?:unknown;verification?:unknown;resultSha?:unknown;original?:unknown;corrected?:unknown};
  const active=selection(v?.selection);
  if(typeof v.canSelect!=='boolean')throw Error('invalid recheck response');
- if(v.state==='not_ready')return {state:v.state,selection:active,canSelect:v.canSelect};
+ const verification=verificationMetrics(v.verification,durationMs);
+ if(v.canStart!==undefined&&typeof v.canStart!=='boolean')throw Error('invalid recheck capability');
+ const common={selection:active,canSelect:v.canSelect,canStart:v.canStart===undefined?v.state==='not_ready':v.canStart,verification};
+ if(v.state==='not_ready')return {...common,state:v.state};
  if(v.state!=='ready'||typeof v.resultSha!=='string'||!hash.test(v.resultSha))throw Error('invalid result');
  const original=normalizeStoredLyrics(v.original,durationMs),corrected=normalizeStoredLyrics(v.corrected,durationMs);
  if(original.state!=='available'||corrected.state!=='available'||!original.lines.length||!corrected.lines.length)throw Error('invalid versions');
- return {state:'ready',selection:active,canSelect:v.canSelect,resultSha:v.resultSha,original:original.lines,corrected:corrected.lines};
+ return {...common,state:'ready',resultSha:v.resultSha,original:original.lines,corrected:corrected.lines};
 }
 
 function useLyricsRecheckControlController({token,durationMs,status,start,select,onPreview,onActive}:Props){
@@ -43,7 +56,7 @@ function useLyricsRecheckControlController({token,durationMs,status,start,select
  function listen(version:Version){if(data?.state!=='ready')return;actions.current.onPreview(data[version]);setPreview(version);setOpen(false)}
  function clearPreview(){actions.current.onPreview(null);setPreview(null)}
  async function act(action:'start'|'refresh'|'use-original'|'use-corrected'){
-  if(request.current||(!data&&action!=='refresh')||denied)return;
+  if(request.current||(!data&&action!=='refresh')||denied||(action==='start'&&!data?.canStart))return;
   const c=new AbortController();request.current=c;setBusy(true);setError(false);
   const signal=AbortSignal.any([c.signal,AbortSignal.timeout(15000)]);
   try{
