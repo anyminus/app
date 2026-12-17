@@ -13,7 +13,7 @@ export function decodeStudio(payload,revision,pair,track){
  if(!uuid.test(revision)||!uuid.test(pair)||q?.id!==revision||q.pairId!==pair||q.trackId!==track||q.active!==true||q.publishedBefore!==true||!['NONE','TEXT'].includes(q.sdkFormat)||!l||l.state!=='available'||l.format!=='LRC'||l.timing!=='line'||!['aligned','community'].includes(l.timingOrigin)||!Array.isArray(l.lines))throw Error('invalid editor revision');
  if(l.lines.some(x=>x?.startOrigin!==l.timingOrigin||x.endMs!==null))throw Error('invalid editor timing');
  const lines=l.lines.map(x=>({text:x.text,startMs:x.startMs}));
- if(!validStudioLines(lines,q.durationMs)||l.text!==lines.map(x=>x.text).join('\n'))throw Error('invalid editor lines');
+ if(!validStudioLines(lines,q.durationMs)||typeof l.text!=='string'||l.text.split(/\r\n|\n|\r/u).filter(x=>x.trim()).join('\n')!==lines.map(x=>x.text).join('\n'))throw Error('invalid editor lines');
  return {lines,durationMs:q.durationMs};
 }
 /** @param {StudioLine[]} lines @param {StudioLine[]} base @param {number} duration */
