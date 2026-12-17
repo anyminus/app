@@ -1,4 +1,5 @@
 import {playlistCatalogTrack,usePublishedPlaylistTracks,type PlaylistCatalogTrack} from './usePublishedPlaylistTracks';
+import {useCollectionOpen} from './useCollectionOpen';
 import type {VerifiedExternalPlaylist} from './useExternalPlaylistDiscovery';
 import {usePublishedAdmin,usePublishedPlaylistList} from './publishedPlaylistWiring';
 import {externalPublicationPhase,featuredPlaylistId,personalHomePlaylists,publicPlaylistUuid,publishProviderUntilSettled,readProviderPublication} from './publishedPlaylists.mjs';
@@ -189,6 +190,12 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  const listedCollection=publicCollectionId?publishedList.items.find(item=>item.id===publicCollectionId):undefined;
  const publishedTrackPages=usePublishedPlaylistTracks(!listedCollection||listedCollection.complete===true?publicCollectionId:null);
  const publishedCollection=listedCollection??publishedTrackPages.view?.playlist??publishedTrackPages.preview?.playlist;
+ // A view restored from the session cache is an open too; pagination and status updates are not.
+ const openedCollectionId=publicExternalId??publicCollectionId;
+ const openedCollectionReady=publicExternalId?publicSelection?.id===route.id&&publicSelection.external?.id===publicExternalId:
+  !!publicCollectionId&&((publishedTrackPages.view?.id===publicCollectionId&&publishedTrackPages.view.page>=0&&!publishedTrackPages.view.error)||
+   publishedTrackPages.preview?.id===publicCollectionId||listedCollection?.complete!==true&&!!listedCollection);
+ useCollectionOpen(openedCollectionId,openedCollectionReady);
  const featuredSaved=publishedList.items.map(item=>({id:'public-'+item.id,name:item.title,trackIds:item.trackIds}));
  const history=normalizePerformanceHistory(rawHistory);
  const [lyricsSubscriptions,setLyricsSubscriptions]=useStored<LyricsSubscriptions>('lyrics-subscriptions',{});
