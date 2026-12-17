@@ -1,0 +1,35 @@
+import {test,expect} from '@playwright/test';
+import {mockApi} from './fixture';
+
+test('explicit lyric lookup works before job status and cannot enable generation',async({page})=>{
+ await mockApi(page);
+ const id='90909501',title='Lookup only song',artist='Lookup test artist';
+ const track={providerTrackId:id,title,artist,durationMs:30000,providerLyricsFormat:'NONE'};
+ let calls=0,writes=0;
+ let releaseStatus=()=>{};
+ const statusGate=new Promise<void>(resolve=>{releaseStatus=resolve});
+ await page.route('**/demo/search?*',async route=>route.fulfill({json:{items:[track],nextCursor:null}}));
+ await page.route('**/demo/track-metadata/'+id+'*',async route=>route.fulfill({json:{...track,externalLyricsEligible:false,externalLyricsPreflight:'unavailable'}}));
+ await page.route('**/demo/karaoke/status?*',async route=>{
+  if(new URL(route.request().url()).searchParams.get('providerTrackId')!==id)return route.fallback();
+  await statusGate;
+  await route.fulfill({json:{state:'none',providerTrackId:id}}).catch(()=>{});
+ });
+ await page.route('**/demo/lyrics-lookup/'+id,async route=>{
+  calls++;
+  await route.fulfill({json:{providerTrackId:id,lyricsLookupState:'candidate_found'}});
+ });
+ await page.route('**/demo/queue/**',async route=>{if(route.request().method()==='POST')writes++;await route.fallback()});
+ try{
+  await page.goto('/#/search');
+  await page.getByRole('textbox',{name:'Поиск песни'}).fill(title);
+  await page.getByRole('button',{name:title,exact:true}).click();
+  const find=page.getByRole('button',{name:'Найти текст',exact:true});
+  await expect(find).toBeVisible();
+  expect(calls).toBe(0);
+  await find.click();
+  await expect(page.getByText('Найден возможный текст. Это не запускает создание караоке.',{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Создать караоке',exact:true})).toHaveCount(0);
+  expect(calls).toBe(1);expect(writes).toBe(0);
+ }finally{releaseStatus()}
+});
