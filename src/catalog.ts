@@ -12,7 +12,7 @@ export const coverFor=(id:string,provided?:string|null)=>trackArtworkUrl(origin,
 export const artistCoverFor=(id:string)=>artistArtworkUrl(origin,id);
 export const originalCoverFor=(id:string,artist=false)=>originalArtworkUrl(origin,id,artist);
 export type ArtistCredit={author_id:string;name:string};
-export type LiveTrack={readyObserved?:boolean;karaokeAvailable?:boolean;externalLyricsEligible?:boolean;qualityEditorRevisionId?:string;karaokeUnavailableReason?:'lyrics_generation_pending'|'lyrics_quality_review'|'lyrics_quality_blocked';providerLyricsFormat?:'TEXT'|'LRC'|'NONE';lyricsFormat?:'TEXT'|'LRC'|'NONE'|null;providerTrackId:string;title:string;artist:string;artistCredits?:ArtistCredit[];durationMs:number|null;pairOperationId:string|null;metadataUnavailable?:boolean;coverUrl?:string|null};
+export type LiveTrack={sourceTrackId?:string;readyObserved?:boolean;karaokeAvailable?:boolean;externalLyricsEligible?:boolean;qualityEditorRevisionId?:string;karaokeUnavailableReason?:'lyrics_generation_pending'|'lyrics_quality_review'|'lyrics_quality_blocked';providerLyricsFormat?:'TEXT'|'LRC'|'NONE';lyricsFormat?:'TEXT'|'LRC'|'NONE'|null;providerTrackId:string;title:string;artist:string;artistCredits?:ArtistCredit[];durationMs:number|null;pairOperationId:string|null;metadataUnavailable?:boolean;coverUrl?:string|null};
 export async function readReadyKaraokeRecommendations(trackId:string,exclude:string[],signal:AbortSignal,token?:string,cursor?:string|null):Promise<{items:LiveTrack[];nextCursor:string|null}>{
  const payload:unknown=await api.karaokeRecommendations(trackId,exclude,signal,token,cursor);
  const response=payload&&typeof payload==='object'?payload as {schemaVersion?:unknown;nextCursor?:unknown;items?:unknown}:null;
@@ -302,13 +302,40 @@ export async function lookupTrack(id:string,signal:AbortSignal):Promise<LiveTrac
    const deadline=window.setTimeout(()=>{if(active.current===c&&!c.signal.aborted){c.abort();busy.current=false;setResult({...previous,error:trUi('Время ожидания популярных песен истекло'),loading:false})}},20000);
    try{
     const cursor=previous.cursor;
-    const payload=await api.artistPopular(artistName,c.signal,previous.artistId??authorId,cursor??undefined);
+    const payload=await api.artistPopular(artistName,c.signal,previous.artistId??authorId,cursor??undefined,true);
     if(!isTrackId(payload.artistId)||((previous.artistId??authorId)&&(previous.artistId??authorId)!==payload.artistId))throw Error(trUi('Некорректный ответ артиста'));
     const seen=new Set(previous.items.map(t=>t.providerTrackId));
-    const items=(normalizeTracks(payload,false,true) as LiveTrack[]).filter(t=>{if(seen.has(t.providerTrackId))return false;seen.add(t.providerTrackId);return true});
+    const preview=payload.preview===true;
+    const items=(normalizeTracks(payload,false,!preview) as LiveTrack[]).filter(t=>{if(seen.has(t.providerTrackId))return false;seen.add(t.providerTrackId);return true});
     const next=payload.nextCursor;
     if(next!==undefined&&next!==null&&(typeof next!=='string'||!['20','40','60','80'].includes(next)||Number(next)!==Number(cursor??0)+20))throw Error(trUi('Некорректная пагинация артиста'));
-    if(!c.signal.aborted&&active.current===c)setResult({name:artistName,artistId:payload.artistId,items:[...previous.items,...items],cursor:typeof next==='string'?next:null,error:'',loading:false});
+    if(c.signal.aborted||active.current!==c)return;
+    const page={name:artistName,artistId:payload.artistId,items:[...previous.items,...items],cursor:typeof next==='string'?next:null,error:'',loading:preview&&items.length>0};
+    setResult(page);
+    if(!preview||!items.length)return;
+    // The ranked rows are already visible. A slow or failed projection must
+    // never replace them with a skeleton or restart the provider ranking.
+    clearTimeout(deadline);
+    try{
+     const ids=items.map(t=>t.providerTrackId);
+     const status=await api.artistPopularStatus(ids,AbortSignal.any([c.signal,AbortSignal.timeout(10000)]));
+     if(c.signal.aborted||active.current!==c)return;
+     const byId=new Map<string,Record<string,unknown>>();
+     if(!Array.isArray(status.items))throw Error('invalid artist status');
+     for(const row of status.items){
+      const source=row?.sourceTrackId??row?.providerTrackId;
+      if(row&&typeof row==='object'&&isTrackId(row.providerTrackId)&&isTrackId(source)&&ids.includes(source)&&!byId.has(source))byId.set(source,row);
+     }
+     const enriched=items.map(item=>{
+      const row=byId.get(item.providerTrackId);
+      if(!row)return item;
+      const raw=row.sourceTrackId===item.providerTrackId&&row.providerTrackId!==item.providerTrackId?row:{...row,providerTrackId:item.providerTrackId,title:item.title,artist:item.artist,artistCredits:item.artistCredits,durationMs:item.durationMs,coverUrl:item.coverUrl,providerLyricsFormat:item.providerLyricsFormat};
+      const ready=row.karaokeStatus&&typeof row.karaokeStatus==='object'&&'state' in row.karaokeStatus&&row.karaokeStatus.state==='ready';
+      return (normalizeTracks({items:[raw]},false,!!ready)[0] as LiveTrack|undefined)??item;
+     });
+     const seen=new Set<string>();
+     setResult({...page,items:[...previous.items,...enriched].filter(t=>{if(seen.has(t.providerTrackId))return false;seen.add(t.providerTrackId);return true}),loading:false});
+    }catch{if(!c.signal.aborted&&active.current===c)setResult({...page,loading:false})}
    }catch(e){
     if(!c.signal.aborted&&active.current===c)setResult({...previous,error:e instanceof ApiError&&[404,501].includes(e.status)?trUi('Популярные песни пока недоступны: требуется обновление API.'):e instanceof Error?e.message:trUi('Не удалось загрузить популярные песни'),loading:false});
    }finally{clearTimeout(deadline);if(active.current===c)busy.current=false}
