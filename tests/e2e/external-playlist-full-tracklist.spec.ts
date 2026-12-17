@@ -26,3 +26,34 @@ test('external playlist shows all 83 songs in order while only two are karaoke-r
  await expect(page.getByRole('button',{name:'Опубликовать для всех',exact:true})).toHaveCount(0);
  expect(state.enqueued).toBe(0);
 });
+// A cold collection must not stop at the old 15-track search budget.
+test('collection publishes lyric observations in order beyond the first fifteen',async({page})=>{
+ await mockApi(page);
+ const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type, authorization','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
+ const item={id:'ym-12-34',title:'Прогрессивная подборка',ticket:'test-ticket-music'};
+ const tracks=Array.from({length:17},(_,i)=>({id:String(901+i),title:'Строка '+(i+1),artist:'Исполнитель',ready:false}));
+ await page.route(/\/demo\/playlists\/external\/search\?/,r=>r.fulfill({json:{playlists:[item]},headers:cors}));
+ await page.route(/\/demo\/playlists\/external\/preview$/,r=>r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:cors}):r.fulfill({json:{playlist:{id:item.id,title:item.title,trackIds:[],tracks},page:0,nextPage:null,musicCount:17,unclassifiedCount:0},headers:cors}));
+ let releaseSecond!:()=>void;
+ const second=new Promise<void>(resolve=>{releaseSecond=resolve});
+ const requested:string[]=[];
+ await page.route(/\/demo\/track-metadata\/9\d\d\?lyricsStatus=1$/,async r=>{
+  if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:cors});
+  const id=new URL(r.request().url()).pathname.split('/').at(-1)!;
+  requested.push(id);
+  if(id==='902')await second;
+  return r.fulfill({json:{providerTrackId:id,providerLyricsFormat:'NONE'},headers:cors});
+ });
+ try{
+  await page.goto('/#/search');
+  await page.getByRole('textbox',{name:'Поиск песни'}).fill('Прогрессивная');
+  await page.getByRole('region',{name:'Подборки',exact:true}).getByRole('button',{name:/^Прогрессивная подборка/}).click();
+  const rows=page.getByRole('region',{name:'Песни плейлиста'}).locator('.track-row');
+  await expect(rows).toHaveCount(17);
+  await expect(rows.first()).toContainText('Текст отсутствует');
+  await expect(rows.nth(1)).not.toContainText('Текст отсутствует');
+  releaseSecond();
+  await expect(rows.last()).toContainText('Текст отсутствует');
+  expect(requested).toEqual(tracks.map(t=>t.id));
+ }finally{releaseSecond()}
+});

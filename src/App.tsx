@@ -293,31 +293,28 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  const remember=useCallback((items:LiveTrack[])=>setCache(old=>{let changed=false;const next={...old};for(const t of items){if(!isTrackId(t.providerTrackId))continue;const prev=next[t.providerTrackId];const val={...t,...(!t.readyObserved?{karaokeAvailable:t.karaokeAvailable??prev?.karaokeAvailable,karaokeUnavailableReason:t.karaokeUnavailableReason??prev?.karaokeUnavailableReason,qualityEditorRevisionId:t.qualityEditorRevisionId??prev?.qualityEditorRevisionId,externalLyricsEligible:t.externalLyricsEligible??prev?.externalLyricsEligible}:{}),providerLyricsFormat:t.providerLyricsFormat??prev?.providerLyricsFormat,lyricsFormat:mergedStoredLyricsFormat(t,prev),artistCredits:t.artistCredits?.length?t.artistCredits:prev?.artistCredits,coverUrl:t.coverUrl!==undefined?t.coverUrl:prev?.coverUrl,durationMs:t.durationMs??prev?.durationMs??null,pairOperationId:t.readyObserved?t.pairOperationId:t.pairOperationId||prev?.pairOperationId||null};if(t.metadataUnavailable&&prev&&!prev.metadataUnavailable){val.title=prev.title;val.artist=prev.artist;val.metadataUnavailable=false}if(!prev||JSON.stringify(prev)!==JSON.stringify(val)){next[t.providerTrackId]=val;changed=true}}return changed?next:old}),[setCache]);
  useEffect(()=>{if(catalog.items.length)remember(catalog.items)},[catalog.items,remember]);
  useEffect(()=>{if(artistPopular.name!==null&&artistPopular.items.length)remember(artistPopular.items)},[artistPopular.name,artistPopular.items,remember]);
+ useEffect(()=>{if(collectionRows.length)remember(collectionRows)},[collectionRows,remember]);
  useEffect(()=>{setFavoritePlaylists(old=>pruneFavoritePlaylists(old,playlists))},[playlists,setFavoritePlaylists]);
  useEffect(()=>{if(route.page!=='favorites')setEditingFavorites(false);if(managerPage&&!playlistMode)location.hash='#/profile'},[route.page,managerPage,playlistMode]);
  useEffect(()=>{const handler=()=>{if(tabHistory.current.current!==location.hash)tabHistory.current.markCurrentDetail(!!edgeRoot.current?.querySelector('[data-am-surface="song-detail"]'));tabHistory.current.sync(location.hash);const next=parseRoute(location.hash);if(pendingLaunch.current&&(next.page!=='track'||next.id!==pendingLaunch.current.id))clearLaunch();setRoute(next);setShare(null);setPromotion(null)};window.addEventListener('hashchange',handler);return()=>window.removeEventListener('hashchange',handler)},[]);
  const cacheRef=useRef(cache);cacheRef.current=cache;
- // Same bounded background lyric-hint reader as search; never block collection paint.
- const collectionHintAttempts=useRef<{key:string;ids:Set<string>}>({key:'',ids:new Set()});
+ // Paint the collection first. Resolve every unknown in list order, publishing each result.
  useEffect(()=>{
-  const key=route.page+':'+route.id;
-  if(collectionHintAttempts.current.key!==key)collectionHintAttempts.current={key,ids:new Set()};
   if(!collectionRows.length)return;
   const controller=new AbortController();
-  const attempted=collectionHintAttempts.current.ids;
-  const candidates=collectionRows.filter(t=>!t.pairOperationId&&!t.providerLyricsFormat&&!cacheRef.current[t.providerTrackId]?.providerLyricsFormat&&!attempted.has(t.providerTrackId)).slice(0,15);
+  const candidates=collectionRows.filter(t=>!t.pairOperationId&&!t.providerLyricsFormat&&!cacheRef.current[t.providerTrackId]?.providerLyricsFormat);
   if(!candidates.length)return;
+  const byId=new Map(candidates.map(track=>[track.providerTrackId,track]));
   const frame=requestAnimationFrame(()=>requestAnimationFrame(()=>{
    if(controller.signal.aborted)return;
-   for(const track of candidates)attempted.add(track.providerTrackId);
    void enrichDeferredSearch(candidates,controller.signal,telegram.getToken,(id,format)=>{
     if(controller.signal.aborted)return;
-    const track=candidates.find(t=>t.providerTrackId===id);if(!track)return;
+    const track=byId.get(id);if(!track)return;
     setCache(old=>{
      const prior=old[id];if(prior?.providerLyricsFormat||prior?.pairOperationId)return old;
      return {...old,[id]:{...(prior??track),providerLyricsFormat:format}};
     });
-   });
+   },true);
   }));
   return()=>{controller.abort();cancelAnimationFrame(frame)};
  },[route.page,route.id,collectionRows,telegram.getToken,setCache]);
