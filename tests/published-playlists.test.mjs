@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  changePublishedPlaylists, changeSharedPlaylist, fetchPublishedManagement, fetchPublishedPlaylists,
+  changePublishedPlaylists, changeSharedPlaylist, reorderPublishedPlaylists, fetchPublishedManagement, fetchPublishedPlaylists,
   parsePublishedPlaylists, featuredPlaylistId, publicPlaylistUuid, personalHomePlaylists,
 } from '../src/publishedPlaylists.mjs';
 
@@ -133,4 +133,34 @@ test('collection artwork is stable across render order and varies for identical 
  assert.ok(new Set(variants.map(x=>JSON.stringify([x.dark,x.base,x.accent]))).size>90);
  assert.ok(variants.every(x=>x.theme==='best'&&x.rays.length===7&&x.x>=272&&x.x<=310));
  assert.doesNotThrow(()=>collectionArtwork('id','<script>😀</script>'));
+});
+
+test('reordering sends one protected revisioned permutation and confirms the returned order', async () => {
+  const a = { ...row, id:'22000000-0000-4000-8000-000000000001', visible:true };
+  const b = { ...row, id:'22000000-0000-4000-8000-000000000002', visible:false };
+  const ids = [b.id, a.id];
+  let calls = 0;
+  let mode = 'ok';
+  const request = async (path, init) => {
+    calls++;
+    assert.equal(path, '/v1/playlists/published');
+    assert.equal(init.method, 'POST');
+    assert.equal(init.cache, 'no-store');
+    assert.deepEqual(JSON.parse(init.body), { action:'reorder', revision:3, ids });
+    if (mode === 'stale') return response({}, 409);
+    if (mode === 'denied') return response({}, 403);
+    if (mode === 'offline') throw new Error('offline');
+    return response({ revision:4, playlists:mode === 'wrong' ? [a,b] : [b,a] });
+  };
+  assert.deepEqual(await reorderPublishedPlaylists(request,3,ids), { status:'ready', revision:4, playlists:[b,a] });
+  mode = 'stale';
+  assert.equal(await reorderPublishedPlaylists(request,3,ids), 'conflict');
+  mode = 'denied';
+  assert.equal(await reorderPublishedPlaylists(request,3,ids), 'denied');
+  mode = 'wrong';
+  await assert.rejects(reorderPublishedPlaylists(request,3,ids), /Unconfirmed/);
+  mode = 'offline';
+  await assert.rejects(reorderPublishedPlaylists(request,3,ids), /offline/);
+  await assert.rejects(reorderPublishedPlaylists(request,3,[a.id,a.id]), /Invalid/);
+  assert.equal(calls,5);
 });

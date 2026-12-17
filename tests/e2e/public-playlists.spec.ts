@@ -7,8 +7,8 @@ const published = { id: publicId, title: 'Видимый всем', trackIds: ['
 const own = { id: sourceId, name: 'Мой новогодний', trackIds: ['101'] };
 const collectionPath = '/#/collection/' + sourceId;
 
-type Status = { revision: number; playlists: typeof published[] };
-type Mutation = { action: string; revision: number; playlistId?: string; id?: string };
+type Status = { revision: number; playlists: (typeof published & { visible?:boolean })[] };
+type Mutation = { action: string; revision: number; playlistId?: string; id?: string; ids?:string[] };
 
 async function mockPublication(page: Page, state: Status, admin: boolean, post?: (value: Mutation) => number, adminToken = 'test-telegram-only') {
   let reads = 0;
@@ -26,7 +26,7 @@ async function mockPublication(page: Page, state: Status, admin: boolean, post?:
   });
   await page.route(/\/demo\/playlists\/public$/, route => {
     expect(route.request().headers().authorization).toBeUndefined();
-    return route.fulfill({ json: { playlists: state.playlists }, headers: { 'Access-Control-Allow-Origin': '*' } });
+    return route.fulfill({ json: { playlists: state.playlists.filter(row=>row.visible!==false) }, headers: { 'Access-Control-Allow-Origin': '*' } });
   });
   return { reads: () => reads, writes: () => writes };
 }
@@ -132,6 +132,7 @@ test('source owner confirms; stale revision is reloaded and another approved adm
       return 200;
     }, 'test-other-admin');
     await another.goto(new URL('/#/profile', page.url()).href);
+    await another.getByRole('checkbox',{name:'Режим разработчика'}).check();
     await another.getByText('Подборки на главной', { exact: true }).click();
     await expect(another).toHaveURL(/#\/public-playlists-admin$/);
     await another.getByRole('button', { name: 'Удалить из подборок: ' + published.title }).click();
@@ -200,6 +201,11 @@ test('mobile collection shelf uses large flat tiles and safe playlist artwork on
   await expect.poll(async()=>Math.abs((await next.boundingBox())!.x-r.x)).toBeLessThan(2);
   await rail.evaluate(el => { el.scrollLeft = 0; });
   await expect.poll(position).toBeLessThan(2);
+  const seed=await first.locator('.collection-card-generated').getAttribute('data-artwork-seed');
+  expect(seed).toBeTruthy();
+  await first.click();
+  await expect(page.locator('.playlist-profile .collection-card-generated')).toHaveAttribute('data-artwork-seed',seed!);
+  expect(hits).toEqual([]);
 });
 
 test('long published collection titles remain fully visible over full-width artwork',async({page})=>{
@@ -431,4 +437,57 @@ test('only an opted-in verified administrator sees collection share and can turn
  await expect.poll(()=>page.evaluate(()=>sessionStorage.getItem('test:developer-collection-share'))).toBe('https://anyminus.pages.dev/#/public-playlist/'+publicId);
  await page.goto('/#/profile');await expect(toggle).toBeChecked();await toggle.uncheck();
  await page.goto('/#/public-playlist/'+publicId);await expect(page.getByText('Test song one',{exact:true})).toBeVisible();await expect(share).toHaveCount(0);
+});
+
+test('admin reorders home collections, keeps hidden rows, and refreshes conflicts without retrying', async ({page}) => {
+  await mockApi(page, 'accepted');
+  await page.setViewportSize({width:320,height:790});
+  const hidden = {...published,id:'22000000-0000-4000-8000-000000000004',title:'Скрытая подборка',visible:false};
+  const next = {...published,id:'22000000-0000-4000-8000-000000000005',title:'Вторая подборка'};
+  const state: Status = {revision:1, playlists:[published,hidden,next]};
+  const posts: Mutation[] = [];
+  const counts = await mockPublication(page,state,true,value=>{
+    posts.push(value);
+    if (value.revision!==state.revision) return 409;
+    const byId = new Map(state.playlists.map(row=>[row.id,row]));
+    state.playlists = value.ids!.map(id=>byId.get(id)!);
+    state.revision++;
+    return 200;
+  });
+  await page.goto('/#/profile');
+  await page.getByRole('checkbox',{name:'Режим разработчика'}).check();
+  await page.getByText('Подборки на главной',{exact:true}).click();
+  const edit = page.getByRole('button',{name:'Изменить порядок',exact:true});
+  const nextUp = page.getByRole('button',{name:'Переместить выше: '+next.title,exact:true});
+  const save = page.getByRole('button',{name:'Сохранить порядок',exact:true});
+  const titles = page.locator('.am-managed-collection-title');
+  await edit.click();
+  await expect(save).toBeDisabled();
+  await nextUp.click();
+  await expect(titles).toHaveText([published.title,next.title,hidden.title]);
+  await page.getByRole('button',{name:'Отмена',exact:true}).click();
+  await expect(titles).toHaveText([published.title,hidden.title,next.title]);
+  expect(counts.writes()).toBe(0);
+  await edit.click();
+  await nextUp.click();
+  await nextUp.click();
+  state.revision++;
+  await save.click();
+  await expect(page.getByText(/Другой администратор обновил список/)).toBeVisible();
+  await expect(titles).toHaveText([published.title,hidden.title,next.title]);
+  expect(posts).toEqual([{action:'reorder',revision:1,ids:[next.id,published.id,hidden.id]}]);
+  await edit.click();
+  await nextUp.click();
+  await nextUp.click();
+  await save.click();
+  await expect(page.getByText('Список обновлён.',{exact:true})).toBeVisible();
+  await expect(titles).toHaveText([next.title,published.title,hidden.title]);
+  await expect(page.getByRole('button',{name:'Вернуть на главную: '+hidden.title})).toBeVisible();
+  expect(posts[1]).toEqual({action:'reorder',revision:2,ids:[next.id,published.id,hidden.id]});
+  expect(counts.writes()).toBe(2);
+
+  await page.goto('/');
+  const rail = page.getByRole('region',{name:'Подборки',exact:true});
+  await expect(rail.locator('.collection-card strong')).toHaveText([next.title,published.title]);
+  await expect(rail.getByRole('button',{name:hidden.title,exact:true})).toHaveCount(0);
 });

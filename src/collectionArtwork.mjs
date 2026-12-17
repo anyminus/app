@@ -1,9 +1,9 @@
 // Local, deterministic editorial artwork. No API, images, fonts or runtime randomness.
 const THEMES = [
-  ['winter', /новогод|рождеств|зимн|снег|christmas|new year|winter|noël|weihnacht|navidad/iu, ['#172d55','#3d77ad','#c5f3ff']],
+  ['winter', /новогод|нов(?:ого|ый|ым)\s+год|рождеств|зимн|снег|christmas|new year|winter|noël|weihnacht|navidad/iu, ['#29204f','#7950a6','#f4d7ff']],
   ['city', /петербург|ленинград|москв|город|париж|лондон|city|cities|petersburg|moscow|paris|london/iu, ['#252a53','#6464a2','#f2ca97']],
   ['love', /любов|любви|романти|влюбл|нежн|love|romantic|amour|amor|liebe/iu, ['#431b44','#ab466c','#ffb9cf']],
-  ['rock', /(?:^|[^\p{L}])(?:рок|rock)(?!\p{L})|гитар|guitar|metal|метал/iu, ['#36232b','#a04f38','#ffd09b']],
+  ['rock', /(?:^|[^\p{L}])(?:рок(?:а|у|ом|е)?|rock)(?!\p{L})|гитар|guitar|metal|метал/iu, ['#1b204c','#6945ad','#d9b8ff']],
   ['party', /танц|вечерин|диско|party|dance|disco|fiesta|tanz/iu, ['#30215c','#9849a4','#fac5ff']],
   ['summer', /летн|лето|пляж|море|summer|beach|été|verano/iu, ['#194b54','#3e9a98','#ffe39b']],
   ['retro', /ретро|шансон|классик|винил|80[е-хs]|90[е-хs]|retro|oldies|classic|vinyl/iu, ['#44292e','#a46645','#ffd2a1']],
@@ -37,13 +37,18 @@ function random(seed) {
 /** Stable for the canonical ID and normalized title; shelf ordering is irrelevant. */
 export function collectionArtwork(id = '', title = '') {
   const name = title.normalize('NFKC').toLowerCase().trim().replace(/\s+/gu, ' ');
-  const seed = hash(id + '\u0000' + name);
+  // Route prefixes do not change the underlying playlist identity.
+  const canonicalId = id.replace(/^(?:public-|external-|saved-external-)/u, '');
+  const seed = hash(canonicalId || name);
   const next = random(seed);
   const match = THEMES.find(([, pattern]) => pattern.test(name));
   const [theme, palette] = match ? [match[0], match[2]] : FALLBACKS[seed % FALLBACKS.length];
   const [dark, base, accent] = palette.map((color, i) => varyColor(color, Math.round((next() - .5) * (i === 0 ? 14 : 34))));
+  const ranked = THEMES.find(([key]) => key === 'best')[1].test(name);
+  const companions = theme === 'winter' ? ['tree','ornament'] : theme === 'rock' ? ['drums','lightning'] : theme === 'best' ? ['mic','star'] : theme === 'party' ? ['notes','star'] : theme === 'love' ? ['notes','star'] : theme === 'summer' ? ['notes','star'] : ['star','notes'];
+  const motifs = ranked && theme !== 'best' ? ['best', ...companions] : companions;
   return {
-    theme, seed, dark, base, accent,
+    theme, seed, dark, base, accent, motifs,
     layout: Math.floor(next() * 3),
     x: 272 + Math.round(next() * 38),
     y: 76 + Math.round(next() * 20),

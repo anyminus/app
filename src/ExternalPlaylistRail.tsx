@@ -26,7 +26,7 @@ function Card({item,open,share,review,publicationState}:CardProps){
     <strong>{item.title}</strong>
     <span className="external-playlist-status">{trUi('Плейлист')}</span>
    </span>
-   <CollectionCardCover id={item.id} title={item.title} coverUrl={item.coverUrl}/>
+   <CollectionCardCover id={item.id} title={item.title}/>
   </button>
   {review&&<Button variant="secondary" className="external-playlist-admin-action" aria-busy={publicationState==='loading'||undefined} disabled={!!publicationState} aria-label={trUi(publicationState==='published'?'Опубликовано':publicationState==='loading'?'Загрузка…':'Опубликовать для всех')+': '+item.title} onClick={review}>{trUi(publicationState==='published'?'Опубликовано':publicationState==='loading'?'Загрузка…':'Опубликовать для всех')}</Button>}
   {share&&<button type="button" className="external-playlist-share-action" aria-label={trUi('Поделиться подборкой')+': '+item.title} onClick={share}><Share2 size={17} aria-hidden="true"/></button>}
