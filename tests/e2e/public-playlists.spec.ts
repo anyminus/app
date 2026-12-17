@@ -285,15 +285,18 @@ test('published source keeps all paginated tracks and behaves like search withou
  const playlist={...published,title:'Хиты Нового года',musicCount:83,complete:true};
  const counts=await mockPublication(page,{revision:1,playlists:[playlist]},false);
  const requested:number[]=[];
+ let releaseNext!:()=>void;
+ const nextPage=new Promise<void>(resolve=>{releaseNext=resolve});
  const items=Array.from({length:83},(_,i)=>({providerTrackId:String(301+i),title:'Запись '+i,artist:'Исполнитель',durationMs:120000,
   providerLyricsFormat:i===2?'NONE':i===3?'LRC':'TEXT',
   karaokeStatus:i===0||i===82?{state:'ready',pairOperationId:'33000000-0000-4000-8000-000000000003',karaokeAvailable:true}:undefined,
  }));
- await page.route(/\/demo\/playlists\/public\/[^/]+\/tracks\?/,route=>{
+ await page.route(/\/demo\/playlists\/public\/[^/]+\/tracks\?/,async route=>{
   expect(route.request().headers().authorization).toBeUndefined();
   const params=new URL(route.request().url()).searchParams;
   if(params.has('preview'))return route.fulfill({status:404,headers:{'Access-Control-Allow-Origin':'*'}});
   const index=Number(params.get('page'));requested.push(index);
+  if(index===1)await nextPage;
   return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{page:index,nextPage:index===0?1:null,sourceCount:83,readyCount:2,
     items:index===0?items.slice(0,40):items.slice(40)}});
  });
@@ -309,8 +312,11 @@ test('published source keeps all paginated tracks and behaves like search withou
  await expect(rows.nth(2).getByRole('button',{name:'Слушать оригинал: Запись 2',exact:true})).toBeEnabled();
  await expect(rows.nth(2).getByText('Текст отсутствует',{exact:true})).toBeVisible();
  await expect(rows.nth(3).getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
- await page.getByRole('button',{name:'Показать ещё песни'}).click();
+ await expect(list.getByRole('status').filter({hasText:'40 / 83'})).toBeVisible();
+ await expect.poll(()=>requested).toEqual([0,1]);
+ releaseNext();
  await expect(rows).toHaveCount(83);
+ await expect(list.getByRole('status').filter({hasText:'Загрузка…'})).toHaveCount(0);
  expect(await rows.locator('.track-title').allTextContents()).toEqual(items.map(row=>row.title));
  expect(requested).toEqual([0,1]);
  expect([counts.writes(),app.enqueued]).toEqual([0,0]);
@@ -400,6 +406,7 @@ test('published collection shows stored songs before the shelf or readiness fini
   await expect(track.getByRole('button',{name:'Поделиться Песня из подборки',exact:true})).toBeEnabled();
   await expect(track.getByRole('button',{name:'Создать караоке',exact:true})).toHaveCount(0);
   await expect(track.getByText('Текст отсутствует',{exact:true})).toHaveCount(0);
+  await expect(list.getByRole('status').filter({hasText:'1 / 1'})).toBeVisible();
   const originalRow=await track.elementHandle();
   releaseDetail();
   await expect(track.getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();

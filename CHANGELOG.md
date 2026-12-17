@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- Show centered collection loading progress above partial song rows and automatically load remaining published collection pages; preserve loaded rows and allow retry on error.
+
 - Let the verified owner compare and approve their pending lyric corrections in Profile, using exact version checks and a separate confirmation before publishing.
 
 - Move personal lyric correction history into Administrative functions in Profile, visible only after a server-confirmed administrative role.
