@@ -187,13 +187,12 @@ test('Mini App shares Telegram deep links and opens public tracks from startapp'
  const sheet=page.getByRole('dialog',{name:'Поделиться песней'});
  await expect(sheet.locator('[data-share-template=spotlight]')).toContainText('Test song one');
  const link=sheet.getByRole('textbox',{name:'Ссылка для отправки'});
- await expect(link).toHaveValue(new URL('/#/track/101',page.url()).href);
- await sheet.getByRole('checkbox',{name:/Передать настройки воспроизведения/}).check();
+ await expect(sheet.getByRole('checkbox',{name:/Передать настройки воспроизведения|Передать таймкод песни/})).toHaveCount(0);
+ await expect(link).toHaveValue(/^https:\/\/t\.me\/anyminusbot\?startapp=(?:track_101|sh1_[0-9a-f]{32}_t_101)$/);
  const encoded=new URL(await link.inputValue()).searchParams.get('startapp')!;
- expect(encoded).toMatch(/^am1_[A-Za-z0-9_-]+$/);
  await page.goto('/?tgWebAppStartParam='+encoded);
  await expect(page.getByRole('region',{name:'Плеер караоке'})).toBeVisible();
- await expect(page).toHaveURL(/#\/track\/101\?music=/);
+ await expect(page).toHaveURL(/#\/track\/101$/);
 });
 
 
@@ -249,12 +248,10 @@ test('guest Mini App shares direct links for songs and artists',async({page})=>{
  });
  await page.goto('/#/track/101');await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled();
  const share=page.getByRole('button',{name:'Поделиться песней',exact:true});await share.click();
- const link=page.getByRole('textbox',{name:'Ссылка для отправки'});await expect(link).toHaveValue(new URL('/#/track/101',page.url()).href);
- await page.getByRole('checkbox',{name:/Передать настройки воспроизведения/}).check();
- await page.getByRole('checkbox',{name:/Передать таймкод песни/}).check();
- await expect(link).toHaveValue(/^https:\/\/t\.me\/anyminusbot\?startapp=am1_/);
- const withOptions=await link.inputValue();await page.getByRole('button',{name:'Копировать ссылку',exact:true}).click();
- await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__linkCopied'))).toBe(withOptions);
+ const link=page.getByRole('textbox',{name:'Ссылка для отправки'});await expect(link).toHaveValue('https://t.me/anyminusbot?startapp=track_101');
+ await expect(page.getByRole('checkbox',{name:/Передать настройки воспроизведения|Передать таймкод песни/})).toHaveCount(0);
+ const direct=await link.inputValue();await page.getByRole('button',{name:'Копировать ссылку',exact:true}).click();
+ await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__linkCopied'))).toBe(direct);
  await share.click();const plain=await link.inputValue();await page.getByRole('button',{name:/^(Отправить…|Отправить в Telegram)$/}).click();
  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__linkSent'))).toBe(plain);
  await page.goto('/#/artist/Test%20artist');await page.getByRole('button',{name:'Поделиться артистом',exact:true}).click();
@@ -267,7 +264,7 @@ test('late Telegram SDK context overrides browser mode for share URLs',async({pa
  await page.evaluate(()=>Object.defineProperty(window,'Telegram',{configurable:true,value:{WebApp:{platform:'ios',initData:''}}}));
  await page.goto('/#/track/101');await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled();
  await page.getByRole('button',{name:'Поделиться песней',exact:true}).click();
- await expect(page.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue(new URL('/#/track/101',page.url()).href);
+ await expect(page.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue('https://t.me/anyminusbot?startapp=track_101');
 });
 
 
