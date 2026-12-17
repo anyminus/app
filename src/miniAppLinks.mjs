@@ -2,7 +2,7 @@ import {TELEGRAM_BOT_URL} from './publicLinks.mjs';
 import {artistPath,parseRoute} from './model.mjs';
 import {decodeRecordingPreset,recordingPresetPath} from './recordingPresetModel.mjs';
 import {sharedTrackPath,validateSharedPlayback,validateSharedTime} from './sharedPlayback.mjs';
-import {parseTrackedShareStart,plainShareUrl} from './shareReferral.mjs';
+import {parseTrackedShareStart} from './shareReferral.mjs';
 import {parseShareNavigation} from './share-navigation.mjs';
 const idPattern=/^\d{1,20}$/;
 const prefix='am1_';
