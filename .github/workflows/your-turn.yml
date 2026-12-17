@@ -1,0 +1,55 @@
+name: AnyMinus / Your Turn Cinetic
+on:
+  push:
+    branches: [motion-promo-cinetic]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: your-turn-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install existing renderer and review dependency
+        run: |
+          npm install --no-audit --no-fund
+          python -m pip install numpy
+          ffmpeg -version
+      - name: Generate original stereo score
+        run: node films/your-turn/score.mjs
+      - name: Render
+        run: |
+          mkdir -p out
+          npx remotion render films/your-turn/index.jsx YourTurn out/your-turn-raw.mp4 --codec=h264 --pixel-format=yuv420p --gl=swangle --concurrency=2
+      - name: Encode master
+        run: |
+          ffmpeg -hide_banner -y -i out/your-turn-raw.mp4 -vf setsar=1,format=yuv420p -c:v libx264 -preset fast -crf 18 -colorspace bt709 -color_trc bt709 -color_primaries bt709 -color_range tv -af loudnorm=I=-15:TP=-2:LRA=7 -ar 48000 -ac 2 -c:a aac -b:a 192k -movflags +faststart out/AnyMinus-YourTurn.mp4
+      - name: Cinetic tempo and master review
+        run: |
+          python .agents/skills/cinetic-studio/scripts/tempo.py out/AnyMinus-YourTurn.mp4 --out out/pace.json --tail 1.5
+          python .agents/skills/cinetic-studio/scripts/review.py out/AnyMinus-YourTurn.mp4 --out out/review --fps 30 --seconds 18 --size 1080x1920 --web --max-peak -1 --at 0.1 1.5 2.2 4.9 5.1 8 10.9 11.3 14.6 17 --auto
+      - name: Export poster
+        if: always()
+        run: ffmpeg -hide_banner -y -ss 15 -i out/AnyMinus-YourTurn.mp4 -frames:v 1 out/poster.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: AnyMinus-YourTurn
+          path: |
+            out/AnyMinus-YourTurn.mp4
+            out/poster.png
+            out/pace.json
+            out/review/
+            films/your-turn/BRIEF.md
+          if-no-files-found: error
+          retention-days: 30
