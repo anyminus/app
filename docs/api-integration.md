@@ -189,3 +189,7 @@ For source-backed published collections, the client can request `GET /demo/playl
 ### Collection open observation
 
 After an external or published collection has actually loaded, send the optional guest-safe `POST /demo/playlists/open` with JSON `{id,eventId}`. The identifier is a validated public collection UUID or external playlist ID; the event ID is a random v4 UUID, reused for the one bounded delivery retry. One event per visit, including a cached revisit; no impressions, pagination, status requests, account identifiers or profile writes. Failure does not block the collection or imply any availability status. Older servers may not implement the optional endpoint.
+
+### Developer-mode usage counters
+
+When the verified developer mode is on, the opened external/published collection card and ordinary karaoke player show lifetime counts using `GET /v1/developer/usage-count?kind=collection|karaoke&id=...` with the existing Telegram session. Response `{count: decimal string}` is non-cacheable. Read only the active view, never search tiles, ordinary playback, private review or recording UI. Refresh after an accepted collection-open receipt or successful karaoke start ingestion for the matching track; no polling or new count events. The display is scoped to the current account and item and uses an em dash while no valid count is available (zero only from a confirmed zero receipt). Disable developer mode or navigate away to abort reads and remove the display.
