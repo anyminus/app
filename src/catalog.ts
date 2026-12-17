@@ -44,7 +44,8 @@ export async function enrichDeferredSearch(tracks:LiveTrack[],signal:AbortSignal
     const t=unresolved[index++]!;
     for(let attempt=0;attempt<(collection?2:1)&&!deadline.aborted;attempt++){
      try{
-      const meta=await api.metadata(t.providerTrackId,token,AbortSignal.any([deadline,AbortSignal.timeout(28000)]));
+      const getMetadata=collection?api.lyricsStatus:api.metadata;
+      const meta=await getMetadata(t.providerTrackId,token,AbortSignal.any([deadline,AbortSignal.timeout(28000)]));
       if(deadline.aborted)break;
       failures=0;
       if(meta?.providerTrackId!==t.providerTrackId)break;

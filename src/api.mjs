@@ -136,6 +136,8 @@ export function createDemoApi(origin,fetcher=fetch){
  /** @param {string} id @param {string} token @param {AbortSignal} [signal] */
  lyricsPreflight:(id,token,signal)=>call('/demo/track-metadata/'+encodeURIComponent(id)+'?lyricsPreflight=1',{token,signal}),
  metadata:(id,token,signal,verifyLyrics=false)=>call('/demo/track-metadata/'+encodeURIComponent(id)+(verifyLyrics?'?verifyLyrics=1':''),{token,signal}),
+ /** @param {string} id @param {string} token @param {AbortSignal} [signal] */
+ lyricsStatus:(id,token,signal)=>call('/demo/track-metadata/'+encodeURIComponent(id),{query:{lyricsStatus:1},token,signal}),
  lyrics:(id,durationMs,signal,telegramToken)=>call('/demo/lyrics',{query:{id,format:'LRC',durationMs},signal,token:telegramToken}),
  /** @param {string[]} trackIds @param {string|undefined} token @param {AbortSignal} [signal] */
  readyTicket:(trackIds,token,signal,appUpdates=false)=>call('/demo/notifications/ticket',{method:'POST',body:{trackIds,...(appUpdates?{appUpdates:true}:{})},token,signal}),
