@@ -91,3 +91,64 @@ test('explicit Mini App re-entry renews by device proof without stale launch or 
  await expect(page.getByRole('button',{name:'Войти через Telegram'})).toHaveCount(0);
  expect(await page.evaluate(()=>Reflect.get(document.documentElement,'__resumeDocument'))).toBe(true);
  });
+
+test('browser logout blocks both tabs after an aborted deletion and retries across reload',async({page,context})=>{
+ const profile={identity:{username:'Logout_singer',avatar:null},exists:true,revision:1,values:{}};
+ const second=await context.newPage();
+ let renewals=0;
+ for(const tab of [page,second]){
+  await mockApi(tab,'guest',false,undefined,undefined,profile);
+  await tab.route('**/v1/auth/telegram/renew',route=>{renewals++;return route.abort()});
+  await tab.route('**/v1/auth/telegram/device',route=>route.abort());
+  await tab.addInitScript(()=>{
+   if(!sessionStorage.getItem('seed-once')){
+    sessionStorage.setItem('seed-once','1');
+    sessionStorage.setItem('anyminus:telegram-browser-session-v1',JSON.stringify({name:'Test',token:'test-telegram-only',expires:Date.now()+600000}));
+   }
+  });
+  await tab.goto('/#/profile');
+  await expect(tab.getByText('@Logout_singer',{exact:true})).toBeVisible();
+ }
+ await page.evaluate(async()=>{
+  const keys=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']);
+  await new Promise<void>((resolve,reject)=>{
+   const open=indexedDB.open('anyminus-telegram-device-v1',1);
+   open.onupgradeneeded=()=>open.result.createObjectStore('sessions');
+   open.onerror=()=>reject(open.error);
+   open.onsuccess=()=>{
+    const db=open.result,tx=db.transaction('sessions','readwrite');
+    tx.objectStore('sessions').put({name:'Test',subject:'42',key:keys.privateKey,expires:Date.now()+600000,renewalToken:'test-only'},'browser');
+    tx.oncomplete=()=>{db.close();resolve()};tx.onabort=()=>reject(tx.error);
+   };
+  });
+  const remove=IDBObjectStore.prototype.delete;
+  IDBObjectStore.prototype.delete=function(key){
+   const request=remove.call(this,key);
+   if(this.name==='sessions'&&key==='browser')this.transaction.abort();
+   return request;
+  };
+ });
+ const stored=()=>page.evaluate(()=>new Promise<boolean>((resolve,reject)=>{
+  const open=indexedDB.open('anyminus-telegram-device-v1',1);
+  open.onerror=()=>reject(open.error);
+  open.onsuccess=()=>{
+   const db=open.result,tx=db.transaction('sessions','readonly'),req=tx.objectStore('sessions').count('browser');
+   tx.oncomplete=()=>{db.close();resolve(req.result===1)};tx.onabort=()=>reject(tx.error);
+  };
+ }));
+ const warning=page.getByRole('dialog',{name:'Не удалось очистить данные входа'});
+ await page.getByRole('button',{name:'Выйти из аккаунта',exact:true}).click();
+ await page.getByRole('dialog',{name:'Выйти из аккаунта'}).getByRole('button',{name:'Выйти',exact:true}).click();
+ await expect(warning).toBeVisible();
+ await expect(second.getByText('@Logout_singer',{exact:true})).toHaveCount(0);
+ await page.reload();await expect(warning).toBeVisible();
+ expect(await stored()).toBe(true);
+ await warning.getByRole('button',{name:'Повторить'}).click();
+ await expect.poll(()=>page.evaluate(()=>localStorage.getItem('anyminus:browser-logout-v1'))).toMatch(/^done:/);
+ await expect(warning).toHaveCount(0);
+ expect(await stored()).toBe(false);
+ await expect(second.getByRole('dialog',{name:'Не удалось очистить данные входа'})).toHaveCount(0);
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Войти через Telegram',exact:true}).first()).toBeVisible();
+ expect(renewals).toBe(0);
+});
