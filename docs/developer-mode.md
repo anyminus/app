@@ -7,3 +7,7 @@ The manual registry validates numeric source and target IDs, requires explicit c
 ## In-profile original recording comparison
 
 Use the existing original audio controller and its single audio element. Play/pause each exact source and target ID inline, before confirmation and in saved pairs (including disabled pairs). Never follow alias resolution or navigate to the song/player for comparison; direct /demo/audio/{id} receives the original requested ID. Only one recording can play at a time; switching selects the other recording, leaving the administrative page releases playback, and no global mini-player duplicates the controls. Seek and time are shown only for the selected recording. Disable is a reversible registry operation, not deletion. All controls stay in the profile's developer-mode page, not a separate web panel. No new backend, polling, dependencies or audio processing.
+
+## Automatic and manual sections
+
+The default Automatic tab shows scanner-origin pairs, with counts and a refresh button. Manual shows the explicit ID entry form and manual rows (including legacy rows without origin). Both retain exact original comparison and disable controls; switching tabs stops preview playback. Disabled rows keep their origin. Lists render 30 cards at a time; no extra per-row requests. Editing a source through manual save classifies it as manual. The registry remains shared.

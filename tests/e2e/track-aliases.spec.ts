@@ -4,13 +4,13 @@ test('administrator confirms, saves and disables an exact-ID mapping in develope
  await mockApi(page,'accepted');
  const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
  await page.route(/\/v1\/playlists\/published$/,r=>r.fulfill(r.request().method()==='OPTIONS'?{status:204,headers}:{json:{revision:1,playlists:[]},headers}));
- let revision=0,rows:{source:string;target:string;enabled:boolean;updatedAt:string}[]=[];
+ let revision=0,rows:{source:string;target:string;enabled:boolean;updatedAt:string;origin?:'automatic'|'manual'}[]=[{source:'991',target:'992',enabled:true,updatedAt:new Date().toISOString(),origin:'automatic'}];
  await page.route(/\/v1\/track-aliases$/,r=>{
   const req=r.request();if(req.method()==='OPTIONS')return r.fulfill({status:204,headers});
   expect(req.headers().authorization).toBe('Bearer test-telegram-only');
   if(req.method()==='POST'){
    const body=req.postDataJSON();expect(body.revision).toBe(revision);revision++;
-   if(body.action==='set'){expect(body).toMatchObject({source:'3611808',target:'28513174',confirmed:true});rows=[{source:body.source,target:body.target,enabled:true,updatedAt:new Date().toISOString()}]}
+   if(body.action==='set'){expect(body).toMatchObject({source:'3611808',target:'28513174',confirmed:true});rows=[...rows,{source:body.source,target:body.target,enabled:true,updatedAt:new Date().toISOString(),origin:'manual'}]}
    else {expect(body.action).toBe('disable');rows=rows.map(x=>({...x,enabled:false}))}
   }
   return r.fulfill({json:{version:1,revision,rows},headers});
@@ -19,6 +19,10 @@ test('administrator confirms, saves and disables an exact-ID mapping in develope
  const toggle=page.getByRole('checkbox',{name:'Режим разработчика'});
  await expect(toggle).toBeVisible();await toggle.check();
  await page.getByRole('button',{name:'Соответствия треков',exact:true}).click();
+ await expect(page.getByRole('article',{name:'991 → 992'})).toBeVisible();
+ await expect(page.getByLabel('Исходный Track ID')).toHaveCount(0);
+ await page.getByRole('button',{name:/Ручные/}).click();
+ await expect(page.getByRole('article',{name:'991 → 992'})).toHaveCount(0);
  const save=page.getByRole('button',{name:'Сохранить соответствие'});
  await page.getByLabel('Исходный Track ID').fill('3611808');
  await page.getByLabel('Заменяющий Track ID').fill('28513174');

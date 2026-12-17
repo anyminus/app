@@ -20,3 +20,6 @@
 .track-alias-progress input{width:100%;min-width:0;accent-color:var(--accent);min-height:var(--am-touch)}
 .track-alias-progress .metadata{font-variant-numeric:tabular-nums;white-space:nowrap}
 .track-alias-progress p{grid-column:1/-1;white-space:normal!important;margin:0}
+
+.track-alias-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--am-space-2)}
+.track-alias-tabs button{min-width:0;white-space:normal;overflow-wrap:anywhere;min-height:var(--am-touch)}

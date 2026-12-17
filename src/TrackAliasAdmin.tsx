@@ -17,16 +17,18 @@ export function TrackIdCopy({id}:{id:string}){
  }
  return <button type="button" className="track-id-copy" aria-label={trUi('Скопировать Track ID')+' '+id} title={trUi('Скопировать Track ID')} onClick={()=>void copy()}><span>ID <span ref={ref}>{id}</span></span><Copy size={12}/>{copied&&<span role="status">{trUi('ID скопирован')}</span>}</button>;
 }
-type Alias={source:string;target:string;enabled:boolean;updatedAt:string};
+type Alias={source:string;target:string;enabled:boolean;updatedAt:string;origin?:'automatic'|'manual'};
 type Snapshot={revision:number;rows:Alias[]};
 function parse(v:unknown):Snapshot{
  if(!v||typeof v!=='object')throw Error('invalid aliases');
  const s=v as Snapshot;
- if(!Number.isSafeInteger(s.revision)||s.revision<0||!Array.isArray(s.rows)||s.rows.length>20000||s.rows.some(r=>!r||!isTrackId(r.source)||!isTrackId(r.target)||typeof r.enabled!=='boolean'))throw Error('invalid aliases');
+ if(!Number.isSafeInteger(s.revision)||s.revision<0||!Array.isArray(s.rows)||s.rows.length>20000||s.rows.some(r=>!r||!isTrackId(r.source)||!isTrackId(r.target)||typeof r.enabled!=='boolean'||(r.origin!==undefined&&r.origin!=='automatic'&&r.origin!=='manual')))throw Error('invalid aliases');
  return s;
 }
 export function TrackAliasAdmin({request,original,cache}:{request:PlaylistRequest;original:OriginalPlayer;cache:Record<string,LiveTrack>}){
  const [previewSlot,setPreviewSlot]=useState<string|null>(null);
+ const [section,setSection]=useState<'manual'|'automatic'>('automatic');
+ const [limit,setLimit]=useState(30);
  const close=original.close;
  // Reuse the one existing audio element; comparison never opens a track route.
  useEffect(()=>{close();return close},[close]);
@@ -75,16 +77,25 @@ export function TrackAliasAdmin({request,original,cache}:{request:PlaylistReques
   }catch{if(!c.signal.aborted)setError(trUi('Не удалось сохранить соответствие. Проверьте ID и наличие готового караоке.'))}
   finally{if(!c.signal.aborted)setBusy(false)}
  }
+ const manual=state?.rows.filter(row=>row.origin!=='automatic')??[],automatic=state?.rows.filter(row=>row.origin==='automatic')??[];
+ const visible=section==='automatic'?automatic:manual;
+ function selectSection(next:'automatic'|'manual'){if(next===section)return;close();setPreviewSlot(null);setSection(next);setLimit(30)}
  return <section className="section track-alias-admin">
-  <form onSubmit={e=>{e.preventDefault();if(isTrackId(source)&&isTrackId(target)&&source!==target&&confirmed)void mutate('set',source)}}>
+  <div className="chips track-alias-tabs" role="group" aria-label={trUi('Тип соответствия')}>
+   <button type="button" className={section==='automatic'?'selected':''} aria-pressed={section==='automatic'} disabled={busy} onClick={()=>selectSection('automatic')}>{trUi('Автоматические')}{state?' · '+automatic.length:''}</button>
+   <button type="button" className={section==='manual'?'selected':''} aria-pressed={section==='manual'} disabled={busy} onClick={()=>selectSection('manual')}>{trUi('Ручные')}{state?' · '+manual.length:''}</button>
+  </div>
+  {section==='manual'&&<form onSubmit={e=>{e.preventDefault();if(isTrackId(source)&&isTrackId(target)&&source!==target&&confirmed)void mutate('set',source)}}>
    <div className="track-alias-draft"><label htmlFor="alias-source">{trUi('Исходный Track ID')}</label><div className="track-alias-field"><input id="alias-source" inputMode="numeric" pattern="[0-9]{1,20}" value={source} maxLength={20} onChange={e=>{stopDraft('draft:source');setSource(e.target.value.replace(/\D/g,''));setConfirmed(false)}}/>{previewButton(source,'draft:source',trUi('Исходная запись'))}</div>{progress(source,'draft:source')}</div>
    <div className="track-alias-draft"><label htmlFor="alias-target">{trUi('Заменяющий Track ID')}</label><div className="track-alias-field"><input id="alias-target" inputMode="numeric" pattern="[0-9]{1,20}" value={target} maxLength={20} onChange={e=>{stopDraft('draft:target');setTarget(e.target.value.replace(/\D/g,''));setConfirmed(false)}}/>{previewButton(target,'draft:target',trUi('Заменяющая запись'))}</div>{progress(target,'draft:target')}</div>
    <SettingsRow><span>{trUi('Подтверждаю, что это одна и та же аудиозапись')}</span><Switch checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/></SettingsRow>
    <Button variant="primary" type="submit" disabled={!state||busy||!isTrackId(source)||!isTrackId(target)||source===target||!confirmed}>{trUi('Сохранить соответствие')}</Button>
-  </form>
+  </form>}
+  {state&&!error&&<Button variant="secondary" disabled={busy} onClick={()=>setRetry(x=>x+1)}>{trUi('Обновить список')}</Button>}
   {error&&<><ErrorState>{error}</ErrorState><Button variant="secondary" disabled={busy} onClick={()=>setRetry(x=>x+1)}>{trUi('Обновить список')}</Button></>}
   {!state&&!error&&<LoadingState>{trUi('Загрузка…')}</LoadingState>}
-  {state&&!state.rows.length&&<p className="metadata">{trUi('Нет соответствий')}</p>}
-  {state?.rows.map(row=><article key={row.source} className="track-alias-row" aria-label={row.source+' → '+row.target}><div className="track-alias-status"><span className="track-alias-dot" data-enabled={row.enabled}/><span className="metadata">{trUi(row.enabled?'Активно':'Отключено')}</span></div>{savedTrack(row.source,row.source+':source',trUi('Исходная запись'))}{savedTrack(row.target,row.source+':target',trUi('Заменяющая запись'))}{row.enabled&&<button type="button" className="text-button track-alias-disable" disabled={busy} onClick={()=>void mutate('disable',row.source)}>{trUi('Отключить соответствие')}</button>}</article>)}
+  {state&&!visible.length&&<p className="metadata">{trUi(section==='automatic'?'Нет автоматических соответствий':'Нет ручных соответствий')}</p>}
+  {state&&visible.slice(0,limit).map(row=><article key={row.source} className="track-alias-row" aria-label={row.source+' → '+row.target}><div className="track-alias-status"><span className="track-alias-dot" data-enabled={row.enabled}/><span className="metadata">{trUi(row.enabled?'Активно':'Отключено')}</span></div>{savedTrack(row.source,row.source+':source',trUi('Исходная запись'))}{savedTrack(row.target,row.source+':target',trUi('Заменяющая запись'))}{row.enabled&&<button type="button" className="text-button track-alias-disable" disabled={busy} onClick={()=>void mutate('disable',row.source)}>{trUi('Отключить соответствие')}</button>}</article>)}
+  {visible.length>limit&&<Button variant="secondary" onClick={()=>setLimit(n=>n+30)}>{trUi('Загрузить ещё')}</Button>}
  </section>;
 }

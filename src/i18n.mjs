@@ -1,6 +1,11 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+"Тип соответствия":["Mapping type","Zuordnungstyp","Tipo de equivalencia","Τύπος αντιστοίχισης"],
+"Автоматические":["Automatic","Automatisch","Automáticas","Αυτόματες"],
+"Ручные":["Manual","Manuell","Manuales","Χειροκίνητες"],
+"Нет автоматических соответствий":["No automatic mappings","Keine automatischen Zuordnungen","Sin equivalencias automáticas","Δεν υπάρχουν αυτόματες αντιστοιχίσεις"],
+"Нет ручных соответствий":["No manual mappings","Keine manuellen Zuordnungen","Sin equivalencias manuales","Δεν υπάρχουν χειροκίνητες αντιστοιχίσεις"],
 "Исходная запись":["Source recording","Quellaufnahme","Grabación de origen","Αρχική ηχογράφηση"],
 "Заменяющая запись":["Replacement recording","Ersatzaufnahme","Grabación de reemplazo","Ηχογράφηση αντικατάστασης"],
 "Активно":["Active","Aktiv","Activo","Ενεργό"],
