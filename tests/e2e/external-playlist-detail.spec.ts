@@ -23,9 +23,14 @@ test('external playlist detail uses the artist hero and ordinary covered rows in
  });
  await page.goto('/#/search');
  await page.getByRole('textbox',{name:'Поиск песни'}).fill('Зимняя подборка');
- await page.getByRole('region',{name:'Подборки',exact:true}).getByRole('button',{name:/^Зимняя подборка/}).click();
+ const card=page.getByRole('region',{name:'Подборки',exact:true}).getByRole('button',{name:/^Зимняя подборка/});
+ const seed=await card.locator('.collection-card-generated').getAttribute('data-artwork-seed');
+ expect(seed).toBeTruthy();
+ await card.click();
  await expect(page.locator('.artist-profile.playlist-profile').getByRole('heading',{name:item.title})).toBeVisible();
- await expect(page.locator('.playlist-profile .artist-profile-art img')).toHaveAttribute('src',item.coverUrl);
+ await expect(page.locator('.playlist-profile .collection-card-generated')).toHaveAttribute('data-artwork-seed',seed!);
+ await expect(page.locator('.playlist-profile .collection-card-generated')).toHaveAttribute('data-artwork-motifs',/winter.*tree.*ornament/);
+ await expect(page.locator('.playlist-profile img')).toHaveCount(0);
  await expect(page.locator('.playlist-profile-actions').getByRole('button',{name:'В любимое',exact:true})).toBeVisible();
  await expect(page.locator('.playlist-profile-actions').getByRole('button',{name:'Поделиться',exact:true})).toBeVisible();
  const list=page.getByRole('region',{name:'Песни плейлиста'});

@@ -251,20 +251,10 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
 
 type CollectionCardData = { id: string; title: string; trackIds: readonly string[]; coverUrl?: string | null };
 
-function CoverImage({src,onFail}:{src:string;onFail:()=>void}) {
-  const [loaded,setLoaded]=useState(false);
-  return <img className="collection-card-cover" data-source="sdk" data-loaded={loaded}
-    style={{position:'relative'}} src={src} alt="" loading="lazy" decoding="async" draggable={false} referrerPolicy="no-referrer"
-    onLoad={()=>setLoaded(true)} onError={onFail}/>;
-}
-
-// Local art is painted immediately. A real provider cover can replace it when loaded.
-export function CollectionCardCover({id,title,coverUrl}:{id:string;title:string;coverUrl?:string|null}) {
-  const [rejected,setRejected]=useState<string[]>([]);
-  const src=coverUrl&&!rejected.includes(coverUrl)?coverUrl:null;
+// One local artwork for every collection surface; no remote image can replace it.
+export function CollectionCardCover({id,title}:{id:string;title:string}) {
   return <span className="collection-card-cover-slot" aria-hidden="true">
    <CollectionArtwork id={id} title={title}/>
-   {src&&<CoverImage key={src} src={src} onFail={()=>setRejected(old=>[...old,src])}/>}
   </span>;
 }
 
