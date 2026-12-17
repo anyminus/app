@@ -49,7 +49,7 @@ test('guest sees candidates without background checks and opens one without a wr
  const order=await first.evaluate(button=>{const card=button.getBoundingClientRect(),title=button.querySelector('strong')!.getBoundingClientRect(),cover=button.querySelector('.collection-card-cover-slot')!.getBoundingClientRect();return {fullWidth:title.width/card.width,backdrop:Math.abs(cover.width-card.width)<1&&Math.abs(cover.height-card.height)<1};});
  expect(order.fullWidth).toBeGreaterThan(.8);
  expect(order.backdrop).toBe(true);
- await expect(first.locator('svg')).toHaveCount(0);
+ await expect(first.locator('.collection-card-generated')).toHaveAttribute('data-artwork-theme','winter');
  await expect(rail.locator('.collection-scroll-meter')).toBeVisible();
  const sizes=await first.evaluate(button=>{
   const card=button.getBoundingClientRect();
@@ -152,7 +152,7 @@ for(const status of [429,503]){
  });
 }
 
-test('external playlist covers fall back from SDK to Worker to local art without a broken image',async({page})=>{
+test('external playlist covers fall back from SDK to unique local art without a broken image',async({page})=>{
  await page.setViewportSize({width:390,height:844});
  await mockApi(page);
  const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
@@ -172,11 +172,13 @@ test('external playlist covers fall back from SDK to Worker to local art without
  await page.goto('/#/search');
  await page.getByRole('textbox',{name:'Поиск песни'}).fill('Зимняя серия');
  const cards=page.getByRole('region',{name:'Подборки',exact:true}).locator('.external-playlist-card');
- await expect(cards.first().locator('.collection-card-cover[data-source="worker"][data-loaded="true"]')).toBeVisible();
+ await expect(cards.first().locator('.collection-card-generated')).toHaveAttribute('data-artwork-theme','winter');
+ await expect(cards.first().locator('img')).toHaveCount(0);
  await cards.last().scrollIntoViewIfNeeded();
- await expect.poll(()=>artworkRequests.includes('ym-31-2.svg')).toBe(true);
  await expect(cards.last().locator('img')).toHaveCount(0);
- await expect(cards.last().locator('.collection-card-cover-slot')).toHaveCSS('background-image',/conic-gradient/);
+ await expect(cards.last().locator('.collection-card-generated')).toBeVisible();
+ expect(await cards.first().locator('.collection-card-generated').getAttribute('data-artwork-seed')).not.toBe(await cards.last().locator('.collection-card-generated').getAttribute('data-artwork-seed'));
+ expect(artworkRequests).toEqual([]);
 });
 
 
