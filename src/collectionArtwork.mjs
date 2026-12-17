@@ -1,4 +1,4 @@
-// Local, deterministic editorial artwork. No API, images, fonts or runtime randomness.
+// Deterministic local vector layers. Optional provider imagery is handled by the shared renderer.
 const THEMES = [
   ['winter', /новогод|нов(?:ого|ый|ым)\s+год|рождеств|зимн|снег|christmas|new year|winter|noël|weihnacht|navidad/iu, ['#29204f','#7950a6','#f4d7ff']],
   ['city', /петербург|ленинград|москв|город|париж|лондон|city|cities|petersburg|moscow|paris|london/iu, ['#252a53','#6464a2','#f2ca97']],
@@ -8,8 +8,9 @@ const THEMES = [
   ['summer', /летн|лето|пляж|море|summer|beach|été|verano/iu, ['#194b54','#3e9a98','#ffe39b']],
   ['retro', /ретро|шансон|классик|винил|80[е-хs]|90[е-хs]|retro|oldies|classic|vinyl/iu, ['#44292e','#a46645','#ffd2a1']],
   ['rap', /рэп|хип[ -]?хоп|(?:^|[^\p{L}])rap(?!\p{L})|hip[ -]?hop/iu, ['#25152e','#79468e','#e8a9ff']],
-  ['timeless', /вечн|караоке|timeless|evergreen|karaoke/iu, ['#24172d','#83436b','#ffd2a9']],
+  ['timeless', /вечн|timeless|evergreen/iu, ['#24172d','#83436b','#ffd2a9']],
   ['year', /(?:19|20)\d{2}/u, ['#1b1745','#5351b3','#e5baff']],
+  ['timeless', /караоке|karaoke/iu, ['#24172d','#83436b','#ffd2a9']],
   ['best', /лучш|хит|топ|популяр|best|top|hits|greatest|chart|202[0-9]/iu, ['#30204f','#7850aa','#ffe0a2']],
 ];
 const FALLBACKS = [

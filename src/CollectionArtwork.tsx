@@ -42,15 +42,15 @@ export function CollectionArtwork({id,title,photo=false}:{id:string;title:string
       <pattern id={gradient+'dots'} width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".65" fill={a.accent} opacity=".27"/></pattern>
     </defs>
     <rect width="388" height="200" fill={'url(#'+gradient+(photo?'photo':'bg')+')'}/>
-    <ellipse cx="285" cy="66" rx="130" ry="115" fill={'url(#'+gradient+'glow)'} opacity={photo?.32:.85}/>
-    <path d="M0 125 55 96 87 108 126 78 149 88 182 58 200 70 245 41 270 49 322 18 388 0V35L315 64 278 71 249 104 212 99 180 132 147 125 117 150 84 146 40 170 0 185Z" fill={a.accent} opacity={photo?.10:.20}/>
+    <ellipse cx="285" cy="66" rx="130" ry="115" fill={'url(#'+gradient+'glow)'} opacity={photo ? .32:.85}/>
+    <path d="M0 125 55 96 87 108 126 78 149 88 182 58 200 70 245 41 270 49 322 18 388 0V35L315 64 278 71 249 104 212 99 180 132 147 125 117 150 84 146 40 170 0 185Z" fill={a.accent} opacity={photo ? .10:.20}/>
     <path d="M0 0H142L0 140ZM388 70V200H248Z" fill={'url(#'+gradient+'dots)'}/>
     {a.layout===0?<><circle cx={a.x} cy={a.y} r="92" fill={a.accent} opacity=".10"/><circle cx={a.x} cy={a.y} r="76" fill="none" stroke={a.accent} opacity=".24"/><circle cx={a.x} cy={a.y} r="66" fill="none" stroke={a.accent} opacity=".16"/></>:a.layout===1?<><path d="M133 0H388V200H320Z" fill={a.accent} opacity=".12"/><path d="M215 0H234L388 148V174Z" fill={a.accent} opacity=".12"/><path d="M162 0H166L388 197V200H383Z" fill={a.accent} opacity=".26"/></>:<><path d="M142 0H388V200H346C311 111 251 69 142 0Z" fill={a.accent} opacity=".12"/><path d="M183 0C292 54 359 118 388 183" fill="none" stroke={a.accent} strokeWidth="2" opacity=".3"/></>}
     {a.rays.map((p,i)=><path key={i} d={'M'+p.x+' '+(p.y-p.r)+'l'+p.r/2+' '+p.r/2+' '+p.r/2+' '+p.r/2+' '+(-p.r/2)+' '+p.r/2+' '+(-p.r/2)+' '+p.r/2+' '+(-p.r/2)+' '+(-p.r/2)+' '+(-p.r/2)+' '+(-p.r/2)+' '+p.r/2+' '+(-p.r/2)+'Z'} fill={a.accent} opacity={i%2?.28:.65}/>)}
-    <g opacity={photo?.62:.87} color={a.motifs[0]==='best'?'#ffe0a2':a.accent} transform={'translate('+(a.x-116)+' '+(a.y-15)+') rotate('+(-a.rotation-9)+') scale(.67)'}><Motif theme={a.motifs[0]}/></g>
-    <g opacity={photo?.68:.90} color={a.motifs[1]==='best'?'#ffe0a2':a.accent} transform={'translate('+(a.x+55)+' '+(a.y+27)+') rotate('+(a.rotation+8)+') scale(.47)'}><Motif theme={a.motifs[1]}/></g>
+    <g opacity={photo ? .62:.87} color={a.motifs[0]==='best'?'#ffe0a2':a.accent} transform={'translate('+(a.x-116)+' '+(a.y-15)+') rotate('+(-a.rotation-9)+') scale(.67)'}><Motif theme={a.motifs[0]}/></g>
+    <g opacity={photo ? .68:.90} color={a.motifs[1]==='best'?'#ffe0a2':a.accent} transform={'translate('+(a.x+55)+' '+(a.y+27)+') rotate('+(a.rotation+8)+') scale(.47)'}><Motif theme={a.motifs[1]}/></g>
     {a.motifs[2]&&<g opacity=".74" color={a.accent} transform={'translate('+(a.x-70)+' '+(a.y-48)+') scale(.38)'}><Motif theme={a.motifs[2]}/></g>}
-    <g opacity={photo?.32:1} transform={'translate('+a.x+' '+a.y+') rotate('+a.rotation+') scale('+a.scale+')'} color={a.theme==='best'?'#ffe0a2':a.accent}>
+    <g opacity={photo ? .32:1} transform={'translate('+a.x+' '+a.y+') rotate('+a.rotation+') scale('+a.scale+')'} color={a.theme==='best'?'#ffe0a2':a.accent}>
       <g transform="translate(4 5)" opacity=".23" color="#0b081b"><Motif theme={a.theme}/></g>
       <Motif theme={a.theme}/>
     </g>

@@ -155,6 +155,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  const [externalResolveRetry,setExternalResolveRetry]=useState(0);
  const [externalPageLoading,setExternalPageLoading]=useState(false);
  const externalPreviewRequest=useRef<AbortController|null>(null);
+ const openedExternalCover=useRef<{id:string;coverUrl:string}|null>(null);
  useEffect(()=>()=>{externalPreviewRequest.current?.abort();externalPreviewRequest.current=null},[route.page,route.id]);
  useEffect(()=>{setExternalPageLoading(false)},[route.page,route.id]);
  const searchQuery=route.page==='search'?query.trim():null;
@@ -584,7 +585,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
     if(!resolved.ok||!resolved.headers.get('content-type')?.includes('application/json'))throw Error('playlist unavailable');
     const data=await resolved.json();
     if(data?.id!==item.id||data.status!=='music'||typeof data.ticket!=='string'||!/^[\x21-\x7e]{8,4096}$/.test(data.ticket))throw Error('invalid playlist link');
-    ticket=data.ticket;ticketReceivedAt=Date.now();sourceCover=trustedCover(data.coverUrl)??undefined;sourceArt=trustedExternalArtwork(data.themedArtworkUrl,origin,item.id)??trustedExternalArtwork(data.artworkUrl,origin,item.id)??undefined;
+    ticket=data.ticket;ticketReceivedAt=Date.now();sourceCover=trustedCover(sourceCover)??trustedCover(data.coverUrl)??undefined;sourceArt=trustedExternalArtwork(data.themedArtworkUrl,origin,item.id)??trustedExternalArtwork(data.artworkUrl,origin,item.id)??undefined;
    }
    const r=await post('/demo/playlists/external/preview',page>0?{ticket,page}:{ticket});
    if(!r.ok||!r.headers.get('content-type')?.includes('application/json'))throw Error('preview unavailable');
@@ -628,7 +629,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  useEffect(()=>{
   if(!publicExternalId||publicSelection?.id===route.id)return;
   setExternalResolveIssue(null);
-  void openExternalPlaylist({id:publicExternalId,title:'',ticket:''},0,true);
+  void openExternalPlaylist({id:publicExternalId,title:'',ticket:'',coverUrl:openedExternalCover.current?.id===publicExternalId?openedExternalCover.current.coverUrl:undefined},0,true);
  },[publicExternalId,publicSelection?.id,route.id,externalResolveRetry]);
  useEffect(()=>{
   if(!publicExternalId||externalResolveIssue!==publicExternalId)return;
@@ -640,7 +641,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  const externalPlaylistResolveFailed=!!publicExternalId&&externalResolveIssue===publicExternalId;
  const externalPlaylistResolving=!!publicExternalId&&publicSelection?.id!==route.id&&!externalPlaylistResolveFailed;
  function retryExternalPlaylist(){if(publicExternalId)setExternalResolveRetry(n=>n+1)}
- function openSavedExternalPlaylist(id:string){if(externalPlaylistId(id))navigate('collection','external-'+id)}
+ function openSavedExternalPlaylist(id:string,coverUrl?:string){if(externalPlaylistId(id)){const src=trustedCover(coverUrl);openedExternalCover.current=src?{id,coverUrl:src}:null;navigate('collection','external-'+id)}}
  function toggleExternalPlaylistFavorite(){
   const item=publicSelection;
   if(!publicExternalId||item?.external?.id!==publicExternalId)return;

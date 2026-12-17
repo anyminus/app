@@ -252,7 +252,7 @@ function CollectionCoverComposition({id,title,src}:{id:string;title:string;src:s
   return <span className="collection-card-cover-slot" aria-hidden="true" data-artwork-source={loaded&&!failed?'provider':'vector'}>
    {src&&!failed&&<img className="collection-card-provider-art" data-loaded={loaded} src={src} alt="" loading="lazy" decoding="async" draggable={false} referrerPolicy="no-referrer"
      style={{position:'absolute',insetInlineEnd:0,top:0,width:'72%',height:'100%',objectFit:'cover',objectPosition:'center',filter:'saturate(.78) contrast(1.13)',opacity:loaded?1:0}}
-     ref={node=>{if(node?.complete&&node.naturalWidth>0)setLoaded(true)}} onLoad={()=>setLoaded(true)} onError={()=>setFailed(true)}/>}
+     ref={node=>{if(node?.complete){if(node.naturalWidth>0)setLoaded(true);else if(node.currentSrc)setFailed(true)}}} onLoad={()=>setLoaded(true)} onError={()=>setFailed(true)}/>}
    <CollectionArtwork id={id} title={title} photo={loaded&&!failed}/>
   </span>;
 }
