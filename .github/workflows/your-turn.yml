@@ -20,11 +20,18 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Ensure FFmpeg and ffprobe are on the runner
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get -o Acquire::Retries=2 update
+            sudo apt-get -o Acquire::Retries=2 install --yes --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version
+          ffprobe -version
       - name: Install existing renderer and review dependency
         run: |
           npm install --no-audit --no-fund
           python -m pip install numpy
-          ffmpeg -version
       - name: Generate original stereo score
         run: node films/your-turn/score.mjs
       - name: Render
@@ -39,10 +46,8 @@ jobs:
           python .agents/skills/cinetic-studio/scripts/tempo.py out/AnyMinus-YourTurn.mp4 --out out/pace.json --tail 1.5
           python .agents/skills/cinetic-studio/scripts/review.py out/AnyMinus-YourTurn.mp4 --out out/review --fps 30 --seconds 18 --size 1080x1920 --web --max-peak -1 --at 0.1 1.5 2.2 4.9 5.1 8 10.9 11.3 14.6 17 --auto
       - name: Export poster
-        if: always()
         run: ffmpeg -hide_banner -y -ss 15 -i out/AnyMinus-YourTurn.mp4 -frames:v 1 out/poster.png
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
           name: AnyMinus-YourTurn
           path: |
