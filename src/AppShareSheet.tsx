@@ -15,7 +15,8 @@ type PrepareInput={requestId:string;placement:SharePlacement;locale:string;track
 type Prepare=(input:PrepareInput,token:string,signal:AbortSignal)=>Promise<unknown>;
 type Report=(code:string,kind:'sent'|'failed'|'copied',token:string,signal:AbortSignal)=>Promise<unknown>;
 export type SongPreview={title:string;artist:string;color:string;artworkUrl?:string|null};
-export type ShareInviteProps={song?:SongPreview;placement:SharePlacement;locale:string;token:string|null;mode:'mini'|'checking'|'browser';trackId?:string|null;navigation?:string|null;file?:File|null;onDone:()=>void;notify:(message:string)=>void;prepare?:Prepare;report?:Report};
+export type CollectionSharePreview={id:string;title:string;coverUrl?:string|null};
+export type ShareInviteProps={song?:SongPreview;collection?:CollectionSharePreview;placement:SharePlacement;locale:string;token:string|null;mode:'mini'|'checking'|'browser';trackId?:string|null;navigation?:string|null;file?:File|null;onDone:()=>void;notify:(message:string)=>void;prepare?:Prepare;report?:Report};
 const defaultPrepare:Prepare=(input,token,signal)=>api.sharePrepare(input,token,signal);
 const defaultReport:Report=(code,kind,token,signal)=>api.shareResult(code,kind,token,signal);
 type Prepared=NonNullable<ReturnType<typeof normalizePreparedShare>>;

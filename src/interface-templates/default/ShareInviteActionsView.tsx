@@ -1,6 +1,7 @@
 import {Clock3,Copy,Share2,X} from 'lucide-react';
 import {AppBrandIcon,BottomSheet,Button,IconButton} from './components/design-system';
 import {Artwork} from './components/components';
+import {CollectionCardCover} from '../../PublishedPlaylists';
 import {ShareLinkField} from './components/ShareLinkField';
 import {t as trUi} from '../../i18n.mjs';
 import {parseShareNavigation} from '../../share-navigation.mjs';
@@ -37,7 +38,7 @@ export function AppShareSheet(props:Omit<ShareInviteProps,'onDone'>&{onClose:()=
  const label=trUi(props.trackId?'Поделиться песней':props.placement==='playlist'?'Поделиться подборкой':'Поделиться приложением');
  return <BottomSheet label={label} onClose={props.onClose}>
   <div className="sheet-title"><h2>{label}</h2><IconButton label={trUi('Закрыть')} onClick={props.onClose}><X/></IconButton></div>
-  {props.song?<SongSpotlightPreview song={props.song} trackId={props.trackId}/>:<div className="share-preview"><AppBrandIcon size={64}/><div><strong>AnyMinus Karaoke</strong><p className="metadata">{trUi('Караоке прямо в Telegram')}</p></div></div>}
+  {props.collection?<div className="song-spotlight" data-share-template="collection-spotlight"><div className="song-spotlight-brand"><AppBrandIcon size={34}/><span>AnyMinus Karaoke</span><small aria-hidden="true">YOUR VOICE</small></div><div className="collection-spotlight-cover"><CollectionCardCover {...props.collection}/></div><div className="song-spotlight-info"><strong>{props.collection.title}</strong><p>{trUi('Подборка')}</p></div></div>:props.song?<SongSpotlightPreview song={props.song} trackId={props.trackId}/>:<div className="share-preview"><AppBrandIcon size={64}/><div><strong>AnyMinus Karaoke</strong><p className="metadata">{trUi('Караоке прямо в Telegram')}</p></div></div>}
   {props.placement==='playlist'&&parseShareNavigation(props.navigation)?.trackIds&&<p className="metadata">{trUi('В ссылку входят только песни подборки, без имени и личных данных владельца.')}</p>}
   <ShareInviteActions {...props} onDone={props.onClose}/>
  </BottomSheet>;

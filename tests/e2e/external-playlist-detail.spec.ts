@@ -102,6 +102,8 @@ test('direct public playlist link resolves one bounded ID and favorites keep onl
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus:external-favorite-playlists')||'[]'))).toEqual([{id:item.id,name:item.title}]);
  await actions.getByRole('button',{name:'Поделиться',exact:true}).click();
  const sheet=page.getByRole('dialog',{name:'Поделиться подборкой'});
+ await expect(sheet.locator('[data-share-template="collection-spotlight"]')).toBeVisible();
+ await expect(sheet.getByText(item.title,{exact:true})).toBeVisible();
  const expected=new URL('/#/collection/external-'+item.id,page.url()).href;
  await expect(sheet.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue(expected);
  await sheet.getByRole('button',{name:'Отправить…'}).click();

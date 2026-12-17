@@ -94,3 +94,6 @@ The result screen shows friendly localized copy every four seconds, with a short
 
 ## Permanent campaign link launches — 2026-12-16
 Short public campaign URLs such as `https://t.me/anyminusbot?startapp=github` open the ordinary main Mini App and are eligible for the existing signed launch report. Client-side lexical eligibility (2–12 lowercase letters/digits/hyphens, first character a letter, excluding reserved route names) is not evidence that the campaign exists. The server verifies signed initData and decides attribution, active status, and retention. Unknown aliases have no navigation override; plain/opaque share generation and guest behavior are unchanged. No new personal data is placed in links.
+
+## Collection Spotlight and simplified song sharing — 2026-12-17
+Collection invitations display the same selected title and cover composition as the collection page/search card. New ordinary song shares carry only the track ID; remove the playback settings and timestamp controls. Older extended links remain readable. Native Telegram collection messages use a prepared photo/caption/button when supported; the server must resolve public metadata rather than trusting client-supplied artwork or titles.

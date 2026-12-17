@@ -53,6 +53,8 @@ test('guest home and direct public ID are read-only; heart saves only a referenc
   expect(await page.evaluate(() => sessionStorage.getItem('test:shared-published-playlist'))).toBeNull();
   await share.click();
   const sheet=page.getByRole('dialog',{name:'Поделиться подборкой'});
+  await expect(sheet.locator('[data-share-template="collection-spotlight"]')).toBeVisible();
+  await expect(sheet.getByText(published.title,{exact:true})).toBeVisible();
   const expected=new URL('/#/public-playlist/'+publicId,page.url()).href;
   await expect(sheet.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue(expected);
   await sheet.getByRole('button',{name:'Отправить…'}).click();
