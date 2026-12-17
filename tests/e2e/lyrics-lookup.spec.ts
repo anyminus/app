@@ -1,18 +1,18 @@
 import {test,expect} from '@playwright/test';
 import {mockApi} from './fixture';
 
-test('explicit lyric lookup works before job status and cannot enable generation',async({page})=>{
+for(const hint of ['cached','verified'] as const)test('explicit lyric lookup is separate from generation ('+hint+')',async({page})=>{
  await mockApi(page);
  const id='90909501',title='Lookup only song',artist='Lookup test artist';
  const track={providerTrackId:id,title,artist,durationMs:30000,providerLyricsFormat:'NONE'};
  let calls=0,writes=0;
  let releaseStatus=()=>{};
  const statusGate=new Promise<void>(resolve=>{releaseStatus=resolve});
- await page.route('**/demo/search?*',async route=>route.fulfill({json:{items:[track],nextCursor:null}}));
+ await page.route('**/demo/search?*',async route=>route.fulfill({json:{items:[hint==='cached'?track:{...track,providerLyricsFormat:undefined}],nextCursor:null}}));
  await page.route('**/demo/track-metadata/'+id+'*',async route=>route.fulfill({json:{...track,externalLyricsEligible:false,externalLyricsPreflight:'unavailable'}}));
  await page.route('**/demo/karaoke/status?*',async route=>{
   if(new URL(route.request().url()).searchParams.get('providerTrackId')!==id)return route.fallback();
-  await statusGate;
+  if(hint==='cached')await statusGate;
   await route.fulfill({json:{state:'none',providerTrackId:id}}).catch(()=>{});
  });
  await page.route('**/demo/lyrics-lookup/'+id,async route=>{

@@ -75,9 +75,11 @@ function useLiveCatalogController({developerMode=false,radio,privateReview,creat
  type LookupState='idle'|'searching'|'candidate_found'|'existing_text'|'no_candidate'|'unavailable'|'limited';
  const lookupTrackId=selected.providerTrackId;
  const lookupRequest=useRef<AbortController|null>(null);
+ const [verifiedLookupHint,setVerifiedLookupHint]=useState<string|null>(null);
  const [lookupResult,setLookupResult]=useState<{id:string;state:LookupState}|null>(null);
  const mayFindLyrics=!!api&&!privateReview&&!selected.pairOperationId&&selected.lyricsFormat!=='LRC'
-  &&selected.providerLyricsFormat==='NONE'&&(!job||job.state==='none'||job.state==='failed');
+  &&(selected.providerLyricsFormat==='NONE'||(selected.providerLyricsFormat===undefined&&verifiedLookupHint===lookupTrackId))
+  &&(!job||job.state==='none'||job.state==='failed');
  const lookupState:LookupState=lookupResult?.id===lookupTrackId?lookupResult.state:'idle';
  useLayoutEffect(()=>{setLookupResult(null);return()=>{lookupRequest.current?.abort();lookupRequest.current=null}},[lookupTrackId,mayFindLyrics]);
  async function findLyrics(){
@@ -190,6 +192,7 @@ function useLiveCatalogController({developerMode=false,radio,privateReview,creat
    const key=await session(c.signal);const meta=await api.lyricsPreflight(selected.providerTrackId,key,c.signal);
    if(disposed||c.signal.aborted)return;
    if(meta?.providerTrackId!==selected.providerTrackId)throw Error('track identity');
+   setVerifiedLookupHint(meta.providerLyricsFormat==='NONE'?selected.providerTrackId:null);
    const format=meta.providerLyricsFormat==='LRC'||meta.providerLyricsFormat==='TEXT'||meta.providerLyricsFormat==='NONE'?meta.providerLyricsFormat:providerLyricsHint(meta);
    if(format){setPreviewFormat(format);if(format!=='NONE'||selected.providerLyricsFormat==='NONE')onProviderLyricsResolved?.(format)}
    if(format==='NONE'){
