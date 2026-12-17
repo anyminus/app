@@ -1,0 +1,54 @@
+// Local, deterministic editorial artwork. No API, images, fonts or runtime randomness.
+const THEMES = [
+  ['winter', /новогод|рождеств|зимн|снег|christmas|new year|winter|noël|weihnacht|navidad/iu, ['#172d55','#3d77ad','#c5f3ff']],
+  ['city', /петербург|ленинград|москв|город|париж|лондон|city|cities|petersburg|moscow|paris|london/iu, ['#252a53','#6464a2','#f2ca97']],
+  ['love', /любов|романти|влюбл|нежн|love|romantic|amour|amor|liebe/iu, ['#431b44','#ab466c','#ffb9cf']],
+  ['rock', /рок|гитар|rock|guitar|metal|метал/iu, ['#36232b','#a04f38','#ffd09b']],
+  ['party', /танц|вечерин|диско|party|dance|disco|fiesta|tanz/iu, ['#30215c','#9849a4','#fac5ff']],
+  ['summer', /летн|лето|пляж|море|summer|beach|été|verano/iu, ['#194b54','#3e9a98','#ffe39b']],
+  ['retro', /ретро|шансон|классик|винил|80[е-хs]|90[е-хs]|retro|oldies|classic|vinyl/iu, ['#44292e','#a46645','#ffd2a1']],
+  ['best', /лучш|хит|топ|популяр|best|top|hits|greatest|chart|202[0-9]/iu, ['#30204f','#7850aa','#ffe0a2']],
+];
+const FALLBACKS = [
+  ['mic', ['#30215c','#7650b6','#e1ceff']],
+  ['vinyl', ['#26364c','#4f7e9f','#d7ecff']],
+  ['headphones', ['#263f47','#3e8b83','#b9f4e3']],
+  ['star', ['#41294b','#9c6299','#ffe0bb']],
+  ['notes', ['#382653','#8255a0','#f4c9ff']],
+];
+function hash(value) {
+  let h = 2166136261;
+  for (const ch of value) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+function random(seed) {
+  let state = seed;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let x = Math.imul(state ^ state >>> 15, 1 | state);
+    x ^= x + Math.imul(x ^ x >>> 7, 61 | x);
+    return ((x ^ x >>> 14) >>> 0) / 4294967296;
+  };
+}
+/** Stable for the canonical ID and normalized title; shelf ordering is irrelevant. */
+export function collectionArtwork(id = '', title = '') {
+  const name = title.normalize('NFKC').toLowerCase().trim().replace(/\s+/gu, ' ');
+  const seed = hash(id + '\u0000' + name);
+  const next = random(seed);
+  const match = THEMES.find(([, pattern]) => pattern.test(name));
+  const [theme, palette] = match ? [match[0], match[2]] : FALLBACKS[seed % FALLBACKS.length];
+  const [dark, base, accent] = palette;
+  return {
+    theme, seed, dark, base, accent,
+    layout: Math.floor(next() * 3),
+    x: 272 + Math.round(next() * 38),
+    y: 76 + Math.round(next() * 20),
+    rotation: Math.round(next() * 24 - 12),
+    scale: .94 + next() * .18,
+    rays: Array.from({length: 7}, () => ({
+      x: 28 + Math.round(next() * 340),
+      y: 12 + Math.round(next() * 108),
+      r: 2 + Math.round(next() * 5),
+    })),
+  };
+}
