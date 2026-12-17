@@ -202,6 +202,11 @@ test('mobile collection shelf uses large flat tiles and safe playlist artwork on
   await expect.poll(async()=>Math.abs((await next.boundingBox())!.x-r.x)).toBeLessThan(2);
   await rail.evaluate(el => { el.scrollLeft = 0; });
   await expect.poll(position).toBeLessThan(2);
+  const seed=await first.locator('.collection-card-generated').getAttribute('data-artwork-seed');
+  expect(seed).toBeTruthy();
+  await first.click();
+  await expect(page.locator('.playlist-profile .collection-card-generated')).toHaveAttribute('data-artwork-seed',seed!);
+  expect(hits).toEqual([]);
 });
 
 test('long published collection titles remain fully visible over full-width artwork',async({page})=>{

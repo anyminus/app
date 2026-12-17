@@ -5,6 +5,7 @@ export type CollectionArtworkSpec = {
   base: string;
   accent: string;
   layout: number;
+  motifs: string[];
   x: number;
   y: number;
   rotation: number;

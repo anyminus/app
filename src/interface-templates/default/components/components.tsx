@@ -31,15 +31,15 @@ export function LazyCover({src,title,fallback,onImageLoaded}:{src:string;title:s
  return <span ref={host} className="cover-slot" data-cover-state={failed?'unavailable':loaded?'loaded':visible?'loading':'deferred'}>{visible&&!failed&&<img key={actual} src={actual} alt="" aria-hidden="true" loading="eager" decoding="async" draggable={false} referrerPolicy="no-referrer" data-am-public-artwork className={'cover-image'+(loaded?' loaded':'')} ref={img=>{if(img?.complete&&img.naturalWidth>0){setLoaded(true);onImageLoaded?.(img.currentSrc||img.src)}}} onLoad={e=>{setLoaded(true);onImageLoaded?.(e.currentTarget.currentSrc||e.currentTarget.src)}} onError={failedImage}/>}</span>;
 }
 // The same catalog profile hero is used by artist pages and external playlists.
-export function CatalogProfileHero({title,eyebrow,summary,portrait,backdrop,kind='artist'}:{
- title:string;eyebrow:string;summary:ReactNode;portrait?:string|null;backdrop?:string|null;kind?:'artist'|'playlist';
+export function CatalogProfileHero({title,eyebrow,summary,portrait,backdrop,artwork,kind='artist'}:{
+ title:string;eyebrow:string;summary:ReactNode;portrait?:string|null;backdrop?:string|null;artwork?:ReactNode;kind?:'artist'|'playlist';
 }){
  return <div className={'artist-hero artist-profile'+(kind==='playlist'?' playlist-profile':'')} style={{'--art':'#7961bd'} as CSSProperties}>
-  {backdrop&&<div className="playlist-profile-backdrop" aria-hidden="true"><LazyCover key={backdrop} src={backdrop} title={title}/></div>}
+  {artwork??<>{backdrop&&<div className="playlist-profile-backdrop" aria-hidden="true"><LazyCover key={backdrop} src={backdrop} title={title}/></div>}
   <div className="artist-profile-art" aria-hidden="true">
    {kind==='artist'?<UserRound strokeWidth={1}/>:!backdrop&&<ListMusic strokeWidth={1}/>}
    {portrait&&<LazyCover key={portrait} src={portrait} title={title}/>}
-  </div>
+  </div></>}
   <span className="eyebrow">{eyebrow}</span>
   <h1>{keepTitleWords(title)}</h1>
   <span className="artist-summary">{summary}</span>
