@@ -1031,3 +1031,13 @@ test('public playlist discovery only trusts bounded IDs, ordered tracks and plai
  assert.deepEqual(readPublicPlaylists({playlists:[valid,valid,{id:'https://example.test',title:'bad',trackIds:['3']},{...valid,id:'ym-77-5',trackIds:['evil']},{...valid,id:'ym-77-6',title:'Bad\nname'}]}),[{id:'public-ym-77-4',name:'Holiday',trackIds:['3','2']}]);
  assert.deepEqual(readPublicPlaylists({playlists:Array(21).fill(valid)}),[]);
 });
+
+test('editor accepts blank stanza separators without accepting changed source words',()=>{
+ const id='00000000-0000-4000-8000-000000000001';
+ const lines=[{text:'First line',startMs:100,endMs:null,startOrigin:'aligned'},{text:'Second line',startMs:300,endMs:null,startOrigin:'aligned'}];
+ const revision={id,pairId:id,trackId:'123',active:true,publishedBefore:true,sdkFormat:'TEXT',durationMs:1000};
+ const lyrics={state:'available',format:'LRC',timing:'line',timingOrigin:'aligned',text:'\r\nFirst line\r\n \r\nSecond line\r\n',lines};
+ assert.equal(decodeStudio({revision,lyrics},id,id,'123').lines.length,2);
+ assert.throws(()=>decodeStudio({revision,lyrics:{...lyrics,text:'First line\nChanged line'}},id,id,'123'));
+ assert.throws(()=>decodeStudio({revision,lyrics:{...lyrics,lines:[lines[1],lines[0]]}},id,id,'123'));
+});

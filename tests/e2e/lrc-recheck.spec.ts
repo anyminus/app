@@ -1,5 +1,10 @@
 import {test,expect} from '@playwright/test';
-import {mockApi,pair} from './fixture';
+import {mockApi,mockFullAdminAccess,pair} from './fixture';
+async function enableDeveloperMode(page:import('@playwright/test').Page){
+ await mockFullAdminAccess(page);await page.goto('/#/profile');
+ await page.getByLabel('Режим разработчика',{exact:true}).check();
+ await page.evaluate(()=>{location.hash='#/track/101'});
+}
 const sha='a'.repeat(64);
 const first='ba1a0e02-b2f6-4b85-8750-916e32ecd357',second='8a546606-e846-4b67-8fd1-89777d3d4849';
 const original={state:'available',format:'LRC',source:'yandex',timing:'line',lines:[{text:'Karaoke melody night',startMs:0,endMs:null,startOrigin:'source'}]};
@@ -22,7 +27,7 @@ test('lyrics recheck previews without writes, applies the exact candidate, then 
   }
   return route.fulfill({json:queued?{state:'ready',selection,canSelect:true,resultSha:sha,original,corrected}:{state:'not_ready',selection,canSelect:true},headers:cors});
  });
- await page.goto('/#/track/101');
+ await enableDeveloperMode(page);
  const entry=page.getByRole('button',{name:'Перепроверить таймкоды',exact:true});
  await entry.click();await page.getByRole('button',{name:'Отправить на перепроверку',exact:true}).click();
  await expect(page.getByText('Запрос принят. Исходная версия остаётся активной.')).toBeVisible();
@@ -41,8 +46,21 @@ test('a signed-in ordinary singer does not get the recheck action',async({page})
   const req=route.request(),cors=headers(req.headers().origin);
   return route.fulfill({status:req.method()==='OPTIONS'?204:403,headers:cors});
  });
- const rejected=page.waitForResponse(r=>r.status()===403&&r.url().endsWith('/demo/lyrics-quality/recheck-result'));
- await page.goto('/#/track/101');await rejected;
+ await page.goto('/#/track/101');
  await expect(page.getByRole('button',{name:'Перепроверить таймкоды',exact:true})).toHaveCount(0);
  await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled();
+});
+
+test('verified developer sees explicit status failure and can retry',async({page})=>{
+ await mockApi(page,'accepted');let reads=0;
+ await page.route(/\/demo\/lyrics-quality\/recheck-result$/,route=>{
+  const req=route.request(),cors=headers(req.headers().origin);
+  if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
+  reads++;return reads===1?route.fulfill({status:409,headers:cors}):route.fulfill({json:{state:'not_ready',selection:{version:'original',revision:null,resultSha:null},canSelect:true},headers:cors});
+ });
+ await enableDeveloperMode(page);
+ await page.getByRole('button',{name:'Перепроверить таймкоды',exact:true}).click();
+ await expect(page.getByText('Не удалось проверить доступность повторной синхронизации.')).toBeVisible();
+ await page.getByRole('button',{name:'Обновить статус',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Отправить на перепроверку',exact:true})).toBeVisible();
 });

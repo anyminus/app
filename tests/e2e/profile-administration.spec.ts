@@ -48,6 +48,7 @@ for(const role of ['guest','member','playlistAdmin','full'] as const){
   const area=page.locator('.ds-settings-group').filter({has:heading});
   await expect(area.getByRole('button',{name:'Подборки на главной',exact:true})).toBeVisible();
   await expect(area.getByRole('button',{name:'Проверка караоке',exact:true})).toHaveCount(role==='full'?1:0);
+  await expect(area.getByLabel('Режим разработчика',{exact:true})).toHaveCount(role==='full'?1:0);
   await expect(area.getByRole('button',{name:'Шаблоны интерфейса',exact:true})).toHaveCount(role==='full'?1:0);
   await expect(area.getByRole('link',{name:'Архитектура проекта',exact:true})).toHaveCount(role==='full'?1:0);
   await expect(ordinary.getByRole('button',{name:'Подборки на главной',exact:true})).toHaveCount(0);
