@@ -26,7 +26,7 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     # Deterministic perfect line, using real time and the fake microphone.
     page.evaluate("setInterval(()=>{if(mode==='run')target=notes.find(n=>!n.done)?.x??0},25)")
     wait('mode==="result"',45)
-    assert page.evaluate('score===40 && peak===40 && !!voice && !mic')
+    assert page.evaluate('score===40 && stars===4 && blocked===0 && peak===40 && !!voice && !mic')
     click('Передать')
     click('Собрать')
     challenge = Path(tmp)/'duet.html'
@@ -54,6 +54,16 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     click('Разрешить')
     click('Поехали')
     wait("mode==='run' && !useMic && !mic")
+    page.evaluate("()=>{abort();notes=chart();resetCourse()}")
+    for expr in [
+     "t=5;lane=0;streak=4;obstacles();return streak===0 && blocked===1",
+     "resetCourse();lane=0;t=9;obstacles();return shields===1",
+     "lane=1;t=9.5;streak=7;obstacles();return shields===0&&streak===7",
+     "lane=-1;t=12;obstacles();return frost===14.55",
+     "resetCourse();lane=1;t=6;obstacles();t=6.5;obstacles();return stars===1&&blocked===0",
+     "resetCourse();lane=-1;t=6;obstacles();lane=1;t=6.5;obstacles();return stars===0&&blocked===1"
+    ]:
+     assert page.evaluate("()=>{"+expr+"}"),expr
     assert not errors, errors
-    print('PASS 40/40, voice, file relay, video, pause, controls, permission fallback')
+    print('PASS 40/40, 4 stars, obstacles, voice, file relay, video, pause, controls, permission fallback')
     browser.close()

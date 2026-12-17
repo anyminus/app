@@ -18,6 +18,15 @@ button:active{transform:scale(.96)}button.alt{color:white;background:#ffffff1a}b
 #pause{position:absolute;top:max(3cqh,env(safe-area-inset-top));right:4%;background:#160829a8;color:white;width:44px;height:44px;font-size:19px}
 #msg{position:absolute;top:43%;width:92%;left:4%;border-radius:18px;background:#14082bea;text-align:center;padding:15px;pointer-events:none}#msg:empty{display:none}
 @media(min-width:650px){main{border-radius:24px}}
+
+#ui.guide{background:linear-gradient(#130824c4,#100822eb 42%,#0b061a 100%);justify-content:space-evenly;gap:1cqh;overflow:auto;pointer-events:auto;touch-action:pan-y}
+.guide header{width:100%}.guide h2{font-size:8cqw}
+.guide ol{list-style:none;padding:0;margin:3cqh 0 0;text-align:left;counter-reset:guide}
+.guide li{position:relative;padding-left:12cqw;margin:0 0 2.4cqh;line-height:1.32;font-size:clamp(14px,4cqw,20px);color:#e8e2f6}
+.guide li:before{counter-increment:guide;content:counter(guide);position:absolute;left:0;top:.1em;display:grid;place-items:center;width:9cqw;height:9cqw;border-radius:50%;background:#ff467d2a;color:#ff93b9;font-size:4.7cqw;font-weight:bold}
+.guide b{display:block;color:white;font-size:4.85cqw;letter-spacing:-.03em;margin-bottom:.3cqh}
+.guide em{font-style:normal;color:#ffda8b;font-weight:bold}.guide p{font-size:clamp(13px,3.55cqw,18px)}
+@media(max-height:500px){#ui.guide{justify-content:flex-start}main{touch-action:pan-y}canvas{touch-action:none}}
 </style></head>
 <body><main>
 <canvas width="780" height="1560" aria-label="Веди кота пальцем или стрелками. У моста пой или удерживай пробел."></canvas>

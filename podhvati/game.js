@@ -35,10 +35,24 @@ function home(){
  panel(title,'<strong>'+(incoming?'Подхвати вторую строчку':'Спой первую строчку.<br>Кто подхватит?')+'</strong><p>Над Невой · 36 секунд'+(best?' · Рекорд '+best+'/40':'')+'</p>',actions);
 }
 function prepare(sing){
- mode="ready";
- panel('<small>Над Невой</small><h2>Лови ноты</h2><p>Веди пальцем или жми ← →</p>',
- '<strong>«'+messages[Number(incoming)]+'»</strong><p>'+(sing?'В наушниках лучше. Запишем только твою строчку. Звук остаётся на устройстве до отправки.':'У моста удерживай экран или пробел. За тебя споёт кот.')+'</p>',
- [[sing?'Разрешить микрофон и начать':'Поехали!',()=>begin(sing)],['Назад',home,'link']]);
+ mode='ready';
+ const when=incoming?'После первой строчки':'Когда появится мост';
+ const line=messages[Number(incoming)];
+ const move=sing
+  ? 'Спой <em>«'+line+'»</em> и тяни «у». Пока звучит голос, растёт световой мост.'
+  : 'Зажми экран или пробел на своей строчке. Мост вырастет, и кот перелетит реку.';
+ const finish=incoming?'Послушай ваш дуэт и сохрани клип на память.':
+   'Отправь другу начало песни. Он допоёт «Я к тебе долечу-у-у!»';
+ const steps=[
+  ['Веди кота за нотами','Двигай пальцем влево и вправо. Лови трамплины, объезжай красные барьеры.'],
+  [when+' · '+(incoming?'28':'24')+' с',move],
+  [incoming?'Собери дуэт':'Передай эстафету',finish]
+ ];
+ panel('<small>Над Невой · 36 секунд</small><h2>Как играть</h2><ol>'+
+  steps.map(([title,text])=>'<li><b>'+title+'</b>'+text+'</li>').join('')+'</ol>',
+  '<p>'+(sing?'Запишем только твою строчку. Чистоту пения не оцениваем. Лучше в наушниках.':'Микрофон выключен. Вместо голоса прозвучит мелодия.')+'</p>',
+  [[sing?'Разрешить микрофон и начать':'Поехали!',()=>begin(sing)],['Назад',home,'link']]);
+ ui.className='guide';
 }
 async function initSound(){
  audio ||= new AudioContext();
@@ -108,7 +122,7 @@ async function begin(sing,retry=false){
  toast('');seat=Number(incoming);useMic=sing;voice=null;recording=null;
  if(!retry){
   score=peak=streak=target=lane=0;
-  notes=chart();
+  notes=chart();resetCourse();
  }
  flying=0;play(retry?24:0,false);
 }
@@ -116,6 +130,44 @@ function chart(){
  const pitches=[71,74,76,81,79,78,74,71,73,76,81,76,78,76,74,71,69,74,76,78,79,83,81,79,76,81,85,81,83,81,78,74,76,78,81,86,83,81,76,81];
  const lanes='1111'+'00122100'+'11012210'+'01221100'+'12210121'+'0211';
  return pitches.map((m,i)=>({m,x:Number(lanes[i])-1,at:i<4?i+.55:i<36?4.5+(i-4)*.5:20.9+(i-36)*.91}));
+}
+let jumps,stars,blocked,shields,frost,flash,course;
+function resetCourse(){
+ jumps=-3;stars=blocked=shields=0;frost=0;flash=null;
+ // Each launch has one airborne star above the next beat.
+ course=[
+  [5,'gate',0],[7,'ramp'],[8,'star'],[8,'gate',1],
+  [10,'gate',0],[13,'gift'],[14,'gate',1],[16,'ramp'],[17,'star'],[17,'gate',1],
+  [19,'ice'],[21,'gate',-1],[23,'gift'],[24,'gate',1],[26,'ramp'],[27,'star'],[27,'gate',-1],
+  [29,'gate',0],[32,'ice'],[34,'gate',0],[36,'gift'],[38,'ramp'],[39,'star'],[39,'gate',0]
+ ].map(([i,type,x])=>({type,x:x??notes[i].x,at:notes[i].at}));
+}
+function celebrate(text,color,note){
+ flash={text,color,at:t};
+ burst(195+lane*111,450,24);
+ tone(note,audio.currentTime,.22,.11,bus);
+ tone(note+7,audio.currentTime+.09,.23,.09,bus);
+}
+function airborne(){return t-jumps<1.02}
+function obstacles(){
+ for(const item of course){
+  if(item.done||t<item.at)continue;
+  const hit=Math.abs(lane-item.x)<.54;
+  if(!hit&&t-item.at<.13&&item.type!=='gate')continue;
+  item.done=true;
+  if(!hit||t-item.at>.18)continue;
+  switch(item.type){
+   case 'ramp':jumps=t;celebrate('Взлёт!',gold,79);break;
+   case 'star':if(airborne()){stars++;celebrate('★  '+stars+' / 4',gold,86)}break;
+   case 'gift':shields=1;celebrate('Щит!',cyan,74);break;
+   case 'ice':frost=t+2.55;celebrate('Ледяной магнит!',cyan,83);break;
+   case 'gate':
+    if(airborne())break;
+    if(shields){shields--;celebrate('Щит спас серию',cyan,71)}
+    else{streak=0;blocked++;celebrate('Барьер! Серия сброшена','#ff9eae',43)}
+    break;
+  }
+ }
 }
 let exportRec, clip, clipReady;
 function play(from,review,exporting=false){
@@ -148,9 +200,10 @@ function play(from,review,exporting=false){
 const samples=new Float32Array(1024);
 function update(dt){
  lane+=(target-lane)*(1-Math.exp(-dt*26));
+ if(t<24)obstacles();
  for(const n of notes){
   if(n.done||t<n.at)continue;
-  if(Math.abs(lane-n.x)<.54&&t<n.at+.18){
+  if(Math.abs(lane-n.x)<(t<frost?1.54:.54)&&t<n.at+.18){
    n.done=n.hit=true;score++;streak++;peak=Math.max(peak,streak);glint=t;
    tone(n.m,audio.currentTime,.37,.27,bus);
    tone(n.m+12,audio.currentTime,.13,.06,bus);
@@ -199,6 +252,70 @@ function sparkles(){
  particles=particles.filter(p=>t-p.born<1);
  for(const p of particles){const a=t-p.born;dot(p.x+p.vx*a,p.y+p.vy*a+180*a*a,3.8*(1-a),p.c)}
 }
+function props(point){
+ for(let i=course.length-1;i>=0;i--){
+  const item=course[i],d=item.at-t;
+  if(d>2.65||d<-.27||item.done&&item.type!=='gate')continue;
+  const z=1/(1+Math.max(-.25,d)*1.6),[x,y]=point(z,item.x);
+  ctx.save();ctx.translate(x,y);ctx.scale(z+.07,z+.07);
+  if(item.type==='gate'){
+   for(const a of [-39,39]){
+    line([[a,0],[a,-51]],'#42182e',8);
+    dot(a,-53,5,Math.sin(t*18)>0?'#fff':'#ff364e');
+   }
+   ctx.shadowBlur=14;ctx.shadowColor='#ff341b';
+   ctx.fillStyle='#ff2449';ctx.fillRect(-45,-43,90,25);ctx.shadowBlur=0;
+   for(let j=-44;j<36;j+=20)poly([[j,-18],[j+10,-43],[j+19,-43],[j+9,-18]],'#fff4dc');
+  }else if(item.type==='ramp'||item.type==='ice'){
+   const ice=item.type==='ice',c=ice?cyan:'#ffcb43';
+   ctx.shadowColor=c;ctx.shadowBlur=17;
+   poly([[-50,9],[-32,-48],[32,-48],[50,9]],c);
+   poly([[-45,7],[-30,-45],[30,-45],[45,7]],ice?'#148eca':'#b51c75');
+   if(ice)label('❄',0,-4,40);
+   else for(const h of [-30,-14,2])line([[-19,h],[0,h-10],[19,h]],'#fff',5);
+  }else if(item.type==='star'){
+   ctx.translate(0,-153+4*Math.sin(10*t));
+   ctx.rotate(Math.sin(5*t)*.22);ctx.shadowColor='#ffac15';ctx.shadowBlur=24;
+   const pts=Array.from({length:10},(_,k)=>{
+    const a=k*Math.PI/5,r=k%2?14:31;
+    return [Math.sin(a)*r,-Math.cos(a)*r];
+   });
+   poly(pts,'#ffb11a');ctx.scale(.8,.8);poly(pts,'#fff2a1');
+  }else{
+   ctx.translate(0,-24+Math.sin(7*t)*4);ctx.rotate(.1*Math.sin(t*6));
+   ctx.fillStyle='#00bcbb';ctx.fillRect(-20,-14,40,34);
+   ctx.fillStyle='#58fff3';ctx.fillRect(-23,-19,46,10);
+   ctx.fillStyle=gold;ctx.fillRect(-4,-19,8,39);
+   for(const sign of [-1,1])line([[0,-19],[14*sign,-24],[10*sign,-32],[0,-19]],gold,4);
+  }
+  ctx.restore();
+ }
+}
+function tunnel(point){
+ const fade=clamp(Math.min(t-9,17-t)*1.9);
+ if(!fade)return;
+ ctx.save();ctx.globalAlpha=fade;
+ const bg=ctx.createRadialGradient(195,260,5,195,260,370);
+ bg.addColorStop(0,'#2d6eac');bg.addColorStop(.28,'#171751');bg.addColorStop(1,'#080620');
+ ctx.fillStyle=bg;ctx.fillRect(0,0,390,780);
+ for(let j=0;j<12;j++){
+  const z=((j/12+t/3)%1)**2*1.6;
+  const [x,y]=point(z,0),r=24+z*250;
+  const pts=Array.from({length:9},(_,k)=>{
+   const a=(k+.5)*Math.PI/4;
+   return [x+r*Math.cos(a),y-r*.85+r*Math.sin(a)];
+  });
+  line(pts,j%3===0?pink:'#409bff',1+z*4,10);
+  if(j%2)line(pts,'#b4ffff',1);
+ }
+ for(let i=0;i<60;i++){
+  const f=((i*.127+t*.64)%1)**2;
+  const x=Math.sin(i*31.7),y=Math.cos(i*31.7);
+  line([[195+x*f*370,260+y*f*370],[195+x*f*422,260+y*f*422]],'#c5efff88',1+f);
+ }
+ ctx.restore();
+}
+
 function road(){
  const img=images[1],w=img.width/3;
  ctx.drawImage(img,w*2+2,0,w-4,img.height*.365,0,0,390,300);
@@ -221,9 +338,10 @@ function road(){
    dot(x,y-h,1+8*z,'#ffecac');ctx.restore();
   }
  }
+ tunnel(point);
  for(let j=0;j<36;j++){
   const z=j/20,b=z+.051;
-  poly([point(z,-1.56),point(z,1.56),point(b,1.56),point(b,-1.56)],j%2?'#261541':'#271642');
+  poly([point(z,-1.56),point(z,1.56),point(b,1.56),point(b,-1.56)],t<frost?(j%2?'#186d9a':'#217aaa'):j%2?'#261541':'#271642');
  }
  for(const x of [-1.52,-.5,.5,1.52]){
   const outer=Math.abs(x)>1;
@@ -234,29 +352,43 @@ function road(){
   const z=((j/13+t*.32)%1)**2*1.8;
   line([point(z,-1.5),point(z,1.5)],'#ff8fc444',1+z*2);
  }
+ props(point);
  for(let i=notes.length-1;i>=0;i--){
   const n=notes[i],d=n.at-t;if(n.done||d>2.65)continue;
   const z=1/(1+Math.max(-.18,d)*1.6);
   const [x,y]=point(z,n.x);
-  ctx.save();ctx.translate(x,y-48*z);ctx.scale(.27+z,.27+z);
+  ctx.save();ctx.translate(x,y-(course.some(o=>o.at===n.at&&o.x===n.x)?80:48)*z);ctx.scale(.27+z,.27+z);
   ctx.shadowBlur=22;ctx.shadowColor='#ffad15';
   dot(-7,6,9,'#ffbf2c');ctx.fillStyle=gold;ctx.fillRect(-3,-23,5,30);
   poly([[-3,-23],[14,-17],[14,-9],[-3,-15]],gold);dot(-9,3,3,'#fffada');ctx.restore();
  }
- const x=195+lane*111,y=555+Math.sin(t*12.566)*3;
+ const flight=clamp((t-jumps)/1.02),lift=4*flight*(1-flight);
+ const x=195+lane*111,y=555+Math.sin(t*12.566)*3-125*lift;
+ if(lift){
+  ctx.fillStyle='#0a031778';ctx.beginPath();ctx.ellipse(x,552,43,12,0,0,Math.PI*2);ctx.fill();
+ }
  const aura=streak>=8?cyan:pink;
  for(const side of [-1,1])line([[x+side*25,y+18],[x+side*74+(lane-target)*95,790]],aura,5,24);
- ctx.save();ctx.translate(x,y);ctx.rotate((target-lane)*.26);
+ ctx.save();ctx.translate(x,y);ctx.rotate((target-lane)*.26+Math.sin(flight*Math.PI*2)*.34);
+ ctx.scale(1+lift*.19,1+lift*.19);
+ if(shields){
+  const bubble=ctx.createRadialGradient(0,-51,20,0,-51,69);
+  bubble.addColorStop(0,'#64fafa05');bubble.addColorStop(.9,'#65f9ff45');bubble.addColorStop(1,'#c7ffffcc');
+  dot(0,-51,69,bubble);
+ }
  ctx.drawImage(images[2],-62,-112,124,122);ctx.restore();
- if(glint>0&&t-glint<.22)label('+1',x,414-(t-glint)*105,24,gold);
+ if(!lift&&glint>0&&t-glint<.22)label('+1',x,414-(t-glint)*105,24,gold);
  for(let i=0;i<54;i++)dot((i*73+Math.sin(t+i)*6)%390,(i*139+t*(13+i%8*6))%780,i%3*.55+.3,'#ffffffaa');
  label('♫  '+score+' / 40',76,59,21,gold);
  line([[145,52],[310,52]],'#ffffff55',5);line([[145,52],[145+t*165/24,52]],pink,5);
- if(streak>=3)label(streak+' подряд!',195,130,32,streak>=8?cyan:gold,850);
- label(t<4?'←   Веди пальцем   →':t<20?'НАД НЕВОЙ   •   0:'+String(36-Math.floor(t)).padStart(2,'0'):'Приготовься к прыжку!',195,706,17);
+ label('★ '+stars+' / 4',70,90,16,gold);
+ if(shields)label('ЩИТ',295,89,14,cyan);
+ if(flash&&t-flash.at<.82)label(flash.text,195,139,27,flash.color);
+ else if(streak>=3)label(streak+' подряд!',195,130,32,streak>=8?cyan:gold,850);
+ label(t<4?'←   Веди пальцем   →':t<5.2?'Объедь красный барьер':t<7?'На трамплин за звездой!':t<10?'Подарок даёт щит':t<13?'Снежинка притягивает ноты':t<20?'НАД НЕВОЙ   •   0:'+String(36-Math.floor(t)).padStart(2,'0'):(seat?'Сначала слушай':useMic?'После отсчёта пой':'Приготовься зажать экран'),195,706,17);
  if(t>=21){
   label(String(Math.ceil(24-t)),195,211,50);
-  label(messages[0],195,666,25,gold);
+  label(messages[seat],195,666,25,gold);
  }
 }
 function bridge(){
@@ -274,15 +406,15 @@ function bridge(){
   }
   line(pts,color,4,22);
  }
- label(mine?(useMic?'ТВОЯ ПАРТИЯ  •  ЗАПИСЬ':'ТВОЯ ПАРТИЯ'):part?'ОТВЕТ':'ПЕРВАЯ СТРОКА',195,98,15,color);
+ label(mine?(useMic?'ПОЙ СЕЙЧАС  •  ЗАПИСЬ':'ЗАЖМИ ЭКРАН'):part?'ОТВЕТ':'ПЕРВАЯ СТРОКА',195,98,15,color);
  label(messages[part],195,150,30);
  line([[45,174],[345,174]],'#fff5',4);line([[45,174],[45+300*frac,174]],color,4,10);
  if(mine){
   dot(195,680,33+level*14,'#ff469655');dot(195,680,29,pink);
   label(useMic?'♪':'●',195,690,27);
-  label(useMic?'Пой и тяни последнюю ноту':'Удерживай экран или пробел',195,745,18);
+  label(useMic?'Тяни «у» — мост растёт!':'Держи, чтобы построить мост',195,745,18);
  }else if(!part&&seat&&!replay){
-  label('Дальше твоя строчка',195,674,17);
+  label(useMic?'Слушай. Затем пой':'Слушай. Затем зажми экран',195,674,17);
   label(messages[1],195,712,24,gold);
   for(let i=0;i<3;i++)dot(175+i*20,738,5,frac>.62+i*.125?gold:'#fff5');
  }
@@ -292,9 +424,10 @@ function render(){
  else if(t<32)bridge();
  else{
   scene(0,2);label(flying>.45?'Долетели!':'На честном мяу!',195,128,38);
-  label('♫  '+score+' / 40     •     Серия '+peak,195,170,19,gold);
+  label('♫ '+score+' / 40    ★ '+stars+' / 4    Серия '+peak,195,170,19,gold);
   label('Подхвати!   /   Anyminus Karaoke',195,673,18);
   if(flying<=.45)label('☂',195,222,48,cyan);
+  else if(stars===4)label('★   ★   ★   ★',195,222,32,gold);
  }
  sparkles();
 }
@@ -383,7 +516,7 @@ function result(){
  const choices=[['▶  Посмотреть дуэт · 12 с',()=>play(24,true)]];
  if(!incoming)choices.push(['Передать игру другу',invitation,'alt']);
  choices.push(['Сохранить клип',exportPanel,'alt'],['Ещё варианты',options,'link']);
- panel('<small>♫ '+score+' из 40 · серия '+peak+'</small><h2>'+(flying>.45?'Долетели!':'На честном мяу!')+'</h2>',
+ panel('<small>♫ '+score+' из 40 · ★ '+stars+'/4 · серия '+peak+'</small><h2>'+(flying>.45?'Долетели!':'На честном мяу!')+'</h2>',
  useMic&&!voice?'<p>Запись недоступна. Звучит мелодия.</p>':'',choices);
 }
 function options(){
