@@ -392,7 +392,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
   return()=>{controller.abort();clearTimeout(initial);clearInterval(timer);window.removeEventListener('focus',foreground);document.removeEventListener('visibilitychange',foreground)};
  },[route.page,listMetadataKey,telegram.getToken,setCache]);
  const selected=trackPage&&isTrackId(route.id)?cache[route.id]:undefined;
- const aliasCheckKey=trackPage&&isTrackId(route.id)&&!selected?.pairOperationId?route.id:null;
+ const aliasCheckKey=trackPage&&isTrackId(route.id)&&!(selected?.pairOperationId&&selected.karaokeAvailable!==false&&selected.lyricsFormat==='LRC'&&!selected.karaokeUnavailableReason)?route.id:null;
  const [aliasChecked,setAliasChecked]=useState<string|null>(null);
  const trackAliasPending=!!aliasCheckKey&&aliasChecked!==aliasCheckKey;
  useEffect(()=>{

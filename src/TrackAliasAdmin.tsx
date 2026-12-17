@@ -13,7 +13,7 @@ export function TrackIdCopy({id}:{id:string}){
   try{await navigator.clipboard.writeText(id);setCopied(true)}
   catch{const selection=window.getSelection();if(selection&&ref.current){const range=document.createRange();range.selectNodeContents(ref.current);selection.removeAllRanges();selection.addRange(range)}}
  }
- return <button type="button" className="track-id-copy" aria-label={trUi('Скопировать Track ID')+' '+id} title={trUi('Скопировать Track ID')} onClick={()=>void copy()}><span ref={ref}>ID {id}</span><Copy size={12}/>{copied&&<span role="status">{trUi('ID скопирован')}</span>}</button>;
+ return <button type="button" className="track-id-copy" aria-label={trUi('Скопировать Track ID')+' '+id} title={trUi('Скопировать Track ID')} onClick={()=>void copy()}><span>ID <span ref={ref}>{id}</span></span><Copy size={12}/>{copied&&<span role="status">{trUi('ID скопирован')}</span>}</button>;
 }
 type Alias={source:string;target:string;enabled:boolean;updatedAt:string};
 type Snapshot={revision:number;rows:Alias[]};
