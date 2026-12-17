@@ -455,6 +455,9 @@ test('admin reorders home collections, keeps hidden rows, and refreshes conflict
   await page.mouse.move(to.x+to.width/2,to.y+to.height/2,{steps:10});
   await page.mouse.up();
   await expect(titles).toHaveText([published.title,next.title,hidden.title]);
+  // dnd-kit v6 keeps document-level click suppression for 50 ms after a drop.
+  // Click as a separate user gesture rather than within the drag's click window.
+  await page.waitForTimeout(75);
   await page.getByRole('button',{name:'Отмена',exact:true}).click();
   await expect(titles).toHaveText([published.title,hidden.title,next.title]);
   expect(counts.writes()).toBe(0);
