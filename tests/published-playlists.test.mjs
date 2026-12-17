@@ -118,7 +118,7 @@ test('visibility stays private; hide/show/delete have separate signed mutation p
 
 import {collectionArtwork} from '../src/collectionArtwork.mjs';
 test('collection artwork selects semantic motifs in supported title languages',()=>{
- for(const [title,theme] of [['Лучшее за 2026','best'],['Новогодние песни','winter'],['Лучшее Санкт-Петербург','city'],['Песни о любви','love'],['Русский рок','rock'],['Dance Party','party'],['Summer songs','summer'],['Ретро хиты','retro'],['Christmas','winter'],['Noël','winter']]){
+ for(const [title,theme] of [['Лучшее за 2026','year'],['Новогодние песни','winter'],['Лучшее Санкт-Петербург','city'],['Песни о любви','love'],['Русский рок','rock'],['Dance Party','party'],['Summer songs','summer'],['Ретро хиты','retro'],['Christmas','winter'],['Noël','winter']]){
   assert.equal(collectionArtwork('id',title).theme,theme,title);
  }
  assert.notEqual(collectionArtwork('id','Подарок').theme,'rock');
@@ -131,6 +131,6 @@ test('collection artwork is stable across render order and varies for identical 
  assert.equal(new Set(variants.map(x=>x.seed)).size,100);
  assert.ok(new Set(variants.map(x=>JSON.stringify([x.layout,x.x,x.y,x.rotation,x.rays]))).size===100);
  assert.ok(new Set(variants.map(x=>JSON.stringify([x.dark,x.base,x.accent]))).size>90);
- assert.ok(variants.every(x=>x.theme==='best'&&x.rays.length===7&&x.x>=272&&x.x<=310));
+ assert.ok(variants.every(x=>x.theme==='year'&&x.rays.length===7&&x.x>=272&&x.x<=310));
  assert.doesNotThrow(()=>collectionArtwork('id','<script>😀</script>'));
 });

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'rea
 import { Eye, EyeOff, Trash2 } from 'lucide-react';
 import { Button } from './design-system';
 import { CollectionArtwork } from './CollectionArtwork';
+import {trustedCover} from './externalPlaylistDiscovery.mjs';
 import {
   changePublishedPlaylists, changeSharedPlaylist, featuredPlaylistId, fetchPublishedManagement, fetchPublishedPlaylists, publicPlaylistUuid,
   type ManagedPublishedPlaylist, type PlaylistRequest, type PublishedManagement, type PublishedPlaylist,
@@ -197,11 +198,20 @@ function ScopedManagement({ request, ownPlaylist, showSharedList = true, onOpen,
 
 type CollectionCardData = { id: string; title: string; trackIds: readonly string[]; coverUrl?: string | null };
 
-// One local artwork for every collection surface; no remote image can replace it.
-export function CollectionCardCover({id,title}:{id:string;title:string}) {
-  return <span className="collection-card-cover-slot" aria-hidden="true">
-   <CollectionArtwork id={id} title={title}/>
+function CollectionCoverComposition({id,title,src}:{id:string;title:string;src:string|null}) {
+  const [loaded,setLoaded]=useState(false);
+  const [failed,setFailed]=useState(false);
+  return <span className="collection-card-cover-slot" aria-hidden="true" data-artwork-source={loaded&&!failed?'provider':'vector'}>
+   {src&&!failed&&<img className="collection-card-provider-art" data-loaded={loaded} src={src} alt="" loading="lazy" decoding="async" draggable={false} referrerPolicy="no-referrer"
+     style={{position:'absolute',insetInlineEnd:0,top:0,width:'72%',height:'100%',objectFit:'cover',objectPosition:'center',filter:'saturate(.78) contrast(1.13)',opacity:loaded?1:0}}
+     ref={node=>{if(node?.complete){if(node.naturalWidth>0)setLoaded(true);else if(node.currentSrc)setFailed(true)}}} onLoad={()=>setLoaded(true)} onError={()=>setFailed(true)}/>}
+   <CollectionArtwork id={id} title={title} photo={loaded&&!failed}/>
   </span>;
+}
+// Same trusted image URL and vector composition in search, home and detail.
+export function CollectionCardCover({id,title,coverUrl}:{id:string;title:string;coverUrl?:string|null}) {
+  const src=trustedCover(coverUrl);
+  return <CollectionCoverComposition key={id+':'+(src??'')} id={id} title={title} src={src}/>;
 }
 
 export function CollectionRailMeter({railRef,count}:{
@@ -251,7 +261,7 @@ export function PublishedCollectionRail({ items, title, onOpen, renderAction }: 
         return <article key={item.id} className="collection-card">
           <button type="button" className="collection-card-open collection-card-cover-first" onClick={() => onOpen(item)}>
             <strong className="collection-card-copy">{item.title}</strong>
-            <CollectionCardCover id={id??item.id} title={item.title}/>
+            <CollectionCardCover id={id??item.id} title={item.title} coverUrl={item.coverUrl}/>
           </button>
           {renderAction && <div className="collection-card-action">{renderAction(item)}</div>}
         </article>;
