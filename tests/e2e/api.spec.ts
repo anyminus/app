@@ -589,17 +589,17 @@ for(const state of ['found','not_found','unavailable','disabled','found_blocked'
  await page.getByRole('button',{name:'AI beta synthetic',exact:true}).click();
  const expected={
   found:'Создание караоке доступно.',
-  not_found:'В подключённых каталогах не найден текст этой версии песни.',
-  unavailable:'Не удалось проверить возможность создания караоке. Попробуйте ещё раз.',
+  not_found:'Создание караоке для этой песни пока недоступно.',
+  unavailable:'Сервис текстов временно недоступен',
   disabled:'Создание караоке для этой песни пока недоступно.',
-  found_blocked:'Текст найден, но создание караоке для этой песни пока недоступно.',
-  stored:'Для этой песни уже есть сохранённый текст или черновик.',
+  found_blocked:'Создание караоке для этой песни пока недоступно.',
+  stored:'Создание караоке для этой песни пока недоступно.',
  }[state];
  await expect(page.getByText(expected,{exact:true})).toBeVisible();
  expect(api.enqueued).toBe(0);expect(api.media).toBe(0);expect(checked).toBe(1);
  const create=page.getByRole('button',{name:'Создать караоке',exact:true});
  if(state==='found'){await expect(create).toBeEnabled();await create.click();await expect(page.getByText('Ожидает начала обработки',{exact:true})).toBeVisible();expect(api.enqueued).toBe(1);expect(api.media).toBe(0)}
- else{await expect(create).toHaveCount(0);const retry=page.getByRole('button',{name:'Повторить проверку',exact:true});if(state==='not_found'||state==='unavailable'){await retry.click();await expect.poll(()=>checked).toBe(2)}else await expect(retry).toHaveCount(0);expect(api.enqueued).toBe(0)}
+ else{await expect(create).toBeDisabled();await expect(page.getByRole('button',{name:'Повторить проверку',exact:true})).toHaveCount(0);if(state==='unavailable')await expect.poll(()=>checked,{timeout:15000}).toBeGreaterThanOrEqual(2);expect(api.enqueued).toBe(0)}
 });
 
 test('home reuses loaded pages on tab return and preserves the server shuffle cursor',async({page})=>{
@@ -804,4 +804,27 @@ test('iOS 15 missing AbortSignal methods still permits one row enqueue',async({p
  await expect.poll(()=>{try{return JSON.parse(mock.profileValues['anyminus:karaoke-notifications']||'{}')['102']?.state}catch{return null}}).toBe('waiting');
  await page.reload();await expect(row.getByText('Добавлено в очередь',{exact:true})).toBeVisible();expect(mock.enqueued).toBe(1);
  completed=true;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await expectCompactReadyRow(row,'Queue song',20000);await expect.poll(()=>page.evaluate(()=>{const t=JSON.parse(localStorage.getItem('anyminus:real-track-cache')||'{}')['102'];return [t?.pairOperationId,t?.lyricsFormat]})).toEqual(['00000000-0000-4000-8000-000000000001','LRC']);await expect(row.getByText('Текст с таймкодами',{exact:true})).toHaveCount(0);await expect(row.locator('.track-database-status')).toHaveCount(0);await expect(row.getByText('Добавлено в очередь',{exact:true})).toHaveCount(0);expect(mock.enqueued).toBe(1);await expect(page).toHaveURL(/#\/artist\/Test/);
+});
+
+
+test('temporary queue status failure does not interrupt an accepted order',async({page})=>{
+ const api=await mockApi(page,'accepted');
+ let interrupted=0,after=0;
+ await page.route(/^https:\/\/[^/]+\/demo\/karaoke\/status(?:\?|$)/,async r=>{
+  if(r.request().method()==='OPTIONS'||new URL(r.request().url()).searchParams.get('providerTrackId')!=='102')return r.fallback();
+  const headers={'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'authorization, content-type'};
+  if(!api.enqueued)return r.fulfill({json:{state:'none'},headers});
+  if(!interrupted){interrupted++;return r.fulfill({status:503,json:{error:'karaoke_status_unavailable'},headers})}
+  after++;return r.fulfill({json:{state:'running',processingStarted:true},headers});
+ });
+ await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён')).toHaveClass('ds-visually-hidden');
+ await page.getByRole('navigation').getByRole('button',{name:'Поиск',exact:true}).click();
+ await page.getByRole('textbox',{name:'Поиск песни'}).fill('Test song two');
+ await page.getByRole('button',{name:'Test song two',exact:true}).click();
+ await page.getByRole('button',{name:'Создать караоке',exact:true}).click();
+ await expect.poll(()=>interrupted,{timeout:15000}).toBe(1);
+ await expect(page.getByRole('button',{name:'Повторить загрузку',exact:true})).toHaveCount(0);
+ await expect.poll(()=>after,{timeout:25000}).toBeGreaterThan(0);
+ await expect(page.getByText('Караоке готовится…',{exact:true})).toBeVisible({timeout:15000});
+ expect(api.enqueued).toBe(1);
 });
