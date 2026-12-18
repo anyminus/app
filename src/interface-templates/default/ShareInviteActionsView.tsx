@@ -10,15 +10,16 @@ import {ShareInviteActions,type ShareInviteActionsViewModel,type ShareInviteProp
 export function renderDefaultShareInviteActions(model:ShareInviteActionsViewModel){
  const {busy,url,prepared,failed,setRetry,sending,copy,send,file,videoLink,shareVideoLink,storyAvailable,story,surface,nativeCollectionCard,collectionCard}=model;
  return <>
-  {busy?<p className="metadata" role="status">{trUi('Готовим ссылку для приглашения…')}</p>:<>
+  {busy&&!nativeCollectionCard?<p className="metadata" role="status">{trUi('Готовим ссылку для приглашения…')}</p>:<>
    <ShareLinkField url={url} label={trUi('Ссылка для отправки')}/>
+   {busy&&nativeCollectionCard&&<p className="metadata" role="status">{trUi('Готовим карточку подборки…')}</p>}
    {prepared?<p className="metadata">{trUi('Код приглашения в ссылке позволяет учесть, кто пригласил пользователя.')}</p>:<p className="metadata" role="status">{trUi('Обычная ссылка без статистики приглашений.')}</p>}
    {nativeCollectionCard&&failed&&<p className="metadata" role="status">{trUi('Не удалось подготовить карточку подборки.')}</p>}
    {collectionCard&&!nativeCollectionCard&&<p className="metadata">{trUi('Доступна отправка только ссылки.')}</p>}
-   {failed&&<Button variant="secondary" onClick={()=>setRetry(x=>x+1)}>{trUi('Повторить')}</Button>}
+   {failed&&!nativeCollectionCard&&<Button variant="secondary" onClick={()=>setRetry(x=>x+1)}>{trUi('Повторить')}</Button>}
   </>}
-  <Button variant="secondary" disabled={busy||!url||sending} onClick={copy}><Copy size={20}/>{trUi('Копировать ссылку')}</Button>
-  <Button variant="primary" busy={sending} disabled={busy||!url||sending||(nativeCollectionCard&&!prepared?.messageId)} onClick={send}><Share2 size={20}/>{trUi(surface==='mini'?'Отправить в Telegram':'Отправить…')}</Button>
+  <Button variant="secondary" disabled={(busy&&!nativeCollectionCard)||!url||sending} onClick={copy}><Copy size={20}/>{trUi('Копировать ссылку')}</Button>
+  <Button variant="primary" busy={sending} disabled={busy||!url||sending} onClick={send}><Share2 size={20}/>{trUi(surface==='mini'?(nativeCollectionCard&&failed?'Отправить ссылку в Telegram':'Отправить в Telegram'):'Отправить…')}</Button>
   {file&&!busy&&(videoLink?<Button variant="secondary" disabled={sending} onClick={shareVideoLink}><Share2 size={20}/>{trUi('Поделиться видео со ссылкой')}</Button>:<p className="metadata">{trUi('Скопируйте ссылку и прикрепите видео отдельно.')}</p>)}
   {storyAvailable&&<Button variant="secondary" disabled={busy||!url||sending} onClick={story}><Share2 size={20}/>{trUi('Поделиться рекламной историей')}</Button>}
  </>;

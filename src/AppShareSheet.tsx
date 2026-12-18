@@ -46,7 +46,14 @@ function useShareInviteActionsController({placement,locale,token,mode,trackId=nu
      if(!svg)throw Error('collection_cover_missing');
      cover=await collectionShareJpeg(svg,controller.signal);
     }
-    return prepare(input,token,controller.signal,cover);
+    try{return await prepare(input,token,controller.signal,cover)}
+    catch(error){
+     // An immutable request conflict cannot be fixed by submitting the same ID again.
+     if(!nativeCollectionCard||controller.signal.aborted||(error as {status?:number}|null)?.status!==409)throw error;
+     const id=crypto.randomUUID();
+     request.current={key,id};
+     return prepare({...input,requestId:id},token,controller.signal,cover);
+    }
    }).then(value=>{
     if(controller.signal.aborted)return;
     const next=normalizePreparedShare(value,trackId,Date.now(),navigation);
@@ -67,13 +74,12 @@ function useShareInviteActionsController({placement,locale,token,mode,trackId=nu
   if(token&&prepared)void report(prepared.code,kind,token,AbortSignal.timeout(8000)).catch(()=>{/* delivery evidence remains unknown, never fabricated */});
  };
  function copy(){
-  if(busy||!url||inSend.current)return;
+  if((busy&&!nativeCollectionCard)||!url||inSend.current)return;
   if(typeof navigator.clipboard?.writeText!=='function'){notify(trUi('Не удалось скопировать. Выделите ссылку вручную.'));return}
   void navigator.clipboard.writeText(url).then(()=>{reportResult('copied');notify(trUi('Ссылка скопирована'));onDone()}).catch(()=>notify(trUi('Не удалось скопировать. Выделите ссылку вручную.')));
  }
  function send(){
   if(busy||!url||inSend.current)return;
-  if(nativeCollectionCard&&(!prepared?.messageId||!prepared.expiresAt||prepared.expiresAt<=Date.now()/1000)){setRetry(x=>x+1);return}
   const native=nativeShareClient();
   if(surface==='mini'&&prepared?.messageId&&prepared.expiresAt&&prepared.expiresAt>Date.now()/1000&&supportsPreparedShare(native)){
    inSend.current=true;setSending(true);
@@ -91,6 +97,11 @@ function useShareInviteActionsController({placement,locale,token,mode,trackId=nu
     return;
    }catch{settled=true;clearTimeout(sendTimer.current);inSend.current=false;setSending(false);if(nativeCollectionCard){setFailed(true);setPrepared(p=>p?{...p,messageId:null,expiresAt:null}:null);return}}
   }
+  // A collection link stays usable when native photo preparation is unavailable.
+  const telegramUrl='https://t.me/share/url?url='+encodeURIComponent(url);
+  if(collection&&surface==='mini'&&typeof native?.openTelegramLink==='function'){
+   try{native.openTelegramLink(telegramUrl);return}catch{/* continue to OS sharing */}
+  }
   // Preserve the OS share sheet for plain links, including guests and older SDKs.
   // Its resolution is not proof of Telegram delivery, so do not report a send.
   if(typeof navigator.share==='function'){
@@ -99,7 +110,6 @@ function useShareInviteActionsController({placement,locale,token,mode,trackId=nu
    return;
   }
   // The URL share dialog has no reliable send callback. Never record a sent message from it.
-  const telegramUrl='https://t.me/share/url?url='+encodeURIComponent(url);
   if(surface==='mini'&&typeof native?.openTelegramLink==='function'){try{native.openTelegramLink(telegramUrl);return}catch{}}
   try{window.open(telegramUrl,'_blank','noopener,noreferrer')}catch{notify(trUi('Не удалось открыть Telegram'))}
  }
