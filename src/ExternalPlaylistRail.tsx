@@ -15,7 +15,7 @@ type Props={
  publishingId?:string|null;
  isPublished?:(id:string)=>boolean;
  onOpenUnconfirmed:(id:string,coverUrl?:string,title?:string)=>void;
- onShare:(id:string,title:string)=>void;
+ onShare:(id:string,title:string,coverUrl?:string)=>void;
  onAdminReview?:(item:VerifiedExternalPlaylist)=>void;
 };
 type CardProps={item:ExternalPlaylistRow;open:()=>void;share:()=>void;review?:()=>void;publicationState?:'published'|'loading'|'blocked'};
@@ -44,7 +44,7 @@ export function ExternalPlaylistRail({query,showHeading=true,canModerate,onOpenU
   {!!items.length&&<><div ref={root} className="ds-artist-rail-scroll collection-card-rail external-playlist-rail" role="group" aria-label={label} tabIndex={0} data-no-edge-back>
    {items.map(item=>{
     return <Card key={item.id} item={item}
-     open={()=>onOpenUnconfirmed(item.id,item.coverUrl,item.title)} share={()=>onShare(item.id,item.title)}
+     open={()=>onOpenUnconfirmed(item.id,item.coverUrl,item.title)} share={()=>onShare(item.id,item.title,item.coverUrl)}
      publicationState={isPublished?.(item.id)?'published':publishingId===item.id?'loading':publicationBusy?'blocked':undefined}
      review={canModerate&&onAdminReview?()=>onAdminReview(item):undefined}/>;
    })}

@@ -120,19 +120,22 @@ export function createDemoApi(origin,fetcher=fetch){
  recordingStoryUpload:(file,token,signal,onUploadProgress)=>call('/v1/recording-story/upload',{method:'POST',body:file,token,signal,onUploadProgress}),
  recordingDownloadUpload:(file,token,signal,onUploadProgress)=>call('/v1/recording-story/download',{method:'POST',body:file,token,signal,onUploadProgress}),
  sharePrepare:(input,token,signal)=>call('/v1/share/prepare',{method:'POST',body:input,token,signal}),
+ /** @param {Blob} cover @param {{requestId:string,locale:string,navigation:string}} query @param {string} token @param {AbortSignal} signal */
+ shareCollectionPrepare:(cover,query,token,signal)=>call('/v1/share/prepare',{method:'POST',query,body:cover,token,signal}),
  /** @param {string} code @param {'sent'|'failed'|'copied'} kind @param {string} token @param {AbortSignal} [signal] */
  shareResult:(code,kind,token,signal)=>call('/v1/share/result',{method:'POST',body:{code,kind},token,signal}),
  /** @param {string} initData @param {string} token @param {AbortSignal} [signal] */
  shareLaunch:(initData,token,signal)=>call('/v1/share/launch',{method:'POST',body:{initData},token,signal}),
+ browserShareLaunch:(referral,token,signal)=>call('/v1/share/browser-launch',{method:'POST',body:{referral},token,signal}),
  /** @param {string} token @param {AbortSignal} [signal] */
  profileAvatar:(token,signal)=>call('/v1/profile/avatar',{token,signal}),
- telegramStart:(challenge,signal)=>call('/v1/auth/telegram/start',{method:'POST',body:{challenge},signal}),
+ telegramStart:(challenge,signal,referral=/** @type {string|undefined} */(undefined))=>call('/v1/auth/telegram/start',{method:'POST',body:{challenge,...(referral?{referral}:{})},signal}),
  /** @param {string} token @param {Record<string,unknown>|null} mutation @param {AbortSignal} [signal] */
  accountProfile:(token,mutation,signal)=>call('/v1/profile/account',{method:mutation===null?'GET':'POST',...(mutation===null?{}:{body:mutation}),token,signal}),
  /** @param {string} token @param {{username?:string|null,avatar?:string|null}|null} patch @param {AbortSignal} [signal] */
  profileIdentity:(token,patch,signal)=>{if(!token)throw new ApiError(401,0,'/v1/profile/identity');return call('/v1/profile/identity',{method:patch===null?'GET':'POST',...(patch===null?{}:{body:patch}),token,signal})},
  recordingAudioPreferences:(token,patch,signal)=>call('/v1/profile/recording-audio',{method:patch===null?'GET':'POST',...(patch===null?{}:{body:{patch}}),token,signal}),
- telegramExchange:(code,state,verifier,signal)=>call('/v1/auth/telegram/exchange',{method:'POST',body:{code,state,verifier},signal}),
+ telegramExchange:(code,state,verifier,signal,referral=/** @type {string|undefined} */(undefined))=>call('/v1/auth/telegram/exchange',{method:'POST',body:{code,state,verifier,...(referral?{referral}:{})},signal}),
  /** @param {string} id @param {string} token @param {AbortSignal} [signal] */
  lyricsPreflight:(id,token,signal)=>call('/demo/track-metadata/'+encodeURIComponent(id)+'?lyricsPreflight=1',{token,signal}),
  /** @param {string} id @param {string} token @param {AbortSignal} [signal] */

@@ -1,6 +1,7 @@
+import {TELEGRAM_BOT_URL} from './publicLinks.mjs';
 import {parseShareNavigation} from './share-navigation.mjs';
 // Public navigation and strict validation of the server-issued sharing contract.
-export const plainAppShareUrl='https://t.me/anyminusbot?startapp';
+export const plainAppShareUrl=TELEGRAM_BOT_URL+'?startapp';
 /** @param {unknown} value */
 export function parseTrackedShareStart(value){
  const m=typeof value==='string'?/^sh1_([0-9a-f]{32})(?:_t_(\d{1,20}))?$/.exec(value):null;
@@ -19,11 +20,11 @@ export function isTrackedShareLaunch(value){
 /** @param {string} code @param {string|null} [trackId] @param {string|null} [navigation] */
 export function trackedShareUrl(code,trackId=null,navigation=null){
  if(!/^[0-9a-f]{32}$/.test(code)||!(trackId===null||typeof trackId==='string'&&/^\d{1,20}$/.test(trackId)))return null;
- if(navigation!==null){const route=parseShareNavigation(navigation);return route&&route.trackId===trackId?'https://t.me/anyminusbot?startapp=sh2_'+code+'_'+navigation:null;}
- return 'https://t.me/anyminusbot?startapp=sh1_'+code+(trackId===null?'':'_t_'+trackId);
+ if(navigation!==null){const route=parseShareNavigation(navigation);return route&&route.trackId===trackId?TELEGRAM_BOT_URL+'?startapp=sh2_'+code+'_'+navigation:null;}
+ return TELEGRAM_BOT_URL+'?startapp=sh1_'+code+(trackId===null?'':'_t_'+trackId);
 }
 /** @param {string|null} [trackId] @param {string|null} [navigation] */
-export function plainShareUrl(trackId=null,navigation=null){const route=parseShareNavigation(navigation);if(route&&route.trackId===trackId)return 'https://t.me/anyminusbot?startapp='+navigation;return trackId&&/^\d{1,20}$/.test(trackId)?'https://t.me/anyminusbot?startapp=track_'+trackId:plainAppShareUrl;}
+export function plainShareUrl(trackId=null,navigation=null){const route=parseShareNavigation(navigation);if(route&&route.trackId===trackId)return TELEGRAM_BOT_URL+'?startapp='+navigation;return trackId&&/^\d{1,20}$/.test(trackId)?TELEGRAM_BOT_URL+'?startapp=track_'+trackId:plainAppShareUrl;}
 /** @param {any} value @param {string|null} [trackId] @param {number} [now] @param {string|null} [navigation] */
 export function normalizePreparedShare(value,trackId=null,now=Date.now(),navigation=null){
  if(!value||typeof value.code!=='string')return null;
@@ -55,7 +56,7 @@ export function requestStoryEditor(native,media,url){
  if(!supportsStoryShare(native,media))return false;
  try{
   const link=new URL(url);
-  if(link.origin!=='https://t.me'||link.pathname!=='/anyminusbot'||!parseTrackedShareStart(link.searchParams.get('startapp'))||link.searchParams.size!==1||link.hash||link.username||link.password)return false;
+  if(link.origin!=='https://t.me'||link.pathname!==new URL(TELEGRAM_BOT_URL).pathname||!parseTrackedShareStart(link.searchParams.get('startapp'))||link.searchParams.size!==1||link.hash||link.username||link.password)return false;
   const caption='AnyMinus Karaoke\n'+url;
   native.shareToStory(media,{text:[...caption].length<=200?caption:'AnyMinus Karaoke',widget_link:{url,name:'AnyMinus Karaoke'}});return true;
  }catch{return false}
