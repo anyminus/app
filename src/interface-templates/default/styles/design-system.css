@@ -424,6 +424,7 @@ html,body{overscroll-behavior-y:none}
 .song-spotlight-brand{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:650;min-width:0}
 .song-spotlight-brand small{margin-left:auto;font-size:10px;letter-spacing:.08em;color:var(--muted);white-space:nowrap}
 .song-spotlight-cover{display:grid;place-items:center}
+.collection-spotlight-cover{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:var(--am-radius-lg);isolation:isolate}
 .song-spotlight-cover .artwork{width:clamp(112px,40vw,184px);height:auto;aspect-ratio:1;border-radius:var(--am-radius-lg);box-shadow:0 10px 24px #0003;flex:none}
 .song-spotlight-info{text-align:center;min-width:0;display:grid;gap:5px}
 .song-spotlight-info strong{font-size:clamp(19px,5.6vw,26px);font-weight:750;line-height:1.12;letter-spacing:-.025em;overflow-wrap:anywhere}

@@ -1,3 +1,4 @@
+import {TELEGRAM_BOT_URL} from './publicLinks.mjs';
 import {artistPath,parseRoute} from './model.mjs';
 import {decodeRecordingPreset,recordingPresetPath} from './recordingPresetModel.mjs';
 import {sharedTrackPath,validateSharedPlayback,validateSharedTime} from './sharedPlayback.mjs';
@@ -6,23 +7,26 @@ import {parseShareNavigation} from './share-navigation.mjs';
 const idPattern=/^\d{1,20}$/;
 const prefix='am1_';
 /** @param {string} payload @returns {string|null} */
-export function miniAppRecordingPresetUrl(payload){return decodeRecordingPreset(payload)?'https://t.me/anyminusbot?startapp='+payload:null;}
+export function miniAppRecordingPresetUrl(payload){return decodeRecordingPreset(payload)?TELEGRAM_BOT_URL+'?startapp='+payload:null;}
 /** Encode only public navigation data, never a session, user ID or private data. @param {string} path @returns {string|null} */
 export function miniAppShareUrl(path){
  const route=parseRoute('#'+path);
  if(route.page==='track'&&idPattern.test(route.id)){
-  if(!route.settings&&route.time===undefined)return 'https://t.me/anyminusbot?startapp=track_'+route.id;
+  if(!route.settings&&route.time===undefined)return TELEGRAM_BOT_URL+'?startapp=track_'+route.id;
  }else if(route.page!=='artist'||!route.id.trim()||route.id.length>500)return null;
  const payload=route.page==='track'?['t',route.id,route.settings??null,route.time??null]:['a',route.id,route.author_id??null];
  const encoded=prefix+btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(payload)))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
  if(encoded.length>512)return null;
- return 'https://t.me/anyminusbot?startapp='+encoded;
+ return TELEGRAM_BOT_URL+'?startapp='+encoded;
 }
 /** Convert a public Telegram start parameter to an allowlisted, canonical SPA route. @param {unknown} value @returns {string|null} */
 export function miniAppStartPath(value){
  if(typeof value!=='string'||value.length>512||!/^[A-Za-z0-9_-]+$/.test(value))return null;
  const referral=parseTrackedShareStart(value);if(referral)return referral.navigation?miniAppStartPath(referral.navigation):referral.trackId?sharedTrackPath(referral.trackId):'/home';
- if(parseShareNavigation(value)?.kind==='playlist')return '/shared-playlist/'+value;
+ const collection=parseShareNavigation(value);
+ if(collection?.collectionId)return '/public-playlist/'+collection.collectionId;
+ if(collection?.externalCollectionId)return '/collection/external-'+collection.externalCollectionId;
+ if(collection?.kind==='playlist')return '/shared-playlist/'+value;
  if(value.startsWith('rp1_'))return decodeRecordingPreset(value)?recordingPresetPath(value):null;
  // Explicit allowlisted public landing marker: navigation only, not a referral or authentication proof.
  if(value==='promo_v1')return '/home';
@@ -100,7 +104,7 @@ export function tryOpenExternalInMiniApp(url,mode,native=nativeNavigation()){
  }catch{return false}
 }
 /** Public support entry. No account data or credentials in the link. */
-export const supportChatUrl='https://t.me/anyminusbot?start=support';
+export const supportChatUrl=TELEGRAM_BOT_URL+'?start=support';
 /** @param {string} mode @param {NativeNavigation|undefined} native */
 export function tryOpenSupportChat(mode,native=nativeNavigation()){
  if(mode!=='mini'||typeof native?.openTelegramLink!=='function')return false;
@@ -113,4 +117,35 @@ export function tryOpenSupportChat(mode,native=nativeNavigation()){
 /** @param {string} mode */
 export function openSupportChat(mode){
  if(!tryOpenSupportChat(mode))window.location.assign(supportChatUrl);
+}
+
+// Convert a validated canonical Telegram invitation into the current browser application's URL.
+// Do not carry credentials, existing query parameters, arbitrary redirects or another host.
+/** @param {string} telegramUrl @param {string} mode @param {string} href @param {NativeNavigation|undefined} native */
+export function invitationShareUrl(telegramUrl,mode,href,native=nativeNavigation()){
+ try{
+  const target=appShareTarget(mode,href,native);
+  const incoming=new URL(telegramUrl);
+  if(incoming.origin!=='https://t.me'||incoming.pathname!==new URL(TELEGRAM_BOT_URL).pathname||incoming.username||incoming.password||incoming.hash||incoming.searchParams.size!==1||!incoming.searchParams.has('startapp'))return null;
+  const start=incoming.searchParams.get('startapp')??'';
+  const path=start?miniAppStartPath(start):'/home';
+  if(!path)return null;
+  if(target==='mini')return telegramUrl;
+  if(target!=='browser')return null;
+  const url=new URL(href);
+  if(!['https:','http:'].includes(url.protocol)||url.username||url.password)return null;
+  url.search='';
+  if(parseTrackedShareStart(start))url.searchParams.set('ref',start);
+  url.hash=path;
+  return url.href;
+ }catch{return null}
+}
+/** @param {string} href @returns {string|null} */
+export function browserReferralToken(href){
+ try{
+  const url=new URL(href),refs=url.searchParams.getAll('ref');
+  if(refs.length!==1||!parseTrackedShareStart(refs[0]))return null;
+  const path=miniAppStartPath(refs[0]);
+  return path&&url.hash==='#'+path?refs[0]:null;
+ }catch{return null}
 }

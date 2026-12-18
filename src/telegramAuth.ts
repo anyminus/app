@@ -1,5 +1,6 @@
-import {miniAppStartPath} from './miniAppLinks.mjs';
-import {isTrackedShareLaunch} from './shareReferral.mjs';
+import {miniAppStartPath,browserReferralToken} from './miniAppLinks.mjs';
+import {TELEGRAM_BOT_URL} from './publicLinks.mjs';
+import {isTrackedShareLaunch,parseTrackedShareStart} from './shareReferral.mjs';
 import {t as trUi,telegramAutoLanguage} from './i18n.mjs';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {api} from './catalog';
@@ -120,6 +121,23 @@ function loadSdk(){
  return sdk;
 }
 const PENDING='anyminus:telegram-oidc-pending';
+const BROWSER_REFERRAL='anyminus:browser-referral-v1';
+const initialBrowserReferral=browserReferralToken(location.href);
+function pendingBrowserReferral():string|null{
+ try{
+  const row=JSON.parse(sessionStorage.getItem(BROWSER_REFERRAL)||'null');
+  return row&&Number.isSafeInteger(row.expires)&&row.expires>Date.now()&&row.expires<=Date.now()+86400000&&parseTrackedShareStart(row.token)?row.token:null;
+ }catch{return null}
+}
+function captureBrowserReferral(){
+ if(!initialBrowserReferral)return;
+ try{
+  sessionStorage.setItem(BROWSER_REFERRAL,JSON.stringify({token:initialBrowserReferral,expires:Date.now()+86400000}));
+  const url=new URL(location.href);url.searchParams.delete('ref');history.replaceState(history.state,'',url.pathname+url.search+url.hash);
+ }catch{/* link stays navigable when storage is unavailable */}
+}
+function clearBrowserReferral(token:string){try{if(pendingBrowserReferral()===token)sessionStorage.removeItem(BROWSER_REFERRAL)}catch{}}
+
 const CALLBACK=location.origin==='https://anyminus.pages.dev'?'https://anyminus.pages.dev/':'https://anyminus.github.io/app/';
 const POPUP_MARKER='anyminus:telegram-oidc-popup-v1';
 const POPUP_MESSAGE='anyminus:telegram-oidc-callback-v1';
@@ -163,7 +181,7 @@ function awaitPopup(popup:Window,url:string,pending:Pending,signal:AbortSignal):
   try{popup.location.replace(url)}catch(e){finish(null);reject(e)}
  });
 }
-type Pending={state:string;verifier:string;returnHash:string;returnPath?:string;expires:number};
+type Pending={state:string;verifier:string;returnHash:string;returnPath?:string;expires:number;referral?:string};
 // Safari can open the OAuth return in another tab. Keep a short-lived,
 // same-origin transaction backup, never a persistent access token.
 const BACKUP=PENDING+':';
@@ -185,7 +203,7 @@ function clearPending(){try{const p=JSON.parse(sessionStorage.getItem(PENDING)||
 function oauthError(code:string){return trUi('Не удалось подтвердить вход через Telegram. Попробуйте ещё раз.')+' ['+code+']'}
 function exchangeError(e:unknown){if(e&&typeof e==='object'&&'status' in e){const status=Number(e.status);const code='apiCode' in e?e.apiCode:null;return oauthError(typeof code==='string'&&/^[a-z_]{1,64}$/.test(code)?code:'HTTP '+status)}return oauthError('exchange_failed')}
 function b64(bytes:Uint8Array){return btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/g,'')}
-function safeHash(value:unknown){return typeof value==='string'&&/^#\/(?:profile|admin-access|track\/\d{1,20})$/.test(value)?value:'#/profile'}
+function safeHash(value:unknown,referral?:string){const path=referral&&parseTrackedShareStart(referral)?miniAppStartPath(referral):null;return path&&value==='#'+path?value:typeof value==='string'&&/^#\/(?:profile|admin-access|track\/\d{1,20})$/.test(value)?value:'#/profile'}
 function validSession(response:any):response is {accessToken:string;expiresIn:number;tokenType:'Bearer';name?:string;photoUrl?:string}{
  return typeof response?.accessToken==='string'&&!!response.accessToken&&Number.isFinite(response.expiresIn)&&response.expiresIn>0&&response.expiresIn<=86400&&response.tokenType==='Bearer';
 }
@@ -386,13 +404,13 @@ function validSession(response:any):response is {accessToken:string;expiresIn:nu
    for(const key of ['code','state','error','error_description','iss','session_state'])clean.searchParams.delete(key);
    history.replaceState(history.state,'',clean.pathname+clean.search+clean.hash);
    if(!pending||!code||!state||state!==pending.state||typeof pending.verifier!=='string'||!Number.isFinite(pending.expires)||pending.expires<=Date.now()){
-    setError(oauthError(!state||!code?'callback_missing':!pending?'state_missing':pending.expires<=Date.now()?'state_expired':'state_invalid'));location.hash=safeHash(pending?.returnHash);return;
+    setError(oauthError(!state||!code?'callback_missing':!pending?'state_missing':pending.expires<=Date.now()?'state_expired':'state_invalid'));location.hash=safeHash(pending?.returnHash,pending?.referral);return;
    }
    const version=generation.current,c=new AbortController();controller.current=c;setBusy(true);
    const timer=window.setTimeout(()=>c.abort(),18000);
-   const returnHash=safeHash(pending.returnHash),path=returnPath(pending.returnPath);
+   const returnHash=safeHash(pending.returnHash,pending.referral),path=returnPath(pending.returnPath);
    void (async()=>{try{
-    const response=await api.telegramExchange(code,state,pending!.verifier,c.signal);
+    const response=await api.telegramExchange(code,state,pending!.verifier,c.signal,pending.referral);
     if(c.signal.aborted||version!==generation.current)return;
     if(!validSession(response))throw Error(trUi('Некорректный ответ авторизации'));
     const next={token:response.accessToken,expires:Date.now()+response.expiresIn*1000,name:typeof response.name==='string'?response.name.slice(0,100)||'Telegram':'Telegram',photoUrl:safeProfilePhoto(response.photoUrl)};
@@ -488,7 +506,7 @@ function validSession(response:any):response is {accessToken:string;expiresIn:nu
    bindBridge();
    if(miniLaunch()){enterMini();return}
    if(resolved!=='checking')return;
-   resolved='browser';setMode('browser');
+   resolved='browser';captureBrowserReferral();setMode('browser');
    if(browserCleanupPending()){browserRestoreBlocked.current=true;forgetBrowserSession();setCleanupFailed(true);return}
    const saved=restoreBrowserSession();
    if(saved){activate(saved,'browser');void enroll(saved,'browser')}
@@ -568,7 +586,7 @@ function validSession(response:any):response is {accessToken:string;expiresIn:nu
   // Only an explicit user action can request a new Telegram launch. A rejected
   // signed payload cannot be refreshed by reloading the same WebView.
   if(mode==='mini'&&!ref.current&&needsFreshLaunch&&rejectedLaunch.current===(launchSignature(miniInitData())??'')){
-   const target='https://t.me/anyminusbot?startapp='+(trackId&&/^\d{1,20}$/.test(trackId)?'track_'+trackId:'profile');
+   const target=TELEGRAM_BOT_URL+'?startapp='+(trackId&&/^\d{1,20}$/.test(trackId)?'track_'+trackId:'profile');
    const app=webApp();try{if(app?.openTelegramLink){app.openTelegramLink(target);return}}catch{}
    window.location.assign(target);return;
   }
@@ -585,11 +603,12 @@ function validSession(response:any):response is {accessToken:string;expiresIn:nu
   try{
    const verifier=b64(crypto.getRandomValues(new Uint8Array(32)));
    const challenge=b64(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))));
-   const result=await api.telegramStart(challenge,c.signal);
+   const referral=pendingBrowserReferral();
+   const result=await api.telegramStart(challenge,c.signal,referral??undefined);
    if(c.signal.aborted||version!==generation.current)return;
    const url=new URL(result.url);
    if(url.origin!=='https://oauth.telegram.org'||url.pathname!=='/auth'||url.username||url.password||url.hash||typeof result.state!=='string'||!result.state||url.searchParams.get('state')!==result.state||url.searchParams.get('code_challenge')!==challenge||url.searchParams.get('code_challenge_method')!=='S256'||url.searchParams.get('redirect_uri')!==CALLBACK||!Number.isFinite(result.expiresIn)||result.expiresIn<=0||result.expiresIn>600)throw Error(trUi('Некорректный ответ Telegram'));
-   const pending:Pending={state:result.state,verifier,returnHash:location.hash==='#/admin-access'?'#/admin-access':trackId&&/^\d{1,20}$/.test(trackId)?'#/track/'+trackId:'#/profile',returnPath:returnPath(location.pathname),expires:Date.now()+result.expiresIn*1000};
+   const pending:Pending={state:result.state,verifier,returnHash:location.hash==='#/admin-access'?'#/admin-access':referral&&miniAppStartPath(referral)?'#'+miniAppStartPath(referral):trackId&&/^\d{1,20}$/.test(trackId)?'#/track/'+trackId:'#/profile',...(referral?{referral}:{}),returnPath:returnPath(location.pathname),expires:Date.now()+result.expiresIn*1000};
    persistPending(pending);
    if(!popup){location.assign(url.href);return}
    clearTimeout(timer);
@@ -600,7 +619,7 @@ function validSession(response:any):response is {accessToken:string;expiresIn:nu
    const verified=takePending(reply.state);
    if(!verified||verified.expires<=Date.now()||!reply.code||reply.error)throw Error('OAuth callback rejected');
    timer=window.setTimeout(()=>c.abort(),18000);
-   const response=await api.telegramExchange(reply.code,reply.state,verified.verifier,c.signal);
+   const response=await api.telegramExchange(reply.code,reply.state,verified.verifier,c.signal,verified.referral);
    if(c.signal.aborted||version!==generation.current)return;
    if(!validSession(response))throw Error(trUi('Некорректный ответ авторизации'));
    const next={token:response.accessToken,expires:Date.now()+response.expiresIn*1000,name:typeof response.name==='string'?response.name.slice(0,100)||'Telegram':'Telegram',photoUrl:safeProfilePhoto(response.photoUrl)};
@@ -608,6 +627,16 @@ function validSession(response:any):response is {accessToken:string;expiresIn:nu
   }catch(e){if(version===generation.current)setError(e instanceof Error&&'status' in e&&e.status===503?trUi('Вход через Telegram пока не настроен.'):trUi('Не удалось открыть вход через Telegram. Попробуйте ещё раз.'))}
   finally{clearTimeout(timer);if(popup&&!popup.closed){try{if(popup.location.href==='about:blank')popup.close()}catch{}}if(version===generation.current)setBusy(false)}
  }
+ // Browser invitations are public tokens, not Telegram-signed launch claims.
+ useEffect(()=>{
+  if(mode!=='browser'||!session)return;
+  const referral=pendingBrowserReferral(),token=getToken();if(!referral||!token)return;
+  const controller=new AbortController();let timer=0,attempt=0;
+  const report=()=>{attempt++;void api.browserShareLaunch(referral,token,controller.signal).then(result=>{
+   if(!controller.signal.aborted&&result?.accepted===true)clearBrowserReferral(referral);
+  }).catch(e=>{if(!controller.signal.aborted&&attempt<3&&[0,429,503].includes(e?.status))timer=window.setTimeout(report,attempt*2000)});};
+  report();return()=>{clearTimeout(timer);controller.abort()};
+ },[mode,session?.token,getToken]);
  // Referral attribution is independent of route rendering and profile hydration.
  // The server verifies the signed Telegram start_param and deduplicates replay.
  const reportedLaunch=useRef<string|null>(null);

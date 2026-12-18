@@ -212,7 +212,12 @@ test('collection can be shared or opened without verification even on reconnect'
  const rail=page.getByRole('region',{name:'Подборки',exact:true});
  await expect(rail.getByText(hit.title,{exact:true})).toBeVisible();
  await rail.getByRole('button',{name:'Поделиться подборкой: '+hit.title,exact:true}).click();
- await expect.poll(()=>page.evaluate(()=>sessionStorage.getItem('test:rail-share'))).toBe('https://anyminus.pages.dev/#/collection/external-'+hit.id);
+ const sheet=page.getByRole('dialog',{name:'Поделиться подборкой'});
+ const expected=new URL('/#/collection/external-'+hit.id,page.url()).href;
+ await expect(sheet.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue(expected);
+ await sheet.getByRole('button',{name:'Отправить…'}).click();
+ await expect.poll(()=>page.evaluate(()=>sessionStorage.getItem('test:rail-share'))).toBe(expected);
+ await expect(sheet).toHaveCount(0);
  expect(resolves).toBe(0);
  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
  await expect(rail.getByText(hit.title,{exact:true})).toBeVisible();

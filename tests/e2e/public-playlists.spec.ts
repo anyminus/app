@@ -32,6 +32,7 @@ async function mockPublication(page: Page, state: Status, admin: boolean, post?:
 }
 
 test('guest home and direct public ID are read-only; heart saves only a reference', async ({ page }) => {
+  await page.setViewportSize({width:390,height:844});
   await mockApi(page);
   const state = { revision: 1, playlists: [published] };
   const counts = await mockPublication(page, state, false);
@@ -45,14 +46,34 @@ test('guest home and direct public ID are read-only; heart saves only a referenc
   await expect(page).toHaveURL(new RegExp('#/public-playlist/' + publicId + '$'));
   await expect(page.getByText('Test song one', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('anyminus:real-favorite-playlists') || '[]'))).toEqual([]);
-  await page.getByRole('button', { name: 'Добавить плейлист в любимое: ' + published.title }).click();
+  const actions=page.locator('.playlist-profile-actions');
+  const favorite=actions.getByRole('button',{name:'В любимое',exact:true});
+  const share=actions.getByRole('button',{name:'Поделиться',exact:true});
+  await expect(favorite).toHaveClass(/\bprimary\b/);
+  await expect(share).toHaveClass(/\bsecondary\b/);
+  await expect(favorite).toHaveAttribute('aria-pressed','false');
+  const [favoriteBox,shareBox,heroBox]=await Promise.all([favorite.boundingBox(),share.boundingBox(),page.locator('.playlist-profile').boundingBox()]);
+  expect(favoriteBox&&shareBox&&heroBox).toBeTruthy();
+  expect(favoriteBox!.height).toBeGreaterThanOrEqual(44);
+  expect(shareBox!.height).toBeGreaterThanOrEqual(44);
+  expect(Math.abs(favoriteBox!.y-shareBox!.y)).toBeLessThan(2);
+  expect(Math.abs(favoriteBox!.width-shareBox!.width)).toBeLessThan(2);
+  expect(Math.abs(favoriteBox!.x-heroBox!.x)).toBeLessThan(2);
+  expect(Math.abs(shareBox!.x+shareBox!.width-heroBox!.x-heroBox!.width)).toBeLessThan(2);
+  await favorite.click();
+  await expect(actions.getByRole('button',{name:'Убрать из любимого',exact:true})).toHaveAttribute('aria-pressed','true');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('anyminus:real-favorite-playlists') || '[]'))).toEqual(['public-' + publicId]);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('anyminus:real-playlists') || '[]'))).toEqual([]);
-  const share = page.getByRole('button', { name: 'Поделиться подборкой', exact: true });
   await expect(share).toBeVisible();
   expect(await page.evaluate(() => sessionStorage.getItem('test:shared-published-playlist'))).toBeNull();
   await share.click();
-  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('test:shared-published-playlist'))).toBe('https://anyminus.pages.dev/#/public-playlist/' + publicId);
+  const sheet=page.getByRole('dialog',{name:'Поделиться подборкой'});
+  await expect(sheet.locator('[data-share-template="collection-spotlight"]')).toBeVisible();
+  await expect(sheet.getByText(published.title,{exact:true})).toBeVisible();
+  const expected=new URL('/#/public-playlist/'+publicId,page.url()).href;
+  await expect(sheet.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue(expected);
+  await sheet.getByRole('button',{name:'Отправить…'}).click();
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('test:shared-published-playlist'))).toBe(expected);
   state.playlists = [];
   await page.reload();
   await expect(page.getByText('Подборка недоступна.', { exact: true })).toBeVisible();
@@ -512,4 +533,43 @@ test('admin reorders home collections, keeps hidden rows, and refreshes conflict
   const rail = page.getByRole('region',{name:'Подборки',exact:true});
   await expect(rail.locator('.collection-card strong')).toHaveText([next.title,published.title]);
   await expect(rail.getByRole('button',{name:hidden.title,exact:true})).toHaveCount(0);
+});
+
+test('authenticated collection sends its exact generated JPEG and referral through native Telegram',async({page})=>{
+ await mockApi(page,'accepted');
+ await mockPublication(page,{revision:1,playlists:[published]},false);
+ const code='0123456789abcdef0123456789abcdef';
+ const navigation='am1_'+Buffer.from(JSON.stringify(['c','public',publicId])).toString('base64url');
+ const url='https://t.me/anyminusbot?startapp=sh2_'+code+'_'+navigation;
+ const requests:{query:Record<string,string>;jpeg:Buffer}[]=[];
+ await page.route(/\/v1\/share\/prepare(?:\?|$)/,async route=>{
+  const headers={'Access-Control-Allow-Origin':route.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'content-type, authorization','Access-Control-Allow-Methods':'POST, OPTIONS'};
+  if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+  expect(route.request().headers()['content-type']).toBe('image/jpeg');
+  requests.push({query:Object.fromEntries(new URL(route.request().url()).searchParams),jpeg:route.request().postDataBuffer()!});
+  return route.fulfill({json:{code,url,messageId:'collection-prepared',expiresAt:Math.floor(Date.now()/1000)+600},headers});
+ });
+ await page.goto('/#/public-playlist/'+publicId);
+ await page.evaluate(()=>{
+  const app=(window as unknown as {Telegram:{WebApp:{shareMessage?:(id:string,done:(sent:boolean)=>void)=>void}}}).Telegram.WebApp;
+  app.shareMessage=(id,done)=>{Reflect.set(window,'__collectionSent',id);done(true)};
+ });
+ const source=page.locator('.collection-card-generated').first();
+ await expect(source).toBeVisible();
+ const seed=await source.getAttribute('data-artwork-seed');
+ await page.locator('.playlist-profile-actions').getByRole('button',{name:'Поделиться',exact:true}).click();
+ const sheet=page.getByRole('dialog',{name:'Поделиться подборкой'});
+ await expect(sheet.locator('.collection-card-generated')).toHaveAttribute('data-artwork-seed',seed!);
+ await expect(sheet.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue(url);
+ expect(requests).toHaveLength(1);
+ expect(requests[0].query).toMatchObject({locale:'ru',navigation});
+ expect(requests[0].jpeg.subarray(0,2).toString('hex')).toBe('ffd8');
+ expect(requests[0].jpeg.length).toBeLessThanOrEqual(256000);
+ const dimensions=await page.evaluate(async base64=>{
+  const image=new Image();image.src='data:image/jpeg;base64,'+base64;await image.decode();
+  return [image.naturalWidth,image.naturalHeight];
+ },requests[0].jpeg.toString('base64'));
+ expect(dimensions).toEqual([776,400]);
+ await sheet.getByRole('button',{name:'Отправить в Telegram'}).click();
+ await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__collectionSent'))).toBe('collection-prepared');
 });

@@ -30,7 +30,7 @@ test('guest share exposes an ordinary link without inventing an attributed invit
  await page.goto('/#/home');
  await page.getByRole('button',{name:'Поделиться приложением',exact:true}).click();
  const sheet=page.getByRole('dialog',{name:'Поделиться приложением'});
- await expect(sheet.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue('https://t.me/anyminusbot?startapp');
+ await expect(sheet.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue(new URL('/#/home',page.url()).href);
  await expect(sheet.getByText('Обычная ссылка без статистики приглашений.')).toBeVisible();
 });
 
@@ -41,8 +41,8 @@ test('guest shares a public playlist snapshot without exposing private collectio
  await page.getByRole('button',{name:'Поделиться подборкой'}).click();
  const sheet=page.getByRole('dialog',{name:'Поделиться подборкой'});
  const field=sheet.getByRole('textbox',{name:'Ссылка для отправки'});
- await expect(field).toHaveValue(/^https:\/\/t\.me\/anyminusbot\?startapp=am1_/);
- const url=new URL(await field.inputValue()),payload=url.searchParams.get('startapp')!;
+ await expect(field).toHaveValue(/#\/shared-playlist\/am1_/);
+ const url=new URL(await field.inputValue()),payload=url.hash.split('/').at(-1)!;
  expect(JSON.parse(Buffer.from(payload.slice(4),'base64url').toString('utf8'))).toEqual(['p',['101','102']]);
  await sheet.getByRole('button',{name:'Закрыть',exact:true}).click();
  await page.goto('/#/shared-playlist/'+payload);
