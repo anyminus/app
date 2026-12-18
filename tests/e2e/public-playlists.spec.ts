@@ -573,3 +573,44 @@ test('authenticated collection sends its exact generated JPEG and referral throu
  await sheet.getByRole('button',{name:'Отправить в Telegram'}).click();
  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__collectionSent'))).toBe('collection-prepared');
 });
+
+for(const recover of [true,false]){
+ test('collection share bounds conflict recovery and '+(recover?'sends the rich card':'opens Telegram for the direct link'),async({page})=>{
+  await mockApi(page,'accepted');
+  await mockPublication(page,{revision:1,playlists:[published]},false);
+  const code='0123456789abcdef0123456789abcdef';
+  const navigation='am1_'+Buffer.from(JSON.stringify(['c','public',publicId])).toString('base64url');
+  const url='https://t.me/anyminusbot?startapp=sh2_'+code+'_'+navigation;
+  const ids:string[]=[];
+  await page.route(/\/v1\/share\/prepare(?:\?|$)/,async route=>{
+   const request=route.request(),headers={'Access-Control-Allow-Origin':request.headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'content-type, authorization','Access-Control-Allow-Methods':'POST, OPTIONS'};
+   if(request.method()==='OPTIONS')return route.fulfill({status:204,headers});
+   const query=new URL(request.url()).searchParams;
+   expect(query.get('navigation')).toBe(navigation);
+   ids.push(query.get('requestId')!);
+   if(ids.length===1||!recover)return route.fulfill({status:409,json:{error:{code:'share_request_conflict'}},headers});
+   return route.fulfill({json:{code,url,messageId:'recovered-card',expiresAt:Math.floor(Date.now()/1000)+600},headers});
+  });
+  await page.goto('/#/public-playlist/'+publicId);
+  await page.evaluate(()=>{
+   const app=(window as unknown as {Telegram:{WebApp:{shareMessage?:(id:string,done:(sent:boolean)=>void)=>void;openTelegramLink?:(url:string)=>void}}}).Telegram.WebApp;
+   app.shareMessage=(id,done)=>{Reflect.set(window,'__collectionSent',id);done(true)};
+   app.openTelegramLink=url=>{Reflect.set(window,'__collectionDirect',url)};
+  });
+  await page.locator('.playlist-profile-actions').getByRole('button',{name:'Поделиться',exact:true}).click();
+  const sheet=page.getByRole('dialog',{name:'Поделиться подборкой'});
+  if(recover){
+   await expect(sheet.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue(url);
+   await sheet.getByRole('button',{name:'Отправить в Telegram',exact:true}).click();
+   await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__collectionSent'))).toBe('recovered-card');
+  }else{
+   const direct=await sheet.getByRole('textbox',{name:'Ссылка для отправки'}).inputValue();
+   expect(new URL(direct).searchParams.get('startapp')).toBe(navigation);
+   await expect(sheet.getByRole('button',{name:'Повторить',exact:true})).toHaveCount(0);
+   await sheet.getByRole('button',{name:'Отправить ссылку в Telegram',exact:true}).click();
+   await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__collectionDirect'))).toBe('https://t.me/share/url?url='+encodeURIComponent(direct));
+   expect(await page.evaluate(()=>Reflect.get(window,'__collectionSent'))).toBeUndefined();
+  }
+  expect(ids).toHaveLength(2);expect(new Set(ids).size).toBe(2);
+ });
+}

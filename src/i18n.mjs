@@ -190,6 +190,8 @@ const dictionary={
  "Код приглашения в ссылке позволяет учесть, кто пригласил пользователя.":["The invite code in the link lets us attribute who invited a user.","Der Einladungscode im Link zeigt, wer einen Nutzer eingeladen hat.","El código de invitación del enlace permite identificar quién invitó al usuario.","Ο κωδικός πρόσκλησης στον σύνδεσμο επιτρέπει να καταγραφεί ποιος προσκάλεσε τον χρήστη."],
  "Обычная ссылка без статистики приглашений.":["Standard link without invite analytics.","Standardlink ohne Einladungsstatistik.","Enlace normal sin estadísticas de invitación.","Απλός σύνδεσμος χωρίς στατιστικά προσκλήσεων."],
  "Отправить в Telegram":["Send in Telegram","In Telegram senden","Enviar en Telegram","Αποστολή στο Telegram"],
+ "Отправить ссылку в Telegram":["Send link in Telegram","Link in Telegram senden","Enviar enlace en Telegram","Αποστολή συνδέσμου στο Telegram"],
+ "Готовим карточку подборки…":["Preparing the collection card…","Playlist-Karte wird vorbereitet…","Preparando la tarjeta de la colección…","Προετοιμασία κάρτας συλλογής…"],
  "Сообщение отправлено":["Message sent","Nachricht gesendet","Mensaje enviado","Το μήνυμα στάλθηκε"],
  "Не удалось открыть Telegram":["Could not open Telegram","Telegram konnte nicht geöffnet werden","No se pudo abrir Telegram","Δεν ήταν δυνατό το άνοιγμα του Telegram"],
  "Текст требует доработки":["Lyrics need correction","Text muss korrigiert werden","La letra necesita correcciones","Οι στίχοι χρειάζονται διόρθωση"],
