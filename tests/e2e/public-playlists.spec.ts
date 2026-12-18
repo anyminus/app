@@ -32,6 +32,7 @@ async function mockPublication(page: Page, state: Status, admin: boolean, post?:
 }
 
 test('guest home and direct public ID are read-only; heart saves only a reference', async ({ page }) => {
+  await page.setViewportSize({width:390,height:844});
   await mockApi(page);
   const state = { revision: 1, playlists: [published] };
   const counts = await mockPublication(page, state, false);
@@ -45,10 +46,24 @@ test('guest home and direct public ID are read-only; heart saves only a referenc
   await expect(page).toHaveURL(new RegExp('#/public-playlist/' + publicId + '$'));
   await expect(page.getByText('Test song one', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('anyminus:real-favorite-playlists') || '[]'))).toEqual([]);
-  await page.getByRole('button', { name: 'Добавить плейлист в любимое: ' + published.title }).click();
+  const actions=page.locator('.playlist-profile-actions');
+  const favorite=actions.getByRole('button',{name:'В любимое',exact:true});
+  const share=actions.getByRole('button',{name:'Поделиться',exact:true});
+  await expect(favorite).toHaveClass(/\bprimary\b/);
+  await expect(share).toHaveClass(/\bsecondary\b/);
+  await expect(favorite).toHaveAttribute('aria-pressed','false');
+  const [favoriteBox,shareBox,heroBox]=await Promise.all([favorite.boundingBox(),share.boundingBox(),page.locator('.playlist-profile').boundingBox()]);
+  expect(favoriteBox&&shareBox&&heroBox).toBeTruthy();
+  expect(favoriteBox!.height).toBeGreaterThanOrEqual(44);
+  expect(shareBox!.height).toBeGreaterThanOrEqual(44);
+  expect(Math.abs(favoriteBox!.y-shareBox!.y)).toBeLessThan(2);
+  expect(Math.abs(favoriteBox!.width-shareBox!.width)).toBeLessThan(2);
+  expect(Math.abs(favoriteBox!.x-heroBox!.x)).toBeLessThan(2);
+  expect(Math.abs(shareBox!.x+shareBox!.width-heroBox!.x-heroBox!.width)).toBeLessThan(2);
+  await favorite.click();
+  await expect(actions.getByRole('button',{name:'Убрать из любимого',exact:true})).toHaveAttribute('aria-pressed','true');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('anyminus:real-favorite-playlists') || '[]'))).toEqual(['public-' + publicId]);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('anyminus:real-playlists') || '[]'))).toEqual([]);
-  const share = page.getByRole('button', { name: 'Поделиться подборкой', exact: true });
   await expect(share).toBeVisible();
   expect(await page.evaluate(() => sessionStorage.getItem('test:shared-published-playlist'))).toBeNull();
   await share.click();
@@ -542,7 +557,7 @@ test('authenticated collection sends its exact generated JPEG and referral throu
  const source=page.locator('.collection-card-generated').first();
  await expect(source).toBeVisible();
  const seed=await source.getAttribute('data-artwork-seed');
- await page.getByRole('button',{name:'Поделиться подборкой',exact:true}).click();
+ await page.locator('.playlist-profile-actions').getByRole('button',{name:'Поделиться',exact:true}).click();
  const sheet=page.getByRole('dialog',{name:'Поделиться подборкой'});
  await expect(sheet.locator('.collection-card-generated')).toHaveAttribute('data-artwork-seed',seed!);
  await expect(sheet.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue(url);
