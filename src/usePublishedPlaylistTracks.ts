@@ -12,7 +12,7 @@ export function playlistCatalogTrack(value:unknown,legacyId?:string,legacyReady?
  if(!value||typeof value!=='object')return null;
  const row=value as Record<string,unknown>;
  const id=legacyId??row.providerTrackId;
- if(!isTrackId(id)||typeof row.title!=='string'||row.title.length>200||typeof row.artist!=='string'||row.artist.length>200)return null;
+ if(!isTrackId(id)||typeof row.title!=='string'||!row.title.trim()||row.title.length>200||typeof row.artist!=='string'||!row.artist.trim()||row.artist.length>200)return null;
  const status=row.karaokeStatus&&typeof row.karaokeStatus==='object'?row.karaokeStatus as Record<string,unknown>:null;
  const pair=status?.state==='ready'?status.pairOperationId:row.pairOperationId;
  const format=typeof row.providerLyricsFormat==='string'&&formats.has(row.providerLyricsFormat)?row.providerLyricsFormat:undefined;
