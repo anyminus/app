@@ -283,8 +283,84 @@ export function CollectionRailMeter({railRef,count}:{
     const observer = typeof ResizeObserver==='function' ? new ResizeObserver(schedule) : null;
     observer?.observe(rail);
     rail.addEventListener('scroll', schedule, { passive: true });
+    const wheel = (event: WheelEvent) => {
+      if (event.ctrlKey || event.shiftKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+      const before = rail.scrollLeft;
+      const direction = getComputedStyle(rail).direction === 'rtl' ? -1 : 1;
+      const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rail.clientWidth : 1;
+      rail.scrollLeft += direction * event.deltaY * scale;
+      if (rail.scrollLeft !== before) event.preventDefault();
+    };
+    let drag: {id:number;x:number;y:number;left:number;active:boolean} | null = null;
+    let suppressClick = false;
+    const down = (event: PointerEvent) => {
+      suppressClick = false;
+      if (event.pointerType !== 'mouse' || event.button !== 0 || rail.scrollWidth <= rail.clientWidth) return;
+      if ((event.target as Element).closest('button:not(.collection-card-open),a,input,select,textarea')) return;
+      drag = {id:event.pointerId,x:event.clientX,y:event.clientY,left:rail.scrollLeft,active:false};
+    };
+    const move = (event: PointerEvent) => {
+      if (!drag || drag.id !== event.pointerId) return;
+      if (!event.buttons) { end(event); return; }
+      const dx = event.clientX - drag.x;
+      if (!drag.active) {
+        if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(event.clientY-drag.y)) return;
+        drag.active = true;
+        rail.setPointerCapture(event.pointerId);
+        rail.style.cursor = 'grabbing';
+        rail.style.userSelect = 'none';
+      }
+      event.preventDefault();
+      rail.scrollLeft = drag.left - dx;
+    };
+    const end = (event: PointerEvent) => {
+      if (!drag || drag.id !== event.pointerId) return;
+      suppressClick = drag.active;
+      drag = null;
+      rail.style.cursor = '';
+      rail.style.userSelect = '';
+      if (rail.hasPointerCapture(event.pointerId)) rail.releasePointerCapture(event.pointerId);
+    };
+    const click = (event: MouseEvent) => {
+      if (suppressClick && event.detail !== 0) { event.preventDefault(); event.stopPropagation(); }
+      suppressClick = false;
+    };
+    const seek = (event: PointerEvent) => {
+      const rect = meter.getBoundingClientRect();
+      if (!rect.width) return;
+      const fraction = Math.max(0, Math.min(1, (event.clientX-rect.left)/rect.width));
+      const rtl = getComputedStyle(rail).direction === 'rtl';
+      rail.scrollLeft = (rtl ? fraction-1 : fraction)*(rail.scrollWidth-rail.clientWidth);
+    };
+    const meterDown = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse' || event.button !== 0) return;
+      event.preventDefault();
+      meter.setPointerCapture(event.pointerId);
+      seek(event);
+    };
+    const meterMove = (event: PointerEvent) => {
+      if (meter.hasPointerCapture(event.pointerId)) seek(event);
+    };
+    rail.addEventListener('wheel',wheel,{passive:false});
+    rail.addEventListener('pointerdown',down);
+    window.addEventListener('pointermove',move,{passive:false});
+    window.addEventListener('pointerup',end);
+    window.addEventListener('pointercancel',end);
+    rail.addEventListener('click',click,true);
+    meter.addEventListener('pointerdown',meterDown);
+    meter.addEventListener('pointermove',meterMove);
     update();
     return () => {
+      rail.removeEventListener('wheel',wheel);
+      rail.removeEventListener('pointerdown',down);
+      window.removeEventListener('pointermove',move);
+      window.removeEventListener('pointerup',end);
+      window.removeEventListener('pointercancel',end);
+      rail.removeEventListener('click',click,true);
+      meter.removeEventListener('pointerdown',meterDown);
+      meter.removeEventListener('pointermove',meterMove);
+      rail.style.cursor = '';
+      rail.style.userSelect = '';
       observer?.disconnect();
       rail.removeEventListener('scroll', schedule);
       cancelAnimationFrame(frame);
