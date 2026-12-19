@@ -228,3 +228,34 @@ test('collection can be shared or opened without verification even on reconnect'
  expect(resolves).toBe(1);
  expect(checks).toBe(0);
 });
+
+test('streamed collection cards appear before the final frame',async({page})=>{
+ await mockApi(page);
+ await page.addInitScript(()=>{
+  const original=window.fetch.bind(window);
+  window.fetch=async(input,init)=>{
+   const url=input instanceof Request?input.url:String(input);
+   if(!url.includes('/demo/playlists/external/search?'))return original(input,init);
+   const encoder=new TextEncoder();
+   return new Response(new ReadableStream({
+    start(controller){
+     const first=JSON.stringify({playlists:[{id:'ym-91-1',title:'Первая подборка',ticket:'fixture-first'}]})+'\n';
+     controller.enqueue(encoder.encode(first.slice(0,12)));
+     controller.enqueue(encoder.encode(first.slice(12)));
+     window.addEventListener('test:finish-playlist-stream',()=>{
+      controller.enqueue(encoder.encode(JSON.stringify({playlists:[{id:'ym-91-2',title:'Вторая подборка',ticket:'fixture-second'}]})+'\n'+JSON.stringify({done:true})+'\n'));
+      controller.close();
+     },{once:true});
+    }
+   }),{headers:{'content-type':'application/x-ndjson'}});
+  };
+ });
+ await page.goto('/#/search');
+ await page.getByRole('textbox',{name:'Поиск песни'}).fill('Поток подборок');
+ const rail=page.getByRole('region',{name:'Подборки',exact:true});
+ await expect(rail.getByText('Первая подборка',{exact:true})).toBeVisible();
+ await expect(rail.getByText('Вторая подборка',{exact:true})).toHaveCount(0);
+ await page.evaluate(()=>window.dispatchEvent(new Event('test:finish-playlist-stream')));
+ await expect(rail.getByText('Вторая подборка',{exact:true})).toBeVisible();
+ await expect(rail.locator('.external-playlist-card')).toHaveCount(2);
+});

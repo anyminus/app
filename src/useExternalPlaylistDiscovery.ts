@@ -21,7 +21,7 @@ function delay(ms:number,signal:AbortSignal){
   signal.addEventListener('abort',finish,{once:true});
  });
 }
-async function request(path:string,signal:AbortSignal,body?:object){
+async function request(path:string,signal:AbortSignal,body?:object,onRows?:(result:unknown)=>void){
  const scoped=new AbortController();
  const cancel=()=>scoped.abort();
  if(signal.aborted){cancel();throw new Error('cancelled')}
@@ -30,8 +30,31 @@ async function request(path:string,signal:AbortSignal,body?:object){
  try {
   const response=await fetch(new URL(path,origin),{
    signal:scoped.signal,credentials:'omit',redirect:'error',
-   ...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
+   ...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{headers:{Accept:'application/x-ndjson'}})
   });
+  if(response.ok&&response.body&&response.headers.get('content-type')?.includes('application/x-ndjson')){
+   const reader=response.body.getReader(),decoder=new TextDecoder();
+   let pending='',done=false;
+   const playlists:unknown[]=[];
+   try{
+    while(true){
+     const chunk=await reader.read();
+     if(chunk.done)break;
+     pending+=decoder.decode(chunk.value,{stream:true});
+     const lines=pending.split('\n');pending=lines.pop()??'';
+     for(const line of lines){
+      if(!line.trim())continue;
+      const frame=JSON.parse(line);
+      if(frame.done===true){done=true;continue;}
+      if(!Array.isArray(frame.playlists)||done)throw Error('invalid playlist stream');
+      playlists.push(...frame.playlists);
+      onRows?.({playlists:[...playlists]});
+     }
+    }
+    if(!done||pending.trim())throw Error('incomplete playlist stream');
+    return {response,result:{playlists}};
+   }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+  }
   const result=response.ok&&response.headers.get('content-type')?.includes('application/json')?await response.json():null;
   return {response,result};
  }finally{clearTimeout(timeout);signal.removeEventListener('abort',cancel)}
@@ -79,14 +102,18 @@ export function useExternalPlaylistDiscovery(query:string|null){
     publish('loading');
     const path='/demo/playlists/external/search?'+new URLSearchParams({q:key}).toString();
     let found=false;
-    await delay(650,signal);
+    await delay(200,signal);
     for(let attempt=0;attempt<2&&!signal.aborted;attempt++){
      const remaining=searchCooldownUntil.current-Date.now();
      if(remaining>MAX_SEARCH_RETRY_MS)break;
      if(remaining>0)await delay(remaining,signal);
      if(signal.aborted)return;
      try{
-      const {response,result}=await request(path,signal);
+      const {response,result}=await request(path,signal,undefined,partial=>{
+       if(signal.aborted)return;
+       rows=parseExternalCandidates(partial,origin) as ExternalPlaylistCandidate[];
+       publish('loading');
+      });
       if(signal.aborted)return;
       if(response.ok&&Array.isArray(result?.playlists)){
        rows=parseExternalCandidates(result,origin) as ExternalPlaylistCandidate[];
