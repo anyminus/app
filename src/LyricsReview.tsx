@@ -11,6 +11,22 @@ export function LyricsReview({token,recheck}:{token:string;recheck:()=>void}){
  const [pending,setPending]=useState<{id:string;trackId:string;title:string;artist:string}[]>([]);
  const [pendingSelected,setPendingSelected]=useState<string|null>(null);
  const [pendingDetail,setPendingDetail]=useState<{title:string;artist:string;lines:{text:string;startMs:number}[]}|null>(null);
+ const [pendingAudio,setPendingAudio]=useState('');
+ const [pendingAudioError,setPendingAudioError]=useState(false);
+ const [pendingAudioBusy,setPendingAudioBusy]=useState(false);
+ const [pendingPlayedMs,setPendingPlayedMs]=useState(0);
+ useEffect(()=>{
+  setPendingAudio('');setPendingAudioError(false);setPendingAudioBusy(false);setPendingPlayedMs(0);
+  if(!pendingSelected||!pendingDetail)return;
+  const c=new AbortController();let object='';
+  setPendingAudioBusy(true);
+  void api.lyricsQualityReviewAudio(pendingSelected,token,c.signal).then(blob=>{
+   if(c.signal.aborted)return;
+   if(!(blob instanceof Blob)||!blob.size)throw Error('invalid review audio');
+   object=URL.createObjectURL(blob);setPendingAudio(object);
+  }).catch(()=>{if(!c.signal.aborted)setPendingAudioError(true)}).finally(()=>{if(!c.signal.aborted)setPendingAudioBusy(false)});
+  return()=>{c.abort();if(object)URL.revokeObjectURL(object)};
+ },[pendingSelected,pendingDetail,token]);
  const [pendingDetailError,setPendingDetailError]=useState(false);
  useEffect(()=>{
   setPendingDetail(null);setPendingDetailError(false);
@@ -122,7 +138,7 @@ export function LyricsReview({token,recheck}:{token:string;recheck:()=>void}){
   {pending.map(row=><div key={row.id}><button type="button" className="text-button" onClick={()=>setPendingSelected(row.id)}>{row.title}</button><p className="metadata">{row.artist} · Текст на проверке</p></div>)}
  {pendingSelected&&<div>
   <button type="button" onClick={()=>setPendingSelected(null)}>Назад</button>
-  {pendingDetailError?<p role="alert">Не удалось открыть ревизию.</p>:pendingDetail?<><h3>{pendingDetail.title}</h3><p>{pendingDetail.artist}</p><ol>{pendingDetail.lines.map((line,i)=><li key={i}>{line.text}</li>)}</ol></>:<p>Загрузка…</p>}
+  {pendingDetailError?<p role="alert">Не удалось открыть ревизию.</p>:pendingDetail?<><h3>{pendingDetail.title}</h3><p>{pendingDetail.artist}</p>{pendingAudioBusy&&<p>Загрузка вокала…</p>}{pendingAudioError&&<p role="alert">Не удалось загрузить вокал.</p>}{pendingAudio&&<audio controls src={pendingAudio} aria-label="Вокал" style={{width:'100%'}} onTimeUpdate={e=>setPendingPlayedMs(e.currentTarget.currentTime*1000)}/>}<ol>{pendingDetail.lines.map((line,i)=><li key={i} aria-current={pendingAudio&&line.startMs<=pendingPlayedMs&&(i===pendingDetail.lines.length-1||pendingDetail.lines[i+1].startMs>pendingPlayedMs)?'true':undefined}>{line.text}</li>)}</ol></>:<p>Загрузка…</p>}
  </div>}
  </section><LyricsReviewView list={list} selected={selected} select={id=>{setNotice(null);setSelected(id)}} detail={detail?.id===selected?detail:null} audio={detail?.id===selected?audio:''} status={status} error={error} busy={busy} filter={filter} setFilter={v=>{setNotice(null);setFilter(v)}} reload={()=>{if(status==='session'||status==='denied')recheck();else setRetry(v=>v+1)}} next={next} decide={decide} notice={notice}/></>;
 }
