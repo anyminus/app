@@ -15,6 +15,7 @@ test('non-owner receives no entry and direct links never request a queue',async(
  await page.route(path,async route=>{
   const request=route.request(),headers={'access-control-allow-origin':request.headers().origin||'http://127.0.0.1:4173','access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'GET,POST,OPTIONS'};
   if(request.method()==='OPTIONS')return route.fulfill({status:204,headers});
+  if(/\/v1\/lyrics-review\/(pending|jobs)$/.test(new URL(request.url()).pathname))return route.fulfill({json:{items:[],next:null},headers});
   if(request.url().endsWith('/access'))access++;else loads++;
   return route.fulfill({status:403,json:{error:'forbidden'},headers});
  });
@@ -31,6 +32,7 @@ test('owner can compare pilot lyrics without a new media request; no publish act
  await page.route(path,async route=>{
   const request=route.request(),headers={'access-control-allow-origin':request.headers().origin||'http://127.0.0.1:4173','access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'GET,POST,OPTIONS'};
   if(request.method()==='OPTIONS')return route.fulfill({status:204,headers});
+  if(/\/v1\/lyrics-review\/(pending|jobs)$/.test(new URL(request.url()).pathname))return route.fulfill({json:{items:[],next:null},headers});
   expect(request.headers().authorization).toBe('Bearer test-telegram-only');
   const endpoint=new URL(request.url()).pathname.split('/').pop();
   if(endpoint==='access')return route.fulfill({json:{owner:true},headers});
