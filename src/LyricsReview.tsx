@@ -8,6 +8,26 @@ import {reviewDecision,reviewDetail,reviewQueue} from './lyrics-review.mjs';
 import {LyricsReviewView} from './interface-templates/default/LyricsReviewView';
 
 export function LyricsReview({token,recheck}:{token:string;recheck:()=>void}){
+ const [pending,setPending]=useState<{id:string;trackId:string}[]>([]);
+ const [pendingError,setPendingError]=useState(false);
+ useEffect(()=>{
+  const c=new AbortController();
+  setPending([]);setPendingError(false);
+  void (async()=>{
+   let cursor:{before:string;beforeId:string}|null=null;
+   do{
+    const page=await api.lyricsReviewPending(cursor?.before,cursor?.beforeId,token,c.signal);
+    if(c.signal.aborted)return;
+    if(!Array.isArray(page?.items))throw Error('invalid pending queue');
+    const items=page.items.filter((r:unknown):r is {id:string;trackId:string}=>!!r&&typeof r==='object'&&'id' in r&&typeof r.id==='string'&&'trackId' in r&&typeof r.trackId==='string');
+    setPending(prev=>[...prev,...items.filter(r=>!prev.some(p=>p.id===r.id))]);
+    const next=page.next;
+    if(next&&(typeof next.before!=='string'||typeof next.beforeId!=='string'||next.beforeId===cursor?.beforeId))throw Error('invalid pending cursor');
+    cursor=next??null;
+   }while(cursor&&!c.signal.aborted);
+  })().catch(()=>{if(!c.signal.aborted)setPendingError(true)});
+  return()=>c.abort();
+ },[token]);
  const [list,setList]=useState<ReturnType<typeof reviewQueue>|null>(null);
  const [selected,setSelected]=useState<string|null>(null);
  const [detail,setDetail]=useState<ReturnType<typeof reviewDetail>|null>(null);
@@ -82,5 +102,9 @@ export function LyricsReview({token,recheck}:{token:string;recheck:()=>void}){
   }catch{if(!c.signal.aborted)setError(true)}finally{if(action.current===c){setBusy(false);action.current=null}}
  }
  if(full&&full.detail.id===selected)return <FullLyricsReviewPlayer key={full.detail.id+':'+full.detail.version} {...full} token={token} busy={busy} error={error} onBack={()=>setSelected(null)} onDecision={decide}/>;
- return <LyricsReviewView list={list} selected={selected} select={id=>{setNotice(null);setSelected(id)}} detail={detail?.id===selected?detail:null} audio={detail?.id===selected?audio:''} status={status} error={error} busy={busy} filter={filter} setFilter={v=>{setNotice(null);setFilter(v)}} reload={()=>{if(status==='session'||status==='denied')recheck();else setRetry(v=>v+1)}} next={next} decide={decide} notice={notice}/>;
+ return <><section aria-label="Караоке без исходного текста">
+  <h2>Караоке без исходного текста</h2>
+  {pendingError&&<p role="alert">Не удалось загрузить очередь проверки.</p>}
+  {pending.map(row=><p key={row.id}>Трек {row.trackId} · Текст на проверке</p>)}
+ </section><LyricsReviewView list={list} selected={selected} select={id=>{setNotice(null);setSelected(id)}} detail={detail?.id===selected?detail:null} audio={detail?.id===selected?audio:''} status={status} error={error} busy={busy} filter={filter} setFilter={v=>{setNotice(null);setFilter(v)}} reload={()=>{if(status==='session'||status==='denied')recheck();else setRetry(v=>v+1)}} next={next} decide={decide} notice={notice}/></>;
 }
