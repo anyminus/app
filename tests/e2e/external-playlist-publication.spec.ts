@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {createMockProfileState,mockApi} from './fixture';
+import {createMockProfileState,mockApi,mockFullAdminAccess} from './fixture';
 
 const source={id:'ym-7-8',title:'Зимние песни',ticket:'test-ticket-winter'};
 const publicId='22000000-0000-4000-8000-000000000002';
@@ -26,7 +26,14 @@ test('one click publishes all 149 songs without requesting preview or saving a d
  await page.route(/\/demo\/playlists\/external\/search\?/,r=>r.fulfill({json:{playlists:[longSource]},headers:cors}));
  await page.route(/\/demo\/playlists\/external\/check$/,r=>r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:cors}):(checks++,r.fulfill({json:{status:'music',musicCount:149},headers:cors})));
  await page.route(/\/demo\/playlists\/external\/preview$/,r=>{previews++;return r.fulfill({status:503,headers:cors})});
+ await mockFullAdminAccess(page);
  await page.goto('/#/search');
+ await page.getByRole('textbox',{name:'Поиск песни'}).fill('Зимние песни');
+ await expect(page.locator('.external-playlist-card').first()).toBeVisible();
+ await expect(page.getByRole('button',{name:/Опубликовать для всех/})).toHaveCount(0);
+ await page.getByRole('button',{name:'Профиль',exact:true}).last().click();
+ await page.getByRole('switch',{name:'Режим разработчика'}).check();
+ await page.getByRole('button',{name:'Поиск',exact:true}).last().click();
  await page.getByRole('textbox',{name:'Поиск песни'}).fill('Зимние песни');
  const tile=page.getByRole('region',{name:'Подборки',exact:true});
  const button=tile.getByRole('button',{name:/Опубликовать для всех/});
@@ -76,7 +83,14 @@ test('open collection publishes on one click despite zero ready, and ambiguous P
   previews++;
   return r.fulfill({json:{page:0,nextPage:1,musicCount:149,playlist:{id:source.id,title:source.title,trackIds:[],tracks:[{id:'102',title:'Без готового караоке',artist:'Артист',ready:false}]}},headers:cors});
  });
+ await mockFullAdminAccess(page);
  await page.goto('/#/search');
+ await page.getByRole('textbox',{name:'Поиск песни'}).fill('Зимние песни');
+ await expect(page.locator('.external-playlist-card').first()).toBeVisible();
+ await expect(page.getByRole('button',{name:/Опубликовать для всех/})).toHaveCount(0);
+ await page.getByRole('button',{name:'Профиль',exact:true}).last().click();
+ await page.getByRole('switch',{name:'Режим разработчика'}).check();
+ await page.getByRole('button',{name:'Поиск',exact:true}).last().click();
  await page.getByRole('textbox',{name:'Поиск песни'}).fill('Зимние песни');
  await page.getByRole('region',{name:'Подборки',exact:true}).locator('.external-playlist-open').filter({hasText:source.title}).click();
  await expect(page).toHaveURL(/#\/collection\/external-ym-7-8$/);

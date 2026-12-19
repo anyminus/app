@@ -714,7 +714,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
   if(item&&item.nextPage!==null)void openExternalPlaylist({id:item.id,title:publicSelection?.name??'',ticket:item.ticket,musicCount:item.sourceCount,coverUrl:item.coverUrl,artworkUrl:item.artworkUrl},item.nextPage);
  }
  const currentExternal=publicSelection?.id===route.id&&publicExternalId===publicSelection.external?.id?publicSelection.external:undefined;
- const canPublishCurrentExternalPlaylist=!!publicationAdminScope&&!!currentExternal;
+ const canPublishCurrentExternalPlaylist=developerMode&&!!publicationAdminScope&&!!currentExternal;
  function isExternalPlaylistPublished(id:string){
   return !!publicationAdminScope&&(locallyPublishedProviderIds.includes(id)||adminCheck.ownPublications?.some(row=>row.providerPlaylistId===id)===true);
  }
@@ -726,7 +726,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  }
  async function publishExactProviderSource(providerPlaylistId:string,existingPublicId?:string){
   const scope=publicationAdminScope;
-  if(!scope||!externalPlaylistId(providerPlaylistId)||externalPublicationRequest.current
+  if(!developerMode||!scope||!externalPlaylistId(providerPlaylistId)||externalPublicationRequest.current
    ||(!existingPublicId&&isExternalPlaylistPublished(providerPlaylistId)))return;
   if(existingPublicId&&(route.page!=='public-playlist'||route.id!==existingPublicId||!publicPlaylistUuid(existingPublicId)))return;
   const controller=new AbortController();externalPublicationRequest.current=controller;
