@@ -8,6 +8,7 @@ test('owner access recovers after a network interruption without reopening',asyn
  await page.route(path,async route=>{
   const request=route.request(),headers={'access-control-allow-origin':request.headers().origin||'http://127.0.0.1:4173','access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'GET,POST,OPTIONS'};
   if(request.method()==='OPTIONS')return route.fulfill({status:204,headers});
+  if(/\/v1\/lyrics-review\/(pending|jobs)$/.test(new URL(request.url()).pathname))return route.fulfill({json:{items:[],next:null},headers});
   if(request.url().endsWith('/access')) {
    access++;
    return offline?route.abort('internetdisconnected'):route.fulfill({json:{owner:true},headers});
@@ -30,6 +31,7 @@ for (const status of [0,401,403]) test('queue status '+status+' after owner veri
  await page.route(path,async route=>{
   const request=route.request(),headers={'access-control-allow-origin':request.headers().origin||'http://127.0.0.1:4173','access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'GET,POST,OPTIONS'};
   if(request.method()==='OPTIONS')return route.fulfill({status:204,headers});
+  if(/\/v1\/lyrics-review\/(pending|jobs)$/.test(new URL(request.url()).pathname))return route.fulfill({json:{items:[],next:null},headers});
   if(request.url().endsWith('/access'))return route.fulfill({json:{owner:true},headers});
   q++;if(recover)return route.fulfill({json:{items:[],next:null},headers});
   return status===0?route.abort('internetdisconnected'):route.fulfill({status,json:{error:'forbidden'},headers});
@@ -58,6 +60,7 @@ test('slow owner check stays pending and never reads the queue before confirmati
  await page.route(path,async route=>{
   const request=route.request(),headers={'access-control-allow-origin':request.headers().origin||'http://127.0.0.1:4173','access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'GET,POST,OPTIONS'};
   if(request.method()==='OPTIONS')return route.fulfill({status:204,headers});
+  if(/\/v1\/lyrics-review\/(pending|jobs)$/.test(new URL(request.url()).pathname))return route.fulfill({json:{items:[],next:null},headers});
   if(request.url().endsWith('/access')){access++;await waiting;return route.fulfill({json:{owner:true},headers});}
   loads++;return route.fulfill({json:{items:[],next:null},headers});
  });
@@ -82,6 +85,7 @@ test('offline hint changes to a successful access check and does not leak data',
  await page.route(path,async route=>{
   const request=route.request(),headers={'access-control-allow-origin':request.headers().origin||'http://127.0.0.1:4173','access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'GET,POST,OPTIONS'};
   if(request.method()==='OPTIONS')return route.fulfill({status:204,headers});
+  if(/\/v1\/lyrics-review\/(pending|jobs)$/.test(new URL(request.url()).pathname))return route.fulfill({json:{items:[],next:null},headers});
   if(request.url().endsWith('/access')){
    if(!await page.evaluate(()=>navigator.onLine))return route.abort('internetdisconnected');
    return route.fulfill({json:{owner:true},headers});
