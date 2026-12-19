@@ -79,7 +79,7 @@ export function useExternalPlaylistDiscovery(query:string|null){
     publish('loading');
     const path='/demo/playlists/external/search?'+new URLSearchParams({q:key}).toString();
     let found=false;
-    await delay(650,signal);
+    await delay(200,signal);
     for(let attempt=0;attempt<2&&!signal.aborted;attempt++){
      const remaining=searchCooldownUntil.current-Date.now();
      if(remaining>MAX_SEARCH_RETRY_MS)break;
