@@ -32,7 +32,7 @@ test('one click publishes all 149 songs without requesting preview or saving a d
  await expect(page.locator('.external-playlist-card').first()).toBeVisible();
  await expect(page.getByRole('button',{name:/Опубликовать для всех/})).toHaveCount(0);
  await page.getByRole('button',{name:'Профиль',exact:true}).last().click();
- await page.getByRole('switch',{name:'Режим разработчика'}).check();
+ await page.getByLabel('Режим разработчика',{exact:true}).check();
  await page.getByRole('button',{name:'Поиск',exact:true}).last().click();
  await page.getByRole('textbox',{name:'Поиск песни'}).fill('Зимние песни');
  const tile=page.getByRole('region',{name:'Подборки',exact:true});
@@ -89,7 +89,7 @@ test('open collection publishes on one click despite zero ready, and ambiguous P
  await expect(page.locator('.external-playlist-card').first()).toBeVisible();
  await expect(page.getByRole('button',{name:/Опубликовать для всех/})).toHaveCount(0);
  await page.getByRole('button',{name:'Профиль',exact:true}).last().click();
- await page.getByRole('switch',{name:'Режим разработчика'}).check();
+ await page.getByLabel('Режим разработчика',{exact:true}).check();
  await page.getByRole('button',{name:'Поиск',exact:true}).last().click();
  await page.getByRole('textbox',{name:'Поиск песни'}).fill('Зимние песни');
  await page.getByRole('region',{name:'Подборки',exact:true}).locator('.external-playlist-open').filter({hasText:source.title}).click();
