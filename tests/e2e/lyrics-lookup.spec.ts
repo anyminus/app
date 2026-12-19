@@ -1,15 +1,15 @@
 import {test,expect} from '@playwright/test';
 import {mockApi} from './fixture';
 
-for(const hint of ['cached','verified'] as const)test('explicit lyric lookup is separate from generation ('+hint+')',async({page})=>{
+for(const hint of ['cached','verified'] as const)test('automatic lyrics preflight is separate from generation ('+hint+')',async({page})=>{
  await mockApi(page);
  const id='90909501',title='Lookup only song',artist='Lookup test artist';
  const track={providerTrackId:id,title,artist,durationMs:30000,providerLyricsFormat:'NONE'};
- let calls=0,writes=0;
+ let calls=0,writes=0,preflights=0;
  let releaseStatus=()=>{};
  const statusGate=new Promise<void>(resolve=>{releaseStatus=resolve});
  await page.route('**/demo/search?*',async route=>route.fulfill({json:{items:[hint==='cached'?track:{...track,providerLyricsFormat:undefined}],nextCursor:null}}));
- await page.route('**/demo/track-metadata/'+id+'*',async route=>route.fulfill({json:{...track,externalLyricsEligible:false,externalLyricsPreflight:'unavailable'}}));
+ await page.route('**/demo/track-metadata/'+id+'*',async route=>{if(new URL(route.request().url()).searchParams.get('lyricsPreflight')==='1')preflights++;await route.fulfill({json:{...track,externalLyricsEligible:false,externalLyricsPreflight:'unavailable'}})});
  await page.route('**/demo/karaoke/status?*',async route=>{
   if(new URL(route.request().url()).searchParams.get('providerTrackId')!==id)return route.fallback();
   if(hint==='cached')await statusGate;
@@ -24,12 +24,11 @@ for(const hint of ['cached','verified'] as const)test('explicit lyric lookup is 
   await page.goto('/#/search');
   await page.getByRole('textbox',{name:'Поиск песни'}).fill(title);
   await page.getByRole('button',{name:title,exact:true}).click();
-  const find=page.getByRole('button',{name:'Найти текст',exact:true});
-  await expect(find).toBeVisible();
-  expect(calls).toBe(0);
-  await find.click();
-  await expect(page.getByText('Найден возможный текст. Это не запускает создание караоке.',{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Найти текст',exact:true})).toHaveCount(0);
+  releaseStatus();
+  await expect.poll(()=>preflights).toBeGreaterThan(0);
+  await expect(page.getByRole('button',{name:'Повторить проверку',exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Создать караоке',exact:true})).toHaveCount(0);
-  expect(calls).toBe(1);expect(writes).toBe(0);
+  expect(calls).toBe(0);expect(writes).toBe(0);
  }finally{releaseStatus()}
 });

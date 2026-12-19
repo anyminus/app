@@ -243,20 +243,20 @@ test('short player tour opens mixer temporarily and keeps header free of help ba
 
 test('help geometry selects an edge facing the actual target',async()=>{const {placeHelpBubble}=await import('../../src/helpBubble');const bounds={left:10,top:100,right:380,bottom:800};const rect=(left:number,top:number,right:number,bottom:number)=>({left,top,right,bottom} as DOMRect);for(const anchor of [rect(22,120,110,143),rect(290,748,360,775),rect(110,400,145,423)]){const p=placeHelpBubble(anchor,bounds,140);expect(p.showArrow).toBe(true);expect(p.left).toBeGreaterThanOrEqual(bounds.left);expect(p.left+p.width).toBeLessThanOrEqual(bounds.right);if(p.side==='bottom')expect(p.top).toBeGreaterThanOrEqual(anchor.bottom);if(p.side==='top')expect(p.top+140).toBeLessThanOrEqual(anchor.top);const tipX=p.left+p.arrow+1;expect(tipX).toBeGreaterThanOrEqual(anchor.left);expect(tipX).toBeLessThanOrEqual(anchor.right)}expect(placeHelpBubble(rect(10,100,380,800),bounds,140).showArrow).toBe(false)});
 
-test('song detail keeps full-size artwork and creation action above floating navigation',async({page})=>{
+test('song detail keeps compact artwork and creation action above floating navigation',async({page})=>{
  await mockApi(page,'accepted');
  await page.setViewportSize({width:390,height:844});
  await page.goto('/#/search');await page.getByRole('textbox',{name:'Поиск песни'}).fill('Test song');
  await page.getByRole('button',{name:'Test song two',exact:true}).click();
  const detail=page.locator('.ds-song-detail'),create=detail.getByRole('button',{name:'Создать караоке',exact:true}),cover=detail.locator('.artwork.large'),nav=page.getByRole('navigation');
- await expect(create).toBeEnabled();await expect(detail.locator('.ds-song-action-slot')).toHaveCSS('margin-top','8px');await expect(detail.locator('.ds-song-action-slot')).toHaveCSS('margin-bottom','8px');await expect(create).toHaveCSS('position','fixed');await expect(detail.locator('.ds-song-byline .ds-song-duration')).toHaveText('0:08');
+ await expect(create).toBeEnabled();await expect(detail.locator('.ds-song-action-slot')).toHaveCSS('margin-top','0px');await expect(detail.locator('.ds-song-action-slot')).toHaveCSS('margin-bottom','0px');await expect(create).toHaveCSS('position','static');await expect(detail.locator('.ds-song-byline .ds-song-duration')).toHaveText('0:08');
  await detail.locator('h1').evaluate(el=>{el.textContent='В Беларуси Новый год — очень длинное название песни'});
  for(const viewport of [{width:390,height:844},{width:320,height:664}]){
   await page.setViewportSize(viewport);await page.evaluate(()=>window.scrollTo(0,0));
   await expect(create).toBeInViewport({ratio:1});
   const b=(await create.boundingBox())!,n=(await nav.boundingBox())!,a=(await cover.boundingBox())!,d=(await detail.boundingBox())!;
   expect(n.y-(b.y+b.height)).toBeGreaterThanOrEqual(11);expect(b.height).toBeGreaterThanOrEqual(44);
-  expect(a.width).toBeCloseTo(d.width,0);
+  expect(a.width).toBeLessThanOrEqual(d.width);expect(a.width).toBeCloseTo(a.height,0);expect(a.height).toBeLessThanOrEqual(viewport.height*.38+1);expect(b.y).toBeGreaterThanOrEqual(a.y+a.height);
   expect(await page.evaluate(()=>window.scrollY)).toBe(0);
  }
 });
