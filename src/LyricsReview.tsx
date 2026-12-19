@@ -15,7 +15,7 @@ export function LyricsReview({token,recheck}:{token:string;recheck:()=>void}){
  const [pendingPublishNotice,setPendingPublishNotice]=useState('');
  const pendingWrite=useRef(false);
  const [pendingSelected,setPendingSelected]=useState<string|null>(null);
- const [pendingDetail,setPendingDetail]=useState<{title:string;artist:string;version:number;canPublish:boolean;lines:{text:string;startMs:number}[]}|null>(null);
+ const [pendingDetail,setPendingDetail]=useState<{id:string;title:string;artist:string;version:number;canPublish:boolean;lines:{text:string;startMs:number}[]}|null>(null);
  const [pendingMusic,setPendingMusic]=useState('');
  const musicRef=useRef<HTMLAudioElement>(null);
  const [pendingAudio,setPendingAudio]=useState('');
@@ -24,7 +24,7 @@ export function LyricsReview({token,recheck}:{token:string;recheck:()=>void}){
  const [pendingPlayedMs,setPendingPlayedMs]=useState(0);
  useEffect(()=>{
   setPendingAudio('');setPendingMusic('');setPendingAudioError(false);setPendingAudioBusy(false);setPendingPlayedMs(0);
-  if(!pendingSelected||!pendingDetail)return;
+  if(!pendingSelected||pendingDetail?.id!==pendingSelected)return;
   const c=new AbortController();let object='',musicObject='';
   setPendingAudioBusy(true);
   void Promise.all([api.lyricsQualityReviewAudio(pendingSelected,token,c.signal),api.lyricsQualityReviewInstrumental(pendingSelected,token,c.signal)]).then(([blob,music])=>{
@@ -43,14 +43,15 @@ export function LyricsReview({token,recheck}:{token:string;recheck:()=>void}){
    if(c.signal.aborted)return;
    if(raw?.revision?.id!==pendingSelected||typeof raw.title!=='string'||typeof raw.artist!=='string'||!Array.isArray(raw.lyrics?.lines)||!raw.lyrics.lines.every((line:{text?:unknown;startMs?:unknown})=>typeof line?.text==='string'&&typeof line.startMs==='number'&&Number.isFinite(line.startMs)))throw Error('invalid pending revision');
    if(!Number.isSafeInteger(raw.revision.version)||raw.revision.version<0)throw Error('invalid revision version');
-   setPendingDetail({title:raw.title,artist:raw.artist,version:raw.revision.version,canPublish:raw.canPublishPending===true,lines:raw.lyrics.lines});
+   setPendingDetail({id:pendingSelected,title:raw.title,artist:raw.artist,version:raw.revision.version,canPublish:raw.canPublishPending===true,lines:raw.lyrics.lines});
   }).catch(()=>{if(!c.signal.aborted)setPendingDetailError(true)});
   return()=>c.abort();
  },[pendingSelected,token]);
  const [pendingError,setPendingError]=useState(false);
+ const [pendingLoading,setPendingLoading]=useState(true);
  useEffect(()=>{
   const c=new AbortController();
-  setPending([]);setPendingError(false);
+  setPending([]);setPendingError(false);setPendingLoading(true);
   void (async()=>{
    let cursor:{before:string;beforeId:string}|null=null;
    do{
@@ -63,11 +64,11 @@ export function LyricsReview({token,recheck}:{token:string;recheck:()=>void}){
     if(next&&(typeof next.before!=='string'||typeof next.beforeId!=='string'||next.beforeId===cursor?.beforeId))throw Error('invalid pending cursor');
     cursor=next??null;
    }while(cursor&&!c.signal.aborted);
-  })().catch(()=>{if(!c.signal.aborted)setPendingError(true)});
+  })().catch(()=>{if(!c.signal.aborted)setPendingError(true)}).finally(()=>{if(!c.signal.aborted)setPendingLoading(false)});
   return()=>c.abort();
  },[token,pendingReload]);
  async function publishPending(){
-  if(pendingWrite.current||!pendingSelected||!pendingDetail?.canPublish||!pendingConfirm||!pendingAudio||!pendingMusic)return;
+  if(pendingWrite.current||!pendingSelected||pendingDetail?.id!==pendingSelected||!pendingDetail.canPublish||!pendingConfirm||!pendingAudio||!pendingMusic)return;
   const id=pendingSelected,version=pendingDetail.version;
   pendingWrite.current=true;setPendingPublishBusy(true);setPendingConfirm(false);setPendingPublishNotice('');
   try{
@@ -159,11 +160,13 @@ export function LyricsReview({token,recheck}:{token:string;recheck:()=>void}){
   <h2>Караоке без исходного текста</h2>
   {pendingPublishNotice&&<p role="status">{pendingPublishNotice}</p>}
   <button type="button" disabled={pendingPublishBusy} onClick={()=>{setPendingSelected(null);setPendingReload(v=>v+1)}}>Обновить очередь</button>
+  {pendingLoading&&<p role="status">Загрузка очереди…</p>}
+  {!pendingLoading&&!pendingError&&!pending.length&&<p>Нет песен на проверке.</p>}
   {pendingError&&<p role="alert">Не удалось загрузить очередь проверки.</p>}
   {pending.map(row=><div key={row.id}><button type="button" className="text-button" disabled={pendingPublishBusy} onClick={()=>{setPendingPublishNotice('');setPendingSelected(row.id)}}>{row.title}</button><p className="metadata">{row.artist} · Текст на проверке</p></div>)}
  {pendingSelected&&<div>
   <button type="button" disabled={pendingPublishBusy} onClick={()=>setPendingSelected(null)}>Назад</button>
-  {pendingDetailError?<p role="alert">Не удалось открыть ревизию.</p>:pendingDetail?<><h3>{pendingDetail.title}</h3><p>{pendingDetail.artist}</p>{pendingAudioBusy&&<p>Загрузка вокала…</p>}{pendingAudioError&&<p role="alert">Не удалось загрузить вокал.</p>}{pendingAudio&&<audio controls src={pendingAudio} aria-label="Вокал" style={{width:'100%'}} onPlay={e=>{const m=musicRef.current;if(m){m.currentTime=e.currentTarget.currentTime;void m.play().catch(()=>{setPendingAudioError(true);e.currentTarget?.pause()})}}} onPause={()=>musicRef.current?.pause()} onEnded={()=>musicRef.current?.pause()} onSeeking={e=>{if(musicRef.current)musicRef.current.currentTime=e.currentTarget.currentTime}} onTimeUpdate={e=>{setPendingPlayedMs(e.currentTarget.currentTime*1000);const m=musicRef.current;if(m&&Math.abs(m.currentTime-e.currentTarget.currentTime)>0.25)m.currentTime=e.currentTarget.currentTime}}/>}{pendingMusic&&<audio ref={musicRef} src={pendingMusic} preload="auto"/>}<ol>{pendingDetail.lines.map((line,i)=><li key={i} aria-current={pendingAudio&&line.startMs<=pendingPlayedMs&&(i===pendingDetail.lines.length-1||pendingDetail.lines[i+1].startMs>pendingPlayedMs)?'true':undefined}>{line.text}</li>)}</ol>{pendingDetail.canPublish&&pendingAudio&&pendingMusic&&(pendingConfirm?<div><p>Караоке станет доступно всем пользователям.</p><button type="button" disabled={pendingPublishBusy} onClick={()=>void publishPending()}>Подтвердить публикацию</button><button type="button" onClick={()=>setPendingConfirm(false)}>Отмена</button></div>:<button type="button" disabled={pendingPublishBusy} onClick={()=>setPendingConfirm(true)}>Опубликовать для всех</button>)}</>:<p>Загрузка…</p>}
+  {pendingDetailError?<p role="alert">Не удалось открыть ревизию.</p>:pendingDetail?.id===pendingSelected?<><h3>{pendingDetail.title}</h3><p>{pendingDetail.artist}</p>{pendingAudioBusy&&<p>Загрузка вокала…</p>}{pendingAudioError&&<p role="alert">Не удалось загрузить вокал.</p>}{pendingAudio&&<audio controls src={pendingAudio} aria-label="Вокал" style={{width:'100%'}} onPlay={e=>{const m=musicRef.current,v=e.currentTarget;if(m){m.currentTime=v.currentTime;void m.play().catch(()=>{setPendingAudioError(true);v.pause()})}}} onPause={()=>musicRef.current?.pause()} onEnded={()=>musicRef.current?.pause()} onSeeking={e=>{if(musicRef.current)musicRef.current.currentTime=e.currentTarget.currentTime}} onTimeUpdate={e=>{setPendingPlayedMs(e.currentTarget.currentTime*1000);const m=musicRef.current;if(m&&Math.abs(m.currentTime-e.currentTarget.currentTime)>0.25)m.currentTime=e.currentTarget.currentTime}}/>}{pendingMusic&&<audio ref={musicRef} src={pendingMusic} preload="auto"/>}<ol>{pendingDetail.lines.map((line,i)=><li key={i} aria-current={pendingAudio&&line.startMs<=pendingPlayedMs&&(i===pendingDetail.lines.length-1||pendingDetail.lines[i+1].startMs>pendingPlayedMs)?'true':undefined}><span className="metadata">{Math.floor(line.startMs/60000)}:{String(Math.floor(line.startMs/1000)%60).padStart(2,'0')} </span>{line.text}</li>)}</ol>{pendingDetail.canPublish&&pendingAudio&&pendingMusic&&(pendingConfirm?<div><p>Караоке станет доступно всем пользователям.</p><button type="button" disabled={pendingPublishBusy} onClick={()=>void publishPending()}>Подтвердить публикацию</button><button type="button" onClick={()=>setPendingConfirm(false)}>Отмена</button></div>:<button type="button" disabled={pendingPublishBusy} onClick={()=>setPendingConfirm(true)}>Опубликовать для всех</button>)}</>:<p>Загрузка…</p>}
  </div>}
  </section><LyricsReviewView list={list} selected={selected} select={id=>{setNotice(null);setSelected(id)}} detail={detail?.id===selected?detail:null} audio={detail?.id===selected?audio:''} status={status} error={error} busy={busy} filter={filter} setFilter={v=>{setNotice(null);setFilter(v)}} reload={()=>{if(status==='session'||status==='denied')recheck();else setRetry(v=>v+1)}} next={next} decide={decide} notice={notice}/></>;
 }
