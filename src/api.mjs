@@ -166,6 +166,7 @@ export function createDemoApi(origin,fetcher=fetch){
  playback:(pairId,providerTrackId,token,signal)=>call('/demo/catalog/playback',{method:'POST',body:{pairOperationId:pairId,providerTrackId,mediaTicket:true},token,signal,credentials:'include',headers:{[MEDIA_PROTOCOL_HEADER]:MEDIA_PROTOCOL}}),
  lyricsReviewAccess:(token,signal)=>call('/v1/lyrics-review/access',{token,signal}),
  lyricsReviewQueue:(scope,cursor,token,signal)=>call('/v1/lyrics-review/queue',{query:{scope,cursor},token,signal}),
+ lyricsReviewPending:(before,beforeId,token,signal)=>call('/v1/lyrics-review/pending',{query:before&&beforeId?{before,beforeId}:{},token,signal}),
  lyricsReviewDetail:(id,token,signal)=>call('/v1/lyrics-review/detail',{query:{id},token,signal}),
  lyricsReviewAudio:(id,token,signal)=>call('/v1/lyrics-review/audio',{query:{id},token,signal,responseType:'audio'}),
  lyricsReviewPrepare:(token,signal)=>call('/v1/lyrics-review/prepare',{method:'POST',token,signal}),
