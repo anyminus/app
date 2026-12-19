@@ -21,10 +21,11 @@ export function usePublishedAdmin(token: string | null, enabled: boolean, routeS
   useEffect(() => {
     setResult(null);
     if (!token || !enabled) return;
+    const verifiedToken=token;
     let disposed=false, active:AbortController|null=null, retry:ReturnType<typeof setTimeout>|undefined, attempts=0;
     const failed=()=>{
       if(disposed)return;
-      setResult({token,scope:routeScope,state:'error'});
+      setResult({token:verifiedToken,scope:routeScope,state:'error'});
       if(attempts++<1)retry=setTimeout(load,1500);
     };
     function load(){
@@ -33,9 +34,8 @@ export function usePublishedAdmin(token: string | null, enabled: boolean, routeS
       const timer=setTimeout(()=>{failed();c.abort()},12000);
       void fetchPublishedManagement(request,c.signal).then(value=>{
         if(disposed||c.signal.aborted)return;
-        if(value.status==='error'){failed();return}
         attempts=0;
-        setResult({token,scope:routeScope,state:value.status,ownPublications:value.status==='ready'?value.ownPublications:undefined});
+        setResult({token:verifiedToken,scope:routeScope,state:value.status,ownPublications:value.status==='ready'?value.ownPublications:undefined});
       }).catch(()=>{if(!c.signal.aborted)failed()}).finally(()=>{clearTimeout(timer);active=null});
     }
     load();
