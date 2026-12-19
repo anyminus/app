@@ -16,5 +16,5 @@ const externalLyricsMessage:Record<Exclude<ExternalLyricsBetaState,'checking'>,s
  "unavailable": "Не удалось проверить возможность создания караоке. Попробуйте ещё раз."
 };
 export function ExternalLyricsBetaNotice({state,onRetry}:{state:ExternalLyricsBetaState;onRetry:()=>void}){
- return <><p className="metadata">{trUi('Бета-функция: создание караоке с помощью нейросетей. Возможны ошибки текста и синхронизации.')}</p>{state==='checking'?<LoadingState inline>{trUi('Проверяем условия для создания караоке-версии этой песни с помощью нейросетей…')}</LoadingState>:<p className="metadata" role="status">{trUi(externalLyricsMessage[state])}</p>}{(state==='not_found'||state==='unavailable')&&<Button variant="secondary" onClick={onRetry}><RefreshCw size={18}/>{trUi('Повторить проверку')}</Button>}</>
+ return <><p className="metadata">{trUi('Бета-функция: создание караоке с помощью нейросетей. Возможны ошибки текста и синхронизации.')}</p>{state==='checking'?<LoadingState inline>{trUi('Проверяем условия для создания караоке-версии этой песни с помощью нейросетей…')}</LoadingState>:<p className="metadata" role="status">{trUi(externalLyricsMessage[state])}</p>}{state==='unavailable'&&<Button variant="secondary" onClick={onRetry}><RefreshCw size={18}/>{trUi('Повторить проверку')}</Button>}</>
 }
