@@ -9,12 +9,12 @@ export function LyricsPreparationStatus({phase,busy=false,onCheck}:{phase:Lyrics
 export type ExternalLyricsBetaState='checking'|'found'|'found_blocked'|'stored'|'not_found'|'unavailable'|'disabled';
 const externalLyricsMessage:Record<Exclude<ExternalLyricsBetaState,'checking'>,string>={
  "found": "Создание караоке доступно.",
- "found_blocked": "Текст найден, но создание караоке для этой песни пока недоступно.",
- "stored": "Для этой песни уже есть сохранённый текст или черновик.",
- "not_found": "В подключённых каталогах не найден текст этой версии песни.",
+ "found_blocked": "Создание караоке для этой песни пока недоступно.",
+ "stored": "Создание караоке для этой песни пока недоступно.",
+ "not_found": "Создание караоке для этой песни пока недоступно.",
  "disabled": "Создание караоке для этой песни пока недоступно.",
- "unavailable": "Не удалось проверить возможность создания караоке. Попробуйте ещё раз."
+ "unavailable": "Сервис текстов временно недоступен"
 };
-export function ExternalLyricsBetaNotice({state,onRetry}:{state:ExternalLyricsBetaState;onRetry:()=>void}){
- return <><p className="metadata">{trUi('Бета-функция: создание караоке с помощью нейросетей. Возможны ошибки текста и синхронизации.')}</p>{state==='checking'?<LoadingState inline>{trUi('Проверяем условия для создания караоке-версии этой песни с помощью нейросетей…')}</LoadingState>:<p className="metadata" role="status">{trUi(externalLyricsMessage[state])}</p>}{(state==='not_found'||state==='unavailable')&&<Button variant="secondary" onClick={onRetry}><RefreshCw size={18}/>{trUi('Повторить проверку')}</Button>}</>
+export function ExternalLyricsBetaNotice({state,onRetry,developerMode=false}:{state:ExternalLyricsBetaState;onRetry:()=>void;developerMode?:boolean}){
+ return <>{state==='found'&&<p className="metadata">{trUi('Бета-функция: создание караоке с помощью нейросетей. Возможны ошибки текста и синхронизации.')}</p>}{state==='checking'?<LoadingState inline>{trUi('Проверяем возможность создания караоке…')}</LoadingState>:<p className="metadata" role="status">{trUi(externalLyricsMessage[state])}</p>}{developerMode&&state!=='checking'&&<Button variant="secondary" onClick={onRetry}><RefreshCw size={18}/>{trUi('Повторить проверку')}</Button>}</>
 }
