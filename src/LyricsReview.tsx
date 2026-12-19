@@ -10,6 +10,8 @@ import {LyricsReviewView} from './interface-templates/default/LyricsReviewView';
 export function LyricsReview({token,recheck}:{token:string;recheck:()=>void}){
  const [pending,setPending]=useState<{id:string;trackId:string;title:string;artist:string}[]>([]);
  const [pendingReload,setPendingReload]=useState(0);
+ const [reworkReason,setReworkReason]=useState('');
+ const [reworkOpen,setReworkOpen]=useState(false);
  const [pendingConfirm,setPendingConfirm]=useState(false);
  const [pendingPublishBusy,setPendingPublishBusy]=useState(false);
  const [pendingPublishNotice,setPendingPublishNotice]=useState('');
@@ -36,7 +38,7 @@ export function LyricsReview({token,recheck}:{token:string;recheck:()=>void}){
  },[pendingSelected,pendingDetail,token]);
  const [pendingDetailError,setPendingDetailError]=useState(false);
  useEffect(()=>{
-  setPendingDetail(null);setPendingDetailError(false);setPendingConfirm(false);
+  setPendingDetail(null);setPendingDetailError(false);setPendingConfirm(false);setReworkOpen(false);setReworkReason('');
   if(!pendingSelected)return;
   const c=new AbortController();
   void api.lyricsQualityReview(pendingSelected,token,c.signal).then(raw=>{
@@ -81,6 +83,19 @@ export function LyricsReview({token,recheck}:{token:string;recheck:()=>void}){
    setPendingDetail(prev=>prev?{...prev,canPublish:false}:prev);
    setPendingPublishNotice('Публикация не подтверждена. Обновите очередь перед повторной попыткой.');
   }finally{pendingWrite.current=false;setPendingPublishBusy(false)}
+ }
+ async function reworkPending(){
+  if(pendingWrite.current||!pendingSelected||pendingDetail?.id!==pendingSelected||!reworkReason.trim())return;
+  const id=pendingSelected,version=pendingDetail.version;
+  pendingWrite.current=true;setPendingPublishBusy(true);setPendingPublishNotice('');
+  try{
+   const receipt=await api.lyricsQualityDecide({generatedResultId:id,reviewVersion:version,verdict:'needs_rework',reason:reworkReason.trim()},token,AbortSignal.timeout(20000));
+   if(receipt?.accepted!==true)throw Error('rework unconfirmed');
+   const latest=await api.lyricsQualityReview(id,token,AbortSignal.timeout(20000));
+   if(latest?.revision?.id!==id||latest.revision.version<=version||latest.revision.state!=='needs_rework')throw Error('rework readback unconfirmed');
+   setPendingSelected(null);setPendingPublishNotice('Отмечено: требуется доработка.');setPendingReload(v=>v+1);
+  }catch{setPendingPublishNotice('Доработка не подтверждена. Обновите очередь.');setPendingDetail(null);setPendingSelected(null);setPendingReload(v=>v+1)}
+  finally{pendingWrite.current=false;setPendingPublishBusy(false)}
  }
  const [list,setList]=useState<ReturnType<typeof reviewQueue>|null>(null);
  const [selected,setSelected]=useState<string|null>(null);
@@ -166,7 +181,7 @@ export function LyricsReview({token,recheck}:{token:string;recheck:()=>void}){
   {pending.map(row=><div key={row.id}><button type="button" className="text-button" disabled={pendingPublishBusy} onClick={()=>{setPendingPublishNotice('');setPendingSelected(row.id)}}>{row.title}</button><p className="metadata">{row.artist} · Текст на проверке</p></div>)}
  {pendingSelected&&<div>
   <button type="button" disabled={pendingPublishBusy} onClick={()=>setPendingSelected(null)}>Назад</button>
-  {pendingDetailError?<p role="alert">Не удалось открыть ревизию.</p>:pendingDetail?.id===pendingSelected?<><h3>{pendingDetail.title}</h3><p>{pendingDetail.artist}</p>{pendingAudioBusy&&<p>Загрузка вокала…</p>}{pendingAudioError&&<p role="alert">Не удалось загрузить вокал.</p>}{pendingAudio&&<audio controls src={pendingAudio} aria-label="Вокал" style={{width:'100%'}} onPlay={e=>{const m=musicRef.current,v=e.currentTarget;if(m){m.currentTime=v.currentTime;void m.play().catch(()=>{setPendingAudioError(true);v.pause()})}}} onPause={()=>musicRef.current?.pause()} onEnded={()=>musicRef.current?.pause()} onSeeking={e=>{if(musicRef.current)musicRef.current.currentTime=e.currentTarget.currentTime}} onTimeUpdate={e=>{setPendingPlayedMs(e.currentTarget.currentTime*1000);const m=musicRef.current;if(m&&Math.abs(m.currentTime-e.currentTarget.currentTime)>0.25)m.currentTime=e.currentTarget.currentTime}}/>}{pendingMusic&&<audio ref={musicRef} src={pendingMusic} preload="auto"/>}<ol>{pendingDetail.lines.map((line,i)=><li key={i} aria-current={pendingAudio&&line.startMs<=pendingPlayedMs&&(i===pendingDetail.lines.length-1||pendingDetail.lines[i+1].startMs>pendingPlayedMs)?'true':undefined}><span className="metadata">{Math.floor(line.startMs/60000)}:{String(Math.floor(line.startMs/1000)%60).padStart(2,'0')} </span>{line.text}</li>)}</ol>{pendingDetail.canPublish&&pendingAudio&&pendingMusic&&(pendingConfirm?<div><p>Караоке станет доступно всем пользователям.</p><button type="button" disabled={pendingPublishBusy} onClick={()=>void publishPending()}>Подтвердить публикацию</button><button type="button" onClick={()=>setPendingConfirm(false)}>Отмена</button></div>:<button type="button" disabled={pendingPublishBusy} onClick={()=>setPendingConfirm(true)}>Опубликовать для всех</button>)}</>:<p>Загрузка…</p>}
+  {pendingDetailError?<p role="alert">Не удалось открыть ревизию.</p>:pendingDetail?.id===pendingSelected?<><h3>{pendingDetail.title}</h3><p>{pendingDetail.artist}</p>{pendingAudioBusy&&<p>Загрузка вокала…</p>}{pendingAudioError&&<p role="alert">Не удалось загрузить вокал.</p>}{pendingAudio&&<audio controls src={pendingAudio} aria-label="Вокал" style={{width:'100%'}} onPlay={e=>{const m=musicRef.current,v=e.currentTarget;if(m){m.currentTime=v.currentTime;void m.play().catch(()=>{setPendingAudioError(true);v.pause()})}}} onPause={()=>musicRef.current?.pause()} onEnded={()=>musicRef.current?.pause()} onSeeking={e=>{if(musicRef.current)musicRef.current.currentTime=e.currentTarget.currentTime}} onTimeUpdate={e=>{setPendingPlayedMs(e.currentTarget.currentTime*1000);const m=musicRef.current;if(m&&Math.abs(m.currentTime-e.currentTarget.currentTime)>0.25)m.currentTime=e.currentTarget.currentTime}}/>}{pendingMusic&&<audio ref={musicRef} src={pendingMusic} preload="auto"/>}<ol>{pendingDetail.lines.map((line,i)=><li key={i} aria-current={pendingAudio&&line.startMs<=pendingPlayedMs&&(i===pendingDetail.lines.length-1||pendingDetail.lines[i+1].startMs>pendingPlayedMs)?'true':undefined}><span className="metadata">{Math.floor(line.startMs/60000)}:{String(Math.floor(line.startMs/1000)%60).padStart(2,'0')} </span>{line.text}</li>)}</ol>{reworkOpen?<div><label>Причина доработки<textarea value={reworkReason} maxLength={2000} onChange={e=>setReworkReason(e.target.value)}/></label><button type="button" disabled={pendingPublishBusy||!reworkReason.trim()} onClick={()=>void reworkPending()}>Подтвердить доработку</button><button type="button" disabled={pendingPublishBusy} onClick={()=>setReworkOpen(false)}>Отмена</button></div>:<button type="button" disabled={pendingPublishBusy} onClick={()=>{setPendingConfirm(false);setReworkOpen(true)}}>На доработку</button>}{!reworkOpen&&pendingDetail.canPublish&&pendingAudio&&pendingMusic&&(pendingConfirm?<div><p>Караоке станет доступно всем пользователям.</p><button type="button" disabled={pendingPublishBusy} onClick={()=>void publishPending()}>Подтвердить публикацию</button><button type="button" onClick={()=>setPendingConfirm(false)}>Отмена</button></div>:<button type="button" disabled={pendingPublishBusy} onClick={()=>setPendingConfirm(true)}>Опубликовать для всех</button>)}</>:<p>Загрузка…</p>}
  </div>}
  </section><LyricsReviewView list={list} selected={selected} select={id=>{setNotice(null);setSelected(id)}} detail={detail?.id===selected?detail:null} audio={detail?.id===selected?audio:''} status={status} error={error} busy={busy} filter={filter} setFilter={v=>{setNotice(null);setFilter(v)}} reload={()=>{if(status==='session'||status==='denied')recheck();else setRetry(v=>v+1)}} next={next} decide={decide} notice={notice}/></>;
 }
