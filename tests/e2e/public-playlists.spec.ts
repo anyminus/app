@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { createMockProfileState, mockApi } from './fixture';
+import { createMockProfileState, mockApi, mockFullAdminAccess } from './fixture';
 
 const sourceId = '11000000-0000-4000-8000-000000000001';
 const publicId = '22000000-0000-4000-8000-000000000002';
@@ -115,7 +115,12 @@ test('source owner confirms; stale revision is reloaded and another approved adm
     state.playlists = [published];
     return 200;
   });
+  await mockFullAdminAccess(page);
   await page.goto(collectionPath);
+  await expect(page.getByRole('button',{name:'Опубликовать для всех',exact:true})).toHaveCount(0);
+  await page.getByRole('button',{name:'Профиль',exact:true}).last().click();
+  await page.getByLabel('Режим разработчика',{exact:true}).check();
+  await page.evaluate(path=>{location.hash=path.slice(2)},collectionPath);
   const publish = page.getByRole('button', { name: 'Опубликовать для всех', exact: true });
   await publish.click();
   const confirm = page.getByRole('group', { name: 'Опубликовать для всех' });
@@ -275,6 +280,7 @@ test('an exact owner mapping shows one public tile and keeps an unrelated same-t
   await mockApi(page,'accepted',false,undefined,undefined,profile);
   const state={revision:2,playlists:[{...published,title}],ownPublications:[{playlistId:sourceId,publicId}]};
   const calls=await mockPublication(page,state,true);
+  await mockFullAdminAccess(page);
   await page.goto('/');
   const featured=page.getByRole('region',{name:'Подборки',exact:true});
   await expect(featured.getByRole('button',{name:title,exact:true})).toHaveCount(1);
@@ -282,7 +288,9 @@ test('an exact owner mapping shows one public tile and keeps an unrelated same-t
   await expect(personal).toHaveCount(1);
   await expect.poll(calls.reads).toBeGreaterThan(0);
   expect(profile.values['anyminus:real-playlists']).toBe(JSON.stringify([source,unrelated]));
-  await page.goto(collectionPath);
+  await page.getByRole('button',{name:'Профиль',exact:true}).last().click();
+  await page.getByLabel('Режим разработчика',{exact:true}).check();
+  await page.evaluate(path=>{location.hash=path.slice(2)},collectionPath);
   await expect(page.getByText('Опубликовано: '+title,{exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Скрыть с главной',exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:/^(Опубликовать для всех|Обновить публикацию)$/})).toHaveCount(0);
