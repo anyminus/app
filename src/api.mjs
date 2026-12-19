@@ -86,8 +86,10 @@ export function createDemoApi(origin,fetcher=fetch){
  generationStatus:(signal)=>call('/demo/generation-status',{signal}),
  /** @param {string} q @param {AbortSignal} [signal] @param {string} [telegramToken] */
  search:(q,signal,telegramToken=undefined)=>{const text=q.trim();if(text.length<2||text.length>200)throw Error(trUi('Поиск: 2–200 символов'));return call('/demo/search',{query:{q:text,limit:15},token:telegramToken,signal})},
- /** @param {string} name @param {AbortSignal} signal @param {string} [artistId] @param {string} [cursor] */
- artistPopular:(name,signal,artistId=undefined,cursor=undefined)=>{const text=name.trim();if(!text||text.length>200)throw Error(trUi('Некорректное имя артиста'));if((artistId!==undefined&&!/^\d{1,20}$/.test(artistId))||(cursor!==undefined&&(!/^(20|40|60|80)$/.test(cursor)||!artistId)))throw Error(trUi('Некорректная страница артиста'));return call('/demo/artists/popular',{query:artistId===undefined?{name:text}:{artistId,cursor},signal})},
+ /** @param {string} name @param {AbortSignal} signal @param {string} [artistId] @param {string} [cursor] @param {boolean} [preview] */
+ artistPopular:(name,signal,artistId=undefined,cursor=undefined,preview=false)=>{const text=name.trim();if(!text||text.length>200)throw Error(trUi('Некорректное имя артиста'));if((artistId!==undefined&&!/^\d{1,20}$/.test(artistId))||(cursor!==undefined&&(!/^(20|40|60|80)$/.test(cursor)||!artistId)))throw Error(trUi('Некорректная страница артиста'));return call('/demo/artists/popular',{query:{...(artistId===undefined?{name:text}:{artistId,cursor}),...(preview?{preview:'1'}:{})},signal})},
+ /** @param {string[]} ids @param {AbortSignal} signal */
+ artistPopularStatus:(ids,signal)=>{if(!ids.length||ids.length>20||new Set(ids).size!==ids.length||ids.some(id=>!/^\d{1,20}$/.test(id)))throw Error(trUi('Некорректные ID песен'));return call('/demo/artists/popular/status',{query:{ids:ids.join(',')},signal})},
  /** @param {string[]} ids @param {AbortSignal} [signal] */
  trackArtists:(ids,signal)=>{if(!ids.length||ids.length>20||ids.some(id=>!/^\d{1,20}$/.test(id)))throw Error(trUi('Некорректные ID песен'));return call('/demo/track-artists',{query:{ids:ids.join(',')},signal})},
  /** @param {string|null} cursor @param {AbortSignal} [signal] @param {string} [seed] @param {number} [limit] @param {string} [artist] */
