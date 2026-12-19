@@ -9,6 +9,20 @@ import {LyricsReviewView} from './interface-templates/default/LyricsReviewView';
 
 export function LyricsReview({token,recheck}:{token:string;recheck:()=>void}){
  const [pending,setPending]=useState<{id:string;trackId:string;title:string;artist:string}[]>([]);
+ const [pendingSelected,setPendingSelected]=useState<string|null>(null);
+ const [pendingDetail,setPendingDetail]=useState<{title:string;artist:string;lines:{text:string;startMs:number}[]}|null>(null);
+ const [pendingDetailError,setPendingDetailError]=useState(false);
+ useEffect(()=>{
+  setPendingDetail(null);setPendingDetailError(false);
+  if(!pendingSelected)return;
+  const c=new AbortController();
+  void api.lyricsQualityReview(pendingSelected,token,c.signal).then(raw=>{
+   if(c.signal.aborted)return;
+   if(raw?.revision?.id!==pendingSelected||typeof raw.title!=='string'||typeof raw.artist!=='string'||!Array.isArray(raw.lyrics?.lines)||!raw.lyrics.lines.every((line:{text?:unknown;startMs?:unknown})=>typeof line?.text==='string'&&typeof line.startMs==='number'&&Number.isFinite(line.startMs)))throw Error('invalid pending revision');
+   setPendingDetail({title:raw.title,artist:raw.artist,lines:raw.lyrics.lines});
+  }).catch(()=>{if(!c.signal.aborted)setPendingDetailError(true)});
+  return()=>c.abort();
+ },[pendingSelected,token]);
  const [pendingError,setPendingError]=useState(false);
  useEffect(()=>{
   const c=new AbortController();
@@ -105,6 +119,10 @@ export function LyricsReview({token,recheck}:{token:string;recheck:()=>void}){
  return <><section aria-label="Караоке без исходного текста">
   <h2>Караоке без исходного текста</h2>
   {pendingError&&<p role="alert">Не удалось загрузить очередь проверки.</p>}
-  {pending.map(row=><div key={row.id}><strong>{row.title}</strong><p className="metadata">{row.artist} · Текст на проверке</p></div>)}
+  {pending.map(row=><div key={row.id}><button type="button" className="text-button" onClick={()=>setPendingSelected(row.id)}>{row.title}</button><p className="metadata">{row.artist} · Текст на проверке</p></div>)}
+ {pendingSelected&&<div>
+  <button type="button" onClick={()=>setPendingSelected(null)}>Назад</button>
+  {pendingDetailError?<p role="alert">Не удалось открыть ревизию.</p>:pendingDetail?<><h3>{pendingDetail.title}</h3><p>{pendingDetail.artist}</p><ol>{pendingDetail.lines.map((line,i)=><li key={i}>{line.text}</li>)}</ol></>:<p>Загрузка…</p>}
+ </div>}
  </section><LyricsReviewView list={list} selected={selected} select={id=>{setNotice(null);setSelected(id)}} detail={detail?.id===selected?detail:null} audio={detail?.id===selected?audio:''} status={status} error={error} busy={busy} filter={filter} setFilter={v=>{setNotice(null);setFilter(v)}} reload={()=>{if(status==='session'||status==='denied')recheck();else setRetry(v=>v+1)}} next={next} decide={decide} notice={notice}/></>;
 }
