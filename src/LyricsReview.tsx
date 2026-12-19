@@ -84,7 +84,7 @@ export function LyricsReview({token,recheck}:{token:string;recheck:()=>void}){
     if(c.signal.aborted)return;
     if(!Array.isArray(page?.items))throw Error('invalid pending queue');
     const items=page.items.filter((r:unknown):r is {id:string;trackId:string;title:string;artist:string}=>!!r&&typeof r==='object'&&'id' in r&&typeof r.id==='string'&&'trackId' in r&&typeof r.trackId==='string'&&'title' in r&&typeof r.title==='string'&&!!r.title.trim()&&'artist' in r&&typeof r.artist==='string');
-    setPending(prev=>[...prev,...items.filter(r=>!prev.some(p=>p.id===r.id))]);
+    setPending(prev=>[...prev,...items.filter((r:{id:string;trackId:string;title:string;artist:string})=>!prev.some(p=>p.id===r.id))]);
     const next=page.next;
     if(next&&(typeof next.before!=='string'||typeof next.beforeId!=='string'||next.beforeId===cursor?.beforeId))throw Error('invalid pending cursor');
     cursor=next??null;
