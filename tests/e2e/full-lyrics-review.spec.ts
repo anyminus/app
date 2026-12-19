@@ -19,6 +19,7 @@ for(const action of ['publish','rework'] as const)test('the standard private pla
   if(request.method()==='OPTIONS')return route.fulfill({status:204,headers});
   expect(request.headers().authorization).toBe('Bearer test-telegram-only');
   const endpoint=new URL(request.url()).pathname.split('/').pop();
+  if(endpoint==='pending'||endpoint==='jobs')return route.fulfill({json:{items:[],next:null},headers});
   if(endpoint==='access')return route.fulfill({json:{owner:true},headers});
   if(endpoint==='prepare'){expect(request.method()).toBe('POST');expect(request.postData()).toBeNull();prepareCalls++;prepared=true;return route.fulfill({json:{prepared:true,count:2},headers})}
   if(endpoint==='queue'&&!prepared)return route.fulfill({json:{items:[],next:null,prepareAvailable:true},headers});
