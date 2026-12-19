@@ -224,15 +224,33 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  const [developerToken,setDeveloperToken]=useState<string|null>(null);
  const architectureToken=route.page==='profile'||interfacePreference.id!=='default'||developerToken!==null?telegram.getToken():null;
  const [architectureAdminToken,setArchitectureAdminToken]=useState<string|null>(null);
+ const [architectureAccessState,setArchitectureAccessState]=useState<'loading'|'ready'|'denied'|'error'>('loading');
  useEffect(()=>{
   setArchitectureAdminToken(null);
   if(!architectureToken)return;
-  const controller=new AbortController();
-  const timer=window.setTimeout(()=>controller.abort(),8000);
-  void api.recordingStoryAccess(architectureToken,controller.signal).then(value=>{
-   if(!controller.signal.aborted&&value?.admin===true)setArchitectureAdminToken(architectureToken);
-  }).catch(()=>{}).finally(()=>clearTimeout(timer));
-  return()=>{clearTimeout(timer);controller.abort()};
+  let disposed=false, active:AbortController|null=null, retry:ReturnType<typeof setTimeout>|undefined, attempts=0;
+  function load(){
+   if(disposed||active||document.visibilityState==='hidden')return;
+   const controller=new AbortController();active=controller;
+   setArchitectureAccessState('loading');
+   const timer=setTimeout(()=>controller.abort(),8000);
+   void api.recordingStoryAccess(architectureToken!,controller.signal).then(value=>{
+    if(disposed||controller.signal.aborted)return;
+    attempts=0;
+    setArchitectureAdminToken(value?.admin===true?architectureToken:null);
+    setArchitectureAccessState(value?.admin===true?'ready':'denied');
+   }).catch(error=>{
+    if(disposed)return;
+    setArchitectureAdminToken(null);
+    const denied=error?.status===401||error?.status===403;
+    setArchitectureAccessState(denied?'denied':'error');
+    if(!denied&&error?.status!==429&&attempts++<1)retry=setTimeout(load,1500);
+   }).finally(()=>{clearTimeout(timer);active=null});
+  }
+  load();
+  const resume=()=>{attempts=0;load()};
+  window.addEventListener('online',resume);window.addEventListener('focus',resume);document.addEventListener('visibilitychange',resume);
+  return()=>{disposed=true;active?.abort();clearTimeout(retry);window.removeEventListener('online',resume);window.removeEventListener('focus',resume);document.removeEventListener('visibilitychange',resume)};
  },[architectureToken]);
  const canUseExperimentalTemplate=!!architectureToken&&!!telegram.session&&telegram.session.expires>Date.now()&&architectureAdminToken===architectureToken;
  const canViewArchitecture=route.page==='profile'&&canUseExperimentalTemplate;
@@ -776,7 +794,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  const reorderFavoritePlaylists=(from:string,to:string)=>setFavoritePlaylists(old=>moveItem(old,from,to));
  const rememberPerformance=(id:string)=>{const stack=radioHistory.current;if(stack.at(-1)!==id){stack.push(id);if(stack.length>100)stack.shift()}const startedAt=new Date().toISOString();setHistory(old=>appendPerformance(old,id,startedAt))};
  const loadLyricsProposals:typeof api.lyricsQualityMyProposals=(...args)=>api.lyricsQualityMyProposals(...args);
- return {openExternalPlaylist,publishExternalPlaylist,publishCurrentExternalPlaylist,canPublishCurrentExternalPlaylist,isExternalPlaylistPublished,externalPublishingId,externalPublicationBusy,externalPublicationStage,loadMoreExternalPlaylist,externalPageLoading,isExternalPlaylistFavorite,toggleExternalPlaylistFavorite,shareExternalPlaylist,shareExternalPlaylistById,sharePublishedPlaylist,savedExternalPlaylists,openSavedExternalPlaylist,externalHeader,externalPlaylistResolving,externalPlaylistResolveFailed,retryExternalPlaylist,externalSelection:publicSelection?.id===route.id?publicSelection?.external:undefined,saveProviderDraft,adminCheck,homePlaylists,publicationAdminScope,publicationSource,publishedList,publishedCollection,publishedTrackPages,searchPlaylists,openSearchPlaylist,saveSearchPlaylist,radioEnabled,changeRadioEnabled,radioVisited,noteRadioTrack,openRadioTrack,previousRadioTrack,lyricsReviewToken,lyricsReviewAccess,requestFeedbackAuth,authPromptCopy,confirmAuthPrompt,loadLyricsProposals,openSupport,changeAudioOutput,removeSearchHistory,togglePlaylistFavorite,reorderFavorites,reorderFavoritePlaylists,rememberPerformance,telegram,query,setQuery,generation,guestVisit,storage,outputMode,setOutputMode,languagePreference,chooseLanguage,language,original,release,route,stemCacheInfo,cacheBusy,cacheError,emptyCache,searchInput,setSearchHistory,searchHistory,favorites,setFavorites,history,playlists,setPlaylists,favoritePlaylists,setFavoritePlaylists,cache,lyricsSubscriptions,karaokeNotices,queueBusy,queueErrors,authRequired,setAuthRequired,verifiedRows,theme,setTheme,setName,font,setFont,autoScroll,setAutoScroll,profileEdit,setProfileEdit,logoutConfirm,setLogoutConfirm,proposalHistory,setProposalHistory,interfaceTemplate,chooseInterfaceTemplate,templatePickerOpen,setTemplatePickerOpen,displayName,diagnosticsEnabled,profileIdentity,canViewArchitecture,developerMode,setDeveloperMode,editProfile,landscapeBlocked,uiTextScale,setUiTextScale,brightPlayerBackground,setBrightPlayerBackground,rememberSongPlayback,setRememberSongPlayback,editingFavorites,setEditingFavorites,favoriteTab,setFavoriteTab,playlistMode,promotion,setPromotion,share,setShare,toast,lookupError,setLookupRetry,tabHistory,takeLaunch,managerPage,trackPage,grantedPracticeScope,shortcutAfterExit,catalog,artistTab,setArtistTab,artistPopular,remember,sharedTracks,listFailures,setListRetry,selected,confirmRowReady,orderPhases,karaokePending,karaokeReadyList,karaokeReady,watchKaraoke,dismissKaraoke,readReadyNotices,openReadyList,toggleLyricsSubscription,dismissLyricsNotification,navigate,findSong,back,selectTab,profileTap,hidePlaylists,notify,like,shareTrack,shareArtist,shareUrl,extendedNavigation,plainTracked,copyLink,sendLink,open,openArtist,queueFromRow,savedPlaylists,collection,sharePlaylist,artistReady,artistPortrait,searchArtists,edgeRoot,nativeBack,toTrack,appVersion,anyminusChannel,songPlaybackPersistenceEnabled:SONG_PLAYBACK_PERSISTENCE_ENABLED};
+ return {openExternalPlaylist,publishExternalPlaylist,publishCurrentExternalPlaylist,canPublishCurrentExternalPlaylist,isExternalPlaylistPublished,externalPublishingId,externalPublicationBusy,externalPublicationStage,loadMoreExternalPlaylist,externalPageLoading,isExternalPlaylistFavorite,toggleExternalPlaylistFavorite,shareExternalPlaylist,shareExternalPlaylistById,sharePublishedPlaylist,savedExternalPlaylists,openSavedExternalPlaylist,externalHeader,externalPlaylistResolving,externalPlaylistResolveFailed,retryExternalPlaylist,externalSelection:publicSelection?.id===route.id?publicSelection?.external:undefined,saveProviderDraft,adminCheck,homePlaylists,publicationAdminScope,publicationSource,publishedList,publishedCollection,publishedTrackPages,searchPlaylists,openSearchPlaylist,saveSearchPlaylist,radioEnabled,changeRadioEnabled,radioVisited,noteRadioTrack,openRadioTrack,previousRadioTrack,lyricsReviewToken,lyricsReviewAccess,requestFeedbackAuth,authPromptCopy,confirmAuthPrompt,loadLyricsProposals,openSupport,changeAudioOutput,removeSearchHistory,togglePlaylistFavorite,reorderFavorites,reorderFavoritePlaylists,rememberPerformance,telegram,query,setQuery,generation,guestVisit,storage,outputMode,setOutputMode,languagePreference,chooseLanguage,language,original,release,route,stemCacheInfo,cacheBusy,cacheError,emptyCache,searchInput,setSearchHistory,searchHistory,favorites,setFavorites,history,playlists,setPlaylists,favoritePlaylists,setFavoritePlaylists,cache,lyricsSubscriptions,karaokeNotices,queueBusy,queueErrors,authRequired,setAuthRequired,verifiedRows,theme,setTheme,setName,font,setFont,autoScroll,setAutoScroll,profileEdit,setProfileEdit,logoutConfirm,setLogoutConfirm,proposalHistory,setProposalHistory,interfaceTemplate,chooseInterfaceTemplate,templatePickerOpen,setTemplatePickerOpen,displayName,diagnosticsEnabled,profileIdentity,canViewArchitecture,architectureAccessState,developerMode,setDeveloperMode,editProfile,landscapeBlocked,uiTextScale,setUiTextScale,brightPlayerBackground,setBrightPlayerBackground,rememberSongPlayback,setRememberSongPlayback,editingFavorites,setEditingFavorites,favoriteTab,setFavoriteTab,playlistMode,promotion,setPromotion,share,setShare,toast,lookupError,setLookupRetry,tabHistory,takeLaunch,managerPage,trackPage,grantedPracticeScope,shortcutAfterExit,catalog,artistTab,setArtistTab,artistPopular,remember,sharedTracks,listFailures,setListRetry,selected,confirmRowReady,orderPhases,karaokePending,karaokeReadyList,karaokeReady,watchKaraoke,dismissKaraoke,readReadyNotices,openReadyList,toggleLyricsSubscription,dismissLyricsNotification,navigate,findSong,back,selectTab,profileTap,hidePlaylists,notify,like,shareTrack,shareArtist,shareUrl,extendedNavigation,plainTracked,copyLink,sendLink,open,openArtist,queueFromRow,savedPlaylists,collection,sharePlaylist,artistReady,artistPortrait,searchArtists,edgeRoot,nativeBack,toTrack,appVersion,anyminusChannel,songPlaybackPersistenceEnabled:SONG_PLAYBACK_PERSISTENCE_ENABLED};
 }
 type ExternalPreviewTrack={id:string;title:string;artist:string;ready:boolean;coverUrl?:string;catalog:PlaylistCatalogTrack};
 type ExternalFavorite={id:string;name:string};
