@@ -564,12 +564,21 @@ test('authenticated collection sends its exact generated JPEG and referral throu
  expect(requests).toHaveLength(1);
  expect(requests[0].query).toMatchObject({locale:'ru',navigation});
  expect(requests[0].jpeg.subarray(0,2).toString('hex')).toBe('ffd8');
- expect(requests[0].jpeg.length).toBeLessThanOrEqual(256000);
- const dimensions=await page.evaluate(async base64=>{
+ expect(requests[0].jpeg.length).toBeLessThanOrEqual(30000);
+ expect(requests[0].jpeg.subarray(-2).toString('hex')).toBe('ffd9');
+ const decoded=await page.evaluate(async base64=>{
   const image=new Image();image.src='data:image/jpeg;base64,'+base64;await image.decode();
-  return [image.naturalWidth,image.naturalHeight];
+  const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
+  const context=canvas.getContext('2d')!;context.drawImage(image,0,0);
+  const bottom=context.getImageData(0,canvas.height-32,canvas.width,32).data;
+  const colors=new Set<number>();let neutral=0;
+  for(let i=0;i<bottom.length;i+=4){
+   colors.add((bottom[i]<<16)|(bottom[i+1]<<8)|bottom[i+2]);
+   if(bottom[i]===128&&bottom[i+1]===128&&bottom[i+2]===128)neutral++;
+  }
+  return {size:[canvas.width,canvas.height],bottomColors:colors.size,bottomNeutral:neutral};
  },requests[0].jpeg.toString('base64'));
- expect(dimensions).toEqual([776,400]);
+ expect(decoded.size).toEqual([776,400]);expect(decoded.bottomColors).toBeGreaterThan(5);expect(decoded.bottomNeutral).toBeLessThan(100);
  await sheet.getByRole('button',{name:'Отправить в Telegram'}).click();
  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__collectionSent'))).toBe('collection-prepared');
 });
