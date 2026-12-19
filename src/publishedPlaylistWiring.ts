@@ -21,19 +21,27 @@ export function usePublishedAdmin(token: string | null, enabled: boolean, routeS
   useEffect(() => {
     setResult(null);
     if (!token || !enabled) return;
-    const c = new AbortController();
-    const timer = setTimeout(() => {
-      if (!c.signal.aborted) {
-        setResult({ token, scope: routeScope, state: 'error' });
-        c.abort();
-      }
-    }, 12000);
-    void fetchPublishedManagement(request, c.signal).then(result => {
-      if (!c.signal.aborted) setResult({ token, scope: routeScope, state: result.status, ownPublications: result.status === 'ready' ? result.ownPublications : undefined });
-    }).catch(() => {
-      if (!c.signal.aborted) setResult({ token, scope: routeScope, state: 'error' });
-    }).finally(() => clearTimeout(timer));
-    return () => { c.abort(); clearTimeout(timer); };
+    const verifiedToken=token;
+    let disposed=false, active:AbortController|null=null, retry:ReturnType<typeof setTimeout>|undefined, attempts=0;
+    const failed=()=>{
+      if(disposed)return;
+      setResult({token:verifiedToken,scope:routeScope,state:'error'});
+      if(attempts++<1)retry=setTimeout(load,1500);
+    };
+    function load(){
+      if(disposed||active||document.visibilityState==='hidden')return;
+      const c=new AbortController();active=c;
+      const timer=setTimeout(()=>{failed();c.abort()},12000);
+      void fetchPublishedManagement(request,c.signal).then(value=>{
+        if(disposed||c.signal.aborted)return;
+        attempts=0;
+        setResult({token:verifiedToken,scope:routeScope,state:value.status,ownPublications:value.status==='ready'?value.ownPublications:undefined});
+      }).catch(()=>{if(!c.signal.aborted)failed()}).finally(()=>{clearTimeout(timer);active=null});
+    }
+    load();
+    const resume=()=>{attempts=0;load()};
+    window.addEventListener('focus',resume);window.addEventListener('online',resume);document.addEventListener('visibilitychange',resume);
+    return()=>{disposed=true;active?.abort();clearTimeout(retry);window.removeEventListener('focus',resume);window.removeEventListener('online',resume);document.removeEventListener('visibilitychange',resume)};
   }, [token, enabled, request, attempt, routeScope]);
   const current = result?.token === token && result?.scope === routeScope ? result : null;
   return { request, state: !enabled || !token ? 'denied' as const : current?.state ?? 'loading' as const,

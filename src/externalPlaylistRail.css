@@ -10,3 +10,8 @@
 
 .collection-card .external-playlist-share-action{position:absolute;z-index:2;inset-inline-end:var(--am-space-2,8px);inset-block-end:var(--am-space-2,8px);display:grid;place-items:center;inline-size:44px;block-size:44px;border-radius:999px;border:1px solid #ffffff38;background:#1a1025e8;color:#fff;padding:0;cursor:pointer}
 .collection-card .external-playlist-share-action:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+
+/* Animate only newly mounted cards; stable keys preserve existing cards. */
+@keyframes external-playlist-enter{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+.external-playlist-rail>.external-playlist-card{animation:external-playlist-enter 200ms ease-out both}
+@media (prefers-reduced-motion:reduce){.external-playlist-rail>.external-playlist-card{animation:none}}
