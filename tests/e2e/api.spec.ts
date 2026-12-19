@@ -599,7 +599,7 @@ for(const state of ['found','not_found','unavailable','disabled','found_blocked'
  expect(api.enqueued).toBe(0);expect(api.media).toBe(0);expect(checked).toBe(1);
  const create=page.getByRole('button',{name:'Создать караоке',exact:true});
  if(state==='found'){await expect(create).toBeEnabled();await create.click();await expect(page.getByText('Ожидает начала обработки',{exact:true})).toBeVisible();expect(api.enqueued).toBe(1);expect(api.media).toBe(0)}
- else{await expect(create).toHaveCount(0);const retry=page.getByRole('button',{name:'Повторить проверку',exact:true});if(state==='not_found'||state==='unavailable'){await retry.click();await expect.poll(()=>checked).toBe(2)}else await expect(retry).toHaveCount(0);expect(api.enqueued).toBe(0)}
+ else{await expect(create).toHaveCount(0);const retry=page.getByRole('button',{name:'Повторить проверку',exact:true});if(state==='unavailable'){await retry.click();await expect.poll(()=>checked).toBe(2)}else await expect(retry).toHaveCount(0);expect(api.enqueued).toBe(0)}
 });
 
 test('home reuses loaded pages on tab return and preserves the server shuffle cursor',async({page})=>{
